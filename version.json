@@ -1,7 +1,7 @@
 {
   "version": "5.5.6",
   "buildNumber": 430,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.6%2B430/ezwallet-5.5.6.430.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.6%2B430/ezwallet-5.5.6%2B430.apk",
   "sha256": "1e15ad380b1a50d92ddfee76bea15508e5bf6b98642def7411f556abc2a55544",
   "changelog": "- Nâng cấp toàn bộ hình nền, huy hiệu vương miện và linh vật heo đất cho 4 chủ đề widget (Pastel Mặc định, Đồng Vàng, Ngày Mưa, Bầu Trời Đêm) bằng tranh vẽ từ Nano Banana.",
   "mandatory": false,
