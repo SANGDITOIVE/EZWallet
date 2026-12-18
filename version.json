@@ -1,9 +1,9 @@
 {
-    "versionCode": 437,
-    "versionName": "5.7.1",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.1%2B437/ezwallet-5.7.1%2B437.apk",
-    "sha256": "10dddc51abecb5f894bb4527ab84dfb45c9a7efb10ae738e636176bf891b325f",
-    "changelog": "Sửa luồng Share ảnh OCR mở thẳng popup Auto Box; an toàn hóa context.locale toàn bộ module V2 và chống tràn nút Groq; hoàn thiện mạch Delta Sync thật (hook CRUD + clientID + kéo-xuống-đồng-bộ trên Trang chủ) và cập nhật 134/134 test + Golden Nhóm A.",
+    "versionCode": 438,
+    "versionName": "5.7.2",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.2%2B438/ezwallet-5.7.2%2B438.apk",
+    "sha256": "fe265d7046071b724bed49e98ee2f4c4b49797d26e7ff91234d3205ffa6a469c",
+    "changelog": "Sửa triệt để lỗi màn hình xanh chữ Lưu thay đổi khi bấm vào giao dịch trong tab Giao dịch (giới hạn chiều cao nút Button trong thanh đáy màn hình sửa/thêm giao dịch) và bổ sung widget test kiểm soát bố cục.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-18T15:49:24.7206322Z"
+    "publishedAt": "2026-12-18T16:09:00.0068968Z"
 }

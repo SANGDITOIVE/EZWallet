@@ -146,4 +146,81 @@ void main() {
     );
     expect(glassCircle.tintColor, NotionColors.notionBlue);
   });
+
+  testWidgets('Button inside bottom-aligned Stack Row stays compact instead of filling screen height', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: getLightTheme(),
+        home: Scaffold(
+          body: Stack(
+            children: [
+              const Center(child: Text('Edit Form Body')),
+              Align(
+                alignment: AlignmentDirectional.bottomCenter,
+                child: Container(
+                  color: Colors.white,
+                  child: SafeArea(
+                    top: false,
+                    child: Center(
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(
+                              16, 12, 16, 12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Button(
+                                  borderRadius: 16,
+                                  hasBottomExtraSafeArea: false,
+                                  label: 'Save changes',
+                                  onTap: () {},
+                                ),
+                              ),
+                              Padding(
+                                padding:
+                                    const EdgeInsetsDirectional.only(start: 10),
+                                child: Button(
+                                  borderRadius: 16,
+                                  hasBottomExtraSafeArea: false,
+                                  label: 'Pay',
+                                  onTap: () {},
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final saveBtnFinder = find.widgetWithText(Button, 'Save changes');
+    final payBtnFinder = find.widgetWithText(Button, 'Pay');
+    expect(saveBtnFinder, findsOneWidget);
+    expect(payBtnFinder, findsOneWidget);
+
+    final saveRect = tester.getRect(saveBtnFinder);
+    final payRect = tester.getRect(payBtnFinder);
+    expect(saveRect.height, greaterThanOrEqualTo(44.0));
+    expect(saveRect.height, lessThan(100.0));
+    expect(payRect.height, greaterThanOrEqualTo(44.0));
+    expect(payRect.height, lessThan(100.0));
+    expect(saveRect.top, greaterThan(700.0));
+  });
 }

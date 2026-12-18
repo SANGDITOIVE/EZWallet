@@ -151,6 +151,7 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
                 // height: widget.height,
                 padding: widget.padding,
                 child: Center(
+                  heightFactor: 1,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     mainAxisAlignment: MainAxisAlignment.center,
