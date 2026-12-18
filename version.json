@@ -1,7 +1,7 @@
 {
     "versionCode": 435,
     "versionName": "5.7.0",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.0+435/ezwallet-5.7.0+435.apk",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.0%2B435/ezwallet-5.7.0.435.apk",
     "sha256": "376f74416d74c41c10e586154e80d1fff35351f223b6b2c2f7ab8c02ea3cf914",
     "changelog": "Thêm bộ 5 chủ đề nền động SenUI (Cực quang, Tia nắng, Hoàng hôn, Retro Dither, Bóng lá) trong Cài đặt, đồng bộ màu native toàn app & nút +, gộp chung với chế độ màu tĩnh không nền.",
     "forceUpdate": false,
