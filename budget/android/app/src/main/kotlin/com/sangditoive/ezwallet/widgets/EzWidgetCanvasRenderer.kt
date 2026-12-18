@@ -57,7 +57,7 @@ object EzWidgetCanvasRenderer {
         val canvas = Canvas(bitmap)
         val palette = EzWidgetPalette.forTheme(config.theme)
 
-        drawCardChrome(canvas, bmpW.toFloat(), bmpH.toFloat(), type, palette, effectiveDensity)
+        drawCardChrome(context, canvas, bmpW.toFloat(), bmpH.toFloat(), type, palette, effectiveDensity)
 
         val inset = 12f * effectiveDensity
         val content = RectF(inset, inset, bmpW - inset, bmpH - inset)
@@ -66,15 +66,15 @@ object EzWidgetCanvasRenderer {
             EzWidgetType.ADD_TRANSACTION -> drawAddTx(canvas, content, palette, snapshot, effectiveDensity)
             EzWidgetType.TRANSFER -> drawTransfer(canvas, content, palette, snapshot, effectiveDensity)
             EzWidgetType.TODAY_SPENDING -> drawTodaySpending(canvas, content, palette, snapshot, config, effectiveDensity)
-            EzWidgetType.SHORTCUTS -> drawShortcuts(canvas, content, palette, snapshot, effectiveDensity)
+            EzWidgetType.SHORTCUTS -> drawShortcuts(context, canvas, content, palette, snapshot, effectiveDensity)
             EzWidgetType.NET_WORTH -> drawNetWorth(context, canvas, content, palette, snapshot, config, effectiveDensity)
-            EzWidgetType.INCOME_EXPENSE -> drawIncomeExpense(canvas, content, palette, snapshot, config, effectiveDensity)
-            EzWidgetType.BUDGET -> drawBudget(canvas, content, palette, snapshot, config, effectiveDensity)
+            EzWidgetType.INCOME_EXPENSE -> drawIncomeExpense(context, canvas, content, palette, snapshot, config, effectiveDensity)
+            EzWidgetType.BUDGET -> drawBudget(context, canvas, content, palette, snapshot, config, effectiveDensity)
             EzWidgetType.CATEGORIES -> drawCategories(context, canvas, content, palette, snapshot, config, effectiveDensity)
-            EzWidgetType.LOANS -> drawLoans(canvas, content, palette, snapshot, config, effectiveDensity)
+            EzWidgetType.LOANS -> drawLoans(context, canvas, content, palette, snapshot, config, effectiveDensity)
             EzWidgetType.SAVINGS_GOAL -> drawSavingsGoal(context, canvas, content, palette, snapshot, config, effectiveDensity)
-            EzWidgetType.WEEKLY_SPENDING -> drawWeeklySpending(canvas, content, palette, snapshot, config, effectiveDensity)
-            EzWidgetType.MONTHLY_TREND -> drawMonthlyTrend(canvas, content, palette, snapshot, config, effectiveDensity)
+            EzWidgetType.WEEKLY_SPENDING -> drawWeeklySpending(context, canvas, content, palette, snapshot, config, effectiveDensity)
+            EzWidgetType.MONTHLY_TREND -> drawMonthlyTrend(context, canvas, content, palette, snapshot, config, effectiveDensity)
             EzWidgetType.SUBSCRIPTIONS -> drawSubscriptions(context, canvas, content, palette, snapshot, config, effectiveDensity)
             EzWidgetType.DASHBOARD -> drawDashboard(context, canvas, content, palette, snapshot, config, effectiveDensity)
         }
@@ -83,6 +83,7 @@ object EzWidgetCanvasRenderer {
     }
 
     private fun drawCardChrome(
+        context: Context,
         canvas: Canvas,
         w: Float,
         h: Float,
@@ -94,7 +95,6 @@ object EzWidgetCanvasRenderer {
         val rect = RectF(margin, margin, w - margin, h - margin)
         val radius = 22f * d
 
-        // Soft drop shadow for non-outlined themes
         if (palette.theme != EzWidgetTheme.MATERIAL) {
             val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = if (palette.isDark) Color.argb(65, 0, 0, 0) else Color.argb(24, 15, 23, 42)
@@ -103,31 +103,21 @@ object EzWidgetCanvasRenderer {
             canvas.drawRoundRect(shadowRect, radius, radius, shadowPaint)
         }
 
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (palette.theme == EzWidgetTheme.MATERIAL) {
-            fillPaint.color = palette.surfaceFor(type)
-        } else {
-            fillPaint.shader = LinearGradient(
-                0f, rect.top, 0f, rect.bottom,
-                palette.bgTop, palette.bgBottom,
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRoundRect(rect, radius, radius, fillPaint)
-
-        // Subtle inner overlay for non-material themes so text reads crisp
-        if (palette.theme != EzWidgetTheme.MATERIAL) {
-            val innerSurface = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = palette.cardSurface
-                alpha = if (palette.theme == EzWidgetTheme.NIGHT) 220 else 235
-            }
-            canvas.drawRoundRect(rect, radius, radius, innerSurface)
-        }
-
         canvas.save()
         val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
         canvas.clipPath(clip)
-        EzWidgetArtwork.drawThemeDecorations(canvas, rect, palette, d)
+
+        val drewAsset = EzWidgetArtwork.drawThemeBackdrop(context, canvas, rect, type, palette, d)
+        if (!drewAsset) {
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, rect.top, 0f, rect.bottom,
+                    palette.bgTop, palette.bgBottom,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(rect, radius, radius, fillPaint)
+        }
         canvas.restore()
 
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -162,6 +152,7 @@ object EzWidgetCanvasRenderer {
     }
 
     private fun drawTitleWithOptionalBadge(
+        context: Context,
         canvas: Canvas,
         box: RectF,
         title: String,
@@ -178,7 +169,7 @@ object EzWidgetCanvasRenderer {
         val y = box.top + 14f * d
         drawEllipsized(canvas, title, box.left, y, maxW, tp)
         if (hasCornerBadge && palette.theme != EzWidgetTheme.MATERIAL) {
-            EzWidgetArtwork.drawCornerThemeBadge(canvas, box, palette, d)
+            EzWidgetArtwork.drawCornerThemeBadge(context, canvas, box, palette, d)
         }
         return y + 10f * d
     }
@@ -320,13 +311,14 @@ object EzWidgetCanvasRenderer {
 
     // #4 Shortcuts (2x1): Add, Transfer, Scan
     private fun drawShortcuts(
+        context: Context,
         canvas: Canvas,
         box: RectF,
         palette: EzWidgetPalette,
         snapshot: EzWidgetSnapshot,
         d: Float
     ) {
-        val topY = drawTitleWithOptionalBadge(canvas, box, snapshot.str("w_shortcut_actions"), palette, d)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, snapshot.str("w_shortcut_actions"), palette, d)
         val gap = 8f * d
         val slotW = (box.width() - gap * 2f) / 3f
         val slotH = max(36f * d, box.bottom - topY)
@@ -412,7 +404,10 @@ object EzWidgetCanvasRenderer {
         canvas.drawText(pillText, pillRect.left + 9f * d, pillRect.bottom - 5.5f * d, pillTp)
 
         when (palette.theme) {
-            EzWidgetTheme.GOLDEN, EzWidgetTheme.NIGHT -> {
+            EzWidgetTheme.GOLDEN -> {
+                EzWidgetArtwork.drawCrownBadge(context, canvas, box.right - 22f * d, box.top + 24f * d, 18f * d)
+            }
+            EzWidgetTheme.NIGHT -> {
                 EzWidgetArtwork.drawCrownCoin(canvas, box.right - 22f * d, box.top + 22f * d, 18f * d)
             }
             EzWidgetTheme.RAINY -> {
@@ -432,6 +427,7 @@ object EzWidgetCanvasRenderer {
 
     // #6 Budget (2x2)
     private fun drawBudget(
+        context: Context,
         canvas: Canvas,
         box: RectF,
         palette: EzWidgetPalette,
@@ -439,7 +435,7 @@ object EzWidgetCanvasRenderer {
         config: EzWidgetConfig,
         d: Float
     ) {
-        val topY = drawTitleWithOptionalBadge(canvas, box, snapshot.budget.title, palette, d)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, snapshot.budget.title, palette, d)
         if (!snapshot.budget.hasBudget) {
             drawEmptyCenterMessage(canvas, box, topY, snapshot.str("w_empty_budget"), palette, d)
             return
@@ -484,6 +480,7 @@ object EzWidgetCanvasRenderer {
 
     // #7 Income / Expense (3x1)
     private fun drawIncomeExpense(
+        context: Context,
         canvas: Canvas,
         box: RectF,
         palette: EzWidgetPalette,
@@ -491,7 +488,7 @@ object EzWidgetCanvasRenderer {
         config: EzWidgetConfig,
         d: Float
     ) {
-        val topY = drawTitleWithOptionalBadge(canvas, box, snapshot.str("w_month_inout"), palette, d)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, snapshot.str("w_month_inout"), palette, d)
         val incStr = snapshot.maskIfHidden(snapshot.monthIncomeFormatted, config.hideAmounts)
         val expStr = snapshot.maskIfHidden(snapshot.monthExpenseFormatted, config.hideAmounts)
         val balStr = snapshot.maskIfHidden(snapshot.monthBalanceFormatted, config.hideAmounts)
@@ -586,7 +583,7 @@ object EzWidgetCanvasRenderer {
         config: EzWidgetConfig,
         d: Float
     ) {
-        val topY = drawTitleWithOptionalBadge(canvas, box, snapshot.str("w_categories"), palette, d)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, snapshot.str("w_categories"), palette, d)
         if (!snapshot.categories.hasData || snapshot.categories.slices.isEmpty()) {
             drawEmptyCenterMessage(canvas, box, topY, snapshot.str("w_empty_categories"), palette, d)
             return
@@ -646,6 +643,7 @@ object EzWidgetCanvasRenderer {
 
     // #9 Loans (2x2)
     private fun drawLoans(
+        context: Context,
         canvas: Canvas,
         box: RectF,
         palette: EzWidgetPalette,
@@ -653,7 +651,7 @@ object EzWidgetCanvasRenderer {
         config: EzWidgetConfig,
         d: Float
     ) {
-        val topY = drawTitleWithOptionalBadge(canvas, box, snapshot.str("w_loans"), palette, d)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, snapshot.str("w_loans"), palette, d)
         if (!snapshot.loans.hasLoans) {
             drawEmptyCenterMessage(canvas, box, topY, snapshot.str("w_empty_loans"), palette, d)
             return
@@ -722,7 +720,7 @@ object EzWidgetCanvasRenderer {
             ?: snapshot.goals.firstOrNull()
 
         val title = goal?.name?.takeIf { it.isNotBlank() } ?: snapshot.str("w_goal")
-        val topY = drawTitleWithOptionalBadge(canvas, box, title, palette, d)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, title, palette, d)
         if (goal == null) {
             drawEmptyCenterMessage(canvas, box, topY, snapshot.str("w_empty_goal"), palette, d)
             return
@@ -741,6 +739,27 @@ object EzWidgetCanvasRenderer {
             EzWidgetArtwork.drawCoinJar(canvas, jarRect, pct)
             val pctTp = textPaint(palette.primary, 13f, d, bold = true)
             drawEllipsized(canvas, "${pct.toInt()}%", jarRect.right + 18f * d, cy + 4f * d, 42f * d, pctTp, Paint.Align.CENTER)
+        } else if (palette.theme == EzWidgetTheme.MATERIAL && box.width() >= 145f * d) {
+            // Match Material mockup: cute mascot on left + blue ring on right
+            val pigS = min(box.width() * 0.44f, (box.bottom - topY - 22f * d))
+            val pigRect = RectF(box.left, cy - pigS * 0.5f, box.left + pigS, cy + pigS * 0.5f)
+            EzWidgetArtwork.drawPiggyMascot(context, canvas, pigRect, palette.theme)
+
+            val ringX = box.left + pigS + (box.right - (box.left + pigS)) * 0.52f
+            val ringR = (min((box.right - pigRect.right) * 0.44f, artSize * 0.42f)).coerceAtLeast(18f * d)
+            val trackP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = palette.progressTrack; style = Paint.Style.STROKE; strokeWidth = 7.5f * d
+            }
+            canvas.drawCircle(ringX, cy, ringR, trackP)
+            val progP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = palette.balance; style = Paint.Style.STROKE; strokeWidth = 7.5f * d; strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawArc(
+                RectF(ringX - ringR, cy - ringR, ringX + ringR, cy + ringR),
+                -90f, ((pct / 100.0).coerceIn(0.0, 1.0) * 360.0).toFloat(), false, progP
+            )
+            val pctTp = textPaint(palette.textPrimary, 14f, d, bold = true)
+            drawEllipsized(canvas, "${pct.toInt()}%", ringX, cy + 4f * d, ringR * 1.55f, pctTp, Paint.Align.CENTER)
         } else {
             val ringR = (artSize * 0.45f).coerceAtLeast(20f * d)
             val trackP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -774,6 +793,7 @@ object EzWidgetCanvasRenderer {
 
     // #11 Weekly spending (4x2)
     private fun drawWeeklySpending(
+        context: Context,
         canvas: Canvas,
         box: RectF,
         palette: EzWidgetPalette,
@@ -781,7 +801,7 @@ object EzWidgetCanvasRenderer {
         config: EzWidgetConfig,
         d: Float
     ) {
-        val topY = drawTitleWithOptionalBadge(canvas, box, snapshot.str("w_weekly"), palette, d, hasCornerBadge = false)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, snapshot.str("w_weekly"), palette, d, hasCornerBadge = false)
         val totalText = "${snapshot.str("w_total")}: ${snapshot.maskIfHidden(snapshot.weekly.totalFormatted, config.hideAmounts)}"
         val rightTp = textPaint(palette.textPrimary, 12.5f, d, bold = true)
         drawEllipsized(canvas, totalText, box.right, box.top + 14f * d, box.width() * 0.52f, rightTp, Paint.Align.RIGHT)
@@ -851,6 +871,7 @@ object EzWidgetCanvasRenderer {
 
     // #12 Monthly trend (4x2)
     private fun drawMonthlyTrend(
+        context: Context,
         canvas: Canvas,
         box: RectF,
         palette: EzWidgetPalette,
@@ -858,7 +879,7 @@ object EzWidgetCanvasRenderer {
         config: EzWidgetConfig,
         d: Float
     ) {
-        val topY = drawTitleWithOptionalBadge(canvas, box, snapshot.str("w_trend"), palette, d, hasCornerBadge = false)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, snapshot.str("w_trend"), palette, d, hasCornerBadge = false)
         val count = config.trendMonths.let { if (it == 3 || it == 6 || it == 12) it else 6 }
         val points = snapshot.trend.months12.takeLast(count)
 
@@ -976,7 +997,7 @@ object EzWidgetCanvasRenderer {
         config: EzWidgetConfig,
         d: Float
     ) {
-        val topY = drawTitleWithOptionalBadge(canvas, box, snapshot.str("w_subs"), palette, d)
+        val topY = drawTitleWithOptionalBadge(context, canvas, box, snapshot.str("w_subs"), palette, d)
         val items = snapshot.upcoming.take(4)
         if (items.isEmpty()) {
             drawEmptyCenterMessage(canvas, box, topY, snapshot.str("w_empty_subs"), palette, d)
@@ -1047,8 +1068,8 @@ object EzWidgetCanvasRenderer {
         drawEllipsized(canvas, nwAmtStr, box.left, headerY + 42f * d, box.width() * 0.62f, nwTp)
 
         // Piggy mascot top-right
-        val mascotSize = min(76f * d, box.height() * 0.25f)
-        val mascotRect = RectF(box.right - mascotSize, box.top, box.right, box.top + mascotSize)
+        val mascotSize = min(84f * d, box.height() * 0.27f)
+        val mascotRect = RectF(box.right - mascotSize, box.top - 2f * d, box.right, box.top + mascotSize - 2f * d)
         EzWidgetArtwork.drawPiggyMascot(context, canvas, mascotRect, palette.theme)
 
         // Quick Actions section
