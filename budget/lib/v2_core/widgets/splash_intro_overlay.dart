@@ -221,9 +221,9 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay>
               cachedCardSpring: _geometry.cardSpringSimulation,
             );
 
-            // Keep the Stack structure 100% static (no conditional ImageFiltered/Opacity
-            // saveLayer FBOs and no mid-animation SystemUiOverlayStyle flips) so the
-            // zoom-out and veil dissolve run at a locked 60/120fps on Android GPUs.
+            // Single RepaintBoundary + single unified CustomPaint with zero
+            // Opacity/saveLayer FBOs and zero inner RepaintBoundary reallocations,
+            // keeping the zoom-out and veil dissolve locked at 60/120fps.
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: const SystemUiOverlayStyle(
                 statusBarColor: Colors.transparent,
@@ -233,50 +233,76 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay>
                 systemNavigationBarIconBrightness: Brightness.light,
                 statusBarBrightness: Brightness.dark,
               ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      size: size,
-                      painter: SplashBackgroundPainter(
-                        config: widget.config,
-                        snapshot: snapshot,
-                        safeCenter: safeCenter,
-                        iconPx: iconPx,
-                      ),
-                    ),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: size,
+                  isComplex: false,
+                  willChange: true,
+                  painter: _UnifiedSplashPainter(
+                    config: widget.config,
+                    geometry: _geometry,
+                    snapshot: snapshot,
+                    safeCenter: safeCenter,
+                    iconPx: iconPx,
                   ),
-                  RepaintBoundary(
-                    child: CustomPaint(
-                      size: size,
-                      painter: RainbowBeamPainter(
-                        config: widget.config,
-                        snapshot: snapshot,
-                      ),
-                    ),
-                  ),
-                  RepaintBoundary(
-                    child: Opacity(
-                      opacity: snapshot.totalIconOpacity,
-                      child: CustomPaint(
-                        size: size,
-                        painter: WalletIconPainter(
-                          config: widget.config,
-                          geometry: _geometry,
-                          snapshot: snapshot,
-                          safeCenter: safeCenter,
-                          iconPx: iconPx,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             );
           },
         ),
       ),
     );
+  }
+}
+
+/// Renders background, rainbow beam, and wallet icon in a single GPU pass
+/// without intermediate offscreen FBOs or redundant RepaintBoundary textures.
+class _UnifiedSplashPainter extends CustomPainter {
+  final SplashConfig config;
+  final WalletVectorGeometry geometry;
+  final SplashFrameSnapshot snapshot;
+  final Offset safeCenter;
+  final double iconPx;
+
+  const _UnifiedSplashPainter({
+    required this.config,
+    required this.geometry,
+    required this.snapshot,
+    required this.safeCenter,
+    required this.iconPx,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    SplashBackgroundPainter(
+      config: config,
+      snapshot: snapshot,
+      safeCenter: safeCenter,
+      iconPx: iconPx,
+    ).paint(canvas, size);
+
+    if (snapshot.rainbowActive) {
+      RainbowBeamPainter(
+        config: config,
+        snapshot: snapshot,
+      ).paint(canvas, size);
+    }
+
+    if (snapshot.totalIconOpacity > 0.001) {
+      WalletIconPainter(
+        config: config,
+        geometry: geometry,
+        snapshot: snapshot,
+        safeCenter: safeCenter,
+        iconPx: iconPx,
+      ).paint(canvas, size);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _UnifiedSplashPainter oldDelegate) {
+    return oldDelegate.snapshot != snapshot ||
+        oldDelegate.safeCenter != safeCenter ||
+        oldDelegate.iconPx != iconPx;
   }
 }

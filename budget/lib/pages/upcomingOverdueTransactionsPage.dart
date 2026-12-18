@@ -72,18 +72,21 @@ class UpcomingOverdueTransactionsState
       child: PageFramework(
         key: pageState,
         resizeToAvoidBottomInset: true,
-        floatingActionButton: AnimateFABDelayed(
-          enabled: overdueTransactions == null,
-          fab: AnimateFABDelayed(
-            fab: AddFAB(
-              tooltip: "add-upcoming".tr(),
-              openPage: AddTransactionPage(
-                selectedType: TransactionSpecialType.upcoming,
-                routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-              ),
-            ),
-          ),
-        ),
+        floatingActionButton:
+            (!getIsFullScreen(context) && !Navigator.of(context).canPop())
+                ? null
+                : AnimateFABDelayed(
+                    enabled: overdueTransactions == null,
+                    fab: AnimateFABDelayed(
+                      fab: AddFAB(
+                        tooltip: "add-upcoming".tr(),
+                        openPage: AddTransactionPage(
+                          selectedType: TransactionSpecialType.upcoming,
+                          routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+                        ),
+                      ),
+                    ),
+                  ),
         listID: pageId,
         title: "scheduled".tr(),
         dragDownToDismiss: true,

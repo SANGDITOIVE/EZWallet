@@ -10,6 +10,7 @@ import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -109,78 +110,66 @@ class BottomNavBarState extends State<BottomNavBar>
     FocusScope.of(context).unfocus();
   }
 
+  List<String> get _activeTabKeys => getActiveNavBarTabKeys();
+
+  int get _totalSlots => _activeTabKeys.length + 1;
+
   int getNavigationStackedIndexFromBarIndex(int barIndex) {
-    if (barIndex == 0) {
-      return navBarIconsData[appStateSettings["customNavBarShortcut0"]]
-              ?.navigationIndexedStackIndex ??
+    final active = _activeTabKeys;
+    if (barIndex >= 0 && barIndex < active.length) {
+      return navBarIconsData[active[barIndex]]?.navigationIndexedStackIndex ??
           0;
-    } else if (barIndex == 1) {
-      return navBarIconsData[appStateSettings["customNavBarShortcut1"]]
-              ?.navigationIndexedStackIndex ??
-          1;
-    } else if (barIndex == 2) {
-      return navBarIconsData[appStateSettings["customNavBarShortcut2"]]
-              ?.navigationIndexedStackIndex ??
-          7;
-    } else {
-      return 3;
     }
+    return 3;
   }
 
   int getNavigationBarIndexFromStackedIndex(int stackedIndex) {
-    if (stackedIndex ==
-        (navBarIconsData[appStateSettings["customNavBarShortcut0"]]
-                ?.navigationIndexedStackIndex ??
-            0))
-      return 0;
-    else if (stackedIndex ==
-        (navBarIconsData[appStateSettings["customNavBarShortcut1"]]
-                ?.navigationIndexedStackIndex ??
-            1))
-      return 1;
-    else if (stackedIndex ==
-        (navBarIconsData[appStateSettings["customNavBarShortcut2"]]
-                ?.navigationIndexedStackIndex ??
-            7))
-      return 2;
-    else
-      return 3;
+    final active = _activeTabKeys;
+    for (int i = 0; i < active.length; i++) {
+      if (stackedIndex == navBarIconsData[active[i]]?.navigationIndexedStackIndex) {
+        return i;
+      }
+    }
+    return active.length;
   }
 
   NavBarIconData _getIconDataForSlot(int slotIndex) {
-    if (slotIndex == 3) {
-      return navBarIconsData["more"]!;
+    final active = _activeTabKeys;
+    if (slotIndex < active.length) {
+      return navBarIconsData[active[slotIndex]] ?? navBarIconsData["home"]!;
     }
-    final key = appStateSettings["customNavBarShortcut$slotIndex"];
-    final String fallbackKey = switch (slotIndex) {
-      0 => "home",
-      1 => "transactions",
-      2 => "allSpending",
-      _ => "home",
-    };
-    return navBarIconsData[key] ?? navBarIconsData[fallbackKey]!;
+    return navBarIconsData["more"]!;
   }
 
   Rect _slotRect(
     int slotIndex, {
+    required int totalSlots,
     required double totalWidth,
     required double wingHorizontalInset,
     required double notchHalfOpening,
   }) {
+    final int clampedSlot = slotIndex.clamp(0, max(0, totalSlots - 1));
+    // Split slots cleanly around the center '+' button:
+    // 4 slots (3 custom + More): 2 left, 2 right
+    // 3 slots (2 custom + More): 1 left, 2 right
+    // 2 slots (1 custom + More): 1 left, 1 right
+    final int leftCount = totalSlots >= 4 ? 2 : 1;
+    final int rightCount = max(1, totalSlots - leftCount);
+
     final double centerX = totalWidth / 2;
     final double leftWingStart = wingHorizontalInset;
     final double leftWingEnd = centerX - notchHalfOpening;
-    final double leftSlotWidth = (leftWingEnd - leftWingStart) / 2;
+    final double leftSlotWidth = (leftWingEnd - leftWingStart) / leftCount;
 
     final double rightWingStart = centerX + notchHalfOpening;
     final double rightWingEnd = totalWidth - wingHorizontalInset;
-    final double rightSlotWidth = (rightWingEnd - rightWingStart) / 2;
+    final double rightSlotWidth = (rightWingEnd - rightWingStart) / rightCount;
 
-    if (slotIndex < 2) {
-      final double left = leftWingStart + slotIndex * leftSlotWidth;
+    if (clampedSlot < leftCount) {
+      final double left = leftWingStart + clampedSlot * leftSlotWidth;
       return Rect.fromLTWH(left, 0, leftSlotWidth, 62.0);
     } else {
-      final int rightIdx = slotIndex - 2;
+      final int rightIdx = clampedSlot - leftCount;
       final double left = rightWingStart + rightIdx * rightSlotWidth;
       return Rect.fromLTWH(left, 0, rightSlotWidth, 62.0);
     }
@@ -191,8 +180,11 @@ class BottomNavBarState extends State<BottomNavBar>
     EasyLocalization.of(context)?.locale;
     if (getIsFullScreen(context)) return const SizedBox.shrink();
 
+    final int totalSlots = _totalSlots;
     final int navigationBarIndex = getNavigationBarIndexFromStackedIndex(
         widget.currentNavigationStackedIndex);
+    final int safeFromIndex = _fromBarIndex.clamp(0, totalSlots - 1);
+    final int safeToIndex = navigationBarIndex.clamp(0, totalSlots - 1);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Figma Liquid Glass tokens (Lezione 20 - Menu bar tab bar)
@@ -292,13 +284,15 @@ class BottomNavBarState extends State<BottomNavBar>
                             animation: _pillAnimation,
                             builder: (context, _) {
                               final Rect fromRect = _slotRect(
-                                _fromBarIndex,
+                                safeFromIndex,
+                                totalSlots: totalSlots,
                                 totalWidth: totalWidth,
                                 wingHorizontalInset: wingHorizontalInset,
                                 notchHalfOpening: notchHalfOpening,
                               );
                               final Rect toRect = _slotRect(
-                                _toBarIndex,
+                                safeToIndex,
+                                totalSlots: totalSlots,
                                 totalWidth: totalWidth,
                                 wingHorizontalInset: wingHorizontalInset,
                                 notchHalfOpening: notchHalfOpening,
@@ -355,10 +349,11 @@ class BottomNavBarState extends State<BottomNavBar>
                             },
                           ),
 
-                          // 4 Symmetrical Tab Items: [Trang chủ, Giao dịch] | (+) | [Tổng kết, Thêm]
-                          ...List.generate(4, (slotIndex) {
+                          // Dynamic Tab Items (1..3 customizable + fixed More)
+                          ...List.generate(totalSlots, (slotIndex) {
                             final Rect rect = _slotRect(
                               slotIndex,
+                              totalSlots: totalSlots,
                               totalWidth: totalWidth,
                               wingHorizontalInset: wingHorizontalInset,
                               notchHalfOpening: notchHalfOpening,
@@ -408,7 +403,7 @@ class BottomNavBarState extends State<BottomNavBar>
                             );
 
                             Widget itemWidget = baseItemWidget;
-                            if (slotIndex < 3) {
+                            if (slotIndex < totalSlots - 1) {
                               itemWidget = CustomizableNavigationBarIcon(
                                 shortcutAppSettingKey:
                                     "customNavBarShortcut$slotIndex",

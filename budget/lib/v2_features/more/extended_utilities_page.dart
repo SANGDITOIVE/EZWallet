@@ -2,11 +2,11 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:budget/functions.dart';
+import 'package:budget/main.dart';
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/budgetsListPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
-import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/notificationsPage.dart';
@@ -15,11 +15,11 @@ import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
-import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/ratingPopup.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,23 +33,21 @@ class ExtendedUtilitiesView extends StatelessWidget {
     required this.scrollController,
   });
 
-  bool _isBudgetsPinnedOnNavBar() {
-    return appStateSettings["customNavBarShortcut0"] == "budgets" ||
-        appStateSettings["customNavBarShortcut1"] == "budgets" ||
-        appStateSettings["customNavBarShortcut2"] == "budgets" ||
-        appStateSettings["customNavBarShortcut3"] == "budgets";
-  }
-
   void _openPage(BuildContext context, Widget page) {
     HapticFeedback.selectionClick();
     pushRoute(context, page);
   }
 
+  void _switchToStackedPage(int pageIndex) {
+    HapticFeedback.selectionClick();
+    pageNavigationFrameworkKey.currentState?.changePage(pageIndex);
+  }
+
   @override
   Widget build(BuildContext context) {
-    context.locale.toString();
+    safeLocaleOf(context).toString();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isVi = context.locale.languageCode == 'vi';
+    final isVi = isVietnameseLocale(context);
     final hasSideNavigation = getIsFullScreen(context);
 
     final bgColor = isDark ? const Color(0xFF101318) : const Color(0xFFF7F9FC);
@@ -61,6 +59,179 @@ class ExtendedUtilitiesView extends StatelessWidget {
         isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
     final cardTitleColor =
         isDark ? const Color(0xFFF3F4F6) : const Color(0xFF1A2233);
+
+    // Tabs currently pinned on the bottom menu bar are hidden from "More" ("Thêm")
+    // and vice versa (mutual exclusion).
+    final Set<String> pinnedTabs =
+        hasSideNavigation ? <String>{} : getActiveNavBarTabKeys().toSet();
+
+    final bool showHome = !pinnedTabs.contains('home');
+    final bool showTransactions = !pinnedTabs.contains('transactions');
+    final bool showAllSpending = !pinnedTabs.contains('allSpending');
+    final bool showBudgets = !pinnedTabs.contains('budgets');
+    final bool showGoals = !pinnedTabs.contains('goals');
+    final bool showLoans = !pinnedTabs.contains('loans');
+    final bool showSubscriptions = !pinnedTabs.contains('subscriptions');
+    final bool showScheduled = !pinnedTabs.contains('scheduled');
+
+    final List<Widget> unpinnedMainCards = <Widget>[
+      if (showHome)
+        _PlanTileCard(
+          label: isVi ? 'Trang chủ' : 'Home',
+          bgColor: isDark ? const Color(0xFF17243A) : const Color(0xFFE8F1FD),
+          borderColor:
+              isDark ? const Color(0xFF284166) : const Color(0xFFC5DBFA),
+          textColor: cardTitleColor,
+          icon: Icon(
+            Icons.home_rounded,
+            size: 24,
+            color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+          ),
+          onTap: () => _switchToStackedPage(0),
+        ),
+      if (showTransactions)
+        _PlanTileCard(
+          label: isVi ? 'Giao dịch' : 'Transactions',
+          bgColor: isDark ? const Color(0xFF142A36) : const Color(0xFFE3F3FC),
+          borderColor:
+              isDark ? const Color(0xFF214A60) : const Color(0xFFBAE0F7),
+          textColor: cardTitleColor,
+          icon: Icon(
+            Icons.payments_rounded,
+            size: 23,
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+          ),
+          onTap: () => _switchToStackedPage(1),
+        ),
+    ];
+
+    final List<Widget> financeCards = <Widget>[
+      _FinanceSquareCard(
+        label: isVi ? 'Tài khoản' : 'Accounts',
+        bgColor: isDark ? const Color(0xFF17243A) : const Color(0xFFE8F1FD),
+        borderColor: isDark ? const Color(0xFF284166) : const Color(0xFFC5DBFA),
+        textColor: cardTitleColor,
+        icon: const SizedBox(
+          width: 34,
+          height: 30,
+          child: CustomPaint(painter: _WalletIconPainter()),
+        ),
+        onTap: () => _openPage(context, EditWalletsPage()),
+      ),
+      if (showBudgets)
+        _FinanceSquareCard(
+          label: isVi ? 'Ngân sách' : 'Budgets',
+          bgColor: isDark ? const Color(0xFF2E2614) : const Color(0xFFFFF2CC),
+          borderColor:
+              isDark ? const Color(0xFF52421F) : const Color(0xFFF5DC93),
+          textColor: cardTitleColor,
+          icon: const SizedBox(
+            width: 32,
+            height: 30,
+            child: CustomPaint(painter: _PieChartIconPainter()),
+          ),
+          onTap: () => _openPage(
+            context,
+            BudgetsListPage(enableBackButton: true),
+          ),
+        ),
+      _FinanceSquareCard(
+        label: isVi ? 'Danh mục' : 'Categories',
+        bgColor: isDark ? const Color(0xFF261A36) : const Color(0xFFF3E8FD),
+        borderColor: isDark ? const Color(0xFF452D63) : const Color(0xFFDEC4FA),
+        textColor: cardTitleColor,
+        icon: const SizedBox(
+          width: 32,
+          height: 30,
+          child: CustomPaint(painter: _CategoriesIconPainter()),
+        ),
+        onTap: () => _openPage(context, EditCategoriesPage()),
+      ),
+      _FinanceSquareCard(
+        label: isVi ? 'Nhãn chi tiêu' : 'Titles',
+        bgColor: isDark ? const Color(0xFF331D18) : const Color(0xFFFCE8E2),
+        borderColor: isDark ? const Color(0xFF5C3128) : const Color(0xFFF5C7BA),
+        textColor: cardTitleColor,
+        icon: const SizedBox(
+          width: 30,
+          height: 30,
+          child: CustomPaint(painter: _TagIconPainter()),
+        ),
+        onTap: () => _openPage(context, EditAssociatedTitlesPage()),
+      ),
+    ];
+
+    final List<Widget> planCards = <Widget>[
+      if (showGoals)
+        _PlanTileCard(
+          label: isVi ? 'Mục tiêu' : 'Goals',
+          bgColor: isDark ? const Color(0xFF331A1D) : const Color(0xFFFDE7E7),
+          borderColor:
+              isDark ? const Color(0xFF5C2B31) : const Color(0xFFF6C1C1),
+          textColor: cardTitleColor,
+          icon: const SizedBox(
+            width: 26,
+            height: 26,
+            child: CustomPaint(painter: _TargetIconPainter()),
+          ),
+          onTap: () => _openPage(
+            context,
+            ObjectivesListPage(backButton: true),
+          ),
+        ),
+      if (showLoans)
+        _PlanTileCard(
+          label: isVi ? 'Khoản vay & Nợ' : 'Loans & Debt',
+          bgColor: isDark ? const Color(0xFF2E2614) : const Color(0xFFFFF2CC),
+          borderColor:
+              isDark ? const Color(0xFF52421F) : const Color(0xFFF5DC93),
+          textColor: cardTitleColor,
+          icon: const SizedBox(
+            width: 26,
+            height: 26,
+            child: CustomPaint(painter: _LoanCoinIconPainter()),
+          ),
+          onTap: () => _openPage(
+            context,
+            CreditDebtTransactions(isCredit: null),
+          ),
+        ),
+      if (showSubscriptions)
+        _PlanTileCard(
+          label: isVi ? 'Gói đăng ký' : 'Subscriptions',
+          bgColor: isDark ? const Color(0xFF142C2E) : const Color(0xFFE0F4F4),
+          borderColor:
+              isDark ? const Color(0xFF234D52) : const Color(0xFFB5E2E2),
+          textColor: cardTitleColor,
+          icon: const SizedBox(
+            width: 26,
+            height: 26,
+            child: CustomPaint(
+              painter: _SubscriptionCalendarIconPainter(),
+            ),
+          ),
+          onTap: () => _openPage(context, SubscriptionsPage()),
+        ),
+      if (showScheduled)
+        _PlanTileCard(
+          label: isVi ? 'Giao dịch định kỳ' : 'Scheduled',
+          bgColor: isDark ? const Color(0xFF162D1D) : const Color(0xFFE3F6E8),
+          borderColor:
+              isDark ? const Color(0xFF265234) : const Color(0xFFB9E4C5),
+          textColor: cardTitleColor,
+          icon: const SizedBox(
+            width: 26,
+            height: 26,
+            child: CustomPaint(
+              painter: _ScheduledCalendarIconPainter(),
+            ),
+          ),
+          onTap: () => _openPage(
+            context,
+            UpcomingOverdueTransactions(overdueTransactions: null),
+          ),
+        ),
+    ];
 
     return ColoredBox(
       color: bgColor,
@@ -159,20 +330,40 @@ class ExtendedUtilitiesView extends StatelessWidget {
                   ),
                   const SizedBox(height: 18),
 
-                  // Hero Banner Card: "Tổng quan chi tiêu"
-                  _SpendingSummaryHeroCard(
-                    title: isVi ? 'Tổng quan chi tiêu' : 'Spending Overview',
-                    subtitle: isVi
-                        ? 'Thống kê chi tiêu toàn diện tại một nơi'
-                        : 'Comprehensive spending stats in one place',
-                    ctaLabel: isVi ? 'Xem thống kê' : 'View stats',
-                    isDark: isDark,
-                    onTap: () => _openPage(
-                      context,
-                      WalletDetailsPage(wallet: null),
+                  // Hero Banner Card: "Tổng quan chi tiêu" (hidden if pinned on menu bar)
+                  if (showAllSpending) ...[
+                    _SpendingSummaryHeroCard(
+                      title: isVi ? 'Tổng quan chi tiêu' : 'Spending Overview',
+                      subtitle: isVi
+                          ? 'Thống kê chi tiêu toàn diện tại một nơi'
+                          : 'Comprehensive spending stats in one place',
+                      ctaLabel: isVi ? 'Xem thống kê' : 'View stats',
+                      isDark: isDark,
+                      onTap: () => _openPage(
+                        context,
+                        WalletDetailsPage(wallet: null),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
+                    const SizedBox(height: 22),
+                  ],
+
+                  // Unpinned main tabs (Home / Transactions) if user removed them from menu bar
+                  if (unpinnedMainCards.isNotEmpty) ...[
+                    _SectionHeading(
+                      text: isVi ? 'TRANG CHÍNH' : 'MAIN TABS',
+                      color: sectionLabelColor,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        for (int i = 0; i < unpinnedMainCards.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 10),
+                          Expanded(child: unpinnedMainCards[i]),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                  ],
 
                   // Section 1: QUẢN LÝ TÀI CHÍNH
                   _SectionHeading(
@@ -182,196 +373,35 @@ class ExtendedUtilitiesView extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(
-                        child: _FinanceSquareCard(
-                          label: isVi ? 'Tài khoản' : 'Accounts',
-                          bgColor: isDark
-                              ? const Color(0xFF17243A)
-                              : const Color(0xFFE8F1FD),
-                          borderColor: isDark
-                              ? const Color(0xFF284166)
-                              : const Color(0xFFC5DBFA),
-                          textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 34,
-                            height: 30,
-                            child: CustomPaint(painter: _WalletIconPainter()),
-                          ),
-                          onTap: () => _openPage(context, EditWalletsPage()),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _FinanceSquareCard(
-                          label: isVi ? 'Ngân sách' : 'Budgets',
-                          bgColor: isDark
-                              ? const Color(0xFF2E2614)
-                              : const Color(0xFFFFF2CC),
-                          borderColor: isDark
-                              ? const Color(0xFF52421F)
-                              : const Color(0xFFF5DC93),
-                          textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 32,
-                            height: 30,
-                            child: CustomPaint(painter: _PieChartIconPainter()),
-                          ),
-                          onTap: () => _openPage(
-                            context,
-                            _isBudgetsPinnedOnNavBar()
-                                ? EditBudgetPage()
-                                : BudgetsListPage(enableBackButton: true),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _FinanceSquareCard(
-                          label: isVi ? 'Danh mục' : 'Categories',
-                          bgColor: isDark
-                              ? const Color(0xFF261A36)
-                              : const Color(0xFFF3E8FD),
-                          borderColor: isDark
-                              ? const Color(0xFF452D63)
-                              : const Color(0xFFDEC4FA),
-                          textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 32,
-                            height: 30,
-                            child:
-                                CustomPaint(painter: _CategoriesIconPainter()),
-                          ),
-                          onTap: () => _openPage(context, EditCategoriesPage()),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _FinanceSquareCard(
-                          label: isVi ? 'Nhãn chi tiêu' : 'Titles',
-                          bgColor: isDark
-                              ? const Color(0xFF331D18)
-                              : const Color(0xFFFCE8E2),
-                          borderColor: isDark
-                              ? const Color(0xFF5C3128)
-                              : const Color(0xFFF5C7BA),
-                          textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 30,
-                            height: 30,
-                            child: CustomPaint(painter: _TagIconPainter()),
-                          ),
-                          onTap: () =>
-                              _openPage(context, EditAssociatedTitlesPage()),
-                        ),
-                      ),
+                      for (int i = 0; i < financeCards.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 8),
+                        Expanded(child: financeCards[i]),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 22),
 
-                  // Section 2: KẾ HOẠCH & MỤC TIÊU
-                  _SectionHeading(
-                    text: isVi ? 'KẾ HOẠCH & MỤC TIÊU' : 'PLANS & GOALS',
-                    color: sectionLabelColor,
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _PlanTileCard(
-                          label: isVi ? 'Mục tiêu' : 'Goals',
-                          bgColor: isDark
-                              ? const Color(0xFF331A1D)
-                              : const Color(0xFFFDE7E7),
-                          borderColor: isDark
-                              ? const Color(0xFF5C2B31)
-                              : const Color(0xFFF6C1C1),
-                          textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 26,
-                            height: 26,
-                            child: CustomPaint(painter: _TargetIconPainter()),
-                          ),
-                          onTap: () => _openPage(
-                            context,
-                            ObjectivesListPage(backButton: true),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _PlanTileCard(
-                          label: isVi ? 'Khoản vay & Nợ' : 'Loans & Debt',
-                          bgColor: isDark
-                              ? const Color(0xFF2E2614)
-                              : const Color(0xFFFFF2CC),
-                          borderColor: isDark
-                              ? const Color(0xFF52421F)
-                              : const Color(0xFFF5DC93),
-                          textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 26,
-                            height: 26,
-                            child: CustomPaint(painter: _LoanCoinIconPainter()),
-                          ),
-                          onTap: () => _openPage(
-                            context,
-                            CreditDebtTransactions(isCredit: null),
-                          ),
-                        ),
+                  // Section 2: KẾ HOẠCH & MỤC TIÊU (dynamically hides tabs on menu bar)
+                  if (planCards.isNotEmpty) ...[
+                    _SectionHeading(
+                      text: isVi ? 'KẾ HOẠCH & MỤC TIÊU' : 'PLANS & GOALS',
+                      color: sectionLabelColor,
+                    ),
+                    const SizedBox(height: 10),
+                    for (int row = 0; row < planCards.length; row += 2) ...[
+                      if (row > 0) const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(child: planCards[row]),
+                          if (row + 1 < planCards.length) ...[
+                            const SizedBox(width: 10),
+                            Expanded(child: planCards[row + 1]),
+                          ],
+                        ],
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _PlanTileCard(
-                          label: isVi ? 'Gói đăng ký' : 'Subscriptions',
-                          bgColor: isDark
-                              ? const Color(0xFF142C2E)
-                              : const Color(0xFFE0F4F4),
-                          borderColor: isDark
-                              ? const Color(0xFF234D52)
-                              : const Color(0xFFB5E2E2),
-                          textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 26,
-                            height: 26,
-                            child: CustomPaint(
-                              painter: _SubscriptionCalendarIconPainter(),
-                            ),
-                          ),
-                          onTap: () => _openPage(context, SubscriptionsPage()),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _PlanTileCard(
-                          label: isVi ? 'Giao dịch định kỳ' : 'Scheduled',
-                          bgColor: isDark
-                              ? const Color(0xFF162D1D)
-                              : const Color(0xFFE3F6E8),
-                          borderColor: isDark
-                              ? const Color(0xFF265234)
-                              : const Color(0xFFB9E4C5),
-                          textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 26,
-                            height: 26,
-                            child: CustomPaint(
-                              painter: _ScheduledCalendarIconPainter(),
-                            ),
-                          ),
-                          onTap: () => _openPage(
-                            context,
-                            UpcomingOverdueTransactions(
-                                overdueTransactions: null),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
+                    const SizedBox(height: 22),
+                  ],
 
                   // Section 3: CÀI ĐẶT & HỆ THỐNG
                   _SectionHeading(

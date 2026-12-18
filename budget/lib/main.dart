@@ -9,8 +9,10 @@ import 'package:budget/v2_core/widgets/splash_config.dart';
 import 'package:budget/v2_core/widgets/splash_intro_overlay.dart';
 import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
+import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/home/v2_shell_screen.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
+import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
 import 'package:budget/v2_features/settings_auto/android_permissions_page.dart';
 import 'package:flutter/services.dart';
@@ -111,6 +113,9 @@ GlobalKey<PageNavigationFrameworkState> pageNavigationFrameworkKey =
 SplashConfig? _splashConfigGlobal;
 final Completer<void> _appReadyCompleter = Completer<void>();
 final Completer<void> _splashCompletedCompleter = Completer<void>();
+
+/// Completes once the cold-start splash intro finishes (or is skipped).
+Future<void> get splashCompletedFuture => _splashCompletedCompleter.future;
 
 class InitializeApp extends StatefulWidget {
   InitializeApp({Key? key}) : super(key: key);
@@ -247,6 +252,11 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
     // stays 100% free of Riverpod/MethodChannel contention during zoom-out.
     unawaited(_deferredBootstrapV2());
     if (kEnableV2DeltaSync) {
+      V2ChangelogRecorder.onLocalMutation = () {
+        if (mounted) {
+          ref.read(syncControllerProvider.notifier).notifyLocalMutation();
+        }
+      };
       _periodicSyncTimer = Timer.periodic(
         const Duration(minutes: 15),
         (_) => ref.read(syncControllerProvider.notifier).onWorkManagerTick(),
@@ -257,6 +267,9 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   Future<void> _deferredBootstrapV2() async {
     await _splashCompletedCompleter.future
         .timeout(const Duration(seconds: 2), onTimeout: () {});
+    // Let the final splash dismiss frame settle smoothly before starting
+    // MethodChannel / Riverpod / SQLite bootstrap work on the UI isolate.
+    await Future.delayed(const Duration(milliseconds: 150));
     if (!mounted) return;
     await _bootstrapV2();
   }
@@ -319,12 +332,18 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
       if (!mounted) return;
       ref.read(v2SelectedTabProvider.notifier).state = 1;
       ref.read(v2LastOcrResultProvider.notifier).state = results.last;
-      pageNavigationFrameworkKey.currentState?.changePage(18);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = navigatorKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          showPendingReviewPopup(ctx, showRemindLater: true);
+        }
+      });
     }
   }
 
   @override
   void dispose() {
+    V2ChangelogRecorder.onLocalMutation = null;
     if (!kIsWeb) {
       ReceiptOcrPipeline.shareChannel.setMethodCallHandler(null);
     }

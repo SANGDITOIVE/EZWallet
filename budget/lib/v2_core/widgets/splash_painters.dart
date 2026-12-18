@@ -618,7 +618,8 @@ class WalletIconPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (snapshot.totalIconOpacity <= 0.001) return;
+    final iconAlpha = snapshot.totalIconOpacity;
+    if (iconAlpha <= 0.001) return;
 
     final g = config.geometry;
     final c = config.colors;
@@ -636,19 +637,20 @@ class WalletIconPainter extends CustomPainter {
     // 1. Icon rounded square (#96BEF4)
     canvas.drawRRect(
       geometry.iconBgRRect,
-      Paint()..color = c.iconBg,
+      Paint()..color = c.iconBg.withOpacity(c.iconBg.opacity * iconAlpha),
     );
 
     // Subtle outer shadow under wallet body
     canvas.drawRRect(
       geometry.walletRRect.shift(const Offset(0, 1.5)),
-      Paint()..color = c.layerShadow.withOpacity(0.22),
+      Paint()..color = c.layerShadow.withOpacity(0.22 * iconAlpha),
     );
 
     // 2. Wallet back body (#BFD8FA)
     canvas.drawRRect(
       geometry.walletRRect,
-      Paint()..color = c.walletBody,
+      Paint()
+        ..color = c.walletBody.withOpacity(c.walletBody.opacity * iconAlpha),
     );
 
     // Inner cavity + top shadow rim
@@ -659,9 +661,9 @@ class WalletIconPainter extends CustomPainter {
           Offset(0, g.cavity.y),
           Offset(0, g.cavity.y + g.cavity.height),
           [
-            c.layerShadow.withOpacity(0.95),
-            c.walletCavity,
-            c.walletCavity,
+            c.layerShadow.withOpacity(0.95 * iconAlpha),
+            c.walletCavity.withOpacity(c.walletCavity.opacity * iconAlpha),
+            c.walletCavity.withOpacity(c.walletCavity.opacity * iconAlpha),
           ],
           const [0.0, 0.35, 1.0],
         ),
@@ -671,11 +673,12 @@ class WalletIconPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6
-        ..color = c.layerShadow.withOpacity(0.45),
+        ..color = c.layerShadow.withOpacity(0.45 * iconAlpha),
     );
 
-    // 3. Stacked cards (strictly clipped at wallet bottom & always behind FrontPocket)
-    // Apply clip in pocket coordinate space without per-frame native Path allocation.
+    // 3. Stacked cards (clipped at wallet bottom & always behind FrontPocket)
+    // Use fast axis-aligned Rect clip (front pocket covers rounded bottom corners)
+    // to avoid per-frame GPU stencil path tessellation at 7x zoom scale.
     final pocketScale =
         1.0 + snapshot.zoomProgress * config.timings.zoomOut.frontPocketDepthFactor;
 
@@ -684,12 +687,12 @@ class WalletIconPainter extends CustomPainter {
       canvas.translate(halfViewBox, halfViewBox);
       canvas.scale(pocketScale);
       canvas.translate(-halfViewBox, -halfViewBox);
-      canvas.clipPath(geometry.cardsBottomClipBasePath);
+      canvas.clipRect(const Rect.fromLTRB(-200, -300, 456, 178));
       canvas.translate(halfViewBox, halfViewBox);
       canvas.scale(1.0 / pocketScale);
       canvas.translate(-halfViewBox, -halfViewBox);
     } else {
-      canvas.clipPath(geometry.cardsBottomClipBasePath);
+      canvas.clipRect(const Rect.fromLTRB(-200, -300, 456, 178));
     }
 
     final cardClipPaths = snapshot.rainbowActive ? <Path>[] : null;
@@ -721,18 +724,19 @@ class WalletIconPainter extends CustomPainter {
 
       canvas.drawRRect(
         cardRRect.shift(const Offset(0, -1.4)),
-        Paint()..color = c.layerShadow.withOpacity(0.34),
+        Paint()..color = c.layerShadow.withOpacity(0.34 * iconAlpha),
       );
       canvas.drawRRect(
         cardRRect,
-        Paint()..color = card.color,
+        Paint()..color = card.color.withOpacity(card.color.opacity * iconAlpha),
       );
       canvas.drawRRect(
         cardInnerRRect,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 0.75
-          ..color = Colors.white.withOpacity(card.index == 3 ? 0.45 : 0.24),
+          ..color = Colors.white
+              .withOpacity((card.index == 3 ? 0.45 : 0.24) * iconAlpha),
       );
       canvas.restore();
 
@@ -768,13 +772,15 @@ class WalletIconPainter extends CustomPainter {
         ..strokeWidth = 3.2
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = c.layerShadow.withOpacity(0.32),
+        ..color = c.layerShadow.withOpacity(0.32 * iconAlpha),
     );
     canvas.restore();
 
     canvas.drawPath(
       geometry.frontPocketPath,
-      Paint()..color = c.frontPocket,
+      Paint()
+        ..color =
+            c.frontPocket.withOpacity(c.frontPocket.opacity * iconAlpha),
     );
 
     canvas.save();
@@ -786,7 +792,7 @@ class WalletIconPainter extends CustomPainter {
         ..strokeWidth = 1.1
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = c.walletBottomHighlight.withOpacity(0.85),
+        ..color = c.walletBottomHighlight.withOpacity(0.85 * iconAlpha),
     );
     canvas.restore();
 
@@ -796,7 +802,8 @@ class WalletIconPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5
         ..strokeCap = StrokeCap.round
-        ..color = c.walletBottomHighlight,
+        ..color = c.walletBottomHighlight
+            .withOpacity(c.walletBottomHighlight.opacity * iconAlpha),
     );
     canvas.restore();
 

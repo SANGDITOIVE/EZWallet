@@ -67,15 +67,18 @@ class SubscriptionsPageState extends State<SubscriptionsPage> {
       child: PageFramework(
         key: pageState,
         listID: pageId,
-        floatingActionButton: AnimateFABDelayed(
-          fab: AddFAB(
-            tooltip: "add-subscription".tr(),
-            openPage: AddTransactionPage(
-              selectedType: TransactionSpecialType.subscription,
-              routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-            ),
-          ),
-        ),
+        floatingActionButton:
+            (!getIsFullScreen(context) && !Navigator.of(context).canPop())
+                ? null
+                : AnimateFABDelayed(
+                    fab: AddFAB(
+                      tooltip: "add-subscription".tr(),
+                      openPage: AddTransactionPage(
+                        selectedType: TransactionSpecialType.subscription,
+                        routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+                      ),
+                    ),
+                  ),
         dragDownToDismiss: true,
         title: "subscriptions".tr(),
         actions: [

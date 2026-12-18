@@ -395,6 +395,11 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
       : 0;
   int previousPage = 0;
 
+  void refreshNavBar() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
   void changePage(int page, {bool switchNavbar = true}) {
     if (switchNavbar) {
       sidebarStateKey.currentState?.setSelectedIndex(page);
@@ -412,9 +417,16 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
   void initState() {
     super.initState();
 
-    // Functions to run after entire UI loaded
+    // Defer non-critical post-load platform/DB startup until the splash intro
+    // finishes so the 1.5s intro zoom-out & dissolve never drops frames.
     Future.delayed(Duration.zero, () async {
       sidebarStateKey.currentState?.setSelectedIndex(currentPage);
+      await splashCompletedFuture.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
+      await Future.delayed(const Duration(milliseconds: 120));
+      if (!mounted) return;
 
       SystemChrome.setSystemUIOverlayStyle(getSystemUiOverlayStyle(
           Theme.of(context).extension<AppColors>(),

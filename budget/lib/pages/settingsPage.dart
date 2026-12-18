@@ -4,6 +4,7 @@ import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_features/home/ezwallet_tabs.dart';
 import 'package:budget/v2_features/more/extended_utilities_page.dart';
 import 'package:budget/v2_features/settings_auto/android_permissions_page.dart';
+import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -518,6 +519,20 @@ class SettingsPageContent extends StatelessWidget {
               ? Icons.home_outlined
               : Icons.home_rounded,
         ),
+
+        if (getIsFullScreen(context) == false)
+          SettingsContainerOpenPage(
+            openPage: const CustomizeNavBarPage(),
+            title: context.locale.languageCode == 'vi'
+                ? 'Tùy chỉnh thanh menu'
+                : 'Customize Menu Bar',
+            description: context.locale.languageCode == 'vi'
+                ? 'Kéo thả tối đa 3 tab ở thanh điều hướng dưới'
+                : 'Drag & drop up to 3 bottom bar tabs',
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.view_carousel_outlined
+                : Icons.view_carousel_rounded,
+          ),
 
         notificationsGlobalEnabled && getIsFullScreen(context) == false
             ? SettingsContainerOpenPage(

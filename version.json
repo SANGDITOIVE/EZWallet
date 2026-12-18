@@ -1,9 +1,9 @@
 {
-  "versionCode": 426,
-  "versionName": "5.5.2",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.2%2B426/ezwallet-5.5.2.426.apk",
-  "sha256": "cf436158039621914a8d04608cfd2fff96cc557200484bf707c30f8aba652cbd",
-  "changelog": "Rebuild tab Thêm (Tiện ích mở rộng) theo thiết kế mới; tinh chỉnh thanh điều hướng dưới + haptic feedback; sửa lỗi ví ảo khi đọc thông báo ngân hàng; thiết kế lại Auto Box bỏ vuốt & nút nhắc sau, thay bằng 2 nút X/✓ kiểm tra và lưu 1 chạm.",
-  "forceUpdate": false,
-  "publishedAt": "2026-12-18T11:29:24.1302645Z"
+  "version": "5.5.3",
+  "buildNumber": 427,
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.3%2B427/ezwallet-5.5.3.427.apk",
+  "sha256": "ae52c894fbb051502719f9874cfedfe33eb54f06822ae5e3d23dabe3328b0e85",
+  "changelog": "- Sửa lỗi 2 vùng cuối ở tab Tổng quan chi tiêu (nút phía dưới và nút + dư thừa) bị thanh menu dưới che khuất.\n- Thêm màn hình Tùy chỉnh thanh menu trong Cài đặt: kéo thả (drag & drop) tối đa 3 tab vào/ra thanh menu demo, tự động đồng bộ loại trừ hai chiều với tab Thêm.\n- Tối ưu hiệu ứng intro khi mở app (bỏ saveLayer FBO, gom 1 GPU pass, hoãn tác vụ nền sau khi intro kết thúc) để hết khựng khung hình ở đoạn cuối.",
+  "mandatory": false,
+  "minAndroidSdk": 24
 }

@@ -1207,7 +1207,15 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
           selectedDateTimeRange: selectedDateTimeRange,
         ),
       ),
-      SliverToBoxAdapter(child: SizedBox(height: 40)),
+      SliverToBoxAdapter(
+        child: SizedBox(
+          height: (widget.wallet == null &&
+                  !getIsFullScreen(context) &&
+                  !Navigator.of(context).canPop())
+              ? MediaQuery.paddingOf(context).bottom + 124
+              : 88,
+        ),
+      ),
     ];
 
     return WillPopScope(
@@ -1238,14 +1246,18 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
         scrollController: _scrollController,
         key: pageState,
         listID: listID,
-        floatingActionButton: AnimateFABDelayed(
-          fab: AddFAB(
-            tooltip: "add-transaction".tr(),
-            openPage: AddTransactionPage(
-              routesToPopAfterDelete: RoutesToPopAfterDelete.One,
-            ),
-          ),
-        ),
+        floatingActionButton: (widget.wallet == null &&
+                !getIsFullScreen(context) &&
+                !Navigator.of(context).canPop())
+            ? null
+            : AnimateFABDelayed(
+                fab: AddFAB(
+                  tooltip: "add-transaction".tr(),
+                  openPage: AddTransactionPage(
+                    routesToPopAfterDelete: RoutesToPopAfterDelete.One,
+                  ),
+                ),
+              ),
         title:
             widget.wallet == null ? "all-spending".tr() : widget.wallet!.name,
         capitalizeTitle: widget.wallet == null,
@@ -2746,7 +2758,10 @@ class _AllSpendingPastSpendingGraphState
               child: Center(
                 child: Padding(
                   padding: EdgeInsetsDirectional.only(
-                    bottom: 45,
+                    bottom: (!getIsFullScreen(context) &&
+                            !Navigator.of(context).canPop())
+                        ? MediaQuery.paddingOf(context).bottom + 124
+                        : 88,
                     top: getPlatform() == PlatformOS.isIOS ? 10 : 0,
                   ),
                   child: LowKeyButton(
