@@ -1,5 +1,6 @@
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/functions.dart';
@@ -309,25 +310,37 @@ class MonthSelectorState extends State<MonthSelector> {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(
                           top: 8, bottom: 8, start: 2),
-                      child: Tappable(
+                      child: LiquidGlassSurface(
                         borderRadius: 10,
-                        color: Theme.of(context).colorScheme.primary,
-                        onTap: () {
-                          MultiDirectionalInfiniteScrollKey.currentState!
-                              .scrollTo(Duration(milliseconds: 700));
-                          widget.setSelectedDateStart(
-                              DateTime.now().firstDayOfMonth(), 0);
-                        },
-                        child: Container(
-                          width: 44,
-                          height: 34,
-                          child: Transform.scale(
-                            scale: 1.5,
-                            child: Icon(
-                              appStateSettings["outlinedIcons"]
-                                  ? Icons.arrow_left_outlined
-                                  : Icons.arrow_left_rounded,
-                              color: Theme.of(context).colorScheme.onPrimary,
+                        material: LiquidGlassMaterial.tinted,
+                        tintColor: Theme.of(context).colorScheme.primary,
+                        blurSigma: 2.8,
+                        lensMagnification: 1.08,
+                        enableLensMagnification: true,
+                        child: Tappable(
+                          borderRadius: 10,
+                          color: Colors.transparent,
+                          type: MaterialType.transparency,
+                          onTap: () {
+                            MultiDirectionalInfiniteScrollKey.currentState!
+                                .scrollTo(Duration(milliseconds: 700));
+                            widget.setSelectedDateStart(
+                                DateTime.now().firstDayOfMonth(), 0);
+                          },
+                          child: Container(
+                            width: 44,
+                            height: 34,
+                            child: Transform.scale(
+                              scale: 1.5,
+                              child: Icon(
+                                appStateSettings["outlinedIcons"]
+                                    ? Icons.arrow_left_outlined
+                                    : Icons.arrow_left_rounded,
+                                color: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.white
+                                    : Theme.of(context).colorScheme.primary,
+                              ),
                             ),
                           ),
                         ),
@@ -346,25 +359,38 @@ class MonthSelectorState extends State<MonthSelector> {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(
                           top: 8, bottom: 8, end: 2),
-                      child: Tappable(
+                      child: LiquidGlassSurface(
                         borderRadius: 10,
-                        color: Theme.of(context).colorScheme.primary,
-                        onTap: () {
-                          MultiDirectionalInfiniteScrollKey.currentState!
-                              .scrollTo(Duration(milliseconds: 700));
-                          widget.setSelectedDateStart(
-                              DateTime.now().firstDayOfMonth(), 0);
-                        },
-                        child: Container(
-                          width: 44,
-                          height: 34,
-                          child: Transform.scale(
-                            scale: 1.5,
-                            child: Icon(
+                        material: LiquidGlassMaterial.tinted,
+                        tintColor: Theme.of(context).colorScheme.primary,
+                        blurSigma: 2.8,
+                        lensMagnification: 1.08,
+                        enableLensMagnification: true,
+                        child: Tappable(
+                          borderRadius: 10,
+                          color: Colors.transparent,
+                          type: MaterialType.transparency,
+                          onTap: () {
+                            MultiDirectionalInfiniteScrollKey.currentState!
+                                .scrollTo(Duration(milliseconds: 700));
+                            widget.setSelectedDateStart(
+                                DateTime.now().firstDayOfMonth(), 0);
+                          },
+                          child: Container(
+                            width: 44,
+                            height: 34,
+                            child: Transform.scale(
+                              scale: 1.5,
+                              child: Icon(
                                 appStateSettings["outlinedIcons"]
                                     ? Icons.arrow_right_outlined
                                     : Icons.arrow_right_rounded,
-                                color: Theme.of(context).colorScheme.onPrimary),
+                                color: Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.white
+                                    : Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
                           ),
                         ),
                       ),

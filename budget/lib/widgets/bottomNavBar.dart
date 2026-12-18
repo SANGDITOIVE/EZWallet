@@ -254,11 +254,13 @@ class BottomNavBarState extends State<BottomNavBar>
                       shoulderRadius: shoulderRadius,
                       cornerRadius: barCornerRadius,
                     ),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                    child: LiquidGlassOpticalBackdrop(
+                      blurSigma: 3.2,
+                      lensMagnification: 1.05,
+                      enableLensMagnification: true,
                       child: Stack(
                         children: [
-                          // Clear refractive Liquid Glass body
+                          // Crystal-clear transparent Liquid Glass body (lets scrolling content shine through)
                           Positioned.fill(
                             child: DecoratedBox(
                               decoration: BoxDecoration(
@@ -267,25 +269,25 @@ class BottomNavBarState extends State<BottomNavBar>
                                   end: Alignment.bottomRight,
                                   colors: isDark
                                       ? const [
-                                          Color(0x2BFFFFFF),
-                                          Color(0x14FFFFFF),
-                                          Color(0x22FFFFFF),
+                                          Color(0x1EFFFFFF),
+                                          Color(0x0AFFFFFF),
+                                          Color(0x16FFFFFF),
                                         ]
                                       : const [
-                                          Color(0x6BFFFFFF),
-                                          Color(0x3DF4F8FF),
-                                          Color(0x57FFFFFF),
+                                          Color(0x28FFFFFF),
+                                          Color(0x0EEBF5FF),
+                                          Color(0x1EFFFFFF),
                                         ],
                                 ),
                               ),
                             ),
                           ),
-                          // Top glass meniscus sheen
+                          // Razor-thin top optical catchlight (no frosted milky haze)
                           Positioned(
                             left: 0,
                             right: 0,
                             top: 0,
-                            height: barHeight * 0.45,
+                            height: 6.0,
                             child: IgnorePointer(
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
@@ -294,7 +296,7 @@ class BottomNavBarState extends State<BottomNavBar>
                                     end: Alignment.bottomCenter,
                                     colors: [
                                       Colors.white
-                                          .withOpacity(isDark ? 0.14 : 0.38),
+                                          .withOpacity(isDark ? 0.28 : 0.58),
                                       Colors.white.withOpacity(0.0),
                                     ],
                                   ),
@@ -303,7 +305,7 @@ class BottomNavBarState extends State<BottomNavBar>
                             ),
                           ),
 
-                          // Translucent Liquid Glass Selection Lens (height 54, capsule)
+                          // Crystal-clear Liquid Glass Selection Lens (height 54, capsule)
                           AnimatedBuilder(
                             animation: _pillAnimation,
                             builder: (context, _) {
@@ -355,26 +357,26 @@ class BottomNavBarState extends State<BottomNavBar>
                                         end: Alignment.bottomRight,
                                         colors: isDark
                                             ? const [
-                                                Color(0x38FFFFFF),
+                                                Color(0x28FFFFFF),
                                                 Color(0x1E0088FF),
-                                                Color(0x2BFFFFFF),
+                                                Color(0x1CFFFFFF),
                                               ]
                                             : const [
-                                                Color(0xA6FFFFFF),
-                                                Color(0x70EAF4FF),
-                                                Color(0x90FFFFFF),
+                                                Color(0x4AFFFFFF),
+                                                Color(0x1E0088FF),
+                                                Color(0x36FFFFFF),
                                               ],
                                       ),
                                       border: Border.all(
                                         color: isDark
-                                            ? Colors.white.withOpacity(0.36)
-                                            : Colors.white.withOpacity(0.95),
+                                            ? Colors.white.withOpacity(0.42)
+                                            : Colors.white.withOpacity(0.92),
                                         width: 1.0,
                                       ),
                                       boxShadow: [
                                         BoxShadow(
                                           color: Colors.black.withOpacity(
-                                              isDark ? 0.22 : 0.06),
+                                              isDark ? 0.22 : 0.07),
                                           blurRadius: 10,
                                           offset: const Offset(0, 2),
                                         ),
@@ -516,11 +518,22 @@ class BottomNavBarState extends State<BottomNavBar>
                         child: LiquidGlassCircle(
                           diameter: fabDiameter,
                           tintColor: NotionColors.notionBlue,
+                          isPressed: _isPlusPressed,
                           isDarkOverride: isDark,
-                          child: const Icon(
+                          child: Icon(
                             Icons.add_rounded,
                             size: 28,
-                            color: NotionColors.pureWhite,
+                            color: isDark
+                                ? Colors.white
+                                : NotionColors.notionBlue,
+                            shadows: [
+                              Shadow(
+                                color: isDark
+                                    ? Colors.black.withOpacity(0.45)
+                                    : Colors.white.withOpacity(0.85),
+                                blurRadius: 5,
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -711,32 +724,36 @@ class _LiquidGlassRimPainter extends CustomPainter {
       cornerRadius: cornerRadius,
     );
 
-    // Subtle dark hairline in light mode so glass silhouette stays crisp on pure white
-    if (!isDark) {
-      final Paint hairlinePaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = Colors.black.withOpacity(0.06);
-      canvas.drawPath(path, hairlinePaint);
-    }
+    // Crisp optical edge hairline so crystal glass silhouette stays sharp
+    final Paint hairlinePaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..color = isDark
+          ? Colors.white.withOpacity(0.14)
+          : Colors.black.withOpacity(0.10);
+    canvas.drawPath(path, hairlinePaint);
 
-    // Diagonal specular Liquid Glass rim highlight
+    // Prismatic Fresnel Liquid Glass rim highlight
     final Paint rimPaint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.35
+      ..strokeWidth = 1.45
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: isDark
             ? [
-                Colors.white.withOpacity(0.55),
+                Colors.white.withOpacity(0.68),
+                const Color(0x5575C8FF),
                 Colors.white.withOpacity(0.14),
-                Colors.white.withOpacity(0.42),
+                const Color(0x44B794F4),
+                Colors.white.withOpacity(0.50),
               ]
             : [
-                Colors.white.withOpacity(0.95),
-                Colors.white.withOpacity(0.45),
-                Colors.white.withOpacity(0.85),
+                Colors.white.withOpacity(0.98),
+                const Color(0x6675C8FF),
+                Colors.white.withOpacity(0.32),
+                const Color(0x40A78BFA),
+                Colors.white.withOpacity(0.90),
               ],
       ).createShader(Offset.zero & size);
     canvas.drawPath(path, rimPaint);

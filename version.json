@@ -1,9 +1,9 @@
 {
-  "version": "5.5.8",
-  "buildNumber": 432,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.8%2B432/ezwallet-5.5.8%2B432.apk",
-  "sha256": "d8b03141e4a001a08b763ae6805eae695ebc9e73086ea0c7ab3f2adb5b05c632",
-  "changelog": "- Sửa lỗi không thể thêm widget lên màn hình chính (Couldn't add widget) trên các launcher Android.\n- Giảm dung lượng bitmap RemoteViews về ngưỡng an toàn dưới 1 MB Binder và thêm tự động fallback kích thước nhỏ hơn khi cập nhật widget.\n- Bật configuration_optional cho 15 widget để ghim trực tiếp từ trong app mượt mà hơn và tách taskAffinity cho màn hình cấu hình widget.",
+  "version": "5.5.9",
+  "buildNumber": 433,
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.9%2B433/ezwallet-5.5.9.433.apk",
+  "sha256": "1fe19a23bf89b21c3a3d9cb95b51cdfb36e39581d2d342fa5957ca278ffdc34a",
+  "changelog": "- Nâng cấp toàn bộ Liquid Glass sang kính trong suốt có khúc xạ thấu kính quang học (blur 2.2-3.5 + phóng đại nền chuyển động + viền tán sắc Fresnel).\n- Thay nút cộng (+) đặc bằng giọt kính trong suốt thấy rõ nội dung chuyển động phía sau.\n- Áp dụng đồng bộ Liquid Glass cho thanh chọn Thu/Chi/Tất cả, thanh chọn nhiều giao dịch, nút cuộn đầu/cuối trang, mũi tên chuyển tháng/trang, banner duyệt giao dịch và chip lọc nhanh.",
   "mandatory": false,
   "minAndroidSdk": 24
 }

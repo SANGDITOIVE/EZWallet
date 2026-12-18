@@ -602,7 +602,9 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
                 child: LiquidGlassSurface(
                   borderRadius: 20,
                   material: LiquidGlassMaterial.clear,
-                  blurSigma: 24,
+                  blurSigma: 3.2,
+                  lensMagnification: 1.05,
+                  enableLensMagnification: true,
                   child: Row(
                     children: [
                       // Left wing: Slot 0 & Slot 1
@@ -640,9 +642,9 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
                   diameter: fabDiameter,
                   tintColor: NotionColors.notionBlue,
                   isDarkOverride: isDark,
-                  child: const Icon(
+                  child: Icon(
                     Icons.add_rounded,
-                    color: Colors.white,
+                    color: isDark ? Colors.white : NotionColors.notionBlue,
                     size: 26,
                   ),
                 ),

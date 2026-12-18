@@ -52,7 +52,8 @@ class _AddFABState extends State<AddFAB> {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final double diameter = getIsFullScreen(context) == false ? 56.0 : 62.0;
     final Color bgColor = widget.color ?? NotionColors.notionBlue;
-    final Color iconColor = widget.colorIcon ?? NotionColors.pureWhite;
+    final Color iconColor =
+        widget.colorIcon ?? (isDark ? NotionColors.pureWhite : bgColor);
 
     return Tooltip(
       message: widget.tooltip ?? "",
@@ -90,6 +91,7 @@ class _AddFABState extends State<AddFAB> {
             child: LiquidGlassCircle(
               diameter: diameter,
               tintColor: bgColor,
+              isPressed: _isPressed,
               isDarkOverride: isDark,
               child: Icon(
                 appStateSettings["outlinedIcons"]
@@ -97,6 +99,14 @@ class _AddFABState extends State<AddFAB> {
                     : Icons.add_rounded,
                 size: 28,
                 color: iconColor,
+                shadows: [
+                  Shadow(
+                    color: isDark
+                        ? Colors.black.withOpacity(0.45)
+                        : Colors.white.withOpacity(0.85),
+                    blurRadius: 5,
+                  ),
+                ],
               ),
             ),
           ),
@@ -138,16 +148,19 @@ class FAB extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     Color? containerColor = color != null
         ? color
         : isOutlined
             ? Theme.of(context).colorScheme.onSecondary
             : Theme.of(context).colorScheme.secondary;
     Color? iconColor = color != null
-        ? colorIcon
+        ? (colorIcon ?? (isDark ? Colors.white : color))
         : isOutlined
             ? Theme.of(context).colorScheme.secondary
-            : Theme.of(context).colorScheme.onSecondary;
+            : (isDark
+                ? Colors.white
+                : Theme.of(context).colorScheme.secondary);
 
     // Experiment with more vibrant FAB colors
     // Color? containerColor = color != null
@@ -177,7 +190,9 @@ class FAB extends StatelessWidget {
                 ? LiquidGlassMaterial.clear
                 : LiquidGlassMaterial.tinted,
             tintColor: containerColor ?? Theme.of(context).colorScheme.secondary,
-            blurSigma: 18,
+            blurSigma: 2.8,
+            lensMagnification: 1.08,
+            enableLensMagnification: true,
             child: Tappable(
               color: Colors.transparent,
               type: MaterialType.transparency,

@@ -47,7 +47,7 @@ class AddButton extends StatelessWidget {
       return LiquidGlassSurface(
         borderRadius: borderRadius,
         material: LiquidGlassMaterial.clear,
-        blurSigma: 14,
+        blurSigma: 3.0,
         width: width,
         height: height,
         showShadow: false,

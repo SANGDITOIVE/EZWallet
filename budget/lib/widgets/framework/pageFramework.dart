@@ -3,8 +3,8 @@ import 'dart:math';
 import 'dart:ui';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
-import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/scrollbarWrap.dart';
@@ -587,19 +587,27 @@ class PageFrameworkState extends State<PageFramework>
           padding: const EdgeInsetsDirectional.only(end: 7, bottom: 1),
           child: Transform.rotate(
             angle: pi / 2,
-            child: Material(
-              elevation: 10,
-              shadowColor:
-                  Theme.of(context).colorScheme.shadow.withOpacity(0.8),
-              borderRadius: BorderRadiusDirectional.circular(
-                  getPlatform() == PlatformOS.isIOS ? 10 : 15),
-              child: ButtonIcon(
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.chevron_left_outlined
-                    : Icons.chevron_left_rounded,
-                onTap: () {
-                  scrollToTop();
-                },
+            child: LiquidGlassSurface(
+              borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
+              material: LiquidGlassMaterial.clear,
+              blurSigma: 2.8,
+              lensMagnification: 1.08,
+              enableLensMagnification: true,
+              width: 44,
+              height: 44,
+              child: Tappable(
+                color: Colors.transparent,
+                type: MaterialType.transparency,
+                borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
+                onTap: scrollToTop,
+                child: Center(
+                  child: Icon(
+                    appStateSettings["outlinedIcons"]
+                        ? Icons.chevron_left_outlined
+                        : Icons.chevron_left_rounded,
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                ),
               ),
             ),
           ),
@@ -643,73 +651,69 @@ class PageFrameworkState extends State<PageFramework>
             // same as the FAB height
             double height = getIsFullScreen(context) == false ? 60 : 70;
             double borderRadius = getPlatform() == PlatformOS.isIOS ? 10 : 15;
-            return Material(
-              elevation: 10,
-              shadowColor:
-                  Theme.of(context).colorScheme.shadow.withOpacity(0.8),
-              borderRadius: BorderRadiusDirectional.circular(borderRadius),
-              child: Container(
-                height: height,
-                width: size,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadiusDirectional.circular(
-                      getPlatform() == PlatformOS.isIOS ? 10 : 15),
-                  color: Theme.of(context).colorScheme.secondaryContainer,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: size,
-                      height: height / 2,
-                      child: Tappable(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: borderRadius,
-                        onTap: scrollToTop,
-                        child: Padding(
-                          padding: EdgeInsetsDirectional.only(top: iconInset),
-                          child: Transform.rotate(
-                            angle: directionalityReverse(context) * pi / 2,
-                            child: Icon(
-                              appStateSettings["outlinedIcons"]
-                                  ? Icons.chevron_left_outlined
-                                  : Icons.chevron_left_rounded,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer,
-                              size: size - iconPadding,
-                            ),
+            return LiquidGlassSurface(
+              borderRadius: borderRadius,
+              material: LiquidGlassMaterial.clear,
+              blurSigma: 2.8,
+              lensMagnification: 1.08,
+              enableLensMagnification: true,
+              height: height,
+              width: size,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: size,
+                    height: height / 2,
+                    child: Tappable(
+                      color: Colors.transparent,
+                      type: MaterialType.transparency,
+                      borderRadius: borderRadius,
+                      onTap: scrollToTop,
+                      child: Padding(
+                        padding: EdgeInsetsDirectional.only(top: iconInset),
+                        child: Transform.rotate(
+                          angle: directionalityReverse(context) * pi / 2,
+                          child: Icon(
+                            appStateSettings["outlinedIcons"]
+                                ? Icons.chevron_left_outlined
+                                : Icons.chevron_left_rounded,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSecondaryContainer,
+                            size: size - iconPadding,
                           ),
                         ),
                       ),
                     ),
-                    SizedBox(
-                      width: size,
-                      height: height / 2,
-                      child: Tappable(
-                        color: Theme.of(context).colorScheme.secondaryContainer,
-                        borderRadius: borderRadius,
-                        onTap: scrollToBottom,
-                        child: Padding(
-                          padding:
-                              EdgeInsetsDirectional.only(bottom: iconInset),
-                          child: Transform.rotate(
-                            angle: directionalityReverse(context) * -pi / 2,
-                            child: Icon(
-                              appStateSettings["outlinedIcons"]
-                                  ? Icons.chevron_left_outlined
-                                  : Icons.chevron_left_rounded,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer,
-                              size: size - iconPadding,
-                            ),
+                  ),
+                  SizedBox(
+                    width: size,
+                    height: height / 2,
+                    child: Tappable(
+                      color: Colors.transparent,
+                      type: MaterialType.transparency,
+                      borderRadius: borderRadius,
+                      onTap: scrollToBottom,
+                      child: Padding(
+                        padding:
+                            EdgeInsetsDirectional.only(bottom: iconInset),
+                        child: Transform.rotate(
+                          angle: directionalityReverse(context) * -pi / 2,
+                          child: Icon(
+                            appStateSettings["outlinedIcons"]
+                                ? Icons.chevron_left_outlined
+                                : Icons.chevron_left_rounded,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSecondaryContainer,
+                            size: size - iconPadding,
                           ),
                         ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             );
           }),

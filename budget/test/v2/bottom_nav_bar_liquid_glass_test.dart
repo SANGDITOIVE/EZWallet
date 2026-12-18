@@ -83,6 +83,7 @@ void main() {
 
           expect(tappedPages, [1, 7, 3]);
           expect(find.byType(LiquidGlassCircle), findsOneWidget);
+          expect(find.byType(LiquidGlassOpticalBackdrop), findsNWidgets(2));
           expect(find.byType(BackdropFilter), findsWidgets);
           expect(tester.takeException(), isNull);
         },

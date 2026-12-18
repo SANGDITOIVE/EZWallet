@@ -8,6 +8,7 @@ import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/listenableSelector.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -92,19 +93,16 @@ class SelectedTransactionsAppBar extends StatelessWidget {
             alignment: AlignmentDirectional.topCenter,
             child: Column(
               children: [
-                Container(
+                LiquidGlassSurface(
+                  customBorderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(18),
+                  ),
+                  material: LiquidGlassMaterial.clear,
+                  blurSigma: 3.5,
+                  lensMagnification: 1.04,
+                  enableLensMagnification: true,
                   padding: EdgeInsetsDirectional.only(
                       top: MediaQuery.paddingOf(context).top + 2),
-                  decoration: BoxDecoration(
-                    // borderRadius: BorderRadiusDirectional.only(
-                    //   bottomstart: Radius.circular(
-                    //       getIsFullScreen(context) ? 20 : 10),
-                    //   bottomend: Radius.circular(
-                    //       getIsFullScreen(context) ? 20 : 10),
-                    // ),
-                    boxShadow: boxShadowCheck(boxShadowSharp(context)),
-                    color: Theme.of(context).colorScheme.secondaryContainer,
-                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

@@ -1,12 +1,10 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
-import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/linearGradientFadedEdges.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
-import 'package:budget/colors.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import 'package:budget/pages/addButton.dart';
@@ -164,30 +162,38 @@ class _SelectChipsState<T> extends State<SelectChips<T>> {
                       showCheckmark: widget.allowMultipleSelected == true &&
                           avatar == null,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: widget.backgroundColor,
+                      backgroundColor: widget.backgroundColor ??
+                          (Theme.of(context).brightness == Brightness.light
+                              ? Colors.white.withOpacity(0.28)
+                              : Colors.white.withOpacity(0.08)),
                       selectedColor: widget.getCustomSelectedColor != null &&
                               widget.getCustomSelectedColor!(item) != null
                           ? widget.getCustomSelectedColor!(item)
                           : widget.selectedColor ??
-                              (appStateSettings["materialYou"]
-                                  ? null
-                                  : (Theme.of(context).brightness ==
-                                          Brightness.light
-                                      ? dynamicPastel(
-                                          context,
-                                          getColor(
-                                              context, "lightDarkAccentHeavy"),
-                                          inverse: true,
-                                          amount: 0.05)
-                                      : getColor(
-                                          context, "lightDarkAccentHeavy"))),
-                      side: widget.getCustomBorderColor == null ||
-                              widget.getCustomBorderColor!(item) == null ||
-                              widget.getCustomBorderColor!(item) == null
-                          ? null
-                          : BorderSide(
-                              color: widget.getCustomBorderColor!(item)!,
-                            ),
+                              Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withOpacity(
+                                    Theme.of(context).brightness ==
+                                            Brightness.light
+                                        ? 0.16
+                                        : 0.28,
+                                  ),
+                      side: BorderSide(
+                        color: widget.getCustomBorderColor != null &&
+                                widget.getCustomBorderColor!(item) != null
+                            ? widget.getCustomBorderColor!(item)!
+                            : (selected
+                                ? Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withOpacity(0.55)
+                                : (Theme.of(context).brightness ==
+                                        Brightness.light
+                                    ? Colors.black.withOpacity(0.10)
+                                    : Colors.white.withOpacity(0.20))),
+                        width: selected ? 1.2 : 1.0,
+                      ),
                       label: TextFont(
                         text: label,
                         fontSize: 15,

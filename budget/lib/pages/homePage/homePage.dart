@@ -42,6 +42,7 @@ import 'package:flutter/services.dart';
 import 'package:budget/widgets/util/checkWidgetLaunch.dart';
 import 'package:budget/main.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/v2_features/charts/charts_dashboard_page.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
@@ -592,60 +593,66 @@ class HomePagePendingBanner extends ConsumerWidget {
     }
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(13, 0, 13, 13),
-      child: Tappable(
+      child: LiquidGlassSurface(
         borderRadius: 15,
-        color: Theme.of(context).brightness == Brightness.light
-            ? Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.75)
-            : Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.45),
-        onTap: () => showPendingReviewPopup(context, showRemindLater: true),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 16, vertical: 13),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.14),
-                  borderRadius: BorderRadius.circular(12),
+        material: LiquidGlassMaterial.tinted,
+        tintColor: Theme.of(context).colorScheme.primary,
+        blurSigma: 3.2,
+        child: Tappable(
+          borderRadius: 15,
+          color: Colors.transparent,
+          type: MaterialType.transparency,
+          onTap: () => showPendingReviewPopup(context, showRemindLater: true),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 16, vertical: 13),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color:
+                        Theme.of(context).colorScheme.primary.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.fact_check_rounded,
+                    size: 22,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
-                child: Icon(
-                  Icons.fact_check_rounded,
-                  size: 22,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextFont(
+                        text: "hc.pending-transactions-review".tr(
+                          namedArgs: {"count": pendingCount.toString()},
+                        ),
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      TextFont(
+                        text: "hc.tap-to-swipe-review".tr(),
+                        fontSize: 12,
+                        textColor: getColor(context, "textLight"),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextFont(
-                      text: "hc.pending-transactions-review".tr(
-                        namedArgs: {"count": pendingCount.toString()},
-                      ),
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    TextFont(
-                      text: "hc.tap-to-swipe-review".tr(),
-                      fontSize: 12,
-                      textColor: getColor(context, "textLight"),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
