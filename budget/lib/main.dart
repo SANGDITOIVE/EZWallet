@@ -84,6 +84,9 @@ void main() async {
     iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
         .compareTo((b.mostLikelyCategoryName ?? b.icon)));
     setHighRefreshRate();
+    if (!_appReadyCompleter.isCompleted) {
+      _appReadyCompleter.complete();
+    }
     runApp(
       ProviderScope(
         overrides: [
@@ -239,13 +242,23 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
         }
       });
     }
-    Future.microtask(_bootstrapV2);
+    // Wait for the 1.5s splash intro to finish before running background V2
+    // bootstrap (permissions, native queue drain, OCR, sync) so the UI thread
+    // stays 100% free of Riverpod/MethodChannel contention during zoom-out.
+    unawaited(_deferredBootstrapV2());
     if (kEnableV2DeltaSync) {
       _periodicSyncTimer = Timer.periodic(
         const Duration(minutes: 15),
         (_) => ref.read(syncControllerProvider.notifier).onWorkManagerTick(),
       );
     }
+  }
+
+  Future<void> _deferredBootstrapV2() async {
+    await _splashCompletedCompleter.future
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
+    if (!mounted) return;
+    await _bootstrapV2();
   }
 
   Future<void> _bootstrapV2() async {

@@ -12,6 +12,9 @@ class WalletVectorGeometry {
   final RRect iconBgRRect;
   final RRect walletRRect;
   final RRect cavityRRect;
+  final List<RRect> cardRRects;
+  final List<RRect> cardInnerStrokeRRects;
+  final SpringSimulation cardSpringSimulation;
   final Path frontPocketPath;
   final Path frontPocketTopStrokePath;
   final Path frontPocketBottomHighlightPath;
@@ -22,6 +25,9 @@ class WalletVectorGeometry {
     required this.iconBgRRect,
     required this.walletRRect,
     required this.cavityRRect,
+    required this.cardRRects,
+    required this.cardInnerStrokeRRects,
+    required this.cardSpringSimulation,
     required this.frontPocketPath,
     required this.frontPocketTopStrokePath,
     required this.frontPocketBottomHighlightPath,
@@ -33,6 +39,41 @@ class WalletVectorGeometry {
     final fp = g.frontPocket;
     final w = g.wallet;
     final r = fp.rx;
+
+    final cardRRects = config.cardLayers
+        .map(
+          (card) => RRect.fromRectAndRadius(
+            Rect.fromLTWH(g.card.x, card.restY, g.card.width, g.card.height),
+            Radius.circular(g.card.rx),
+          ),
+        )
+        .toList(growable: false);
+
+    final cardInnerStrokeRRects = config.cardLayers
+        .map(
+          (card) => RRect.fromRectAndRadius(
+            Rect.fromLTWH(
+              g.card.x + 0.5,
+              card.restY + 0.4,
+              g.card.width - 1.0,
+              g.card.height - 1.0,
+            ),
+            Radius.circular(g.card.rx - 0.5),
+          ),
+        )
+        .toList(growable: false);
+
+    final springCfg = config.timings.cards.spring;
+    final cardSpringSimulation = SpringSimulation(
+      SpringDescription(
+        mass: springCfg.mass,
+        stiffness: springCfg.stiffness,
+        damping: springCfg.damping,
+      ),
+      0.0,
+      1.0,
+      0.0,
+    );
 
     final pocketPath = Path()
       ..moveTo(fp.leftX, fp.topY)
@@ -101,6 +142,9 @@ class WalletVectorGeometry {
       iconBgRRect: g.iconBg.toRRect(),
       walletRRect: g.wallet.toRRect(),
       cavityRRect: g.cavity.toRRect(),
+      cardRRects: cardRRects,
+      cardInnerStrokeRRects: cardInnerStrokeRRects,
+      cardSpringSimulation: cardSpringSimulation,
       frontPocketPath: pocketPath,
       frontPocketTopStrokePath: topStroke,
       frontPocketBottomHighlightPath: bottomHighlight,
@@ -112,6 +156,7 @@ class WalletVectorGeometry {
 /// Evaluates all 8 splash timeline values cleanly at a single timestamp `elapsedMs`.
 class SplashFrameSnapshot {
   final Color backgroundColor;
+  final double overlayOpacity;
   final double afterglowOpacity;
   final double glowOpacity;
   final double shadowOpacity;
@@ -129,6 +174,7 @@ class SplashFrameSnapshot {
 
   const SplashFrameSnapshot({
     required this.backgroundColor,
+    this.overlayOpacity = 1.0,
     required this.afterglowOpacity,
     required this.glowOpacity,
     required this.shadowOpacity,
@@ -157,6 +203,7 @@ class SplashFrameSnapshot {
     required double elapsedMs,
     required bool reducedMotion,
     double? skipFadeProgress,
+    SpringSimulation? cachedCardSpring,
   }) {
     final t = config.timings;
     final c = config.colors;
@@ -169,8 +216,11 @@ class SplashFrameSnapshot {
       final iconOpacity = p < 0.25
           ? Curves.easeOut.transform(p / 0.25)
           : (1.0 - Curves.easeIn.transform(_clamp01((p - 0.55) / 0.40)));
+      final overlayFadeOut =
+          1.0 - Curves.easeOut.transform(_clamp01((p - 0.72) / 0.28));
       return SplashFrameSnapshot(
         backgroundColor: bgColor,
+        overlayOpacity: overlayFadeOut,
         afterglowOpacity: 0.0,
         glowOpacity: iconOpacity * 0.65,
         shadowOpacity: iconOpacity,
@@ -193,6 +243,7 @@ class SplashFrameSnapshot {
       final bgColor = Color.lerp(c.bgBase, c.appBg, p) ?? c.appBg;
       return SplashFrameSnapshot(
         backgroundColor: bgColor,
+        overlayOpacity: 1.0 - p,
         afterglowOpacity: 0.0,
         glowOpacity: 0.0,
         shadowOpacity: 0.0,
@@ -265,17 +316,27 @@ class SplashFrameSnapshot {
                     )));
 
     // 4) Cards spring physics (mass 0.8, stiffness 140, damping 15)
-    final springDesc = SpringDescription(
-      mass: t.cards.spring.mass,
-      stiffness: t.cards.spring.stiffness,
-      damping: t.cards.spring.damping,
+    final springSim = cachedCardSpring ??
+        SpringSimulation(
+          SpringDescription(
+            mass: t.cards.spring.mass,
+            stiffness: t.cards.spring.stiffness,
+            damping: t.cards.spring.damping,
+          ),
+          0.0,
+          1.0,
+          0.0,
+        );
+    final cardPopProgress = List<double>.generate(
+      config.cardLayers.length,
+      (i) {
+        final card = config.cardLayers[i];
+        if (elapsedMs < card.startMs) return 0.0;
+        final tSec = (elapsedMs - card.startMs) / 1000.0;
+        return springSim.x(tSec).clamp(0.0, 1.25);
+      },
+      growable: false,
     );
-    final springSim = SpringSimulation(springDesc, 0.0, 1.0, 0.0);
-    final cardPopProgress = config.cardLayers.map((card) {
-      if (elapsedMs < card.startMs) return 0.0;
-      final tSec = (elapsedMs - card.startMs) / 1000.0;
-      return springSim.x(tSec).clamp(0.0, 1.25);
-    }).toList(growable: false);
 
     // 5) Anticipation 620-700ms
     final antRaw = _segment(
@@ -323,8 +384,15 @@ class SplashFrameSnapshot {
     final shadowScaleX = entranceScale * anticipationMultiplier;
     final shadowOffsetY = ui.lerpDouble(10.0, 0.0, entEase)!;
 
+    // Smoothly dissolve the final APP_BG veil into the live home screen
+    // instead of freezing opaque and hard-cutting at durationMs.
+    final veilFadeStartMs = math.max(t.zoomOut.fadeEndMs, t.bgTransition.endMs - 180);
+    final veilFadeRaw = _segment(elapsedMs, veilFadeStartMs, config.durationMs);
+    final overlayOpacity = 1.0 - Curves.easeOutCubic.transform(veilFadeRaw);
+
     return SplashFrameSnapshot(
       backgroundColor: backgroundColor,
+      overlayOpacity: overlayOpacity,
       afterglowOpacity: afterglowOpacity,
       glowOpacity: glowOpacity,
       shadowOpacity: shadowOpacity,
@@ -358,15 +426,21 @@ class SplashBackgroundPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final masterAlpha = snapshot.overlayOpacity;
+    if (masterAlpha <= 0.001) return;
+
     final fullRect = Offset.zero & size;
-    canvas.drawRect(fullRect, Paint()..color = snapshot.backgroundColor);
+    canvas.drawRect(
+      fullRect,
+      Paint()..color = snapshot.backgroundColor.withOpacity(masterAlpha),
+    );
 
     if (snapshot.afterglowOpacity > 0.001) {
       canvas.drawRect(
         fullRect,
         Paint()
           ..color = config.colors.bgAfterglow
-              .withOpacity(snapshot.afterglowOpacity)
+              .withOpacity(snapshot.afterglowOpacity * masterAlpha)
           ..blendMode = BlendMode.screen,
       );
     }
@@ -601,19 +675,24 @@ class WalletIconPainter extends CustomPainter {
     );
 
     // 3. Stacked cards (strictly clipped at wallet bottom & always behind FrontPocket)
+    // Apply clip in pocket coordinate space without per-frame native Path allocation.
     final pocketScale =
         1.0 + snapshot.zoomProgress * config.timings.zoomOut.frontPocketDepthFactor;
 
     canvas.save();
-    final bottomClipMatrix = Matrix4.identity()
-      ..translate(halfViewBox, halfViewBox)
-      ..scale(pocketScale)
-      ..translate(-halfViewBox, -halfViewBox);
-    canvas.clipPath(
-      geometry.cardsBottomClipBasePath.transform(bottomClipMatrix.storage),
-    );
+    if ((pocketScale - 1.0).abs() > 0.0001) {
+      canvas.translate(halfViewBox, halfViewBox);
+      canvas.scale(pocketScale);
+      canvas.translate(-halfViewBox, -halfViewBox);
+      canvas.clipPath(geometry.cardsBottomClipBasePath);
+      canvas.translate(halfViewBox, halfViewBox);
+      canvas.scale(1.0 / pocketScale);
+      canvas.translate(-halfViewBox, -halfViewBox);
+    } else {
+      canvas.clipPath(geometry.cardsBottomClipBasePath);
+    }
 
-    final cardClipPaths = <Path>[];
+    final cardClipPaths = snapshot.rainbowActive ? <Path>[] : null;
     for (var i = 0; i < config.cardLayers.length; i++) {
       final card = config.cardLayers[i];
       final popProgress = snapshot.cardPopProgress[i];
@@ -622,23 +701,23 @@ class WalletIconPainter extends CustomPainter {
       final rotateRad = popProgress * card.fanAngleDeg * math.pi / 180.0;
       final depthScale = 1.0 + snapshot.zoomProgress * card.zoomDepthFactor;
 
-      final cardRect = Rect.fromLTWH(
-        g.card.x,
-        card.restY,
-        g.card.width,
-        g.card.height,
-      );
-      final cardRRect =
-          RRect.fromRectAndRadius(cardRect, Radius.circular(g.card.rx));
+      final cardRRect = geometry.cardRRects[i];
+      final cardInnerRRect = geometry.cardInnerStrokeRRects[i];
 
       canvas.save();
-      canvas.translate(halfViewBox, halfViewBox);
-      canvas.scale(depthScale);
-      canvas.translate(-halfViewBox, -halfViewBox);
-      canvas.translate(g.card.pivotX, g.card.pivotY);
-      canvas.rotate(rotateRad);
-      canvas.translate(-g.card.pivotX, -g.card.pivotY);
-      canvas.translate(0, translateY);
+      if ((depthScale - 1.0).abs() > 0.0001) {
+        canvas.translate(halfViewBox, halfViewBox);
+        canvas.scale(depthScale);
+        canvas.translate(-halfViewBox, -halfViewBox);
+      }
+      if (rotateRad.abs() > 0.0001) {
+        canvas.translate(g.card.pivotX, g.card.pivotY);
+        canvas.rotate(rotateRad);
+        canvas.translate(-g.card.pivotX, -g.card.pivotY);
+      }
+      if (translateY.abs() > 0.0001) {
+        canvas.translate(0, translateY);
+      }
 
       canvas.drawRRect(
         cardRRect.shift(const Offset(0, -1.4)),
@@ -649,15 +728,7 @@ class WalletIconPainter extends CustomPainter {
         Paint()..color = card.color,
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            g.card.x + 0.5,
-            card.restY + 0.4,
-            g.card.width - 1.0,
-            g.card.height - 1.0,
-          ),
-          Radius.circular(g.card.rx - 0.5),
-        ),
+        cardInnerRRect,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 0.75
@@ -666,7 +737,7 @@ class WalletIconPainter extends CustomPainter {
       canvas.restore();
 
       // Record transformed card silhouette for wallet+cards beam clip
-      if (snapshot.rainbowActive) {
+      if (cardClipPaths != null) {
         final m = Matrix4.identity()
           ..translate(halfViewBox, halfViewBox)
           ..scale(depthScale)
@@ -682,9 +753,11 @@ class WalletIconPainter extends CustomPainter {
 
     // 4. Front pocket with V-notch and bottom highlight
     canvas.save();
-    canvas.translate(halfViewBox, halfViewBox);
-    canvas.scale(pocketScale);
-    canvas.translate(-halfViewBox, -halfViewBox);
+    if ((pocketScale - 1.0).abs() > 0.0001) {
+      canvas.translate(halfViewBox, halfViewBox);
+      canvas.scale(pocketScale);
+      canvas.translate(-halfViewBox, -halfViewBox);
+    }
 
     canvas.save();
     canvas.translate(0, -1.2);
@@ -728,7 +801,7 @@ class WalletIconPainter extends CustomPainter {
     canvas.restore();
 
     // 5. Wallet-clipped highlight (35% max opacity) matching rainbow beam pass
-    if (snapshot.rainbowActive && totalViewBoxScale > 0) {
+    if (cardClipPaths != null && totalViewBoxScale > 0) {
       final diagonal = math.sqrt(size.width * size.width + size.height * size.height);
       final beamWidth = diagonal * config.timings.rainbow.widthDiagonalRatio;
       final travelHalfSpan = diagonal / 2 + beamWidth * 0.55;

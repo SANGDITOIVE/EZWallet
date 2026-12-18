@@ -1,9 +1,9 @@
 {
-    "versionCode":  420,
-    "versionName":  "5.4.7",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.7+420/ezwallet-5.4.7+420.apk",
-    "sha256":  "8d684baaac6257d9e26bc1b55c674d1c23547ab915b3a36de2d3d85e073f4f79",
-    "changelog":  "- Thanh menu kính lỏng (Liquid Glass) chuẩn mẫu Figma với viền uốn cong ôm nút + ở giữa\n- Loại bỏ hoàn toàn tab Hàng chờ duyệt\n- Cố định thứ tự 5 tab: Trang chủ, Giao dịch, Khoản vay, Tổng quan chi tiêu, Thêm",
+    "versionCode":  421,
+    "versionName":  "5.4.8",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.8+421/ezwallet-5.4.8+421.apk",
+    "sha256":  "37f8e493e7a8c29cc37c85bf72fc2e7bc4ae77e236bd3484fc7ebd92aa60fecd",
+    "changelog":  "Sửa triệt để lỗi khựng đoạn cuối hiệu ứng intro mở app (bỏ blur GPU toàn màn hình, cố định cây widget, hoãn tác vụ nền sau intro và chuyển mờ mượt vào màn hình chính)",
     "forceUpdate":  false,
-    "publishedAt":  "2026-12-18T08:38:48.3955448Z"
+    "publishedAt":  "2026-12-18T08:52:27.5585025Z"
 }

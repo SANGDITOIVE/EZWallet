@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -219,52 +218,20 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay>
               elapsedMs: elapsedMs,
               reducedMotion: _reducedMotion,
               skipFadeProgress: _skipController?.value,
+              cachedCardSpring: _geometry.cardSpringSimulation,
             );
 
-            final iconDarkOnBg =
-                elapsedMs >= widget.config.timings.bgTransition.startMs ||
-                    _skipController != null;
-
-            Widget iconLayer = CustomPaint(
-              size: size,
-              painter: WalletIconPainter(
-                config: widget.config,
-                geometry: _geometry,
-                snapshot: snapshot,
-                safeCenter: safeCenter,
-                iconPx: iconPx,
-              ),
-            );
-
-            if (snapshot.blurSigma > 0.05) {
-              iconLayer = ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(
-                  sigmaX: snapshot.blurSigma,
-                  sigmaY: snapshot.blurSigma,
-                  tileMode: TileMode.decal,
-                ),
-                child: iconLayer,
-              );
-            }
-
-            if (snapshot.totalIconOpacity < 0.999) {
-              iconLayer = Opacity(
-                opacity: snapshot.totalIconOpacity,
-                child: iconLayer,
-              );
-            }
-
+            // Keep the Stack structure 100% static (no conditional ImageFiltered/Opacity
+            // saveLayer FBOs and no mid-animation SystemUiOverlayStyle flips) so the
+            // zoom-out and veil dissolve run at a locked 60/120fps on Android GPUs.
             return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: SystemUiOverlayStyle(
+              value: const SystemUiOverlayStyle(
                 statusBarColor: Colors.transparent,
                 systemNavigationBarColor: Colors.transparent,
                 systemNavigationBarDividerColor: Colors.transparent,
-                statusBarIconBrightness:
-                    iconDarkOnBg ? Brightness.dark : Brightness.light,
-                systemNavigationBarIconBrightness:
-                    iconDarkOnBg ? Brightness.dark : Brightness.light,
-                statusBarBrightness:
-                    iconDarkOnBg ? Brightness.light : Brightness.dark,
+                statusBarIconBrightness: Brightness.light,
+                systemNavigationBarIconBrightness: Brightness.light,
+                statusBarBrightness: Brightness.dark,
               ),
               child: Stack(
                 fit: StackFit.expand,
@@ -280,18 +247,30 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay>
                       ),
                     ),
                   ),
-                  if (snapshot.rainbowActive)
-                    RepaintBoundary(
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: size,
+                      painter: RainbowBeamPainter(
+                        config: widget.config,
+                        snapshot: snapshot,
+                      ),
+                    ),
+                  ),
+                  RepaintBoundary(
+                    child: Opacity(
+                      opacity: snapshot.totalIconOpacity,
                       child: CustomPaint(
                         size: size,
-                        painter: RainbowBeamPainter(
+                        painter: WalletIconPainter(
                           config: widget.config,
+                          geometry: _geometry,
                           snapshot: snapshot,
+                          safeCenter: safeCenter,
+                          iconPx: iconPx,
                         ),
                       ),
                     ),
-                  if (snapshot.totalIconOpacity > 0.001)
-                    RepaintBoundary(child: iconLayer),
+                  ),
                 ],
               ),
             );
