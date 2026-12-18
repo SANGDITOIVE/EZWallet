@@ -3,6 +3,7 @@ import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/theme/v2_theme.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/bottomNavBar.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/viewAllTransactionsButton.dart';
@@ -36,7 +37,13 @@ void main() {
     expect(theme.colorScheme.background, NotionColors.paperWarmth);
     expect(theme.colorScheme.surface, NotionColors.pureWhite);
     expect(theme.colorScheme.primary, NotionColors.notionBlue);
-    expect(theme.colorScheme.secondaryContainer, NotionColors.skyTint);
+    expect(
+      theme.colorScheme.secondaryContainer,
+      Color.alphaBlend(
+        NotionColors.notionBlue.withOpacity(0.14),
+        NotionColors.pureWhite,
+      ),
+    );
     expect(theme.cardTheme.color, NotionColors.pureWhite);
     expect(theme.cardTheme.elevation, 0);
 
@@ -132,12 +139,11 @@ void main() {
 
     final plusIcon = find.byIcon(Icons.add_rounded);
     expect(plusIcon, findsOneWidget);
+    expect(tester.widget<Icon>(plusIcon).color, NotionColors.notionBlue);
 
-    final plusContainer = tester.widget<Container>(
-      find.ancestor(of: plusIcon, matching: find.byType(Container)).first,
+    final glassCircle = tester.widget<LiquidGlassCircle>(
+      find.ancestor(of: plusIcon, matching: find.byType(LiquidGlassCircle)),
     );
-    final decoration = plusContainer.decoration as BoxDecoration;
-    expect(decoration.color, NotionColors.notionBlue);
-    expect(decoration.shape, BoxShape.circle);
+    expect(glassCircle.tintColor, NotionColors.notionBlue);
   });
 }

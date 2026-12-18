@@ -1,5 +1,7 @@
 import 'package:budget/colors.dart';
+import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
+import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
@@ -10,12 +12,23 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timer_builder/timer_builder.dart';
 
 bool enableSwipeDownToRefresh(BuildContext context) {
-  if (!kEnableLegacyCashewSync) return false;
-  return selectingTransactionsActive == 0 &&
-      runningCloudFunctions == false &&
+  if (selectingTransactionsActive != 0) return false;
+  if (!kEnableLegacyCashewSync) {
+    if (!kEnableV2DeltaSync) return false;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final syncState = container.read(syncControllerProvider);
+      final authState = container.read(authControllerProvider);
+      return syncState.phase != SyncUiPhase.syncing && authState.canSync;
+    } catch (_) {
+      return false;
+    }
+  }
+  return runningCloudFunctions == false &&
       appStateSettings["hasSignedIn"] != false &&
       appStateSettings["backupSync"] == true &&
       googleUser != null;
@@ -133,6 +146,16 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
 
   _refreshSync() async {
     _animationController.reverse();
+    if (!kEnableLegacyCashewSync) {
+      if (!kEnableV2DeltaSync) return;
+      try {
+        final container = ProviderScope.containerOf(context, listen: false);
+        await container
+            .read(syncControllerProvider.notifier)
+            .syncNow(trigger: 'pull_to_refresh');
+      } catch (_) {}
+      return;
+    }
     if (runningCloudFunctions == false) {
       await runAllCloudFunctions(context);
     }
@@ -195,7 +218,16 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
                     child: TimerBuilder.periodic(
                       Duration(seconds: 5),
                       builder: (context) {
-                        DateTime? dateTimeLastSynced = getTimeLastSynced();
+                        DateTime? dateTimeLastSynced;
+                        if (!kEnableLegacyCashewSync && kEnableV2DeltaSync) {
+                          try {
+                            dateTimeLastSynced = ProviderScope.containerOf(
+                              context,
+                              listen: false,
+                            ).read(syncControllerProvider).lastSyncedAt;
+                          } catch (_) {}
+                        }
+                        dateTimeLastSynced ??= getTimeLastSynced();
                         return Center(
                           child: TextFont(
                             textAlign: TextAlign.center,

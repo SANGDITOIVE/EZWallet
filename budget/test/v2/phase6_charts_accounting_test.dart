@@ -11,7 +11,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'test_localization_helper.dart';
+
 void main() {
+  setUpAll(() async {
+    await loadViTranslationsForTest();
+  });
+
   group('Phase 6 — Accounting-Correct 5 Charts & Drill-Down', () {
     final anchor = DateTime(2026, 12, 17, 12, 0);
 

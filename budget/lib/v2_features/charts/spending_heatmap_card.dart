@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../v2_core/theme/v2_theme.dart';
@@ -165,7 +166,7 @@ class _SpendingHeatmapCardState extends State<SpendingHeatmapCard> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${DateFormat.yMd(context.locale.toString()).format(selectedCell.date)} • '
+                      '${DateFormat.yMd(safeLocaleOf(context).toString()).format(selectedCell.date)} • '
                       '${VndAmountMapper.formatVnd(selectedCell.netExpenseMinor)} '
                       '(${'v2.charts.tx_count'.tr(args: ['${selectedCell.count}'])})',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -178,7 +179,7 @@ class _SpendingHeatmapCardState extends State<SpendingHeatmapCard> {
                     TextButton(
                       onPressed: () => showCategoryDrilldownSheet(
                         context,
-                        title: DateFormat.MMMd(context.locale.toString())
+                        title: DateFormat.MMMd(safeLocaleOf(context).toString())
                             .format(selectedCell!.date),
                         totalMinor: selectedCell.netExpenseMinor,
                         transactions: selectedCell.transactions,

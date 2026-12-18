@@ -1,7 +1,7 @@
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -117,7 +117,7 @@ class TopRightReviewSquareButton extends ConsumerWidget {
       inboxSwipeControllerProvider.select((s) => s.pendingCount),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isVi = context.locale.languageCode == 'vi';
+    final isVi = isVietnameseLocale(context);
 
     return Tooltip(
       message: isVi ? 'Duyệt giao dịch' : 'Review Transactions',

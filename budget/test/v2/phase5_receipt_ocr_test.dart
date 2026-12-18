@@ -7,6 +7,8 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'test_localization_helper.dart';
+
 class _FakeReceiptOcrProvider implements ReceiptOcrProvider {
   final ReceiptOcrRawResult nextResult;
 
@@ -24,6 +26,10 @@ class _FakeReceiptOcrProvider implements ReceiptOcrProvider {
 }
 
 void main() {
+  setUpAll(() async {
+    await loadViTranslationsForTest();
+  });
+
   group('Phase 5 — Offline 0-Token Receipt OCR & VN Post-Processor', () {
     final fixedNow = DateTime(2026, 12, 17, 15, 30);
 

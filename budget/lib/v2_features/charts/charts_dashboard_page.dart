@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -382,7 +383,7 @@ class ChartsDashboardPage extends ConsumerWidget {
 
   String _periodLabel(BuildContext context, ChartsFilterState f) {
     final d = f.anchorDate;
-    final locale = context.locale.toString();
+    final locale = safeLocaleOf(context).toString();
     switch (f.granularity) {
       case ChartGranularity.week:
         return 'v2.charts.period_week'

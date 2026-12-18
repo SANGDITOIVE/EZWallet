@@ -18,8 +18,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'test_localization_helper.dart';
+
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
+    await loadViTranslationsForTest();
     appStateSettings = {
       'iOSEmulate': false,
       'outlinedIcons': false,
@@ -167,7 +170,7 @@ void main() {
           expect(find.text('Đã cấp quyền'), findsOneWidget);
           expect(find.text('Không giới hạn'), findsOneWidget);
           expect(
-            find.text('Tự động bắt giao dịch đã sẵn sàng'),
+            find.text('Tự động ghi nhận giao dịch đã sẵn sàng'),
             findsOneWidget,
           );
         } else {
@@ -302,9 +305,8 @@ void main() {
             child: MaterialApp(
               theme: V2Theme.light(),
               home: Scaffold(
-                body: InboxSwipePage(
+                body: const InboxSwipePage(
                   embeddedInCashew: true,
-                  onScanReceiptTap: () {},
                 ),
               ),
             ),

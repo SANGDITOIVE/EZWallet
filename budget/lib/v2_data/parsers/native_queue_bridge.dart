@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
+import '../sync/v2_changelog_recorder.dart';
 import 'local_category_matcher.dart';
 import 'transfer_pair_detector.dart';
 import 'vn_bank_regex_parser.dart';
@@ -253,9 +254,12 @@ class NativeQueueBridge {
         userWallets: userWallets.isNotEmpty ? userWallets : null,
       );
 
+      final pendingId = _uuid.v4();
+      final createdAt = DateTime.now().toUtc();
+      final confidence = suggestion?.confidence ?? parsed.confidence;
       await db.into(db.pendingTransactions).insert(
             PendingTransactionsCompanion.insert(
-              id: _uuid.v4(),
+              id: pendingId,
               source: 'notification',
               rawAppPkg: Value(parsed.packageName),
               merchantOrTitle: parsed.merchantOrTitle,
@@ -263,18 +267,39 @@ class NativeQueueBridge {
               direction: parsed.direction,
               suggestedWalletId: Value(suggestion?.walletId),
               suggestedCategoryId: Value(suggestion?.categoryId),
-              confidence: Value(suggestion?.confidence ?? parsed.confidence),
+              confidence: Value(confidence),
               dedupeHash: parsed.dedupeHash,
               status: const Value('pending'),
               occurredAt: parsed.occurredAt,
-              createdAt: DateTime.now().toUtc(),
+              createdAt: createdAt,
               sanitizedSnippet: parsed.sanitizedSnippet,
             ),
           );
+      await V2ChangelogRecorder.recordPendingTransactionUpsert(
+        db,
+        id: pendingId,
+        source: 'notification',
+        rawAppPkg: parsed.packageName,
+        merchantOrTitle: parsed.merchantOrTitle,
+        amountMinor: parsed.amountMinor,
+        direction: parsed.direction,
+        suggestedWalletId: suggestion?.walletId,
+        suggestedCategoryId: suggestion?.categoryId,
+        confidence: confidence,
+        dedupeHash: parsed.dedupeHash,
+        status: 'pending',
+        occurredAt: parsed.occurredAt,
+        createdAt: createdAt,
+        sanitizedSnippet: parsed.sanitizedSnippet,
+        notify: false,
+      );
       insertedCount++;
     }
 
-    await detectAndLinkTransferPairs();
+    final linkedCount = await detectAndLinkTransferPairs();
+    if (insertedCount > 0 || linkedCount > 0) {
+      V2ChangelogRecorder.notifyMutation();
+    }
     return insertedCount;
   }
 
@@ -290,12 +315,50 @@ class NativeQueueBridge {
         direction: const Value('transfer'),
         pairedPendingId: Value(pair.incomingIncome.id),
       ));
+      await V2ChangelogRecorder.recordPendingTransactionUpsert(
+        db,
+        id: pair.outgoingExpense.id,
+        source: pair.outgoingExpense.source,
+        rawAppPkg: pair.outgoingExpense.rawAppPkg,
+        merchantOrTitle: pair.outgoingExpense.merchantOrTitle,
+        amountMinor: pair.outgoingExpense.amountMinor,
+        direction: 'transfer',
+        pairedPendingId: pair.incomingIncome.id,
+        suggestedWalletId: pair.outgoingExpense.suggestedWalletId,
+        suggestedCategoryId: pair.outgoingExpense.suggestedCategoryId,
+        confidence: pair.outgoingExpense.confidence,
+        dedupeHash: pair.outgoingExpense.dedupeHash,
+        status: pair.outgoingExpense.status,
+        occurredAt: pair.outgoingExpense.occurredAt,
+        createdAt: pair.outgoingExpense.createdAt,
+        sanitizedSnippet: pair.outgoingExpense.sanitizedSnippet,
+        notify: false,
+      );
       await (db.update(db.pendingTransactions)
             ..where((t) => t.id.equals(pair.incomingIncome.id)))
           .write(PendingTransactionsCompanion(
         direction: const Value('transfer'),
         pairedPendingId: Value(pair.outgoingExpense.id),
       ));
+      await V2ChangelogRecorder.recordPendingTransactionUpsert(
+        db,
+        id: pair.incomingIncome.id,
+        source: pair.incomingIncome.source,
+        rawAppPkg: pair.incomingIncome.rawAppPkg,
+        merchantOrTitle: pair.incomingIncome.merchantOrTitle,
+        amountMinor: pair.incomingIncome.amountMinor,
+        direction: 'transfer',
+        pairedPendingId: pair.outgoingExpense.id,
+        suggestedWalletId: pair.incomingIncome.suggestedWalletId,
+        suggestedCategoryId: pair.incomingIncome.suggestedCategoryId,
+        confidence: pair.incomingIncome.confidence,
+        dedupeHash: pair.incomingIncome.dedupeHash,
+        status: pair.incomingIncome.status,
+        occurredAt: pair.incomingIncome.occurredAt,
+        createdAt: pair.incomingIncome.createdAt,
+        sanitizedSnippet: pair.incomingIncome.sanitizedSnippet,
+        notify: false,
+      );
     }
     return pairs.length;
   }

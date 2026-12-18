@@ -21,6 +21,7 @@ import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -131,6 +132,7 @@ class _GroqAiSettingsSheetState extends State<GroqAiSettingsSheet> {
               ),
               Button(
                 label: 'v2.import.groq_save_key'.tr(),
+                flexibleLayout: true,
                 padding: const EdgeInsetsDirectional.symmetric(
                   horizontal: 18,
                   vertical: 11,
@@ -941,7 +943,8 @@ class _SmartImportPreviewSheetState extends State<SmartImportPreviewSheet> {
       showSign: true,
       isIncome: tx.isIncome,
     );
-    final dateStr = DateFormat.yMd(context.locale.toString()).format(tx.date);
+    final dateStr =
+        DateFormat.yMd(safeLocaleOf(context).toString()).format(tx.date);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),

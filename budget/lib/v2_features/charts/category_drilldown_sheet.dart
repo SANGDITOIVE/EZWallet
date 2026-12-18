@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../v2_core/theme/v2_theme.dart';
@@ -159,7 +160,7 @@ class CategoryDrilldownSheet extends StatelessWidget {
                       final tx = transactions[index];
                       final local = tx.occurredAt.toLocal();
                       final dateStr =
-                          DateFormat.yMd(context.locale.toString()).format(local);
+                          DateFormat.yMd(safeLocaleOf(context).toString()).format(local);
                       return Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 10),

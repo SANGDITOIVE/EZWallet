@@ -7,13 +7,17 @@ import 'package:budget/v2_features/charts/charts_dashboard_page.dart';
 import 'package:budget/v2_features/charts/charts_providers.dart';
 import 'package:budget/v2_features/charts/v2_accounting_engine.dart';
 import 'package:budget/v2_features/home/v2_shell_screen.dart';
+import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
+import 'package:budget/v2_features/inbox_swipe/tinder_card_swiper.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'test_localization_helper.dart';
 
 Future<void> _loadRealFonts() async {
   final interLoader = FontLoader('Inter');
@@ -302,6 +306,7 @@ void main() {
 
   setUpAll(() async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    await loadViTranslationsForTest();
     await _loadRealFonts();
   });
 
@@ -331,12 +336,31 @@ void main() {
   testWidgets('01_home_light & 02_home_dark & 10_tablet_landscape & 11_desktop_window',
       (tester) async {
     final db = await _seedRichDemoDb();
+    final inboxCtrl = InboxSwipeController(db: db);
+    await inboxCtrl.refresh();
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
+    Widget wrapShell(ThemeMode mode) => ProviderScope(
+          overrides: [
+            v2DatabaseProvider.overrideWithValue(db),
+            inboxSwipeControllerProvider.overrideWith((ref) => inboxCtrl),
+            v2ChartsFilterProvider.overrideWith(
+              (ref) => ChartsFilterState(anchorDate: anchor),
+            ),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: V2Theme.light(),
+            darkTheme: V2Theme.amoledDark(),
+            themeMode: mode,
+            home: const V2ShellScreen(),
+          ),
+        );
+
     // 01 Home Light (Phone 390x844)
     tester.view.physicalSize = const Size(390, 844);
-    await tester.pumpWidget(wrapScope(db: db, child: const V2ShellScreen()));
+    await tester.pumpWidget(wrapShell(ThemeMode.light));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -344,13 +368,7 @@ void main() {
     );
 
     // 02 Home AMOLED Dark (Phone 390x844)
-    await tester.pumpWidget(
-      wrapScope(
-        db: db,
-        themeMode: ThemeMode.dark,
-        child: const V2ShellScreen(),
-      ),
-    );
+    await tester.pumpWidget(wrapShell(ThemeMode.dark));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -359,7 +377,7 @@ void main() {
 
     // 10 Tablet Landscape Master-Detail (960x640)
     tester.view.physicalSize = const Size(960, 640);
-    await tester.pumpWidget(wrapScope(db: db, child: const V2ShellScreen()));
+    await tester.pumpWidget(wrapShell(ThemeMode.light));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -368,7 +386,7 @@ void main() {
 
     // 11 Desktop Window (NavigationRail + Dashboard + Chart + Inbox, 1440x900)
     tester.view.physicalSize = const Size(1440, 900);
-    await tester.pumpWidget(wrapScope(db: db, child: const V2ShellScreen()));
+    await tester.pumpWidget(wrapShell(ThemeMode.light));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -386,24 +404,37 @@ void main() {
     addTearDown(tester.view.reset);
 
     // 03 Idle Tinder Stack showing Transfer Pair badge
+    final inboxCtrl = InboxSwipeController(db: db);
+    await inboxCtrl.refresh();
     await tester.pumpWidget(
-      wrapScope(db: db, child: const Scaffold(body: SafeArea(child: InboxSwipePage()))),
+      ProviderScope(
+        overrides: [
+          v2DatabaseProvider.overrideWithValue(db),
+          inboxSwipeControllerProvider.overrideWith((ref) => inboxCtrl),
+          v2ChartsFilterProvider.overrideWith(
+            (ref) => ChartsFilterState(anchorDate: anchor),
+          ),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: V2Theme.light(),
+          darkTheme: V2Theme.amoledDark(),
+          themeMode: ThemeMode.light,
+          home: const Scaffold(body: SafeArea(child: InboxSwipePage())),
+        ),
+      ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('$outPrefix/03_tinder_swipe_idle.png'),
     );
 
-    // 04 Active Drag Right (+115px) showing tilt & NHẬP stamp
-    final topCard = find.byWidgetPredicate(
-      (w) =>
-          w.key is ValueKey<String> &&
-          (w.key as ValueKey<String>).value.startsWith('swipe_top_'),
-    );
-    // Start slightly above center so pointer is on card body rather than button
-    final cardTopHalf =
-        tester.getCenter(topCard).translate(0, -60);
+    // 04 Active Drag Right (+115px) showing tilt & approval indicator
+    final deckFinder = find.byType(TinderCardSwiper);
+    // Start slightly above center so pointer is on card body rather than action buttons
+    final cardTopHalf = tester.getCenter(deckFinder).translate(0, -60);
     final gesture = await tester.startGesture(cardTopHalf);
     await gesture.moveBy(const Offset(24, 0));
     await tester.pump();
@@ -415,13 +446,14 @@ void main() {
     );
     await gesture.up();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 400));
 
-    // 05 Keep Undo SnackBar visible while opening QuickEditSheet on next card
-    final editBtns = find.byTooltip('Sửa nhanh');
-    await tester.tap(editBtns.first);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    // 05 QuickEditSheet opened on the current pending card
+    if (find.text('Kiểm tra & lưu giao dịch').evaluate().isEmpty) {
+      await tester.tapAt(cardTopHalf);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('$outPrefix/05_quick_edit_sheet.png'),

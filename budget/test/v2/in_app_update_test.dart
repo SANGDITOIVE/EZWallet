@@ -17,7 +17,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'test_localization_helper.dart';
+
 void main() {
+  setUpAll(() async {
+    await loadViTranslationsForTest();
+  });
+
   group('RemoteAppRelease & InAppUpdateConfigStore', () {
     test('parses direct version.json manifest and compares versions', () {
       final sha = sha256.convert(utf8.encode('apk-bytes')).toString();
@@ -252,6 +258,19 @@ void main() {
       final service = _TestUpdatesDirService(
         updatesDir: tempDir,
         clientFactory: () => MockClient.streaming((request, _) async {
+          if (request.url.path.endsWith('/releases/latest')) {
+            final jsonBody = utf8.encode(jsonEncode({
+              'tag_name': 'v5.4.4+417',
+              'body': 'sha256: $apkSha\nBổ sung in-app update',
+              'assets': [
+                {
+                  'name': 'ezwallet-5.4.4+417.apk',
+                  'browser_download_url': 'https://example.com/ezwallet-417.apk',
+                },
+              ],
+            }));
+            return http.StreamedResponse(Stream.value(jsonBody), 200);
+          }
           if (request.url.path.endsWith('version.json')) {
             final jsonBody = utf8.encode(jsonEncode({
               'versionCode': 417,

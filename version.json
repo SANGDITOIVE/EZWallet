@@ -1,9 +1,9 @@
 {
-    "versionCode": 436,
-    "versionName": "5.7.0",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.0%2B436/ezwallet-5.7.0.436.apk",
-    "sha256": "02200ebedf153ef98dd9e1bd5ecdc3669471c70fa9bb2b225991b805cdd2d807",
-    "changelog": "Thêm bộ 5 chủ đề nền động SenUI (Cực quang, Tia nắng, Hoàng hôn, Retro Dither, Bóng lá) trong Cài đặt, đồng bộ màu native toàn app & nút +, gộp chung với chế độ màu tĩnh không nền.",
+    "versionCode": 437,
+    "versionName": "5.7.1",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.1%2B437/ezwallet-5.7.1.437.apk",
+    "sha256": "10dddc51abecb5f894bb4527ab84dfb45c9a7efb10ae738e636176bf891b325f",
+    "changelog": "Sửa luồng Share ảnh OCR mở thẳng popup Auto Box; an toàn hóa context.locale toàn bộ module V2 và chống tràn nút Groq; hoàn thiện mạch Delta Sync thật (hook CRUD + clientID + kéo-xuống-đồng-bộ trên Trang chủ) và cập nhật 134/134 test + Golden Nhóm A.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-18T15:40:48.3554584Z"
+    "publishedAt": "2026-12-18T15:49:24.7206322Z"
 }

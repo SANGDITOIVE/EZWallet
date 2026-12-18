@@ -11,6 +11,7 @@ import '../db/v2_db_provider.dart';
 import 'drive_sync_gateway.dart';
 import 'hlc_clock.dart';
 import 'ledger_snapshot.dart';
+import 'v2_changelog_recorder.dart';
 
 class SyncRunResult {
   final int pushedOps;
@@ -387,8 +388,11 @@ class SyncController extends StateNotifier<SyncUiState> {
   }
 }
 
-final v2HlcClockProvider =
-    Provider<HlcClock>((ref) => HlcClock(deviceId: 'local_device'));
+final v2HlcClockProvider = Provider<HlcClock>((ref) {
+  final clock = HlcClock(deviceId: resolveV2DeviceId());
+  V2ChangelogRecorder.attachClock(clock);
+  return clock;
+});
 
 final localDeltaStoreProvider = Provider<LocalDeltaStore>((ref) {
   final db = ref.watch(v2DatabaseProvider);

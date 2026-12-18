@@ -1,9 +1,12 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_data/db/drift_delta_store.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_data/sync/drive_sync_gateway.dart';
 import 'package:budget/v2_data/sync/hlc_clock.dart';
 import 'package:budget/v2_data/sync/ledger_snapshot.dart';
+import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
@@ -347,6 +350,141 @@ void main() {
 
       await dbA.close();
       await dbB.close();
+    });
+
+    test(
+        'Cashew CRUD (wallet/category/objective/transaction/batch/delete) records sync_changelog using clientID and syncs across devices',
+        () async {
+      appStateSettings = {'sharedBudgets': false};
+      clientID = 'device_client_alpha';
+      expect(resolveV2DeviceId(), 'device_client_alpha');
+
+      final dbA = FinanceDatabase(NativeDatabase.memory());
+      final dbB = FinanceDatabase(NativeDatabase.memory());
+      database = dbA;
+      final gateway = InMemoryDriveSyncGateway();
+      var mutationNotifications = 0;
+      V2ChangelogRecorder.onLocalMutation = () => mutationNotifications++;
+      final clockA = HlcClock(
+        deviceId: resolveV2DeviceId(),
+        nowMs: () => 1760000200000,
+      );
+      V2ChangelogRecorder.attachClock(clockA);
+
+      try {
+        final storeA = DriftLocalDeltaStore(dbA, clock: clockA);
+        final storeB = DriftLocalDeltaStore(
+          dbB,
+          clock: HlcClock(deviceId: 'device_beta', nowMs: () => 1760000201000),
+        );
+        expect(storeA.deviceId, 'device_client_alpha');
+
+        await dbA.createOrUpdateWallet(
+          TransactionWallet(
+            walletPk: 'w_vcb',
+            name: 'Vietcombank',
+            dateCreated: DateTime.utc(2026, 12, 1),
+            order: 0,
+            currency: 'vnd',
+            decimals: 0,
+          ),
+        );
+        await dbA.createOrUpdateCategory(
+          TransactionCategory(
+            categoryPk: 'cat_food',
+            name: 'Ăn uống',
+            dateCreated: DateTime.utc(2026, 12, 1),
+            order: 0,
+            income: false,
+          ),
+          updateSharedEntry: false,
+        );
+        await dbA.createOrUpdateObjective(
+          Objective(
+            objectivePk: 'obj_laptop',
+            type: ObjectiveType.goal,
+            name: 'Mua Laptop',
+            amount: 25000000,
+            order: 0,
+            dateCreated: DateTime.utc(2026, 12, 1),
+            income: true,
+            pinned: true,
+            archived: false,
+            walletFk: 'w_vcb',
+          ),
+        );
+        await dbA.createOrUpdateTransaction(
+          Transaction(
+            transactionPk: 'tx_crud_1',
+            name: 'Cơm tấm',
+            amount: -45000,
+            note: 'Trưa',
+            categoryFk: 'cat_food',
+            walletFk: 'w_vcb',
+            dateCreated: DateTime.utc(2026, 12, 18, 12, 0),
+            income: false,
+            paid: true,
+            skipPaid: false,
+          ),
+          updateSharedEntry: false,
+        );
+        await dbA.createBatchTransactionsOnly([
+          TransactionsCompanion.insert(
+            name: 'Cà phê sáng',
+            amount: -35000,
+            note: 'Batch import',
+            categoryFk: 'cat_food',
+            walletFk: const Value('w_vcb'),
+            dateCreated: Value(DateTime.utc(2026, 12, 18, 8, 0)),
+            income: const Value(false),
+            paid: const Value(true),
+          ),
+        ]);
+
+        final unsyncedBefore = await storeA.getUnsyncedOps();
+        expect(
+          unsyncedBefore.every((op) => op.deviceId == 'device_client_alpha'),
+          isTrue,
+        );
+        expect(
+          unsyncedBefore.map((op) => op.entityType).toSet(),
+          containsAll(['wallet', 'category', 'objective', 'transaction']),
+        );
+        expect(mutationNotifications, greaterThanOrEqualTo(5));
+
+        final engineA = DeltaSyncEngine(
+          gateway: gateway,
+          localStore: storeA,
+          clock: clockA,
+        );
+        final engineB = DeltaSyncEngine(
+          gateway: gateway,
+          localStore: storeB,
+          clock: HlcClock(deviceId: 'device_beta', nowMs: () => 1760000201000),
+        );
+
+        await engineA.syncNow();
+        await engineB.syncNow();
+
+        final txsB = await dbB.select(dbB.transactions).get();
+        final objsB = await dbB.select(dbB.objectives).get();
+        expect(txsB.length, 2);
+        expect(objsB.length, 1);
+        expect(objsB.single.name, 'Mua Laptop');
+
+        // Delete objective + log tombstone propagates deletion to Device B
+        await (dbA.delete(dbA.objectives)
+              ..where((o) => o.objectivePk.equals('obj_laptop')))
+            .go();
+        await dbA.createDeleteLog(DeleteLogType.Objective, 'obj_laptop');
+        await engineA.syncNow();
+        await engineB.syncNow();
+        expect(await dbB.select(dbB.objectives).get(), isEmpty);
+      } finally {
+        V2ChangelogRecorder.onLocalMutation = null;
+        await dbA.close();
+        await dbB.close();
+      }
     });
   });
 }

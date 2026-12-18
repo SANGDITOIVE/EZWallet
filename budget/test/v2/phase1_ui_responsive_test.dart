@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'test_localization_helper.dart';
+
 class _FakeInboxSwipeController extends StateNotifier<InboxSwipeState>
     implements InboxSwipeController {
   _FakeInboxSwipeController() : super(const InboxSwipeState(isLoading: false));
@@ -15,6 +17,10 @@ class _FakeInboxSwipeController extends StateNotifier<InboxSwipeState>
 }
 
 void main() {
+  setUpAll(() async {
+    await loadViTranslationsForTest();
+  });
+
   group('Phase 1 — UI/UX Theme, Vietnamese Typography & Responsive Layout', () {
     List<V2OverviewTransaction> buildSampleTransactions(int count) {
       return List.generate(

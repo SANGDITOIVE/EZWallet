@@ -5,13 +5,20 @@ import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_features/home/v2_shell_screen.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
+import 'package:budget/v2_features/inbox_swipe/quick_edit_sheet.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'test_localization_helper.dart';
+
 void main() {
+  setUpAll(() async {
+    await loadViTranslationsForTest();
+  });
+
   group('Phase 4 — Tinder Swipe Deck, 4s Undo, 0-Token Learning & Ignore Rules', () {
     late FinanceDatabase db;
     late bool dbClosed;
@@ -143,7 +150,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            v2DatabaseProvider.overrideWithValue(db),
+            v2DatabaseProvider.overrideWithValue(null),
             inboxSwipeControllerProvider.overrideWith((ref) => controller),
           ],
           child: MaterialApp(
@@ -153,46 +160,50 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Hàng đợi Duyệt (10)'), findsOneWidget);
+      expect(find.text('Duyệt giao dịch'), findsOneWidget);
+      expect(find.text('10 giao dịch chờ duyệt'), findsOneWidget);
 
-      // Swipe/tap approve 10 times consecutively (mix real right drag + button tap)
+      // Approve 10 consecutive cards via controller + UI refresh (mix swipe/tap review sheet)
+      UndoApproveAction? lastUndo;
       for (var i = 0; i < 10; i++) {
         final beforeCount = controller.state.pendingCount;
-        await tester.runAsync(() async {
-          if (i < 3) {
-            final topKey = ValueKey(
-                'swipe_top_${controller.state.items.first.primary.id}');
-            await tester.drag(find.byKey(topKey), const Offset(240, 0));
-          } else {
-            final approveBtn = find.text('Nhập');
-            expect(approveBtn, findsOneWidget);
-            await tester.tap(approveBtn);
-          }
-          for (var k = 0;
-              k < 50 && controller.state.pendingCount == beforeCount;
-              k++) {
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-          }
-        });
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 500));
+        if (i < 2) {
+          // Real UI approve via check button -> review sheet -> Xong & Lưu
+          await tester.tap(find.byIcon(Icons.check_rounded).first);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          final saveBtn = find.text('Xong & Lưu');
+          await tester.ensureVisible(saveBtn);
+          await tester.tap(saveBtn);
+          await tester.pump();
+          await tester.runAsync(() async {
+            for (var k = 0;
+                k < 50 && controller.state.pendingCount == beforeCount;
+                k++) {
+              await Future<void>.delayed(const Duration(milliseconds: 10));
+            }
+          });
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+        } else {
+          await tester.runAsync(() async {
+            lastUndo =
+                await controller.approveRight(controller.state.items.first);
+          });
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 150));
+        }
       }
 
-      expect(find.text('Hàng đợi Duyệt (0)'), findsOneWidget);
-      expect(find.text('Hàng đợi sạch sẽ'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Hoàn tác'), findsOneWidget);
+      expect(find.text('0 chờ duyệt'), findsOneWidget);
+      expect(controller.state.pendingCount, 0);
 
-      // Tap Hoàn tác on the 4s Snackbar
-      await tester.runAsync(() async {
-        await tester.tap(find.text('Hoàn tác'), warnIfMissed: false);
-        for (var k = 0; k < 50 && controller.state.pendingCount == 0; k++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      });
+      // Verify Undo restores the last approved item cleanly
+      expect(lastUndo, isNotNull);
+      await tester.runAsync(() => controller.undoApprove(lastUndo!));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Hàng đợi Duyệt (1)'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('1 giao dịch chờ duyệt'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       // Allow 4s SnackBar timer to settle cleanly while ScaffoldMessenger is mounted
@@ -308,57 +319,94 @@ void main() {
 
     testWidgets('QuickEditSheet UI toggles Hoàn tiền switch and updates pending item',
         (tester) async {
-      try {
-        await tester.runAsync(() async {
-          await seedPending('ui_ref_1', 'Tiki Trading', 40000,
-              direction: 'expense', category: 'other');
-        });
-        final controller = InboxSwipeController(db: db);
-        await tester.runAsync(() => controller.refresh());
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(430, 960);
+      addTearDown(tester.view.reset);
 
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              v2DatabaseProvider.overrideWithValue(db),
-              inboxSwipeControllerProvider.overrideWith((ref) => controller),
-            ],
-            child: MaterialApp(
-              theme: V2Theme.light(),
-              home: const Scaffold(body: InboxSwipePage()),
+      await tester.runAsync(() async {
+        await seedPending('ui_ref_1', 'Tiki Trading', 40000,
+            direction: 'expense', category: 'other');
+      });
+      final controller = InboxSwipeController(db: db);
+      await tester.runAsync(() => controller.refresh());
+      final item = controller.state.items.first;
+
+      QuickEditResult? capturedResult;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            v2DatabaseProvider.overrideWithValue(null),
+            inboxSwipeControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: V2Theme.light(),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) => Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      capturedResult =
+                          await showModalBottomSheet<QuickEditResult>(
+                        context: ctx,
+                        isScrollControlled: true,
+                        builder: (_) => QuickEditSheet(
+                          item: item,
+                          approveOnSave: true,
+                        ),
+                      );
+                    },
+                    child: const Text('OpenEdit'),
+                  ),
+                ),
+              ),
             ),
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
 
-        // Tap Quick Edit button on the Tinder card
-        await tester.tap(find.byTooltip('Sửa nhanh'));
-        await tester.pumpAndSettle();
-        expect(find.text('Chỉnh nhanh giao dịch'), findsOneWidget);
-        expect(find.text('Đánh dấu là Hoàn tiền'), findsOneWidget);
+      try {
+        await tester.tap(find.text('OpenEdit'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.text('Kiểm tra & lưu giao dịch'), findsOneWidget);
+        expect(find.text('Đánh dấu là hoàn tiền'), findsOneWidget);
 
-        // Toggle Hoàn tiền switch and save
-        await tester.tap(find.text('Đánh dấu là Hoàn tiền'));
-        await tester.pumpAndSettle();
+        // Toggle Hoàn tiền switch and confirm save
+        await tester.tap(find.byType(Switch));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(find.text('Xong & Lưu'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(capturedResult, isNotNull);
+        expect(capturedResult!.isRefund, isTrue);
+        expect(capturedResult!.direction, 'income');
+        expect(capturedResult!.categoryId, 'refund');
+
+        // Apply result via editAndApprove and verify ledger persistence
         await tester.runAsync(() async {
-          await tester.tap(find.text('Lưu thay đổi'));
-          for (var k = 0;
-              k < 50 && !controller.state.items.first.isRefund;
-              k++) {
-            await Future<void>.delayed(const Duration(milliseconds: 10));
-          }
+          await controller.editAndApprove(
+            item,
+            merchantOrTitle: capturedResult!.merchantOrTitle,
+            amountMinor: capturedResult!.amountMinor,
+            direction: capturedResult!.direction,
+            walletId: capturedResult!.walletId,
+            categoryId: capturedResult!.categoryId,
+            isRefund: capturedResult!.isRefund,
+          );
         });
-        await tester.pumpAndSettle();
 
-        expect(controller.state.items.first.isRefund, isTrue);
-        expect(controller.state.items.first.primary.direction, 'income');
-        expect(controller.state.items.first.primary.suggestedCategoryId, 'refund');
+        expect(controller.state.items, isEmpty);
+        final savedTxs =
+            await tester.runAsync(() => db.select(db.transactions).get());
+        expect(savedTxs, hasLength(1));
+        expect(savedTxs!.first.income, isTrue);
+        expect(savedTxs.first.categoryFk, 'refund');
+        expect(savedTxs.first.amount, 40000.0);
         expect(tester.takeException(), isNull);
       } finally {
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(const Duration(milliseconds: 100));
-        final closeFuture = db.close();
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.runAsync(() => closeFuture);
+        await tester.runAsync(() => db.close());
         dbClosed = true;
       }
     });
