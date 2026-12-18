@@ -1,7 +1,7 @@
 {
   "version": "5.6.0",
   "buildNumber": 434,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.6.0%2B434/ezwallet-5.6.0.434.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.6.0%2B434/ezwallet-5.6.0%2B434.apk",
   "sha256": "862899293fec4c52528e79aa0bbe978587da0610459614d41b26692b72c29059",
   "changelog": "- Tích hợp bộ 721 logo ngân hàng & thương hiệu Việt Nam (vnlogos) hoạt động 100% offline.\n- Gợi ý tự động icon thương hiệu theo thời gian thực khi nhập/sửa tên ví/tài khoản (VD: BIDV, VCB, MoMo...) và tên/ghi chú giao dịch (VD: Circle K, Highlands, Grab...).\n- Bổ sung bảng chọn thương hiệu có tìm kiếm không dấu và lọc theo danh mục; hiển thị logo thương hiệu trên thẻ ví, danh sách ví và dòng giao dịch.",
   "mandatory": false,
