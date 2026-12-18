@@ -1,9 +1,9 @@
 {
-    "versionCode":  423,
-    "versionName":  "5.4.10",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.10%2B423/ezwallet-5.4.10.423.apk",
-    "sha256":  "54951b1f27db5ccb8e99a0decbc586fbf33deb82d78d1e65f0e0b7dfb922373a",
-    "changelog":  "Thiết kế lại giao diện Mobile theo phong cách Notion (nền #f6f5f4, thẻ #ffffff viền mảnh 1px không đổ bóng bo góc 12px, nút CTA chính #0075de, tag pill 9999px, giữ nguyên thanh menu bar và chỉ đổi màu nút + sang Notion Blue)",
-    "forceUpdate":  false,
-    "publishedAt":  "2026-12-18T09:07:07.4680201Z"
+  "versionCode": 425,
+  "versionName": "5.5.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.1%2B425/ezwallet-5.5.1.425.apk",
+  "sha256": "5526fcf1a47b03589e57d984a77b7d1cbe16dd7d7ddb80b2faca6713d2d82c97",
+  "changelog": "Thiết kế lại hoàn toàn trang Duyệt giao dịch & thẻ vuốt theo phong cách Notion: loại bỏ key v2.tabs.review_title & nút quét hóa đơn, thêm bộ chuyển Thẻ/Danh sách kiểu Notion, thẻ vuốt xếp chồng sắc nét với callout ghi chú, nút Duyệt Notion Blue #0075DE và trạng thái trống gọn gàng.",
+  "forceUpdate": false,
+  "publishedAt": "2026-12-18T09:28:29.8801160Z"
 }

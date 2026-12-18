@@ -1,15 +1,9 @@
-import 'package:budget/v2_data/sync/delta_sync_engine.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
-import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
-import 'package:budget/widgets/globalSnackbar.dart';
-import 'package:budget/widgets/navigationFramework.dart';
-import 'package:budget/widgets/openSnackbar.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 
 bool _hasShownAutoReviewOnLaunch = false;
 
@@ -27,7 +21,7 @@ Future<void> maybeShowAutoReviewPopupOnLaunch(BuildContext context) async {
   }
 }
 
-/// Opens the Auto-Transaction Review Queue as a popup modal sheet
+/// Opens the Auto-Transaction Review Queue as a Notion-styled modal sheet
 /// with an optional "Remind me later" button.
 Future<void> showPendingReviewPopup(
   BuildContext context, {
@@ -40,66 +34,125 @@ Future<void> showPendingReviewPopup(
     backgroundColor: Colors.transparent,
     builder: (sheetCtx) {
       final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
-      final bg = isDark
-          ? const Color(0xFF14161D)
-          : Theme.of(sheetCtx).colorScheme.background;
+      final isVi = sheetCtx.locale.languageCode == 'vi';
+      final canvasBg = isDark ? const Color(0xFF121212) : NotionColors.paperWarmth;
+      final borderColor = isDark
+          ? Colors.white.withOpacity(0.10)
+          : NotionColors.hairlineBorder;
+      final handleColor = isDark
+          ? Colors.white.withOpacity(0.22)
+          : NotionColors.inkBlack.withOpacity(0.16);
+      final mutedText = isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
+
       return Container(
-        height: MediaQuery.sizeOf(sheetCtx).height * 0.88,
+        height: MediaQuery.sizeOf(sheetCtx).height * 0.90,
         decoration: BoxDecoration(
-          color: bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          color: canvasBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border(
+            top: BorderSide(color: borderColor, width: 1),
+          ),
         ),
         child: Column(
           children: [
             const SizedBox(height: 10),
             Container(
-              width: 40,
+              width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.35),
-                borderRadius: BorderRadius.circular(2),
+                color: handleColor,
+                borderRadius: BorderRadius.circular(NotionMetrics.radiusPill),
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 12, 4),
+              padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
               child: Row(
                 children: [
-                  const Icon(Icons.fact_check_rounded, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'v2.tabs.review_title'.tr(),
-                      style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: NotionSurface.pillDecoration(
+                      backgroundColor: isDark
+                          ? Colors.white.withOpacity(0.08)
+                          : NotionColors.paperRail,
+                      borderColor: borderColor,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: NotionColors.notionBlue,
+                            shape: BoxShape.circle,
                           ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          isVi ? 'Hàng chờ tự động' : 'Auto Inbox',
+                          style: NotionTypography.caption(
+                            color: isDark
+                                ? Colors.white.withOpacity(0.85)
+                                : NotionColors.charcoal,
+                          ).copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ],
                     ),
                   ),
+                  const Spacer(),
                   if (showRemindLater)
-                    TextButton.icon(
-                      onPressed: () => Navigator.of(sheetCtx).pop(),
-                      icon: const Icon(Icons.schedule_rounded, size: 17),
-                      label: Text(
-                        context.locale.languageCode == 'vi'
-                            ? 'Nhắc tôi sau'
-                            : 'Remind me later',
+                    InkWell(
+                      borderRadius:
+                          BorderRadius.circular(NotionMetrics.radiusButton),
+                      onTap: () => Navigator.of(sheetCtx).pop(),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: NotionMetrics.minTapTarget,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.schedule_rounded,
+                                size: 16,
+                                color: mutedText,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isVi ? 'Nhắc tôi sau' : 'Remind later',
+                                style: NotionTypography.button(color: mutedText)
+                                    .copyWith(fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     )
                   else
                     IconButton(
-                      icon: const Icon(Icons.close_rounded),
                       onPressed: () => Navigator.of(sheetCtx).pop(),
+                      constraints: const BoxConstraints(
+                        minWidth: NotionMetrics.minTapTarget,
+                        minHeight: NotionMetrics.minTapTarget,
+                      ),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: mutedText,
+                      ),
                     ),
                 ],
               ),
             ),
-            const Divider(height: 1),
-            Expanded(
+            Divider(height: 1, thickness: 1, color: borderColor),
+            const Expanded(
               child: InboxSwipePage(
                 embeddedInCashew: true,
                 bottomListPadding: 24,
-                onScanReceiptTap: () => _scanFromPopup(sheetCtx),
               ),
             ),
           ],
@@ -107,54 +160,6 @@ Future<void> showPendingReviewPopup(
       );
     },
   );
-}
-
-Future<void> _scanFromPopup(BuildContext context) async {
-  final container = ProviderScope.containerOf(context, listen: false);
-  final db = container.read(v2DatabaseProvider);
-  final ocrProvider = container.read(receiptOcrProvider);
-  if (db == null) return;
-  if (!ocrProvider.supportsOfflineOcr) {
-    openSnackbar(
-      SnackbarMessage(
-        icon: Icons.document_scanner_outlined,
-        title: 'v2.tabs.ocr_mobile_only_title'.tr(),
-        description: 'v2.tabs.ocr_mobile_only_desc'.tr(),
-      ),
-    );
-    return;
-  }
-  final source = (!kIsWeb && defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS)
-      ? ImageSource.camera
-      : ImageSource.gallery;
-  final picked =
-      await ImagePicker().pickImage(source: source, imageQuality: 85);
-  if (picked == null || !context.mounted) return;
-  loadingIndeterminateKey.currentState?.setVisibility(true);
-  try {
-    final pipeline = ReceiptOcrPipeline(
-      db: db,
-      provider: ocrProvider,
-      onLocalMutation: () =>
-          container.read(syncControllerProvider.notifier).notifyLocalMutation(),
-    );
-    final res = await pipeline.processImageToPending(picked.path);
-    await container.read(inboxSwipeControllerProvider.notifier).refresh();
-    if (!context.mounted) return;
-    if (res != null) {
-      container.read(v2LastOcrResultProvider.notifier).state = res;
-      openSnackbar(
-        SnackbarMessage(
-          icon: Icons.document_scanner_rounded,
-          title: 'v2.tabs.receipt_added_title'.tr(),
-          description: res.parsed.merchantOrTitle,
-        ),
-      );
-    }
-  } finally {
-    loadingIndeterminateKey.currentState?.setVisibility(false);
-  }
 }
 
 /// Small square icon button placed at the top-right of HomeScreen to open
@@ -168,34 +173,38 @@ class TopRightReviewSquareButton extends ConsumerWidget {
       inboxSwipeControllerProvider.select((s) => s.pendingCount),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
+    final isVi = context.locale.languageCode == 'vi';
 
     return Tooltip(
-      message: 'v2.tabs.review_title'.tr(),
+      message: isVi ? 'Duyệt giao dịch' : 'Review Transactions',
       child: Padding(
         padding: const EdgeInsetsDirectional.only(end: 4),
         child: InkWell(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
           onTap: () => showPendingReviewPopup(context, showRemindLater: true),
           child: Badge.count(
             count: pendingCount,
             isLabelVisible: pendingCount > 0,
+            backgroundColor: NotionColors.coral,
+            textColor: NotionColors.pureWhite,
             child: Container(
-              width: 36,
-              height: 36,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(11),
+                borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
                 color: pendingCount > 0
-                    ? primary.withOpacity(isDark ? 0.22 : 0.14)
+                    ? (isDark
+                        ? NotionColors.notionBlue.withOpacity(0.22)
+                        : NotionColors.skyTint)
                     : (isDark
                         ? Colors.white.withOpacity(0.08)
-                        : Colors.black.withOpacity(0.05)),
+                        : NotionColors.pureWhite),
                 border: Border.all(
                   color: pendingCount > 0
-                      ? primary.withOpacity(0.45)
+                      ? NotionColors.notionBlue.withOpacity(0.35)
                       : (isDark
-                          ? Colors.white.withOpacity(0.16)
-                          : Colors.black.withOpacity(0.10)),
+                          ? Colors.white.withOpacity(0.14)
+                          : NotionColors.hairlineBorder),
                   width: 1,
                 ),
               ),
@@ -203,8 +212,8 @@ class TopRightReviewSquareButton extends ConsumerWidget {
                 Icons.fact_check_outlined,
                 size: 19,
                 color: pendingCount > 0
-                    ? primary
-                    : (isDark ? Colors.white70 : Colors.black87),
+                    ? NotionColors.notionBlue
+                    : (isDark ? Colors.white70 : NotionColors.charcoal),
               ),
             ),
           ),

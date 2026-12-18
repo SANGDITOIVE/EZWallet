@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import 'inbox_swipe_controller.dart';
 
@@ -112,43 +113,84 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.v2Colors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final maxSheetHeight = MediaQuery.sizeOf(context).height * 0.88;
-    return ConstrainedBox(
+    final canvasBg = isDark ? const Color(0xFF141414) : NotionColors.paperWarmth;
+    final fieldBg = isDark ? const Color(0xFF1E1E1E) : NotionColors.pureWhite;
+    final borderColor = isDark
+        ? Colors.white.withOpacity(0.10)
+        : NotionColors.hairlineBorder;
+    final titleColor = isDark ? Colors.white : NotionColors.inkBlack;
+    final bodyColor = isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
+
+    InputDecoration notionFieldDecoration(String label, {String? suffix}) =>
+        InputDecoration(
+          labelText: label,
+          suffixText: suffix,
+          filled: true,
+          fillColor: fieldBg,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
+            borderSide: BorderSide(color: borderColor, width: 1),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
+            borderSide: BorderSide(color: borderColor, width: 1),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
+            borderSide:
+                const BorderSide(color: NotionColors.notionBlue, width: 1.5),
+          ),
+        );
+
+    return Container(
       constraints: BoxConstraints(maxHeight: maxSheetHeight),
+      decoration: BoxDecoration(
+        color: canvasBg,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        border: Border(top: BorderSide(color: borderColor, width: 1)),
+      ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 14, 20, 16 + bottomInset),
+        padding: EdgeInsets.fromLTRB(
+          NotionMetrics.screenPadding,
+          12,
+          NotionMetrics.screenPadding,
+          16 + bottomInset,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Center(
               child: Container(
-                width: 40,
+                width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: c.borderSubtle,
-                  borderRadius: BorderRadius.circular(2),
+                  color: isDark
+                      ? Colors.white.withOpacity(0.22)
+                      : NotionColors.inkBlack.withOpacity(0.16),
+                  borderRadius: BorderRadius.circular(NotionMetrics.radiusPill),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Text('v2.quick_edit.title'.tr(),
-                style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
+            Text(
+              'v2.quick_edit.title'.tr(),
+              style: NotionTypography.sectionTitle(color: titleColor),
+            ),
+            const SizedBox(height: 14),
             Flexible(
               child: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 6),
                     TextField(
                       controller: _titleCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'v2.quick_edit.merchant_label'.tr(),
-                        border: const OutlineInputBorder(),
+                      decoration: notionFieldDecoration(
+                        'v2.quick_edit.merchant_label'.tr(),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -156,24 +198,27 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                       controller: _amountCtrl,
                       keyboardType: TextInputType.number,
                       style: V2Theme.tabularAmountStyle(context, fontSize: 17),
-                      decoration: InputDecoration(
-                        labelText: 'v2.quick_edit.amount_label'.tr(),
-                        border: const OutlineInputBorder(),
-                        suffixText: '₫',
+                      decoration: notionFieldDecoration(
+                        'v2.quick_edit.amount_label'.tr(),
+                        suffix: '₫',
                       ),
                     ),
                     const SizedBox(height: 14),
                     SegmentedButton<String>(
+                      showSelectedIcon: false,
                       segments: [
                         ButtonSegment(
-                            value: 'expense',
-                            label: Text('v2.common.expense'.tr())),
+                          value: 'expense',
+                          label: Text('v2.common.expense'.tr()),
+                        ),
                         ButtonSegment(
-                            value: 'income',
-                            label: Text('v2.common.income'.tr())),
+                          value: 'income',
+                          label: Text('v2.common.income'.tr()),
+                        ),
                         ButtonSegment(
-                            value: 'transfer',
-                            label: Text('v2.common.transfer'.tr())),
+                          value: 'transfer',
+                          label: Text('v2.common.transfer'.tr()),
+                        ),
                       ],
                       selected: {_direction},
                       onSelectionChanged: (sel) {
@@ -190,11 +235,16 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                     Container(
                       decoration: BoxDecoration(
                         color: _isRefund
-                            ? c.income.withOpacity(0.10)
-                            : c.surfaceBase,
-                        borderRadius: BorderRadius.circular(14),
+                            ? NotionColors.incomeGreen
+                                .withOpacity(isDark ? 0.16 : 0.10)
+                            : fieldBg,
+                        borderRadius:
+                            BorderRadius.circular(NotionMetrics.radiusCard),
                         border: Border.all(
-                          color: _isRefund ? c.income : c.borderSubtle,
+                          color: _isRefund
+                              ? NotionColors.incomeGreen.withOpacity(0.45)
+                              : borderColor,
+                          width: 1,
                         ),
                       ),
                       child: SwitchListTile.adaptive(
@@ -213,27 +263,32 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                         dense: true,
                         title: Text(
                           'v2.quick_edit.mark_refund'.tr(),
-                          style: Theme.of(context).textTheme.labelLarge,
+                          style: NotionTypography.bodySm(color: titleColor)
+                              .copyWith(fontWeight: FontWeight.w600),
                         ),
                         subtitle: Text(
                           'v2.quick_edit.mark_refund_desc'.tr(),
-                          style: Theme.of(context).textTheme.labelSmall,
+                          style: NotionTypography.caption(color: bodyColor),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Text('v2.quick_edit.category'.tr(),
-                        style: Theme.of(context).textTheme.labelLarge),
+                    const SizedBox(height: 16),
+                    Text(
+                      'v2.quick_edit.category'.tr(),
+                      style: NotionTypography.caption(color: bodyColor)
+                          .copyWith(fontWeight: FontWeight.w700),
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         for (final cat in _categories)
-                          ChoiceChip(
-                            label: Text(cat.$2),
+                          _NotionSelectChip(
+                            label: cat.$2,
                             selected: _categoryId == cat.$1,
-                            onSelected: (_) => setState(() {
+                            isDark: isDark,
+                            onTap: () => setState(() {
                               _categoryId = cat.$1;
                               if (cat.$1 == 'refund') {
                                 _isRefund = true;
@@ -245,20 +300,23 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 14),
-                    Text('v2.quick_edit.wallet'.tr(),
-                        style: Theme.of(context).textTheme.labelLarge),
+                    const SizedBox(height: 16),
+                    Text(
+                      'v2.quick_edit.wallet'.tr(),
+                      style: NotionTypography.caption(color: bodyColor)
+                          .copyWith(fontWeight: FontWeight.w700),
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         for (final w in _wallets)
-                          ChoiceChip(
-                            label: Text(w.$2),
+                          _NotionSelectChip(
+                            label: w.$2,
                             selected: _walletId == w.$1,
-                            onSelected: (_) =>
-                                setState(() => _walletId = w.$1),
+                            isDark: isDark,
+                            onTap: () => setState(() => _walletId = w.$1),
                           ),
                       ],
                     ),
@@ -266,29 +324,93 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () {
-                final parsedAmount = int.tryParse(
-                        _amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
-                    widget.item.primary.amountMinor;
-                Navigator.of(context).pop(
-                  QuickEditResult(
-                    merchantOrTitle: _titleCtrl.text.trim().isEmpty
-                        ? widget.item.primary.merchantOrTitle
-                        : _titleCtrl.text.trim(),
-                    amountMinor: parsedAmount,
-                    direction: _isRefund ? 'income' : _direction,
-                    walletId: _walletId,
-                    categoryId: _isRefund ? 'refund' : _categoryId,
-                    isRefund: _isRefund,
+            const SizedBox(height: 14),
+            SizedBox(
+              height: NotionMetrics.preferredTapTarget,
+              child: FilledButton.icon(
+                onPressed: () {
+                  final parsedAmount = int.tryParse(
+                          _amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
+                      widget.item.primary.amountMinor;
+                  Navigator.of(context).pop(
+                    QuickEditResult(
+                      merchantOrTitle: _titleCtrl.text.trim().isEmpty
+                          ? widget.item.primary.merchantOrTitle
+                          : _titleCtrl.text.trim(),
+                      amountMinor: parsedAmount,
+                      direction: _isRefund ? 'income' : _direction,
+                      walletId: _walletId,
+                      categoryId: _isRefund ? 'refund' : _categoryId,
+                      isRefund: _isRefund,
+                    ),
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: NotionColors.notionBlue,
+                  foregroundColor: NotionColors.pureWhite,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius:
+                        BorderRadius.circular(NotionMetrics.radiusButton),
                   ),
-                );
-              },
-              icon: const Icon(Icons.check_rounded),
-              label: Text('v2.common.save_changes'.tr()),
+                ),
+                icon: const Icon(Icons.check_rounded, size: 19),
+                label: Text(
+                  'v2.common.save_changes'.tr(),
+                  style: NotionTypography.button(color: NotionColors.pureWhite),
+                ),
+              ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NotionSelectChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool isDark;
+  final VoidCallback onTap;
+
+  const _NotionSelectChip({
+    required this.label,
+    required this.selected,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = selected
+        ? (isDark
+            ? NotionColors.notionBlue.withOpacity(0.24)
+            : NotionColors.skyTint)
+        : (isDark ? const Color(0xFF1E1E1E) : NotionColors.pureWhite);
+    final fg = selected
+        ? (isDark ? const Color(0xFF7AC0FF) : NotionColors.notionBlue)
+        : (isDark ? const Color(0xFFD0CEC9) : NotionColors.charcoal);
+    final border = selected
+        ? NotionColors.notionBlue.withOpacity(0.45)
+        : (isDark
+            ? Colors.white.withOpacity(0.10)
+            : NotionColors.hairlineBorder);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: NotionSurface.pillDecoration(
+          backgroundColor: bg,
+          borderColor: border,
+        ),
+        child: Text(
+          label,
+          style: NotionTypography.caption(color: fg).copyWith(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          ),
         ),
       ),
     );

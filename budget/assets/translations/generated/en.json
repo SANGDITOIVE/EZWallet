@@ -1681,6 +1681,7 @@
   "v2.sync.trigger_resume": "on resume",
   "v2.tabs.auto_sync_title": "Automation & Sync",
   "v2.tabs.charts_title": "Charts",
+  "v2.tabs.review_title": "Review Transactions",
   "v2.tabs.ocr_mobile_only_desc": "Add transactions directly using the + button.",
   "v2.tabs.ocr_mobile_only_title": "Offline receipt scanning is only available on Android/iOS",
   "v2.tabs.pick_receipt_photo": "Choose from gallery",
