@@ -382,7 +382,7 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
         key: upcomingOverdueTransactionsStateKey,
         overdueTransactions: null), //16
     CreditDebtTransactions(key: creditDebtTransactionsKey, isCredit: null), //17
-    const EZwalletReviewTab(), //18
+    const SizedBox.shrink(), //18 (removed inboxReview tab)
     const EZwalletAnalyticsTab(), //19
   ];
 

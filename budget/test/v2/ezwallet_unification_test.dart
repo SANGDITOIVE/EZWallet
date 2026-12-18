@@ -40,7 +40,9 @@ void main() {
       final icons = getNavBarIconsData();
       expect(icons.containsKey('home'), isTrue);
       expect(icons.containsKey('transactions'), isTrue);
-      expect(icons['inboxReview']?.navigationIndexedStackIndex, 18);
+      expect(icons.containsKey('inboxReview'), isFalse);
+      expect(icons['loans']?.navigationIndexedStackIndex, 17);
+      expect(icons['allSpending']?.navigationIndexedStackIndex, 7);
       expect(icons['analytics']?.navigationIndexedStackIndex, 19);
       expect(icons['more']?.labelShort, 'more-short');
     });

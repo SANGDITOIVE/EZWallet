@@ -1,9 +1,9 @@
 {
-    "versionCode":  419,
-    "versionName":  "5.4.6",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.6%2B419/ezwallet-5.4.6+419.apk",
-    "sha256":  "4b20201fe8744a71efa1b90e6e6ae285460768b4198959c1d00d79f90ab33441",
-    "changelog":  "- Splash vector GPU moi (1,5 giay, tia cau vong AI, net o moi man hinh, Android 12+)\n- Them bieu do 3D Pie Chart, Quick Add bar va popup duyet giao dich\n- Cap nhat giao dien Trang chu, Tong tai san, Bottom NavBar va Cai dat",
+    "versionCode":  420,
+    "versionName":  "5.4.7",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.7+420/ezwallet-5.4.7+420.apk",
+    "sha256":  "8d684baaac6257d9e26bc1b55c674d1c23547ab915b3a36de2d3d85e073f4f79",
+    "changelog":  "- Thanh menu kính lỏng (Liquid Glass) chuẩn mẫu Figma với viền uốn cong ôm nút + ở giữa\n- Loại bỏ hoàn toàn tab Hàng chờ duyệt\n- Cố định thứ tự 5 tab: Trang chủ, Giao dịch, Khoản vay, Tổng quan chi tiêu, Thêm",
     "forceUpdate":  false,
-    "publishedAt":  "2026-12-18T05:51:11.7558464Z"
+    "publishedAt":  "2026-12-18T08:38:48.3955448Z"
 }

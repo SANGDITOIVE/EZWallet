@@ -42,15 +42,6 @@ Map<String, NavBarIconData> getNavBarIconsData() {
       label: "transactions",
       navigationIndexedStackIndex: 1,
     ),
-    "inboxReview": NavBarIconData(
-      iconData: appStateSettings["outlinedIcons"]
-          ? Icons.fact_check_outlined
-          : Icons.fact_check_rounded,
-      label: "inbox-review",
-      labelShort: "inbox-review",
-      labelLong: "inbox-review",
-      navigationIndexedStackIndex: 18,
-    ),
     "analytics": NavBarIconData(
       iconData: appStateSettings["outlinedIcons"]
           ? Icons.bar_chart_outlined
