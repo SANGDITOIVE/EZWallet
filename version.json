@@ -1,9 +1,9 @@
 {
-  "version": "5.5.6",
-  "buildNumber": 430,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.6%2B430/ezwallet-5.5.6%2B430.apk",
-  "sha256": "1e15ad380b1a50d92ddfee76bea15508e5bf6b98642def7411f556abc2a55544",
-  "changelog": "- Nâng cấp toàn bộ hình nền, huy hiệu vương miện và linh vật heo đất cho 4 chủ đề widget (Pastel Mặc định, Đồng Vàng, Ngày Mưa, Bầu Trời Đêm) bằng tranh vẽ từ Nano Banana.",
+  "version": "5.5.7",
+  "buildNumber": 431,
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.7%2B431/ezwallet-5.5.7%2B431.apk",
+  "sha256": "47730b93408454227ac85e0764e730d62fb1a6b94515876aecb4e94af3d8aa19",
+  "changelog": "- Chuyển Menu bar và vùng chọn tab sang chất liệu Liquid Glass trong suốt giữ nguyên hình dáng.\n- Chuyển nút cộng (+) ở thanh Menu bar và các tab/trang phụ sang dạng Liquid Glass.",
   "mandatory": false,
   "minAndroidSdk": 24
 }

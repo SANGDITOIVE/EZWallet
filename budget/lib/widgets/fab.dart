@@ -1,11 +1,11 @@
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openContainerNavigation.dart';
-import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
@@ -87,34 +87,16 @@ class _AddFABState extends State<AddFAB> {
             scale: _isPressed ? 0.92 : 1.0,
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOutCubic,
-            child: Container(
-              width: diameter,
-              height: diameter,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: bgColor,
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withOpacity(0.28)
-                      : NotionColors.pureWhite,
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: bgColor.withOpacity(isDark ? 0.36 : 0.26),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Center(
-                child: Icon(
-                  appStateSettings["outlinedIcons"]
-                      ? Icons.add_outlined
-                      : Icons.add_rounded,
-                  size: 28,
-                  color: iconColor,
-                ),
+            child: LiquidGlassCircle(
+              diameter: diameter,
+              tintColor: bgColor,
+              isDarkOverride: isDark,
+              child: Icon(
+                appStateSettings["outlinedIcons"]
+                    ? Icons.add_outlined
+                    : Icons.add_rounded,
+                size: 28,
+                color: iconColor,
               ),
             ),
           ),
@@ -183,24 +165,30 @@ class FAB extends StatelessWidget {
     //             Theme.of(context).colorScheme.onPrimary,
     //             amount: 0.35);
     return OpenContainerNavigation(
-      closedElevation: 10,
+      closedElevation: 0,
       borderRadius: borderRadius,
-      closedColor: containerColor,
+      closedColor: Colors.transparent,
       button: (openContainer) {
         return Tooltip(
           message: tooltip ?? "",
-          child: Tappable(
-            color: containerColor,
-            onTap: () {
-              if (onTap != null)
-                onTap!();
-              else
-                openContainer();
-            },
-            onLongPress: onLongPress,
-            child: OutlinedContainer(
-              enabled: isOutlined,
+          child: LiquidGlassSurface(
+            borderRadius: borderRadius,
+            material: isOutlined
+                ? LiquidGlassMaterial.clear
+                : LiquidGlassMaterial.tinted,
+            tintColor: containerColor ?? Theme.of(context).colorScheme.secondary,
+            blurSigma: 18,
+            child: Tappable(
+              color: Colors.transparent,
+              type: MaterialType.transparency,
               borderRadius: borderRadius,
+              onTap: () {
+                if (onTap != null)
+                  onTap!();
+                else
+                  openContainer();
+              },
+              onLongPress: onLongPress,
               child: Builder(builder: (context) {
                 Widget fabIcon = SizedBox(
                   height: fabSize,

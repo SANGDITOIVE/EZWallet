@@ -1,6 +1,7 @@
 import 'package:budget/colors.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/openContainerNavigation.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -37,56 +38,55 @@ class AddButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isLight = Theme.of(context).brightness == Brightness.light;
-    Color color = isLight
-        ? NotionColors.hairlineBorder
+    final Color iconColor = isLight
+        ? NotionColors.graphite
         : (appStateSettings["materialYou"]
-            ? Theme.of(context).colorScheme.secondary.withOpacity(0.3)
-            : getColor(context, "lightDarkAccentHeavy"));
-    Color iconColor = isLight ? NotionColors.graphite : color;
+            ? Theme.of(context).colorScheme.onSurface.withOpacity(0.85)
+            : Colors.white.withOpacity(0.84));
     Widget getButton(onTap) {
-      return Tappable(
-        color: isLight ? NotionColors.pureWhite : Colors.transparent,
+      return LiquidGlassSurface(
         borderRadius: borderRadius,
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            border: Border.all(
-              width: 1,
-              color: color,
-            ),
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
-          ),
-          width: width,
-          height: height,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Center(
-                child: Icon(
-                  icon ??
-                      (appStateSettings["outlinedIcons"]
-                          ? Icons.add_outlined
-                          : Icons.add_rounded),
-                  size: 22,
-                  color: iconColor,
-                ),
-              ),
-              if (labelUnder != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(top: 2),
-                  child: TextFont(
-                    text: labelUnder ?? "",
-                    fontSize: 14,
-                    textColor: getColor(context, "textLight"),
+        material: LiquidGlassMaterial.clear,
+        blurSigma: 14,
+        width: width,
+        height: height,
+        showShadow: false,
+        child: Tappable(
+          color: Colors.transparent,
+          type: MaterialType.transparency,
+          borderRadius: borderRadius,
+          onTap: () {
+            onTap();
+          },
+          child: Padding(
+            padding: padding,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Center(
+                  child: Icon(
+                    icon ??
+                        (appStateSettings["outlinedIcons"]
+                            ? Icons.add_outlined
+                            : Icons.add_rounded),
+                    size: 22,
+                    color: iconColor,
                   ),
                 ),
-            ],
+                if (labelUnder != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 2),
+                    child: TextFont(
+                      text: labelUnder ?? "",
+                      fontSize: 14,
+                      textColor: getColor(context, "textLight"),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-        onTap: () {
-          onTap();
-        },
       );
     }
 
@@ -95,6 +95,8 @@ class AddButton extends StatelessWidget {
         padding: margin,
         child: OpenContainerNavigation(
           openPage: openPage!,
+          closedColor: Colors.transparent,
+          closedElevation: 0,
           button: (openPage) {
             return getButton(openPage);
           },

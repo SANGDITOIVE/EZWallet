@@ -4,6 +4,7 @@ import 'package:budget/main.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
@@ -580,11 +581,6 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
     const double fabRadius = fabDiameter / 2;
     const double totalHeight = barHeight + fabRadius;
 
-    final Color barBg =
-        isDark ? const Color(0xFF232B39) : const Color(0xFFF0F4FA);
-    final Color barBorder =
-        isDark ? const Color(0xFF364155) : const Color(0xFFD9E3F2);
-
     return SizedBox(
       height: totalHeight,
       child: LayoutBuilder(
@@ -597,25 +593,16 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
           return Stack(
             clipBehavior: Clip.none,
             children: [
-              // Demo bar surface
+              // Demo bar surface (Liquid Glass)
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 height: barHeight,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: barBg,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: barBorder, width: 1.2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(isDark ? 0.28 : 0.08),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
+                child: LiquidGlassSurface(
+                  borderRadius: 20,
+                  material: LiquidGlassMaterial.clear,
+                  blurSigma: 24,
                   child: Row(
                     children: [
                       // Left wing: Slot 0 & Slot 1
@@ -643,36 +630,20 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
                   ),
                 ),
               ),
-              // Center '+' FAB preview
+              // Center '+' FAB preview (Tinted Liquid Glass)
               Positioned(
                 left: centerX - fabRadius,
                 top: 0,
                 width: fabDiameter,
                 height: fabDiameter,
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: NotionColors.notionBlue,
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withOpacity(0.28)
-                          : Colors.white,
-                      width: 2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: NotionColors.notionBlue.withOpacity(0.28),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: const Center(
-                    child: Icon(
-                      Icons.add_rounded,
-                      color: Colors.white,
-                      size: 26,
-                    ),
+                child: LiquidGlassCircle(
+                  diameter: fabDiameter,
+                  tintColor: NotionColors.notionBlue,
+                  isDarkOverride: isDark,
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: Colors.white,
+                    size: 26,
                   ),
                 ),
               ),

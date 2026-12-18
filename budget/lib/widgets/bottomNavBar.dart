@@ -10,6 +10,7 @@ import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -187,10 +188,11 @@ class BottomNavBarState extends State<BottomNavBar>
     final int safeToIndex = navigationBarIndex.clamp(0, totalSlots - 1);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Figma Liquid Glass tokens (Lezione 20 - Menu bar tab bar)
-    const Color figmaAccentBlue = Color(0xFF0088FF);
+    // Liquid Glass tokens (keeping exact Menu bar shape & proportions)
+    final Color selectedAccentColor =
+        isDark ? const Color(0xFF52B4FF) : const Color(0xFF0088FF);
     final Color inactiveColor =
-        isDark ? Colors.white.withOpacity(0.88) : const Color(0xFF1A1A1A);
+        isDark ? Colors.white.withOpacity(0.86) : const Color(0xFF1A1A1A);
 
     const double barHeight = 62.0; // Figma Sfondo height = 62
     const double barCornerRadius = 20.0;
@@ -253,33 +255,55 @@ class BottomNavBarState extends State<BottomNavBar>
                       cornerRadius: barCornerRadius,
                     ),
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                      filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
                       child: Stack(
                         children: [
-                          // Translucent Liquid Glass body (Figma Sfondo #ffffff26 in dark, frosted glass in light)
+                          // Clear refractive Liquid Glass body
                           Positioned.fill(
                             child: DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
                                   colors: isDark
                                       ? const [
-                                          Color(0x36FFFFFF),
-                                          Color(0x26FFFFFF),
-                                          Color(0x2EFFFFFF),
+                                          Color(0x2BFFFFFF),
+                                          Color(0x14FFFFFF),
+                                          Color(0x22FFFFFF),
                                         ]
                                       : const [
-                                          Color(0xB8FFFFFF),
-                                          Color(0x8CFFFFFF),
-                                          Color(0xA6FFFFFF),
+                                          Color(0x6BFFFFFF),
+                                          Color(0x3DF4F8FF),
+                                          Color(0x57FFFFFF),
                                         ],
                                 ),
                               ),
                             ),
                           ),
+                          // Top glass meniscus sheen
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            top: 0,
+                            height: barHeight * 0.45,
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      Colors.white
+                                          .withOpacity(isDark ? 0.14 : 0.38),
+                                      Colors.white.withOpacity(0.0),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
 
-                          // Figma Selection Pill (#ffffffb3, height 54, full capsule)
+                          // Translucent Liquid Glass Selection Lens (height 54, capsule)
                           AnimatedBuilder(
                             animation: _pillAnimation,
                             builder: (context, _) {
@@ -326,18 +350,31 @@ class BottomNavBarState extends State<BottomNavBar>
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(
                                           selectionCornerRadius),
-                                      color: isDark
-                                          ? const Color(0xB3FFFFFF)
-                                          : const Color(0xE0FFFFFF),
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: isDark
+                                            ? const [
+                                                Color(0x38FFFFFF),
+                                                Color(0x1E0088FF),
+                                                Color(0x2BFFFFFF),
+                                              ]
+                                            : const [
+                                                Color(0xA6FFFFFF),
+                                                Color(0x70EAF4FF),
+                                                Color(0x90FFFFFF),
+                                              ],
+                                      ),
                                       border: Border.all(
-                                        color: Colors.white
-                                            .withOpacity(isDark ? 0.65 : 0.95),
-                                        width: 0.9,
+                                        color: isDark
+                                            ? Colors.white.withOpacity(0.36)
+                                            : Colors.white.withOpacity(0.95),
+                                        width: 1.0,
                                       ),
                                       boxShadow: [
                                         BoxShadow(
                                           color: Colors.black.withOpacity(
-                                              isDark ? 0.16 : 0.06),
+                                              isDark ? 0.22 : 0.06),
                                           blurRadius: 10,
                                           offset: const Offset(0, 2),
                                         ),
@@ -365,7 +402,7 @@ class BottomNavBarState extends State<BottomNavBar>
                             final String labelText =
                                 (iconData.labelShort ?? iconData.label).tr();
                             final Color itemColor =
-                                isSelected ? figmaAccentBlue : inactiveColor;
+                                isSelected ? selectedAccentColor : inactiveColor;
 
                             final Widget baseItemWidget = Padding(
                               padding:
@@ -476,31 +513,14 @@ class BottomNavBarState extends State<BottomNavBar>
                         scale: _isPlusPressed ? 0.92 : 1.0,
                         duration: const Duration(milliseconds: 120),
                         curve: Curves.easeOutCubic,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: NotionColors.notionBlue,
-                            border: Border.all(
-                              color: isDark
-                                  ? Colors.white.withOpacity(0.28)
-                                  : NotionColors.pureWhite,
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: NotionColors.notionBlue
-                                    .withOpacity(isDark ? 0.36 : 0.24),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.add_rounded,
-                              size: 28,
-                              color: NotionColors.pureWhite,
-                            ),
+                        child: LiquidGlassCircle(
+                          diameter: fabDiameter,
+                          tintColor: NotionColors.notionBlue,
+                          isDarkOverride: isDark,
+                          child: const Icon(
+                            Icons.add_rounded,
+                            size: 28,
+                            color: NotionColors.pureWhite,
                           ),
                         ),
                       ),
