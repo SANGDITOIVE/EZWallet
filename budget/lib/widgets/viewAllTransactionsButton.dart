@@ -55,7 +55,7 @@ class LowKeyButton extends StatelessWidget {
       child: Tappable(
         color: color ??
             (isLight
-                ? NotionColors.skyTint
+                ? Theme.of(context).colorScheme.secondaryContainer
                 : (appStateSettings["materialYou"]
                     ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
                     : getColor(context, "lightDarkAccent"))),
@@ -78,7 +78,7 @@ class LowKeyButton extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                     textColor: textColor ??
                         (isLight
-                            ? NotionColors.notionBlue
+                            ? Theme.of(context).colorScheme.primary
                             : getColor(context, "black").withOpacity(0.5)),
                     maxLines: 5,
                   ),

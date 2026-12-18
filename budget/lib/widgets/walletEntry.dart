@@ -34,7 +34,7 @@ class WalletEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isLight = Theme.of(context).brightness == Brightness.light;
     final Color selectedAccent = isLight
-        ? NotionColors.notionBlue
+        ? Theme.of(context).colorScheme.primary
         : HexColor(walletWithDetails.wallet.colour,
                 defaultColor: Theme.of(context).colorScheme.primary)
             .withOpacity(0.7);

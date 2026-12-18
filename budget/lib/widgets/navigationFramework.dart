@@ -1,5 +1,6 @@
 import 'package:animations/animations.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
+import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/v2_features/home/ezwallet_tabs.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
@@ -517,6 +518,9 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
     context.locale.toString();
     return Stack(children: [
       Scaffold(
+        backgroundColor: AppBackgroundThemes.hasActiveBackground
+            ? Colors.transparent
+            : null,
         resizeToAvoidBottomInset: false,
         body: FadeIndexedStack(
           children: [...pages, ...pagesExtended],

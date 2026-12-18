@@ -3,7 +3,9 @@ import 'dart:math';
 import 'dart:ui';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
+import 'package:budget/v2_core/widgets/sen_background_layer.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -481,7 +483,8 @@ class PageFrameworkState extends State<PageFramework>
 
     Widget scaffold = Scaffold(
       resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
-      backgroundColor: widget.backgroundColor,
+      backgroundColor: widget.backgroundColor ??
+          (AppBackgroundThemes.hasActiveBackground ? Colors.transparent : null),
       body: widget.bodyBuilder != null
           ? widget.bodyBuilder!(
               _scrollController,
@@ -522,6 +525,11 @@ class PageFrameworkState extends State<PageFramework>
               ],
             ),
     );
+    if (AppBackgroundThemes.hasActiveBackground &&
+        widget.backgroundColor == null &&
+        ModalRoute.of(context)?.isFirst == false) {
+      scaffold = GlobalAppBackgroundHost(child: scaffold);
+    }
     Widget? dragDownToDismissScaffold = null;
     if (widget.dragDownToDismiss) {
       dragDownToDismissScaffold = Listener(
@@ -1050,6 +1058,9 @@ Color calculateAppBarBGColor({
   required Color? appBarBackgroundColor,
   required bool centeredTitleSmall,
 }) {
+  if (appBarBackgroundColor == null && AppBackgroundThemes.hasActiveBackground) {
+    return Colors.transparent;
+  }
   Color appBarBGColorCalculated = appBarBackgroundColor == null
       ? Theme.of(context).colorScheme.secondaryContainer
       : appBarBackgroundColor;
@@ -1073,29 +1084,36 @@ List<Widget> getAppBarBackgroundColorLayers({
 }) {
   // animationControllerOpacity does from top:1 to bottom: 0
   // and to make it into a percent: we use (animationControllerOpacity.value - 0.5) / 0.5
+  final bool useTransparentCanvas = AppBackgroundThemes.hasActiveBackground &&
+      appBarBackgroundColor == null &&
+      appBarBackgroundColorStart == null &&
+      !forceBackgroundColors;
   Color appBarBGColorCalculated = calculateAppBarBGColor(
     context: context,
     appBarBackgroundColor: appBarBackgroundColor,
     centeredTitleSmall: centeredTitleSmall,
   );
   return [
-    Container(
-      color: appBarBackgroundColor ?? Theme.of(context).colorScheme.background,
-      // Fixes backdrop not fading correctly when using Impeller (iOS - Flutter v3.13)
-      width: MediaQuery.sizeOf(context).width,
-      height: MediaQuery.sizeOf(context).height - 1,
-    ),
-    centeredTitleSmall && appBarBackgroundColorStart == null
-        ? SizedBox.shrink()
-        : Container(
-            // Fixes backdrop not fading correctly when using Impeller (iOS - Flutter v3.13)
-            width: MediaQuery.sizeOf(context).width,
-            height: MediaQuery.sizeOf(context).height - 1,
+    if (!useTransparentCanvas)
+      Container(
+        color:
+            appBarBackgroundColor ?? Theme.of(context).colorScheme.background,
+        // Fixes backdrop not fading correctly when using Impeller (iOS - Flutter v3.13)
+        width: MediaQuery.sizeOf(context).width,
+        height: MediaQuery.sizeOf(context).height - 1,
+      ),
+    if (!useTransparentCanvas)
+      centeredTitleSmall && appBarBackgroundColorStart == null
+          ? SizedBox.shrink()
+          : Container(
+              // Fixes backdrop not fading correctly when using Impeller (iOS - Flutter v3.13)
+              width: MediaQuery.sizeOf(context).width,
+              height: MediaQuery.sizeOf(context).height - 1,
 
-            color: appBarBackgroundColorStart == null
-                ? Theme.of(context).colorScheme.background
-                : appBarBackgroundColorStart,
-          ),
+              color: appBarBackgroundColorStart == null
+                  ? Theme.of(context).colorScheme.background
+                  : appBarBackgroundColorStart,
+            ),
     (animationControllerOpacity != null ||
                 percent != null ||
                 forceBackgroundColors) &&

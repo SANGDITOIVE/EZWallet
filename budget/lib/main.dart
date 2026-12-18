@@ -6,6 +6,7 @@ import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
+import 'package:budget/v2_core/widgets/sen_background_layer.dart';
 import 'package:budget/v2_core/widgets/splash_config.dart';
 import 'package:budget/v2_core/widgets/splash_intro_overlay.dart';
 import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
@@ -161,35 +162,37 @@ class App extends StatelessWidget {
       scrollBehavior: ScrollBehaviorOverride(),
       themeMode: getSettingConstants(appStateSettings)["theme"],
       home: HandleWillPopScope(
-        child: Stack(
-          children: [
-            Row(
-              children: [
-                NavigationSidebar(key: sidebarStateKey),
-                Expanded(
-                    child: Stack(
-                  children: [
-                    InitialPageRouteNavigator(),
-                    GlobalSnackbar(key: snackbarKey),
-                  ],
-                )),
-              ],
-            ),
-            EnableSignInWithGoogleFlyIn(),
-            GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
-            GlobalLoadingProgress(key: loadingProgressKey),
-            if (_splashConfigGlobal != null)
-              SplashIntroOverlay(
-                key: const ValueKey('SplashIntroOverlay'),
-                config: _splashConfigGlobal!,
-                appReadyFuture: _appReadyCompleter.future,
-                onCompleted: () {
-                  if (!_splashCompletedCompleter.isCompleted) {
-                    _splashCompletedCompleter.complete();
-                  }
-                },
+        child: GlobalAppBackgroundHost(
+          child: Stack(
+            children: [
+              Row(
+                children: [
+                  NavigationSidebar(key: sidebarStateKey),
+                  Expanded(
+                      child: Stack(
+                    children: [
+                      InitialPageRouteNavigator(),
+                      GlobalSnackbar(key: snackbarKey),
+                    ],
+                  )),
+                ],
               ),
-          ],
+              EnableSignInWithGoogleFlyIn(),
+              GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
+              GlobalLoadingProgress(key: loadingProgressKey),
+              if (_splashConfigGlobal != null)
+                SplashIntroOverlay(
+                  key: const ValueKey('SplashIntroOverlay'),
+                  config: _splashConfigGlobal!,
+                  appReadyFuture: _appReadyCompleter.future,
+                  onCompleted: () {
+                    if (!_splashCompletedCompleter.isCompleted) {
+                      _splashCompletedCompleter.complete();
+                    }
+                  },
+                ),
+            ],
+          ),
         ),
       ),
       builder: (context, child) {

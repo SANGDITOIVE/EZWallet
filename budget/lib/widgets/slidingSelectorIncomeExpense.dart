@@ -75,15 +75,21 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: isLight
-                          ? const [
-                              Color(0x52FFFFFF),
-                              Color(0x280075DE),
-                              Color(0x3EFFFFFF),
+                          ? [
+                              const Color(0x52FFFFFF),
+                              Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withOpacity(0.18),
+                              const Color(0x3EFFFFFF),
                             ]
-                          : const [
-                              Color(0x2EFFFFFF),
-                              Color(0x260088FF),
-                              Color(0x20FFFFFF),
+                          : [
+                              const Color(0x2EFFFFFF),
+                              Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withOpacity(0.18),
+                              const Color(0x20FFFFFF),
                             ],
                     ),
                     border: Border.all(
@@ -94,9 +100,7 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
                     ),
                     borderRadius: borderRadius,
                   ),
-                  labelColor: isLight
-                      ? NotionColors.notionBlue
-                      : const Color(0xFF52B4FF),
+                  labelColor: Theme.of(context).colorScheme.primary,
                   unselectedLabelColor: isLight
                       ? NotionColors.graphite
                       : getColor(context, "textLight"),

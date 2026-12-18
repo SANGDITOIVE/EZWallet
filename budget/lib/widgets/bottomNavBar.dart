@@ -189,8 +189,8 @@ class BottomNavBarState extends State<BottomNavBar>
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
 
     // Liquid Glass tokens (keeping exact Menu bar shape & proportions)
-    final Color selectedAccentColor =
-        isDark ? const Color(0xFF52B4FF) : const Color(0xFF0088FF);
+    final Color primaryAccent = Theme.of(context).colorScheme.primary;
+    final Color selectedAccentColor = primaryAccent;
     final Color inactiveColor =
         isDark ? Colors.white.withOpacity(0.86) : const Color(0xFF1A1A1A);
 
@@ -356,15 +356,15 @@ class BottomNavBarState extends State<BottomNavBar>
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
                                         colors: isDark
-                                            ? const [
-                                                Color(0x28FFFFFF),
-                                                Color(0x1E0088FF),
-                                                Color(0x1CFFFFFF),
+                                            ? [
+                                                const Color(0x28FFFFFF),
+                                                primaryAccent.withOpacity(0.18),
+                                                const Color(0x1CFFFFFF),
                                               ]
-                                            : const [
-                                                Color(0x4AFFFFFF),
-                                                Color(0x1E0088FF),
-                                                Color(0x36FFFFFF),
+                                            : [
+                                                const Color(0x4AFFFFFF),
+                                                primaryAccent.withOpacity(0.16),
+                                                const Color(0x36FFFFFF),
                                               ],
                                       ),
                                       border: Border.all(
@@ -517,15 +517,13 @@ class BottomNavBarState extends State<BottomNavBar>
                         curve: Curves.easeOutCubic,
                         child: LiquidGlassCircle(
                           diameter: fabDiameter,
-                          tintColor: NotionColors.notionBlue,
+                          tintColor: primaryAccent,
                           isPressed: _isPlusPressed,
                           isDarkOverride: isDark,
                           child: Icon(
                             Icons.add_rounded,
                             size: 28,
-                            color: isDark
-                                ? Colors.white
-                                : NotionColors.notionBlue,
+                            color: isDark ? Colors.white : primaryAccent,
                             shadows: [
                               Shadow(
                                 color: isDark

@@ -1,9 +1,9 @@
 {
-  "version": "5.6.1",
-  "buildNumber": 435,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.6.1%2B435/ezwallet-5.6.1.435.apk",
-  "sha256": "b52e14d21c2eb212c4996abcf3ad6bccd7e2f808f85a51cd95e8fafc95f4d8b7",
-  "changelog": "- Nâng cấp toàn bộ 14 widget sang RemoteViews gốc với chữ, thẻ, viền và biểu tượng sắc nét ở đúng độ phân giải màn hình (khắc phục hoàn toàn lỗi mờ).\n- Bổ sung giới hạn kích thước co giãn (minResizeWidth/Height, maxResizeWidth/Height) và hỗ trợ OPTION_APPWIDGET_SIZES giúp kéo chỉnh kích thước ngang/dọc mượt mà trên mọi widget.",
-  "mandatory": false,
-  "minAndroidSdk": 24
+    "versionCode": 435,
+    "versionName": "5.7.0",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.0+435/ezwallet-5.7.0+435.apk",
+    "sha256": "376f74416d74c41c10e586154e80d1fff35351f223b6b2c2f7ab8c02ea3cf914",
+    "changelog": "Thêm bộ 5 chủ đề nền động SenUI (Cực quang, Tia nắng, Hoàng hôn, Retro Dither, Bóng lá) trong Cài đặt, đồng bộ màu native toàn app & nút +, gộp chung với chế độ màu tĩnh không nền.",
+    "forceUpdate": false,
+    "publishedAt": "2026-12-18T15:33:44.1914144Z"
 }

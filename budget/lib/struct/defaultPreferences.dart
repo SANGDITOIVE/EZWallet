@@ -32,6 +32,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "selectedSubscriptionType": 0,
     "accentColor": toHexString(Color(0xFF0075DE)),
     "accentSystemColor": false,
+    "appBackgroundTheme": "none",
     "widgetOpacity": 1,
     "widgetTheme": "system", //system, light, dark
     "nonCompactTransactions":

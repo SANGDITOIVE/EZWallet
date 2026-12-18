@@ -81,13 +81,13 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final bool isLight = Theme.of(context).brightness == Brightness.light;
     final Color defaultButtonBg = isLight
-        ? NotionColors.notionBlue
+        ? Theme.of(context).colorScheme.primary
         : (appStateSettings["materialYou"]
             ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
                 amount: 0.15)
             : Theme.of(context).colorScheme.secondaryContainer);
     final Color defaultTextColor = isLight
-        ? NotionColors.pureWhite
+        ? Theme.of(context).colorScheme.onPrimary
         : (appStateSettings["materialYou"]
             ? dynamicPastel(context, Theme.of(context).colorScheme.onPrimary,
                 amount: 0.2)

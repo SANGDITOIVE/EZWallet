@@ -51,7 +51,7 @@ class _AddFABState extends State<AddFAB> {
 
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final double diameter = getIsFullScreen(context) == false ? 56.0 : 62.0;
-    final Color bgColor = widget.color ?? NotionColors.notionBlue;
+    final Color bgColor = widget.color ?? Theme.of(context).colorScheme.primary;
     final Color iconColor =
         widget.colorIcon ?? (isDark ? NotionColors.pureWhite : bgColor);
 

@@ -1,5 +1,6 @@
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -357,26 +358,43 @@ bool isGrayScale(Color color, {int threshold = 10}) {
       (green - blue).abs() <= threshold;
 }
 
+Color getEffectiveAccentColor(Brightness brightness) {
+  final Color solid =
+      getSettingConstants(appStateSettings)["accentColor"] as Color? ??
+          NotionColors.notionBlue;
+  return AppBackgroundThemes.resolveEffectiveAccentColor(
+    brightness: brightness,
+    fallbackSolidColor: solid,
+  );
+}
+
 ColorScheme getColorScheme(Brightness brightness) {
+  final Color effectiveAccent = getEffectiveAccentColor(brightness);
   if (brightness == Brightness.light) {
-    // Notion Light Style Reference: Paper Warmth (#f6f5f4) canvas, Pure White (#ffffff) cards,
-    // Notion Blue (#0075de) single Primary CTA, Sky Tint (#e6f3fe) ghost actions.
-    return const ColorScheme.light(
-      primary: NotionColors.notionBlue,
-      onPrimary: NotionColors.pureWhite,
-      primaryContainer: NotionColors.skyTint,
+    if (isGrayScale(effectiveAccent, threshold: 15)) {
+      return getGrayScaleColorScheme(brightness);
+    }
+    final Color primaryContainer =
+        Color.alphaBlend(effectiveAccent.withOpacity(0.14), NotionColors.pureWhite);
+    final Color onPrimary = effectiveAccent.computeLuminance() > 0.65
+        ? NotionColors.inkBlack
+        : NotionColors.pureWhite;
+    return ColorScheme.light(
+      primary: effectiveAccent,
+      onPrimary: onPrimary,
+      primaryContainer: primaryContainer,
       onPrimaryContainer: NotionColors.inkBlack,
-      secondary: NotionColors.graphite,
-      onSecondary: NotionColors.pureWhite,
-      secondaryContainer: NotionColors.skyTint,
-      onSecondaryContainer: NotionColors.notionBlue,
+      secondary: effectiveAccent,
+      onSecondary: onPrimary,
+      secondaryContainer: primaryContainer,
+      onSecondaryContainer: effectiveAccent,
       tertiary: NotionColors.marigold,
       onTertiary: NotionColors.inkBlack,
       tertiaryContainer: NotionColors.peachHighlight,
       onTertiaryContainer: NotionColors.inkBlack,
       error: NotionColors.vermillion,
       onError: NotionColors.pureWhite,
-      errorContainer: Color(0xFFFDECE9),
+      errorContainer: const Color(0xFFFDECE9),
       onErrorContainer: NotionColors.vermillion,
       surface: NotionColors.pureWhite,
       onSurface: NotionColors.inkBlack,
@@ -387,28 +405,26 @@ ColorScheme getColorScheme(Brightness brightness) {
       outline: NotionColors.hairlineBorder,
       outlineVariant: NotionColors.hairlineBorder,
       shadow: Colors.transparent,
-      scrim: Color(0x66000000),
+      scrim: const Color(0x66000000),
       inverseSurface: NotionColors.midnightInk,
       onInverseSurface: NotionColors.pureWhite,
-      inversePrimary: NotionColors.skyWash,
+      inversePrimary: lightenPastel(effectiveAccent, amount: 0.35),
       surfaceTint: Colors.transparent,
     );
   }
   if (isGrayScale(
-    getSettingConstants(appStateSettings)["accentColor"],
+    effectiveAccent,
     threshold: 15,
   )) {
     return getGrayScaleColorScheme(brightness);
   }
   return ColorScheme.fromSeed(
-    seedColor: getSettingConstants(appStateSettings)["accentColor"],
+    seedColor: effectiveAccent,
     brightness: Brightness.dark,
     background: appStateSettings["forceFullDarkBackground"] == true
         ? Colors.black
         : appStateSettings["materialYou"]
-            ? darkenPastel(
-                getSettingConstants(appStateSettings)["accentColor"],
-                amount: 0.92)
+            ? darkenPastel(effectiveAccent, amount: 0.92)
             : Colors.black,
   );
 }
@@ -661,20 +677,20 @@ ThemeData getLightTheme() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
-        borderSide: const BorderSide(color: NotionColors.notionBlue, width: 1.5),
+        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
       ),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: MaterialStateProperty.resolveWith((states) {
           if (states.contains(MaterialState.selected)) {
-            return NotionColors.skyTint;
+            return colorScheme.secondaryContainer;
           }
           return NotionColors.pureWhite;
         }),
         foregroundColor: MaterialStateProperty.resolveWith((states) {
           if (states.contains(MaterialState.selected)) {
-            return NotionColors.notionBlue;
+            return colorScheme.primary;
           }
           return NotionColors.graphite;
         }),
@@ -694,8 +710,8 @@ ThemeData getLightTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: NotionColors.notionBlue,
-        foregroundColor: NotionColors.pureWhite,
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
         elevation: 0,
         minimumSize: const Size(0, NotionMetrics.minTapTarget),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -706,17 +722,18 @@ ThemeData getLightTheme() {
     ),
     splashColor: getPlatform() == PlatformOS.isIOS
         ? Colors.transparent
-        : NotionColors.skyTint.withOpacity(0.6),
+        : colorScheme.secondaryContainer.withOpacity(0.6),
   );
   return generateThemeDataWithExtension(
     themeData: themeData,
     brightness: brightness,
-    accentColor: NotionColors.notionBlue,
+    accentColor: colorScheme.primary,
   );
 }
 
 ThemeData getDarkTheme() {
   Brightness brightness = Brightness.dark;
+  final Color effectiveAccent = getEffectiveAccentColor(brightness);
   ThemeData themeData = ThemeData(
     // pageTransitionsTheme: PageTransitionsTheme(builders: {
     //   // the page route animation is set in pushRoute() - functions.dart
@@ -735,7 +752,7 @@ ThemeData getDarkTheme() {
         : appStateSettings["materialYou"]
             ? darkenPastel(
                     lightenPastel(
-                        getSettingConstants(appStateSettings)["accentColor"],
+                        effectiveAccent,
                         amount: 0.86),
                     amount: 0.1)
                 .withOpacity(0.2)
@@ -744,6 +761,6 @@ ThemeData getDarkTheme() {
   return generateThemeDataWithExtension(
     themeData: themeData,
     brightness: brightness,
-    accentColor: getSettingConstants(appStateSettings)["accentColor"],
+    accentColor: effectiveAccent,
   );
 }
