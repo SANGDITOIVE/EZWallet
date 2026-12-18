@@ -1,9 +1,9 @@
 {
-    "versionCode":  422,
-    "versionName":  "5.4.9",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.9+422/ezwallet-5.4.9+422.apk",
-    "sha256":  "37453b2e895e5a98e92e4646b9dd5b0e55c778abd7ee576c9a85e1d26aaa2ef8",
-    "changelog":  "- Dải danh mục khi bấm nút + có hiệu ứng mờ 2 bên và uốn cong focus vào giữa\n- Sửa lỗi chữ số tiền đè lên đường kẻ ngang trong thẻ tổng Khoản vay\n- Loại bỏ tab Khoản vay khỏi menu bar, cân đối 4 tab: Trang chủ, Giao dịch, (+), Tổng kết, Thêm",
+    "versionCode":  423,
+    "versionName":  "5.4.10",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.10+423/ezwallet-5.4.10+423.apk",
+    "sha256":  "54951b1f27db5ccb8e99a0decbc586fbf33deb82d78d1e65f0e0b7dfb922373a",
+    "changelog":  "Thiết kế lại giao diện Mobile theo phong cách Notion (nền #f6f5f4, thẻ #ffffff viền mảnh 1px không đổ bóng bo góc 12px, nút CTA chính #0075de, tag pill 9999px, giữ nguyên thanh menu bar và chỉ đổi màu nút + sang Notion Blue)",
     "forceUpdate":  false,
-    "publishedAt":  "2026-12-18T09:02:10.8958954Z"
+    "publishedAt":  "2026-12-18T09:07:07.4680201Z"
 }

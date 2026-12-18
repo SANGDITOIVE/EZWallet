@@ -3,6 +3,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/util/infiniteRotationAnimation.dart';
@@ -274,9 +275,9 @@ class TransactionTag extends StatelessWidget {
   TransactionTag({
     required this.color,
     required this.name,
-    this.margin = const EdgeInsetsDirectional.only(start: 3),
+    this.margin = const EdgeInsetsDirectional.only(start: 4),
     this.padding =
-        const EdgeInsetsDirectional.symmetric(horizontal: 4.5, vertical: 1.05),
+        const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 2),
     this.leading,
     this.progress,
   });
@@ -285,8 +286,9 @@ class TransactionTag extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget tagWidget = Container(
       decoration: BoxDecoration(
-        color: color.withOpacity(progress != null ? 0.15 : 0.25),
-        borderRadius: BorderRadiusDirectional.circular(6),
+        color: color.withOpacity(progress != null ? 0.16 : 0.22),
+        borderRadius:
+            BorderRadiusDirectional.circular(NotionMetrics.radiusPill),
       ),
       padding: padding,
       child: Row(
@@ -296,8 +298,9 @@ class TransactionTag extends StatelessWidget {
           Flexible(
             child: TextFont(
               text: name,
-              fontSize: 11.5,
-              textColor: getColor(context, "black").withOpacity(0.7),
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              textColor: getColor(context, "black").withOpacity(0.82),
               maxLines:
                   appStateSettings["fadeTransactionNameOverflows"] == false
                       ? null
@@ -320,9 +323,10 @@ class TransactionTag extends StatelessWidget {
         return ConstrainedBox(
           constraints: BoxConstraints(maxWidth: constraints.maxWidth),
           child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 3),
+            padding: const EdgeInsetsDirectional.only(start: 4),
             child: ClipRRect(
-              borderRadius: BorderRadiusDirectional.circular(6),
+              borderRadius:
+                  BorderRadiusDirectional.circular(NotionMetrics.radiusPill),
               child: Stack(
                 children: [
                   tagWidget,
@@ -338,8 +342,9 @@ class TransactionTag extends StatelessWidget {
                           heightFactor: 1,
                           child: Container(
                             decoration: BoxDecoration(
-                              color: color.withOpacity(0.2),
-                              borderRadius: BorderRadiusDirectional.circular(6),
+                              color: color.withOpacity(0.22),
+                              borderRadius: BorderRadiusDirectional.circular(
+                                  NotionMetrics.radiusPill),
                             ),
                           ),
                         ),

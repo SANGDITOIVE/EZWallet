@@ -1,4 +1,5 @@
 import 'package:budget/functions.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -45,12 +46,15 @@ class HomePageUsername extends StatelessWidget {
               child: FadeTransition(
                 opacity: animationControllerHeader2,
                 child: PartyHat(
-                  size: 23,
+                  size: 20,
                   enabled: showUsername,
                   child: TextFont(
                     text: getWelcomeMessage(),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                    fontSize: 14,
+                    textColor: Theme.of(context).brightness == Brightness.light
+                        ? NotionColors.graphite
+                        : null,
                   ),
                 ),
               ),
@@ -86,12 +90,11 @@ class HomePageUsername extends StatelessWidget {
                 enabled: !(showUsername && showGreeting),
                 child: TextFont(
                   text: !showUsername ? "home".tr() : username,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 33,
-                  textColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                  // textColor: showGreeting && showUsername
-                  //     ? Theme.of(context).colorScheme.onPrimaryContainer
-                  //     : Theme.of(context).colorScheme.onSecondaryContainer,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 28,
+                  textColor: Theme.of(context).brightness == Brightness.light
+                      ? NotionColors.inkBlack
+                      : Theme.of(context).colorScheme.onPrimaryContainer,
                 ),
               ),
             ),
@@ -120,10 +123,11 @@ class HomePageWelcomeBannerSmall extends StatelessWidget {
         child: TextFont(
           text:
               showGreeting && showUsername ? getWelcomeMessage() : "home".tr(),
-          fontWeight: FontWeight.bold,
-          fontSize: getIsFullScreen(context) ? 26 : 30,
-          textColor: Theme.of(context).colorScheme.onPrimaryContainer,
-          //textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+          fontWeight: FontWeight.w700,
+          fontSize: getIsFullScreen(context) ? 24 : 26,
+          textColor: Theme.of(context).brightness == Brightness.light
+              ? NotionColors.inkBlack
+              : Theme.of(context).colorScheme.onPrimaryContainer,
         ),
       ),
     );

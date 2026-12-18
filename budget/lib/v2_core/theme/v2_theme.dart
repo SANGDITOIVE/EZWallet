@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:budget/colors.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -56,19 +57,19 @@ class V2Colors extends ThemeExtension<V2Colors> {
   });
 
   static const V2Colors light = V2Colors(
-    surfaceBase: Color(0xFFF6F7F9),
-    surfaceElevated: Color(0xFFFFFFFF),
-    surfaceRail: Color(0xFFEDF0F5),
-    textPrimary: Color(0xFF0F172A),
-    textSecondary: Color(0xFF475569),
-    income: Color(0xFF047857),
-    expense: Color(0xFFDC2626),
-    transfer: Color(0xFF1D4ED8),
-    warning: Color(0xFFB45309),
-    accent: Color(0xFF1B447A),
-    borderSubtle: Color(0xFFE2E8F0),
-    glassFill: Color(0xCCFFFFFF),
-    glassBorder: Color(0x99CBD5E1),
+    surfaceBase: NotionColors.paperWarmth,
+    surfaceElevated: NotionColors.pureWhite,
+    surfaceRail: NotionColors.paperRail,
+    textPrimary: NotionColors.inkBlack,
+    textSecondary: NotionColors.graphite,
+    income: NotionColors.incomeGreen,
+    expense: NotionColors.coral,
+    transfer: NotionColors.signalBlue,
+    warning: NotionColors.marigold,
+    accent: NotionColors.notionBlue,
+    borderSubtle: NotionColors.hairlineBorder,
+    glassFill: NotionColors.pureWhite,
+    glassBorder: NotionColors.hairlineBorder,
   );
 
   /// True AMOLED Dark (`#000000` base) with elevated slate surfaces and crisp contrast.
@@ -190,17 +191,17 @@ class V2Theme {
       headlineMedium: TextStyle(
         fontFamily: fontFamily,
         fontSize: 26,
-        height: 1.35,
+        height: 1.25,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
+        letterSpacing: -0.6,
         color: colors.textPrimary,
       ),
       titleLarge: TextStyle(
         fontFamily: fontFamily,
         fontSize: 20,
-        height: 1.38,
+        height: 1.3,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
+        letterSpacing: -0.24,
         color: colors.textPrimary,
       ),
       titleMedium: TextStyle(
@@ -213,14 +214,14 @@ class V2Theme {
       bodyLarge: TextStyle(
         fontFamily: fontFamily,
         fontSize: 15,
-        height: 1.45,
+        height: 1.48,
         fontWeight: FontWeight.w400,
         color: colors.textPrimary,
       ),
       bodyMedium: TextStyle(
         fontFamily: fontFamily,
         fontSize: 14,
-        height: 1.45,
+        height: 1.43,
         fontWeight: FontWeight.w400,
         color: colors.textSecondary,
       ),
@@ -228,13 +229,14 @@ class V2Theme {
         fontFamily: fontFamily,
         fontSize: 14,
         height: 1.35,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         color: colors.textPrimary,
       ),
       labelSmall: TextStyle(
         fontFamily: fontFamily,
         fontSize: 12,
-        height: 1.38,
+        height: 1.33,
+        letterSpacing: 0.12,
         fontWeight: FontWeight.w500,
         color: colors.textSecondary,
       ),
@@ -278,8 +280,8 @@ class V2Theme {
         color: colors.surfaceElevated,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: colors.borderSubtle),
+          borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
+          side: BorderSide(color: colors.borderSubtle, width: 1),
         ),
       ),
       extensions: const [colors],
@@ -306,8 +308,8 @@ class V2Theme {
         color: colors.surfaceElevated,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: colors.borderSubtle),
+          borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
+          side: BorderSide(color: colors.borderSubtle, width: 1),
         ),
       ),
       extensions: const [colors],
@@ -326,8 +328,9 @@ class V2GlassContainer extends StatelessWidget {
   const V2GlassContainer({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.borderRadius = const BorderRadius.all(Radius.circular(20)),
+    this.padding = const EdgeInsets.all(NotionMetrics.cardPadding),
+    this.borderRadius =
+        const BorderRadius.all(Radius.circular(NotionMetrics.radiusCard)),
     this.enableBlur = false,
   });
 
@@ -335,32 +338,33 @@ class V2GlassContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.v2Colors;
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final isCashewRuntime = theme.extension<AppColors>() != null;
     final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final effectiveRadius = isCashewRuntime
-        ? const BorderRadius.all(Radius.circular(15))
+        ? const BorderRadius.all(Radius.circular(NotionMetrics.radiusCard))
         : borderRadius;
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: !isCashewRuntime && enableBlur && !disableAnimations
+        color: !isCashewRuntime && enableBlur && !disableAnimations && isDark
             ? c.glassFill
             : c.surfaceElevated,
         borderRadius: effectiveRadius,
         border: Border.all(
-          color: !isCashewRuntime && enableBlur ? c.glassBorder : c.borderSubtle,
+          color: c.borderSubtle,
+          width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(
-              isCashewRuntime
-                  ? (theme.brightness == Brightness.dark ? 0.24 : 0.06)
-                  : (theme.brightness == Brightness.dark ? 0.35 : 0.05),
-            ),
-            offset: Offset(0, isCashewRuntime ? 4 : 8),
-            blurRadius: isCashewRuntime ? 16 : 24,
-          ),
-        ],
+        // Notion Style Reference: hairline borders only, zero shadows on content cards in light mode
+        boxShadow: isDark
+            ? [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.24),
+                  offset: const Offset(0, 4),
+                  blurRadius: 16,
+                ),
+              ]
+            : const [],
       ),
       child: child,
     );

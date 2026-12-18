@@ -3,6 +3,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
@@ -78,14 +79,24 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
+    final Color defaultButtonBg = isLight
+        ? NotionColors.notionBlue
+        : (appStateSettings["materialYou"]
+            ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
+                amount: 0.15)
+            : Theme.of(context).colorScheme.secondaryContainer);
+    final Color defaultTextColor = isLight
+        ? NotionColors.pureWhite
+        : (appStateSettings["materialYou"]
+            ? dynamicPastel(context, Theme.of(context).colorScheme.onPrimary,
+                amount: 0.2)
+            : Theme.of(context).colorScheme.onSecondaryContainer);
     Widget text = TextFont(
       text: widget.label,
       fontSize: widget.fontSize,
-      textColor: widget.textColor ??
-          (appStateSettings["materialYou"]
-              ? dynamicPastel(context, Theme.of(context).colorScheme.onPrimary,
-                  amount: 0.2)
-              : Theme.of(context).colorScheme.onSecondaryContainer),
+      fontWeight: FontWeight.w500,
+      textColor: widget.textColor ?? defaultTextColor,
       maxLines: 5,
       textAlign: widget.icon != null ? TextAlign.start : TextAlign.center,
     );
@@ -96,24 +107,20 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
               ? MediaQuery.viewPaddingOf(context).bottom
               : 0),
       child: AnimatedScale(
-        duration: Duration(milliseconds: 200),
+        duration: NotionMetrics.motionFast,
         curve: Curves.easeOutCubic,
-        scale: widget.changeScale ? (isTapped ? 0.95 : 1) : 1,
+        scale: widget.changeScale ? (isTapped ? 0.96 : 1) : 1,
         alignment: widget.expandToFillBottomExtraSafeArea
             ? Alignment.bottomCenter
             : Alignment.center,
         child: Tappable(
           color: widget.disabled
-              ? appStateSettings["materialYou"]
-                  ? Colors.grey
-                  : getColor(context, "lightDarkAccentHeavy")
-              : widget.color != null
-                  ? widget.color
-                  : appStateSettings["materialYou"]
-                      ? dynamicPastel(
-                          context, Theme.of(context).colorScheme.primary,
-                          amount: 0.15)
-                      : Theme.of(context).colorScheme.secondaryContainer,
+              ? (isLight
+                  ? NotionColors.paperPressed
+                  : (appStateSettings["materialYou"]
+                      ? Colors.grey
+                      : getColor(context, "lightDarkAccentHeavy")))
+              : widget.color ?? defaultButtonBg,
           onHighlightChanged: (value) {
             if (appStateSettings["appAnimations"] == AppAnimations.all.index)
               setState(() {
@@ -128,44 +135,42 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
               widget.onDisabled!();
           },
           onLongPress: widget.onLongPress,
-          borderRadius:
-              getPlatform() == PlatformOS.isIOS && widget.borderRadius == null
-                  ? 10
-                  : widget.borderRadius ?? 20,
+          borderRadius: widget.borderRadius ?? NotionMetrics.radiusButton,
           child: Padding(
             padding: EdgeInsetsDirectional.only(
               bottom: widget.expandToFillBottomExtraSafeArea
                   ? MediaQuery.viewPaddingOf(context).bottom
                   : 0,
             ),
-            child: Container(
-              width: widget.width,
-              // height: widget.height,
-              padding: widget.padding,
-              child: Center(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (widget.icon != null)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: Icon(
-                          widget.icon,
-                          size: 21,
-                          color: widget.iconColor == null
-                              ? Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer
-                              : widget.iconColor,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: NotionMetrics.minTapTarget,
+              ),
+              child: Container(
+                width: widget.width,
+                // height: widget.height,
+                padding: widget.padding,
+                child: Center(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (widget.icon != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: Icon(
+                            widget.icon,
+                            size: 20,
+                            color: widget.iconColor ?? defaultTextColor,
+                          ),
                         ),
-                      ),
-                    widget.flexibleLayout
-                        ? Flexible(child: text)
-                        : widget.expandedLayout
-                            ? Expanded(child: text)
-                            : text,
-                  ],
+                      widget.flexibleLayout
+                          ? Flexible(child: text)
+                          : widget.expandedLayout
+                              ? Expanded(child: text)
+                              : text,
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -8,6 +8,7 @@ import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/util/keepAliveClientMixin.dart';
@@ -28,7 +29,8 @@ class HomePageWalletSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     return KeepAliveClientMixin(
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: 13.0),
+        padding:
+            const EdgeInsetsDirectional.only(bottom: NotionMetrics.cardGap),
         child: StreamBuilder<List<WalletWithDetails>>(
           stream: database.watchAllWalletsWithDetails(
               homePageWidgetDisplay: HomePageWidgetDisplay.WalletSwitcher),
@@ -92,7 +94,7 @@ class HomePageWalletSwitcher extends StatelessWidget {
                   ],
                 ),
                 clipBehavior: Clip.none,
-                padding: EdgeInsetsDirectional.symmetric(horizontal: 7),
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 10),
               );
             }
             return Container();

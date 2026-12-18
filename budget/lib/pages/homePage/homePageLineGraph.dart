@@ -6,6 +6,7 @@ import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/globalLoadingProgress.dart';
 import 'package:budget/widgets/util/keepAliveClientMixin.dart';
 import 'package:budget/widgets/lineGraph.dart';
@@ -44,14 +45,24 @@ class HomePageLineGraph extends StatelessWidget {
                       : null
               : null,
     );
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
     return KeepAliveClientMixin(
       child: Padding(
-        padding: const EdgeInsetsDirectional.only(bottom: 13),
+        padding:
+            const EdgeInsetsDirectional.only(bottom: NotionMetrics.cardGap),
         child: Container(
-          margin: EdgeInsetsDirectional.symmetric(horizontal: 13),
+          margin: const EdgeInsetsDirectional.symmetric(
+              horizontal: NotionMetrics.screenPadding),
           decoration: BoxDecoration(
-            borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
+            borderRadius: BorderRadiusDirectional.all(
+                Radius.circular(NotionMetrics.radiusCard)),
             color: getColor(context, "lightDarkAccentHeavyLight"),
+            border: Border.all(
+              color: isLight
+                  ? NotionColors.hairlineBorder
+                  : Colors.white.withOpacity(0.08),
+              width: 1,
+            ),
             boxShadow: boxShadowCheck(boxShadowGeneral(context)),
           ),
           child: appStateSettings["lineGraphDisplayType"] ==

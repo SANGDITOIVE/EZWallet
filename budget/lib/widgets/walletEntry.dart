@@ -4,6 +4,7 @@ import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/homePage/homePageWalletSwitcher.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -29,53 +30,61 @@ class WalletEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
+    final Color selectedAccent = isLight
+        ? NotionColors.notionBlue
+        : HexColor(walletWithDetails.wallet.colour,
+                defaultColor: Theme.of(context).colorScheme.primary)
+            .withOpacity(0.7);
     return Container(
       padding: const EdgeInsetsDirectional.only(start: 6, end: 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadiusDirectional.circular(15),
+        borderRadius:
+            BorderRadiusDirectional.circular(NotionMetrics.radiusCard),
         boxShadow: boxShadowCheck(boxShadowGeneral(context)),
       ),
       child: OpenContainerNavigation(
-        borderRadius: 15,
+        borderRadius: NotionMetrics.radiusCard,
         openPage: WatchedWalletDetailsPage(
             walletPk: walletWithDetails.wallet.walletPk),
         button: (openContainer) {
           return Tappable(
             color: getColor(context, "lightDarkAccentHeavyLight"),
-            borderRadius: 14,
+            borderRadius: NotionMetrics.radiusCard,
             child: AnimatedContainer(
               decoration: BoxDecoration(
-                borderRadius: BorderRadiusDirectional.circular(15),
+                borderRadius:
+                    BorderRadiusDirectional.circular(NotionMetrics.radiusCard),
                 border: Border.all(
-                  width: 2,
+                  width: selected ? 1.5 : 1.0,
                   color: selected
-                      ? HexColor(walletWithDetails.wallet.colour,
-                              defaultColor:
-                                  Theme.of(context).colorScheme.primary)
-                          .withOpacity(0.7)
-                      : Colors.transparent,
+                      ? selectedAccent
+                      : (isLight
+                          ? NotionColors.hairlineBorder
+                          : Colors.white.withOpacity(0.08)),
                 ),
               ),
-              duration: Duration(milliseconds: 450),
+              duration: NotionMetrics.motionFast,
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 18, vertical: 13),
+                padding: const EdgeInsetsDirectional.all(
+                    NotionMetrics.cardPadding),
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     PositionedDirectional(
-                      end: -11,
-                      top: -5,
+                      end: -6,
+                      top: -4,
                       child: Container(
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadiusDirectional.circular(100),
+                          borderRadius: BorderRadiusDirectional.circular(
+                              NotionMetrics.radiusPill),
                           color: HexColor(walletWithDetails.wallet.colour,
                                   defaultColor:
                                       Theme.of(context).colorScheme.primary)
-                              .withOpacity(0.7),
+                              .withOpacity(0.85),
                         ),
-                        width: 20,
-                        height: 20,
+                        width: 12,
+                        height: 12,
                       ),
                     ),
                     Container(
@@ -87,14 +96,17 @@ class WalletEntry extends StatelessWidget {
                             padding: const EdgeInsetsDirectional.only(end: 17),
                             child: TextFont(
                               text: walletWithDetails.wallet.name,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
                             ),
                           ),
+                          const SizedBox(height: 2),
                           AmountAccount(
                             walletWithDetails: walletWithDetails,
                             textAlign: TextAlign.start,
-                            fontSize: 17,
+                            fontSize: 18,
                           ),
+                          const SizedBox(height: 2),
                           TextFont(
                             textAlign: TextAlign.start,
                             text: walletWithDetails.numberTransactions
@@ -103,9 +115,8 @@ class WalletEntry extends StatelessWidget {
                                 (walletWithDetails.numberTransactions == 1
                                     ? "transaction".tr().toLowerCase()
                                     : "transactions".tr().toLowerCase()),
-                            fontSize: 14,
-                            textColor:
-                                getColor(context, "black").withOpacity(0.65),
+                            fontSize: 12,
+                            textColor: getColor(context, "textLight"),
                           ),
                         ],
                       ),

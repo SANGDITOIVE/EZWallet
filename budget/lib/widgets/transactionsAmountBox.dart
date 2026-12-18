@@ -2,6 +2,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/openContainerNavigation.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -41,16 +42,26 @@ class TransactionsAmountBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
     return Container(
-      decoration:
-          BoxDecoration(boxShadow: boxShadowCheck(boxShadowGeneral(context))),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
+        border: Border.all(
+          color: isLight
+              ? NotionColors.hairlineBorder
+              : Colors.white.withOpacity(0.08),
+          width: 1,
+        ),
+        boxShadow: boxShadowCheck(boxShadowGeneral(context)),
+      ),
       child: OpenContainerNavigation(
         closedColor: getColor(context, "lightDarkAccentHeavyLight"),
         openPage: openPage ?? SizedBox.shrink(),
-        borderRadius: 15,
+        borderRadius: NotionMetrics.radiusCard,
         button: (openContainer) {
           return Tappable(
             color: getColor(context, "lightDarkAccentHeavyLight"),
+            borderRadius: NotionMetrics.radiusCard,
             onTap: () {
               if (openPage != null) openContainer();
             },
@@ -59,8 +70,8 @@ class TransactionsAmountBox extends StatelessWidget {
             },
             child: Container(
               child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 15, vertical: 17),
+                padding: const EdgeInsetsDirectional.all(
+                    NotionMetrics.cardPadding),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   mainAxisSize: MainAxisSize.min,
@@ -69,10 +80,13 @@ class TransactionsAmountBox extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: 3,
                       text: label,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      textColor: isLight
+                          ? NotionColors.graphite
+                          : getColor(context, "black"),
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     DoubleTotalWithCountStreamBuilder(
                       totalWithCountStream: totalWithCountStream,
                       totalWithCountStream2: totalWithCountStream2,
@@ -101,17 +115,17 @@ class TransactionsAmountBox extends StatelessWidget {
                                   textColor: getTextColor != null
                                       ? getTextColor!(totalSpent)
                                       : textColor,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w700,
                                   textAlign: TextAlign.center,
                                   autoSizeText: true,
-                                  fontSize: 21,
-                                  maxFontSize: 21,
-                                  minFontSize: 10,
+                                  fontSize: 20,
+                                  maxFontSize: 20,
+                                  minFontSize: 12,
                                   maxLines: 1,
                                 );
                               },
                             ),
-                            SizedBox(height: 6),
+                            const SizedBox(height: 6),
                             TextFont(
                               maxLines: 2,
                               text: totalCount.toString() +
@@ -119,7 +133,7 @@ class TransactionsAmountBox extends StatelessWidget {
                                   (totalCount == 1
                                       ? "transaction".tr().toLowerCase()
                                       : "transactions".tr().toLowerCase()),
-                              fontSize: 13,
+                              fontSize: 12,
                               textAlign: TextAlign.center,
                               textColor: getColor(context, "textLight"),
                             ),

@@ -873,6 +873,8 @@ getTotalSubscriptions(AllWallets allWallets, SelectedSubscriptionsType type,
 
 List<BoxShadow> boxShadowGeneral(context) {
   if (appStateSettings["disableShadows"] == true) return [];
+  // Notion Style Reference: content cards in light mode use 1px hairline borders, never shadows.
+  if (Theme.of(context).brightness == Brightness.light) return [];
   return [
     BoxShadow(
       color: getColor(context, "shadowColorLight").withAlpha(30),

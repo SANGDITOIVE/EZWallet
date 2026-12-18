@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import 'budget_bullet_card.dart';
@@ -170,9 +171,9 @@ class ChartsDashboardPage extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: NotionMetrics.cardGap),
         V2GlassContainer(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(NotionMetrics.cardPadding),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final pills = [
@@ -245,8 +246,9 @@ class ChartsDashboardPage extends ConsumerWidget {
                         horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: c.surfaceElevated,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: c.borderSubtle),
+                      borderRadius:
+                          BorderRadius.circular(NotionMetrics.radiusPill),
+                      border: Border.all(color: c.borderSubtle, width: 1),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -285,7 +287,7 @@ class ChartsDashboardPage extends ConsumerWidget {
             ),
           ),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: NotionMetrics.cardGap),
         LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth < 900) {
@@ -293,16 +295,16 @@ class ChartsDashboardPage extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   CashflowChartCard(buckets: data.cashflow),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: NotionMetrics.cardGap),
                   CategoryDonutCard(
                     slices: data.categorySlices,
                     unattributedRefundMinor: data.unattributedRefundMinor,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: NotionMetrics.cardGap),
                   BudgetBulletCard(budgets: data.budgets),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: NotionMetrics.cardGap),
                   SpendingHeatmapCard(days: data.heatmapDays),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: NotionMetrics.cardGap),
                   NetWorthTrendCard(points: data.netWorthSeries),
                 ],
               );
@@ -349,13 +351,13 @@ class ChartsDashboardPage extends ConsumerWidget {
 
     if (embeddedInCashew) {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: content,
       );
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(NotionMetrics.screenPadding),
       child: content,
     );
   }

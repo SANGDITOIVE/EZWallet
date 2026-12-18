@@ -6,6 +6,7 @@ import 'package:budget/pages/transactionsSearchPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -35,7 +36,10 @@ class HomePageAllSpendingSummary extends StatelessWidget {
               walletPks = null;
             return Padding(
               padding: const EdgeInsetsDirectional.only(
-                  bottom: 13, start: 13, end: 13),
+                bottom: NotionMetrics.cardGap,
+                start: NotionMetrics.screenPadding,
+                end: NotionMetrics.screenPadding,
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -68,7 +72,7 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                       ),
                     ),
                   ),
-                  SizedBox(width: 13),
+                  const SizedBox(width: NotionMetrics.cardGap),
                   Expanded(
                     child: TransactionsAmountBox(
                       onLongPress: () async {

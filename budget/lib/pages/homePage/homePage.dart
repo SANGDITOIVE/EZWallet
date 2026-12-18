@@ -41,6 +41,7 @@ import 'package:budget/widgets/util/rightSideClipper.dart';
 import 'package:flutter/services.dart';
 import 'package:budget/widgets/util/checkWidgetLaunch.dart';
 import 'package:budget/main.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/charts/charts_dashboard_page.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
@@ -409,7 +410,11 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     // Merged Analytics / Charts Dashboard in Home
                     Padding(
                       padding: const EdgeInsetsDirectional.fromSTEB(
-                          13, 4, 13, 13),
+                        NotionMetrics.screenPadding,
+                        4,
+                        NotionMetrics.screenPadding,
+                        NotionMetrics.cardGap,
+                      ),
                       child: ChartsDashboardPage(
                         showHeaderTitle: true,
                         embeddedInCashew: true,

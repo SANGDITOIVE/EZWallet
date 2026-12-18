@@ -1,3 +1,4 @@
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
@@ -28,17 +29,19 @@ class StatusBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
-        border: Border.all(color: color, width: 2),
+        borderRadius:
+            BorderRadiusDirectional.all(Radius.circular(NotionMetrics.radiusCard)),
+        border: Border.all(color: color.withOpacity(0.35), width: 1),
       ),
-      margin: padding ?? EdgeInsetsDirectional.all(10),
+      margin: padding ??
+          const EdgeInsetsDirectional.symmetric(
+              horizontal: NotionMetrics.screenPadding, vertical: 6),
       child: Tappable(
-        borderRadius: 12,
+        borderRadius: NotionMetrics.radiusCard,
         onTap: onTap,
-        color: color.withOpacity(0.4),
+        color: color.withOpacity(0.18),
         child: Padding(
-          padding:
-              EdgeInsetsDirectional.symmetric(horizontal: 17, vertical: 10),
+          padding: const EdgeInsetsDirectional.all(NotionMetrics.cardPadding),
           child: Row(
             children: [
               if (icon != null)

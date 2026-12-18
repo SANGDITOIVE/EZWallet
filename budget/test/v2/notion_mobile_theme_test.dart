@@ -1,0 +1,143 @@
+import 'package:budget/colors.dart';
+import 'package:budget/struct/navBarIconsData.dart';
+import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/theme/v2_theme.dart';
+import 'package:budget/widgets/bottomNavBar.dart';
+import 'package:budget/widgets/button.dart';
+import 'package:budget/widgets/viewAllTransactionsButton.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  setUp(() {
+    appStateSettings = {
+      'outlinedIcons': false,
+      'customNavBarShortcut0': 'home',
+      'customNavBarShortcut1': 'transactions',
+      'customNavBarShortcut2': 'loans',
+      'customNavBarShortcut3': 'allSpending',
+      'iOSEmulate': false,
+      'increaseTextContrast': false,
+      'materialYou': false,
+      'accentSystemColor': false,
+      'accentColor': '0xFF0075DE',
+      'batterySaver': false,
+      'disableShadows': false,
+      'appAnimations': 0,
+      'font': 'Inter',
+    };
+    navBarIconsData = getNavBarIconsData();
+  });
+
+  test('Notion light theme enforces Paper Warmth canvas, Pure White cards, 1px hairline border, and Notion Blue CTA', () {
+    final theme = getLightTheme();
+    expect(theme.scaffoldBackgroundColor, NotionColors.paperWarmth);
+    expect(theme.colorScheme.background, NotionColors.paperWarmth);
+    expect(theme.colorScheme.surface, NotionColors.pureWhite);
+    expect(theme.colorScheme.primary, NotionColors.notionBlue);
+    expect(theme.colorScheme.secondaryContainer, NotionColors.skyTint);
+    expect(theme.cardTheme.color, NotionColors.pureWhite);
+    expect(theme.cardTheme.elevation, 0);
+
+    final shape = theme.cardTheme.shape as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(NotionMetrics.radiusCard));
+    expect(shape.side.color, NotionColors.hairlineBorder);
+    expect(shape.side.width, 1.0);
+
+    final appColors = theme.extension<AppColors>()!;
+    expect(appColors.colors['lightDarkAccent'], NotionColors.paperWarmth);
+    expect(appColors.colors['lightDarkAccentHeavyLight'], NotionColors.pureWhite);
+    expect(appColors.colors['dividerColor'], NotionColors.hairlineBorder);
+  });
+
+  test('V2Theme.light aligns with Notion mobile tokens', () {
+    final theme = V2Theme.light();
+    final v2 = theme.extension<V2Colors>()!;
+    expect(v2.surfaceBase, NotionColors.paperWarmth);
+    expect(v2.surfaceElevated, NotionColors.pureWhite);
+    expect(v2.accent, NotionColors.notionBlue);
+    expect(v2.borderSubtle, NotionColors.hairlineBorder);
+    expect(v2.textPrimary, NotionColors.inkBlack);
+    expect(v2.textSecondary, NotionColors.graphite);
+  });
+
+  testWidgets('V2GlassContainer renders flat Notion card with 12px radius, 1px border, zero shadow in light mode', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: getLightTheme(),
+        home: const Scaffold(
+          body: V2GlassContainer(
+            child: Text('Notion Card'),
+          ),
+        ),
+      ),
+    );
+
+    final container = tester.widget<Container>(
+      find.descendant(
+        of: find.byType(V2GlassContainer),
+        matching: find.byType(Container),
+      ).first,
+    );
+    final decoration = container.decoration as BoxDecoration;
+    expect(decoration.color, NotionColors.pureWhite);
+    expect(decoration.borderRadius, BorderRadius.circular(12));
+    expect(decoration.boxShadow, isEmpty);
+  });
+
+  testWidgets('Primary Button and Ghost LowKeyButton meet 44px min tap target', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: getLightTheme(),
+        home: Scaffold(
+          body: Column(
+            children: [
+              Button(label: 'Primary Action', onTap: () {}),
+              LowKeyButton(text: 'Ghost Action', onTap: () {}),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final primarySize = tester.getSize(find.byType(Button));
+    final ghostSize = tester.getSize(find.byType(LowKeyButton));
+    expect(primarySize.height, greaterThanOrEqualTo(44.0));
+    expect(ghostSize.height, greaterThanOrEqualTo(44.0));
+  });
+
+  testWidgets('BottomNavBar preserves Liquid Glass bar and styles center + button with Notion Blue #0075de', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: getLightTheme(),
+        home: Scaffold(
+          body: const SizedBox.expand(),
+          bottomNavigationBar: BottomNavBar(
+            currentNavigationStackedIndex: 0,
+            onChanged: (_) {},
+            onQuickAddPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final plusIcon = find.byIcon(Icons.add_rounded);
+    expect(plusIcon, findsOneWidget);
+
+    final plusContainer = tester.widget<Container>(
+      find.ancestor(of: plusIcon, matching: find.byType(Container)).first,
+    );
+    final decoration = plusContainer.decoration as BoxDecoration;
+    expect(decoration.color, NotionColors.notionBlue);
+    expect(decoration.shape, BoxShape.circle);
+  });
+}

@@ -7,6 +7,7 @@ import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/charts/pie_chart_3d.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -102,18 +103,30 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                       ? positiveWallets[safeSelectedIndex]
                       : null;
 
+              final bool isLight =
+                  Theme.of(context).brightness == Brightness.light;
               return Padding(
                 padding: const EdgeInsetsDirectional.only(
-                    bottom: 13, start: 13, end: 13),
+                  bottom: NotionMetrics.cardGap,
+                  start: NotionMetrics.screenPadding,
+                  end: NotionMetrics.screenPadding,
+                ),
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 174),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius:
+                        BorderRadius.circular(NotionMetrics.radiusCard),
                     color: getColor(context, "lightDarkAccentHeavyLight"),
+                    border: Border.all(
+                      color: isLight
+                          ? NotionColors.hairlineBorder
+                          : Colors.white.withOpacity(0.08),
+                      width: 1,
+                    ),
                     boxShadow: boxShadowCheck(boxShadowGeneral(context)),
                   ),
                   child: Tappable(
-                    borderRadius: 18,
+                    borderRadius: NotionMetrics.radiusCard,
                     color: Colors.transparent,
                     onLongPress: () async {
                       await openNetWorthSettings(context);

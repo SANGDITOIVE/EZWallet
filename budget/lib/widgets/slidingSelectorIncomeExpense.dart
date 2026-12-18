@@ -2,6 +2,7 @@ import 'package:auto_size_text/auto_size_text.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -26,9 +27,9 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    BorderRadius borderRadius = getPlatform() == PlatformOS.isIOS
-        ? BorderRadius.circular(10)
-        : BorderRadius.circular(15);
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
+    BorderRadius borderRadius =
+        BorderRadius.circular(NotionMetrics.radiusButton);
     return Padding(
       padding: EdgeInsetsDirectional.symmetric(
           horizontal: useHorizontalPaddingConstrained == false
@@ -37,10 +38,19 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
       child: Padding(
         padding: customPadding ??
             (alternateTheme
-                ? const EdgeInsetsDirectional.symmetric(horizontal: 20)
-                : const EdgeInsetsDirectional.symmetric(horizontal: 13)),
+                ? const EdgeInsetsDirectional.symmetric(
+                    horizontal: NotionMetrics.screenPadding)
+                : const EdgeInsetsDirectional.symmetric(
+                    horizontal: NotionMetrics.screenPadding)),
         child: Container(
           decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            border: Border.all(
+              color: isLight
+                  ? NotionColors.hairlineBorder
+                  : Colors.white.withOpacity(0.08),
+              width: 1,
+            ),
             boxShadow: appStateSettings["materialYou"]
                 ? []
                 : boxShadowCheck(
@@ -51,12 +61,19 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
             length: options != null ? options!.length : 3,
             initialIndex: initialIndex ?? 0,
             child: SizedBox(
-              height: alternateTheme ? 40 : 45,
+              height: alternateTheme
+                  ? NotionMetrics.minTapTarget
+                  : NotionMetrics.minTapTarget,
               child: Material(
                 borderRadius: borderRadius,
-                color: appStateSettings["materialYou"]
-                    ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
-                    : getColor(context, "lightDarkAccentHeavyLight"),
+                color: isLight
+                    ? NotionColors.pureWhite
+                    : (appStateSettings["materialYou"]
+                        ? Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withOpacity(0.1)
+                        : getColor(context, "lightDarkAccentHeavyLight")),
                 child: TabBar(
                   splashFactory: getPlatform() == PlatformOS.isIOS
                       ? NoSplash.splashFactory
@@ -69,13 +86,22 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
                   indicatorColor: Colors.transparent,
                   indicatorSize: TabBarIndicatorSize.tab,
                   indicator: BoxDecoration(
-                    color: appStateSettings["materialYou"]
-                        ? Theme.of(context).colorScheme.primary.withOpacity(0.3)
-                        : getColor(context, "black").withOpacity(0.15),
+                    color: isLight
+                        ? NotionColors.skyTint
+                        : (appStateSettings["materialYou"]
+                            ? Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withOpacity(0.3)
+                            : getColor(context, "black").withOpacity(0.15)),
                     borderRadius: borderRadius,
                   ),
-                  labelColor: getColor(context, "black"),
-                  unselectedLabelColor: getColor(context, "textLight"),
+                  labelColor: isLight
+                      ? NotionColors.notionBlue
+                      : getColor(context, "black"),
+                  unselectedLabelColor: isLight
+                      ? NotionColors.graphite
+                      : getColor(context, "textLight"),
                   tabs: options == null
                       ? [
                           Tab(

@@ -1,5 +1,6 @@
 import 'package:budget/colors.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/openContainerNavigation.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -14,7 +15,7 @@ class AddButton extends StatelessWidget {
     this.width = 110,
     this.height = 52,
     this.openPage,
-    this.borderRadius = 15,
+    this.borderRadius = NotionMetrics.radiusCard,
     this.icon,
     this.afterOpenPage,
     this.onOpenPage,
@@ -35,18 +36,22 @@ class AddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color color = appStateSettings["materialYou"]
-        ? Theme.of(context).colorScheme.secondary.withOpacity(0.3)
-        : getColor(context, "lightDarkAccentHeavy");
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
+    Color color = isLight
+        ? NotionColors.hairlineBorder
+        : (appStateSettings["materialYou"]
+            ? Theme.of(context).colorScheme.secondary.withOpacity(0.3)
+            : getColor(context, "lightDarkAccentHeavy"));
+    Color iconColor = isLight ? NotionColors.graphite : color;
     Widget getButton(onTap) {
       return Tappable(
-        color: Colors.transparent,
+        color: isLight ? NotionColors.pureWhite : Colors.transparent,
         borderRadius: borderRadius,
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
             border: Border.all(
-              width: 1.5,
+              width: 1,
               color: color,
             ),
             borderRadius: BorderRadiusDirectional.circular(borderRadius),
@@ -64,7 +69,7 @@ class AddButton extends StatelessWidget {
                           ? Icons.add_outlined
                           : Icons.add_rounded),
                   size: 22,
-                  color: color,
+                  color: iconColor,
                 ),
               ),
               if (labelUnder != null)
