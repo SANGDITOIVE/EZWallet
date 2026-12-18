@@ -12,7 +12,7 @@ open class BaseEzWidgetProvider : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        EzWidgetWorkScheduler.ensureScheduled(context)
+        runCatching { EzWidgetWorkScheduler.ensureScheduled(context) }
     }
 
     override fun onUpdate(
@@ -20,7 +20,7 @@ open class BaseEzWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        EzWidgetWorkScheduler.ensureScheduled(context)
+        runCatching { EzWidgetWorkScheduler.ensureScheduled(context) }
         EzWidgetRemoteViewsHelper.updateWidgets(
             context = context,
             appWidgetManager = appWidgetManager,

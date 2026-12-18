@@ -366,12 +366,14 @@ class WidgetConfigActivity : Activity() {
             trendMonths = selectedTrendMonths
         )
         EzWidgetConfigStore.save(this, appWidgetId, cfg)
-        EzWidgetRemoteViewsHelper.updateWidgets(
-            this,
-            AppWidgetManager.getInstance(this),
-            intArrayOf(appWidgetId),
-            providerClassName
-        )
+        runCatching {
+            EzWidgetRemoteViewsHelper.updateWidgets(
+                this,
+                AppWidgetManager.getInstance(this),
+                intArrayOf(appWidgetId),
+                providerClassName
+            )
+        }
         val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         setResult(RESULT_OK, resultValue)
         finish()

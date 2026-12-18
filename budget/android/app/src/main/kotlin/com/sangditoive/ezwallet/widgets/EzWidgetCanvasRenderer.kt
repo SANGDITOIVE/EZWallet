@@ -14,7 +14,8 @@ import kotlin.math.min
  */
 object EzWidgetCanvasRenderer {
 
-    private const val MAX_BITMAP_PIXELS = 850_000f // ~3.4 MB ARGB_8888, safely below binder limits
+    private const val MAX_PREVIEW_PIXELS = 850_000f
+    const val MAX_REMOTEVIEWS_PIXELS = 150_000f // ~600 KB ARGB_8888, safely below 1 MB Binder IPC limit
 
     fun renderPngBytes(
         context: Context,
@@ -24,7 +25,7 @@ object EzWidgetCanvasRenderer {
         widthDp: Int,
         heightDp: Int
     ): ByteArray {
-        val bmp = renderBitmap(context, type, config, snapshot, widthDp, heightDp)
+        val bmp = renderBitmap(context, type, config, snapshot, widthDp, heightDp, MAX_PREVIEW_PIXELS)
         val out = ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.PNG, 95, out)
         bmp.recycle()
@@ -37,7 +38,8 @@ object EzWidgetCanvasRenderer {
         config: EzWidgetConfig,
         snapshot: EzWidgetSnapshot,
         widthDp: Int,
-        heightDp: Int
+        heightDp: Int,
+        maxPixels: Float = MAX_PREVIEW_PIXELS
     ): Bitmap {
         val safeW = max(widthDp, 64)
         val safeH = max(heightDp, 64)
@@ -46,8 +48,8 @@ object EzWidgetCanvasRenderer {
         var pxW = safeW * screenDensity
         var pxH = safeH * screenDensity
         val pixels = pxW * pxH
-        val scale = if (pixels > MAX_BITMAP_PIXELS) {
-            kotlin.math.sqrt(MAX_BITMAP_PIXELS / pixels)
+        val scale = if (pixels > maxPixels) {
+            kotlin.math.sqrt(maxPixels / pixels)
         } else 1f
         val effectiveDensity = screenDensity * scale
         val bmpW = max(1, (pxW * scale).toInt())

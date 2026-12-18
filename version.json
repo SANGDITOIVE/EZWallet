@@ -1,9 +1,9 @@
 {
-  "version": "5.5.7",
-  "buildNumber": 431,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.7%2B431/ezwallet-5.5.7.431.apk",
-  "sha256": "47730b93408454227ac85e0764e730d62fb1a6b94515876aecb4e94af3d8aa19",
-  "changelog": "- Chuyển Menu bar và vùng chọn tab sang chất liệu Liquid Glass trong suốt giữ nguyên hình dáng.\n- Chuyển nút cộng (+) ở thanh Menu bar và các tab/trang phụ sang dạng Liquid Glass.",
+  "version": "5.5.8",
+  "buildNumber": 432,
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.8%2B432/ezwallet-5.5.8%2B432.apk",
+  "sha256": "d8b03141e4a001a08b763ae6805eae695ebc9e73086ea0c7ab3f2adb5b05c632",
+  "changelog": "- Sửa lỗi không thể thêm widget lên màn hình chính (Couldn't add widget) trên các launcher Android.\n- Giảm dung lượng bitmap RemoteViews về ngưỡng an toàn dưới 1 MB Binder và thêm tự động fallback kích thước nhỏ hơn khi cập nhật widget.\n- Bật configuration_optional cho 15 widget để ghim trực tiếp từ trong app mượt mà hơn và tách taskAffinity cho màn hình cấu hình widget.",
   "mandatory": false,
   "minAndroidSdk": 24
 }

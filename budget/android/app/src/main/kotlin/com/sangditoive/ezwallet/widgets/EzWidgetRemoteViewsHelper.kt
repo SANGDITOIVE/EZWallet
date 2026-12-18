@@ -27,20 +27,38 @@ object EzWidgetRemoteViewsHelper {
         for (widgetId in appWidgetIds) {
             EzWidgetConfigStore.consumePendingPinIfUnconfigured(context, widgetId, providerClassName)
             val config = EzWidgetConfigStore.load(context, widgetId)
-            val options = appWidgetManager.getAppWidgetOptions(widgetId)
+            val options = runCatching { appWidgetManager.getAppWidgetOptions(widgetId) }.getOrNull()
             val (widthDp, heightDp) = resolveWidgetDpSize(options, type, providerClassName)
 
-            val bitmap = EzWidgetCanvasRenderer.renderBitmap(
-                context = context,
-                type = type,
-                config = config,
-                snapshot = snapshot,
-                widthDp = widthDp,
-                heightDp = heightDp
-            )
+            val delivered = runCatching {
+                val bitmap = EzWidgetCanvasRenderer.renderBitmap(
+                    context = context,
+                    type = type,
+                    config = config,
+                    snapshot = snapshot,
+                    widthDp = widthDp,
+                    heightDp = heightDp,
+                    maxPixels = EzWidgetCanvasRenderer.MAX_REMOTEVIEWS_PIXELS
+                )
+                val views = buildRemoteViews(context, type, providerClassName, bitmap, widgetId)
+                appWidgetManager.updateAppWidget(widgetId, views)
+            }.isSuccess
 
-            val views = buildRemoteViews(context, type, providerClassName, bitmap, widgetId)
-            appWidgetManager.updateAppWidget(widgetId, views)
+            if (!delivered) {
+                runCatching {
+                    val compactBitmap = EzWidgetCanvasRenderer.renderBitmap(
+                        context = context,
+                        type = type,
+                        config = config,
+                        snapshot = snapshot,
+                        widthDp = widthDp,
+                        heightDp = heightDp,
+                        maxPixels = 65_000f
+                    )
+                    val compactViews = buildRemoteViews(context, type, providerClassName, compactBitmap, widgetId)
+                    appWidgetManager.updateAppWidget(widgetId, compactViews)
+                }
+            }
         }
     }
 
@@ -148,10 +166,12 @@ object EzWidgetRemoteViewsHelper {
         val allProviders = EzWidgetType.values().map { it.providerClassName }.distinct() +
             "com.sangditoive.ezwallet.NetWorthPlusWidgetProvider"
         for (className in allProviders) {
-            val cn = ComponentName(context, className)
-            val ids = manager.getAppWidgetIds(cn)
-            if (ids != null && ids.isNotEmpty()) {
-                updateWidgets(context, manager, ids, className)
+            runCatching {
+                val cn = ComponentName(context, className)
+                val ids = manager.getAppWidgetIds(cn)
+                if (ids != null && ids.isNotEmpty()) {
+                    updateWidgets(context, manager, ids, className)
+                }
             }
         }
     }
@@ -172,7 +192,28 @@ object EzWidgetRemoteViewsHelper {
         }
         EzWidgetConfigStore.savePendingPin(context, fullClass, config)
 
+        val previewBundle = runCatching {
+            val type = EzWidgetType.fromProviderClass(fullClass)
+            val snapshot = EzWidgetSnapshot.load(context)
+            val wDp = (type.cellsW * 82).coerceAtLeast(76)
+            val hDp = (type.cellsH * 82).coerceAtLeast(76)
+            val previewBmp = EzWidgetCanvasRenderer.renderBitmap(
+                context = context,
+                type = type,
+                config = config,
+                snapshot = snapshot,
+                widthDp = wDp,
+                heightDp = hDp,
+                maxPixels = 80_000f
+            )
+            val previewViews = buildRemoteViews(context, type, fullClass, previewBmp, 0)
+            Bundle().apply {
+                putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, previewViews)
+            }
+        }.getOrNull()
+
         val callbackIntent = Intent(context, EzWidgetPinReceiver::class.java).apply {
+            action = "com.sangditoive.ezwallet.ACTION_WIDGET_PINNED"
             putExtra("providerClassName", fullClass)
             putExtra("theme", config.theme.id)
             putExtra("hideAmounts", config.hideAmounts)
@@ -187,7 +228,7 @@ object EzWidgetRemoteViewsHelper {
             callbackIntent,
             flags
         )
-        return manager.requestPinAppWidget(ComponentName(context, fullClass), null, callback)
+        return manager.requestPinAppWidget(ComponentName(context, fullClass), previewBundle, callback)
     }
 }
 

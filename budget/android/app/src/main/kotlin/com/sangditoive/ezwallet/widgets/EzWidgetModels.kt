@@ -2,6 +2,7 @@ package com.sangditoive.ezwallet.widgets
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Build
 import es.antonborri.home_widget.HomeWidgetPlugin
 import org.json.JSONArray
 import org.json.JSONObject
@@ -368,7 +369,12 @@ data class EzWidgetSnapshot(
         }
 
         private fun fallbackSnapshot(context: Context, prefs: SharedPreferences): EzWidgetSnapshot {
-            val sysLang = context.resources.configuration.locales[0]?.language ?: "en"
+            val sysLang = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                context.resources.configuration.locales[0]?.language ?: "en"
+            } else {
+                @Suppress("DEPRECATION")
+                context.resources.configuration.locale?.language ?: "en"
+            }
             val lang = if (sysLang.startsWith("vi", ignoreCase = true)) "vi" else "en"
             val nwAmount = prefs.getString("netWorthAmount", null) ?: "₫0"
             val nwCount = prefs.getString("netWorthTransactionsNumber", null)
