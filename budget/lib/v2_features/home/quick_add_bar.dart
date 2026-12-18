@@ -3,6 +3,8 @@ import 'dart:ui';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/v2_core/brands/brand_catalog.dart';
+import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -774,6 +776,7 @@ class _CategoryFirstTransactionFormPageState
   final TextEditingController _amountCtrl = TextEditingController();
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _notesCtrl = TextEditingController();
+  String? _selectedBrandId;
 
   BudgetReoccurence _reoccurrence = BudgetReoccurence.monthly;
   bool _doesRepeat = false;
@@ -848,8 +851,11 @@ class _CategoryFirstTransactionFormPageState
         itemCount: allWallets.list.length,
         itemBuilder: (_, i) {
           final w = allWallets.list[i];
+          final walletBrandId = BrandTagCodec.decodeWalletIcon(w.iconName);
           return ListTile(
-            leading: const Icon(Icons.account_balance_wallet_rounded),
+            leading: walletBrandId != null
+                ? BrandIconWidget(brandId: walletBrandId, size: 30)
+                : const Icon(Icons.account_balance_wallet_rounded),
             title: Text(w.name),
             subtitle: Text((w.currency ?? 'vnd').toUpperCase()),
             onTap: () => Navigator.of(ctx).pop(w),
@@ -892,7 +898,10 @@ class _CategoryFirstTransactionFormPageState
             ? _selectedCategory.name
             : _nameCtrl.text.trim(),
         amount: _isIncome ? parsedAmount.abs() : -parsedAmount.abs(),
-        note: _notesCtrl.text.trim(),
+        note: BrandTagCodec.encodeNoteWithBrand(
+          _notesCtrl.text.trim(),
+          _selectedBrandId,
+        ),
         categoryFk: _selectedCategory.categoryPk,
         subCategoryFk: null,
         dateCreated: combinedDateTime,
@@ -1075,7 +1084,15 @@ class _CategoryFirstTransactionFormPageState
                   onTap: () => _pickWallet(allWallets),
                   child: Row(
                     children: [
-                      const Icon(Icons.credit_card_rounded, size: 22),
+                      if (BrandTagCodec.decodeWalletIcon(wallet?.iconName) !=
+                          null)
+                        BrandIconWidget(
+                          brandId:
+                              BrandTagCodec.decodeWalletIcon(wallet?.iconName)!,
+                          size: 24,
+                        )
+                      else
+                        const Icon(Icons.credit_card_rounded, size: 22),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -1177,7 +1194,41 @@ class _CategoryFirstTransactionFormPageState
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                AnimatedBuilder(
+                  animation: Listenable.merge([_nameCtrl, _notesCtrl]),
+                  builder: (context, _) {
+                    final combinedQuery =
+                        '${_nameCtrl.text} ${_notesCtrl.text}'.trim();
+                    return BrandSuggestionStrip(
+                      queryText: combinedQuery,
+                      selectedBrandId: _selectedBrandId,
+                      preferBanks: false,
+                      padding: const EdgeInsets.only(top: 8, bottom: 2),
+                      onSelect: (brand) {
+                        setState(() => _selectedBrandId = brand.id);
+                      },
+                      onClear: () {
+                        setState(() => _selectedBrandId = null);
+                      },
+                      onOpenPicker: () async {
+                        final res = await showBrandPickerSheet(
+                          context,
+                          initialBrandId: _selectedBrandId,
+                          preferBanks: false,
+                          initialQuery:
+                              _selectedBrandId == null ? combinedQuery : null,
+                        );
+                        if (!mounted || res == null) return;
+                        if (res == kBrandPickerCleared) {
+                          setState(() => _selectedBrandId = null);
+                        } else if (res is BrandItem) {
+                          setState(() => _selectedBrandId = res.id);
+                        }
+                      },
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
 
                 // 7. MORE ^ expandable toggle
                 Center(

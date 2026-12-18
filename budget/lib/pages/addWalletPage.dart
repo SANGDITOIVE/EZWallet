@@ -1,5 +1,7 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/v2_core/brands/brand_catalog.dart';
+import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/settingsPage.dart';
@@ -81,6 +83,32 @@ class _AddWalletPageState extends State<AddWalletPage> {
     return;
   }
 
+  void setSelectedBrand(BrandItem? brand) {
+    setState(() {
+      selectedIconName = BrandTagCodec.encodeWalletIcon(brand?.id);
+      if (brand != null && selectedColor == null && brand.brandColor != null) {
+        selectedColor = brand.brandColor;
+      }
+    });
+    determineBottomButton();
+  }
+
+  Future<void> _openWalletBrandPicker() async {
+    final currentBrandId = BrandTagCodec.decodeWalletIcon(selectedIconName);
+    final res = await showBrandPickerSheet(
+      context,
+      initialBrandId: currentBrandId,
+      preferBanks: true,
+      initialQuery: currentBrandId == null ? selectedTitle : null,
+    );
+    if (!mounted || res == null) return;
+    if (res == kBrandPickerCleared) {
+      setSelectedBrand(null);
+    } else if (res is BrandItem) {
+      setSelectedBrand(res);
+    }
+  }
+
   void setSelectedCurrency(String currencyKey) {
     setState(() {
       selectedCurrency = currencyKey;
@@ -118,6 +146,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
       walletPk: widget.wallet != null ? widget.wallet!.walletPk : "-1",
       name: selectedTitle ?? "",
       colour: toHexString(selectedColor),
+      iconName: selectedIconName,
       dateCreated:
           widget.wallet != null ? widget.wallet!.dateCreated : DateTime.now(),
       dateTimeModified: null,
@@ -164,6 +193,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
       selectedColor = widget.wallet!.colour == null
           ? null
           : HexColor(widget.wallet!.colour);
+      selectedIconName = widget.wallet!.iconName;
       selectedCurrency = widget.wallet!.currency ?? "usd";
       selectedDecimals = widget.wallet!.decimals;
     }
@@ -437,20 +467,79 @@ class _AddWalletPageState extends State<AddWalletPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
-              child: TextInput(
-                autoFocus: kIsWeb && getIsFullScreen(context),
-                focusNode: _titleFocusNode,
-                labelText: "name-placeholder".tr(),
-                bubbly: false,
-                initialValue: selectedTitle,
-                onChanged: (text) {
-                  setSelectedTitle(text);
-                },
-                padding: EdgeInsetsDirectional.only(start: 7, end: 7),
-                fontSize: 30,
-                fontWeight: FontWeight.bold,
-                topContentPadding: 20,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 12, end: 8),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: _openWalletBrandPicker,
+                      child: Builder(
+                        builder: (context) {
+                          final brandId =
+                              BrandTagCodec.decodeWalletIcon(selectedIconName);
+                          if (brandId != null) {
+                            return BrandIconWidget(
+                              brandId: brandId,
+                              size: 46,
+                              borderRadius: 13,
+                              padding: 4,
+                            );
+                          }
+                          return Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: getColor(context, "lightDarkAccent"),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withOpacity(0.25),
+                                width: 1,
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.account_balance_rounded,
+                              size: 22,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextInput(
+                      autoFocus: kIsWeb && getIsFullScreen(context),
+                      focusNode: _titleFocusNode,
+                      labelText: "name-placeholder".tr(),
+                      bubbly: false,
+                      initialValue: selectedTitle,
+                      onChanged: (text) {
+                        setSelectedTitle(text);
+                      },
+                      padding: EdgeInsetsDirectional.only(start: 4, end: 7),
+                      fontSize: 30,
+                      fontWeight: FontWeight.bold,
+                      topContentPadding: 20,
+                    ),
+                  ),
+                ],
               ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: BrandSuggestionStrip(
+              queryText: selectedTitle ?? "",
+              selectedBrandId: BrandTagCodec.decodeWalletIcon(selectedIconName),
+              preferBanks: true,
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 4),
+              onSelect: (brand) => setSelectedBrand(brand),
+              onClear: () => setSelectedBrand(null),
+              onOpenPicker: _openWalletBrandPicker,
             ),
           ),
           SliverToBoxAdapter(

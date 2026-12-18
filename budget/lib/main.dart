@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
+import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
@@ -80,6 +81,7 @@ void main() async {
     entireAppLoaded = false;
     await loadCurrencyJSON();
     await loadLanguageNamesJSON();
+    await BrandCatalogService.instance.ensureLoaded();
     await initializeSettings();
     tz.initializeTimeZones();
     final String? locationName = await FlutterTimezone.getLocalTimezone();

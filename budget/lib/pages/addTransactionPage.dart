@@ -1,6 +1,8 @@
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/v2_core/brands/brand_catalog.dart';
+import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addCategoryPage.dart';
 import 'package:budget/pages/addObjectivePage.dart';
@@ -142,6 +144,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   double? selectedAmount;
   String? selectedAmountCalculation;
   String? selectedTitle;
+  String? selectedBrandId;
   TransactionSpecialType? selectedType = null;
   DateTime selectedDate = DateTime.now();
   DateTime? selectedEndDate = null;
@@ -672,7 +675,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       amount: (selectedIncome || selectedAmount == 0 //Prevent negative 0
           ? (selectedAmount ?? 0).abs()
           : (selectedAmount ?? 0).abs() * -1),
-      note: _noteInputController.text,
+      note: BrandTagCodec.encodeNoteWithBrand(
+        _noteInputController.text,
+        selectedBrandId,
+      ),
       categoryFk: selectedCategory?.categoryPk ?? "-1",
       subCategoryFk: selectedSubCategory?.categoryPk,
       dateCreated: selectedDate,
@@ -747,8 +753,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       //Fill in the information from the passed in transaction
       _titleInputController =
           new TextEditingController(text: widget.transaction!.name);
-      _noteInputController =
-          new LinkHighlighter(initialText: widget.transaction!.note);
+      selectedBrandId =
+          BrandTagCodec.extractBrandIdFromNote(widget.transaction!.note);
+      _noteInputController = new LinkHighlighter(
+        initialText:
+            BrandTagCodec.stripBrandTagFromNote(widget.transaction!.note),
+      );
       selectedTitle = widget.transaction!.name;
       selectedDate = widget.transaction!.dateCreated;
       selectedEndDate = widget.transaction!.endDate;
@@ -809,6 +819,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             popupWithKeyboard: true,
             SelectTitle(
               selectedTitle: selectedTitle,
+              selectedBrandId: selectedBrandId,
+              onBrandChanged: (brandId) {
+                setState(() {
+                  selectedBrandId = brandId;
+                });
+              },
               setSelectedNote: setSelectedNoteController,
               setSelectedTitle: setSelectedTitleController,
               setSelectedCategory: setSelectedCategory,
@@ -2363,17 +2379,24 @@ class _AddTransactionPageState extends State<AddTransactionPage>
           // 2. Account / Wallet Row
           _buildFieldRow(
             context: context,
-            leading: _buildIconBadge(
-              backgroundColor:
-                  walletAccentColor.withOpacity(isDark ? 0.22 : 0.13),
-              child: Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.account_balance_wallet_outlined
-                    : Icons.account_balance_wallet_rounded,
-                size: 20,
-                color: walletAccentColor,
-              ),
-            ),
+            leading: BrandTagCodec.decodeWalletIcon(wallet?.iconName) != null
+                ? BrandIconWidget(
+                    brandId: BrandTagCodec.decodeWalletIcon(wallet?.iconName)!,
+                    size: 38,
+                    borderRadius: 12,
+                    padding: 4,
+                  )
+                : _buildIconBadge(
+                    backgroundColor:
+                        walletAccentColor.withOpacity(isDark ? 0.22 : 0.13),
+                    child: Icon(
+                      appStateSettings["outlinedIcons"]
+                          ? Icons.account_balance_wallet_outlined
+                          : Icons.account_balance_wallet_rounded,
+                      size: 20,
+                      color: walletAccentColor,
+                    ),
+                  ),
             label: "addtx.account-wallet".tr(),
             value: wallet != null
                 ? getWalletStringName(allWallets, wallet)
@@ -2547,6 +2570,47 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             titleInputController: _titleInputController,
             setSelectedCategory: setSelectedCategory,
             setSelectedSubCategory: setSelectedSubCategory,
+          ),
+          AnimatedBuilder(
+            animation: Listenable.merge([
+              _titleInputController,
+              _noteInputController,
+            ]),
+            builder: (context, _) {
+              final combinedQuery =
+                  '${_titleInputController.text} ${_noteInputController.text}'
+                      .trim();
+              return BrandSuggestionStrip(
+                queryText: combinedQuery,
+                selectedBrandId: selectedBrandId,
+                preferBanks: false,
+                padding: const EdgeInsetsDirectional.only(top: 8, bottom: 2),
+                onSelect: (brand) {
+                  setState(() {
+                    selectedBrandId = brand.id;
+                  });
+                },
+                onClear: () {
+                  setState(() {
+                    selectedBrandId = null;
+                  });
+                },
+                onOpenPicker: () async {
+                  final res = await showBrandPickerSheet(
+                    context,
+                    initialBrandId: selectedBrandId,
+                    preferBanks: false,
+                    initialQuery: selectedBrandId == null ? combinedQuery : null,
+                  );
+                  if (!mounted || res == null) return;
+                  if (res == kBrandPickerCleared) {
+                    setState(() => selectedBrandId = null);
+                  } else if (res is BrandItem) {
+                    setState(() => selectedBrandId = res.id);
+                  }
+                },
+              );
+            },
           ),
           const SizedBox(height: 10),
           TransactionNotesTextInput(
@@ -3882,6 +3946,8 @@ class SelectTitle extends StatefulWidget {
     required this.setSelectedSubCategory,
     required this.setSelectedDateTime,
     this.selectedTitle,
+    this.selectedBrandId,
+    this.onBrandChanged,
     this.selectedDate,
     required this.noteInputController,
     required this.setSelectedNoteController,
@@ -3895,6 +3961,8 @@ class SelectTitle extends StatefulWidget {
   final Function(TransactionCategory) setSelectedSubCategory;
   final Function(DateTime) setSelectedDateTime;
   final String? selectedTitle;
+  final String? selectedBrandId;
+  final ValueChanged<String?>? onBrandChanged;
   final DateTime? selectedDate;
   final TextEditingController noteInputController;
   final dynamic Function(String, {bool setInput}) setSelectedNoteController;
@@ -3910,6 +3978,7 @@ class SelectTitle extends StatefulWidget {
 class _SelectTitleState extends State<SelectTitle> {
   int selectedIndex = 0;
   String selectedText = "";
+  String? _selectedBrandId;
   TransactionAssociatedTitleWithCategory? selectedAssociatedTitle;
   DateTime selectedDateTime = DateTime.now();
   bool customDateTimeSelected = false;
@@ -3928,6 +3997,8 @@ class _SelectTitleState extends State<SelectTitle> {
 
   @override
   void initState() {
+    _selectedBrandId = widget.selectedBrandId;
+    selectedText = widget.selectedTitle ?? "";
     if (widget.selectedDate != null) {
       selectedDateTime = widget.selectedDate ?? DateTime.now();
       customDateTimeSelected = true;
@@ -4078,6 +4149,47 @@ class _SelectTitleState extends State<SelectTitle> {
                     labelText: "title-placeholder".tr(),
                     padding: EdgeInsetsDirectional.zero,
                   ),
+                  if (widget.onBrandChanged != null)
+                    AnimatedBuilder(
+                      animation: widget.noteInputController,
+                      builder: (context, _) {
+                        final combinedQuery =
+                            '$selectedText ${widget.noteInputController.text}'
+                                .trim();
+                        return BrandSuggestionStrip(
+                          queryText: combinedQuery,
+                          selectedBrandId: _selectedBrandId,
+                          preferBanks: false,
+                          padding: const EdgeInsetsDirectional.only(top: 10),
+                          onSelect: (brand) {
+                            setState(() => _selectedBrandId = brand.id);
+                            widget.onBrandChanged?.call(brand.id);
+                          },
+                          onClear: () {
+                            setState(() => _selectedBrandId = null);
+                            widget.onBrandChanged?.call(null);
+                          },
+                          onOpenPicker: () async {
+                            final res = await showBrandPickerSheet(
+                              context,
+                              initialBrandId: _selectedBrandId,
+                              preferBanks: false,
+                              initialQuery: _selectedBrandId == null
+                                  ? combinedQuery
+                                  : null,
+                            );
+                            if (!mounted || res == null) return;
+                            if (res == kBrandPickerCleared) {
+                              setState(() => _selectedBrandId = null);
+                              widget.onBrandChanged?.call(null);
+                            } else if (res is BrandItem) {
+                              setState(() => _selectedBrandId = res.id);
+                              widget.onBrandChanged?.call(res.id);
+                            }
+                          },
+                        );
+                      },
+                    ),
                   AnimatedSizeSwitcher(
                     sizeDuration: Duration(milliseconds: 400),
                     sizeCurve: Curves.easeInOut,

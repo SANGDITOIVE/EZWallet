@@ -1,6 +1,8 @@
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/v2_core/brands/brand_catalog.dart';
+import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editBudgetPage.dart';
@@ -266,10 +268,28 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
                       content: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextFont(
-                            text: wallet.name,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 21,
+                          Row(
+                            children: [
+                              if (BrandTagCodec.decodeWalletIcon(
+                                      wallet.iconName) !=
+                                  null) ...[
+                                BrandIconWidget(
+                                  brandId: BrandTagCodec.decodeWalletIcon(
+                                      wallet.iconName)!,
+                                  size: 26,
+                                  borderRadius: 7,
+                                  padding: 2.5,
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: TextFont(
+                                  text: wallet.name,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 21,
+                                ),
+                              ),
+                            ],
                           ),
                           Container(height: 2),
                           TextFont(

@@ -4,6 +4,8 @@ import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/homePage/homePageWalletSwitcher.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/brands/brand_catalog.dart';
+import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/fadeIn.dart';
@@ -94,10 +96,29 @@ class WalletEntry extends StatelessWidget {
                         children: [
                           Padding(
                             padding: const EdgeInsetsDirectional.only(end: 17),
-                            child: TextFont(
-                              text: walletWithDetails.wallet.name,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 15,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (BrandTagCodec.decodeWalletIcon(
+                                        walletWithDetails.wallet.iconName) !=
+                                    null) ...[
+                                  BrandIconWidget(
+                                    brandId: BrandTagCodec.decodeWalletIcon(
+                                        walletWithDetails.wallet.iconName)!,
+                                    size: 20,
+                                    borderRadius: 6,
+                                    padding: 2,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child: TextFont(
+                                    text: walletWithDetails.wallet.name,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -198,43 +219,74 @@ class WalletEntryRow extends StatelessWidget {
                   Expanded(
                     child: Row(
                       children: [
-                        ScaledAnimatedSwitcher(
-                          keyToWatch: selected.toString(),
-                          child: selected
-                              ? Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius:
-                                        BorderRadiusDirectional.circular(100),
-                                    color: HexColor(
-                                      walletWithDetails.wallet.colour,
-                                      defaultColor:
-                                          Theme.of(context).colorScheme.primary,
-                                    ).withOpacity(0.7),
-                                  ),
-                                  width: 20,
-                                  height: 20,
-                                )
-                              : Transform.scale(
-                                  scale: 0.9,
-                                  child: Container(
+                        if (!isCurrencyRow &&
+                            BrandTagCodec.decodeWalletIcon(
+                                    walletWithDetails.wallet.iconName) !=
+                                null)
+                          Container(
+                            padding: const EdgeInsets.all(1.5),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: selected
+                                  ? Border.all(
+                                      width: 2,
+                                      color: HexColor(
+                                        walletWithDetails.wallet.colour,
+                                        defaultColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ).withOpacity(0.85),
+                                    )
+                                  : null,
+                            ),
+                            child: BrandIconWidget(
+                              brandId: BrandTagCodec.decodeWalletIcon(
+                                  walletWithDetails.wallet.iconName)!,
+                              size: 22,
+                              borderRadius: 6,
+                              padding: 2,
+                            ),
+                          )
+                        else
+                          ScaledAnimatedSwitcher(
+                            keyToWatch: selected.toString(),
+                            child: selected
+                                ? Container(
                                     decoration: BoxDecoration(
                                       borderRadius:
                                           BorderRadiusDirectional.circular(100),
-                                      border: Border.all(
-                                        width: 2,
-                                        color: HexColor(
-                                          walletWithDetails.wallet.colour,
-                                          defaultColor: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                        ).withOpacity(0.7),
-                                      ),
+                                      color: HexColor(
+                                        walletWithDetails.wallet.colour,
+                                        defaultColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ).withOpacity(0.7),
                                     ),
                                     width: 20,
                                     height: 20,
+                                  )
+                                : Transform.scale(
+                                    scale: 0.9,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius:
+                                            BorderRadiusDirectional.circular(
+                                                100),
+                                        border: Border.all(
+                                          width: 2,
+                                          color: HexColor(
+                                            walletWithDetails.wallet.colour,
+                                            defaultColor: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                          ).withOpacity(0.7),
+                                        ),
+                                      ),
+                                      width: 20,
+                                      height: 20,
+                                    ),
                                   ),
-                                ),
-                        ),
+                          ),
                         Flexible(
                           child: Padding(
                             padding: const EdgeInsetsDirectional.only(

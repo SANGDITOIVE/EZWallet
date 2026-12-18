@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/v2_core/brands/brand_catalog.dart';
+import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/listenableSelector.dart';
@@ -405,22 +407,39 @@ class TransactionEntry extends StatelessWidget {
         transaction: transaction,
         iconColor: iconColor,
       );
-      bool showNote = transaction.note.toString().trim() != "";
+      final String? txBrandId =
+          BrandTagCodec.extractBrandIdFromNote(transaction.note);
+      final String cleanNoteText =
+          BrandTagCodec.stripBrandTagFromNote(transaction.note);
+      bool showNote = cleanNoteText != "" || txBrandId != null;
       Widget note = Row(
         children: [
-          TransactionEntryNote(
-            transaction: transaction,
-            iconColor: iconColor,
-            padding: EdgeInsetsDirectional.only(end: 5),
-          ),
-          Expanded(
-            child: TextFont(
-              text: transaction.note.replaceAll("\n", ", "),
-              fontSize: fontSize - 4,
-              maxLines: 2,
-              textColor: getColor(context, "textLight").withOpacity(0.7),
+          if (txBrandId != null) ...[
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: BrandBadgePill(
+                brandId: txBrandId,
+                iconSize: 16,
+                fontSize: 11,
+                showName: cleanNoteText.isEmpty,
+              ),
             ),
-          ),
+          ] else ...[
+            TransactionEntryNote(
+              transaction: transaction,
+              iconColor: iconColor,
+              padding: EdgeInsetsDirectional.only(end: 5),
+            ),
+          ],
+          if (cleanNoteText.isNotEmpty)
+            Expanded(
+              child: TextFont(
+                text: cleanNoteText.replaceAll("\n", ", "),
+                fontSize: fontSize - 4,
+                maxLines: 2,
+                textColor: getColor(context, "textLight").withOpacity(0.7),
+              ),
+            ),
         ],
       );
 
