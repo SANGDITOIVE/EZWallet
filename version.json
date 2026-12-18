@@ -1,7 +1,7 @@
 {
   "version": "5.5.4",
   "buildNumber": 428,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.4%2B428/ezwallet-5.5.4.428.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.4%2B428/ezwallet-5.5.4%2B428.apk",
   "sha256": "9df7364beba2f8a1bfa2576353cca69a3b00a4f626a05d8a16cc4398b720bc63",
   "changelog": "- Thay nút cộng vuông cũ thành nút tròn xanh mới kèm giao diện nhập thu chi mới trên các tab phụ, tự ẩn trên tab nằm ở thanh menu dưới.\n- Cố định tỉ lệ thẻ duyệt giao dịch, kéo sát mép trên tab và cạnh đáy màn hình.\n- Sửa lỗi che tiêu đề ô nhập và gom danh mục thành khối bấm mở rộng trong màn hình chỉnh sửa giao dịch.\n- Đồng bộ toàn bộ thông tin xuất file sao lưu sang EZwallet.",
   "mandatory": false,
