@@ -433,7 +433,7 @@ Future<void> createBackup(
         DateFormat("yyyy-MM-dd-hhmmss").format(DateTime.now().toUtc());
     // -$timestamp
     driveFile.name =
-        "db-v$schemaVersionGlobal-${getCurrentDeviceName()}.sqlite";
+        "ezwallet-db-v$schemaVersionGlobal-${getCurrentDeviceName()}.sqlite";
     if (clientIDForSync != null)
       driveFile.name =
           getCurrentDeviceSyncBackupFileName(clientIDForSync: clientIDForSync);
@@ -1521,11 +1521,13 @@ Future<bool> saveDriveFileToDevice({
   await for (var data in response.stream) {
     dataStore.insertAll(dataStore.length, data);
   }
+  final sanitizedBaseName = (fileToSave.name ?? "")
+      .replaceAll(RegExp(r'^(cashew|ezwallet)[-_]+', caseSensitive: false), '')
+      .replaceAll(".sqlite", "");
   String fileName = "ezwallet-" +
-      ((fileToSave.name ?? "") +
-              cleanFileNameString(
-                  (fileToSave.modifiedTime ?? DateTime.now()).toString()))
-          .replaceAll(".sqlite", "") +
+      sanitizedBaseName +
+      cleanFileNameString(
+          (fileToSave.modifiedTime ?? DateTime.now()).toString()) +
       ".sql";
 
   return await saveFile(

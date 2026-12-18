@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -47,6 +48,14 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
   late String _categoryId;
   late String _walletId;
   late bool _isRefund;
+  bool _isCategoryExpanded = false;
+
+  String get _selectedCategoryLabel {
+    for (final cat in _categories) {
+      if (cat.$1 == _categoryId) return cat.$2;
+    }
+    return _categoryId;
+  }
 
   static List<(String, String)> _getDefaultCategories() => [
         ('coffee', 'v2.cat.coffee'.tr()),
@@ -196,7 +205,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
             const SizedBox(height: 14),
             Text(
               widget.approveOnSave
-                  ? (context.locale.languageCode == 'vi'
+                  ? (isVietnameseLocale(context)
                       ? 'Kiểm tra & lưu giao dịch'
                       : 'Review & Save Transaction')
                   : 'v2.quick_edit.title'.tr(),
@@ -205,6 +214,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
             const SizedBox(height: 14),
             Flexible(
               child: SingleChildScrollView(
+                padding: const EdgeInsets.only(top: 10, bottom: 8),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -294,33 +304,136 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'v2.quick_edit.category'.tr(),
-                      style: NotionTypography.caption(color: bodyColor)
-                          .copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final cat in _categories)
-                          _NotionSelectChip(
-                            label: cat.$2,
-                            selected: _categoryId == cat.$1,
-                            isDark: isDark,
-                            onTap: () => setState(() {
-                              _categoryId = cat.$1;
-                              if (cat.$1 == 'refund') {
-                                _isRefund = true;
-                                _direction = 'income';
-                              } else if (_isRefund) {
-                                _isRefund = false;
-                              }
-                            }),
-                          ),
-                      ],
+                    const SizedBox(height: 14),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: fieldBg,
+                        borderRadius:
+                            BorderRadius.circular(NotionMetrics.radiusCard),
+                        border: Border.all(
+                          color: _isCategoryExpanded
+                              ? NotionColors.notionBlue.withOpacity(0.45)
+                              : borderColor,
+                          width: 1,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius:
+                            BorderRadius.circular(NotionMetrics.radiusCard - 1),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            InkWell(
+                              onTap: () => setState(() {
+                                _isCategoryExpanded = !_isCategoryExpanded;
+                              }),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 32,
+                                      height: 32,
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? NotionColors.notionBlue
+                                                .withOpacity(0.18)
+                                            : NotionColors.skyTint,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(
+                                        Icons.sell_outlined,
+                                        size: 16,
+                                        color: NotionColors.notionBlue,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'v2.quick_edit.category'.tr(),
+                                            style: NotionTypography.caption(
+                                              color: bodyColor,
+                                            ).copyWith(
+                                                fontWeight: FontWeight.w600),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _selectedCategoryLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: NotionTypography.bodySm(
+                                              color: titleColor,
+                                            ).copyWith(
+                                                fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    AnimatedRotation(
+                                      turns: _isCategoryExpanded ? 0.5 : 0.0,
+                                      duration: NotionMetrics.motionFast,
+                                      curve: Curves.easeOut,
+                                      child: Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 22,
+                                        color: bodyColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            AnimatedCrossFade(
+                              firstChild: const SizedBox.shrink(),
+                              secondChild: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: borderColor,
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        for (final cat in _categories)
+                                          _NotionSelectChip(
+                                            label: cat.$2,
+                                            selected: _categoryId == cat.$1,
+                                            isDark: isDark,
+                                            onTap: () => setState(() {
+                                              _categoryId = cat.$1;
+                                              if (cat.$1 == 'refund') {
+                                                _isRefund = true;
+                                                _direction = 'income';
+                                              } else if (_isRefund) {
+                                                _isRefund = false;
+                                              }
+                                              _isCategoryExpanded = false;
+                                            }),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              crossFadeState: _isCategoryExpanded
+                                  ? CrossFadeState.showSecond
+                                  : CrossFadeState.showFirst,
+                              duration: NotionMetrics.motionFast,
+                              sizeCurve: Curves.easeOutCubic,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -381,7 +494,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                 icon: const Icon(Icons.check_rounded, size: 19),
                 label: Text(
                   widget.approveOnSave
-                      ? (context.locale.languageCode == 'vi'
+                      ? (isVietnameseLocale(context)
                           ? 'Xong & Lưu'
                           : 'Done & Save')
                       : 'v2.common.save_changes'.tr(),

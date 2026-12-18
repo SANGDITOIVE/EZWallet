@@ -3,6 +3,8 @@ import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/home/quick_add_bar.dart';
+import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/widgets/fab.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -177,9 +179,12 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
         floatingActionButton: AnimateFABDelayed(
           fab: AddFAB(
             tooltip: "add-transaction".tr(),
-            openPage: AddTransactionPage(
-              routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-            ),
+            onTap: () {
+              showQuickAddFromBottomBar(
+                context,
+                onScanCompleted: () => showPendingReviewPopup(context),
+              );
+            },
           ),
         ),
         slivers: [

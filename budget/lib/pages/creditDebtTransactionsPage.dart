@@ -887,22 +887,25 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                 },
               ),
             ],
-            floatingActionButton: AnimateFABDelayed(
-              fab: AddFAB(
-                tooltip: "loans.add-loan-title".tr(),
-                onTap: () {
-                  openBottomSheet(
-                    context,
-                    AddLoanPopup(
-                      selectedTransactionType:
-                          isCredit == true || isCredit == null
-                              ? TransactionSpecialType.credit
-                              : TransactionSpecialType.debt,
+            floatingActionButton: (!getIsFullScreen(context) &&
+                    !Navigator.of(context).canPop())
+                ? null
+                : AnimateFABDelayed(
+                    fab: AddFAB(
+                      tooltip: "loans.add-loan-title".tr(),
+                      onTap: () {
+                        openBottomSheet(
+                          context,
+                          AddLoanPopup(
+                            selectedTransactionType:
+                                isCredit == true || isCredit == null
+                                    ? TransactionSpecialType.credit
+                                    : TransactionSpecialType.debt,
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-            ),
+                  ),
             listID: pageId,
             title: "loans.title".tr(),
             dragDownToDismiss: true,

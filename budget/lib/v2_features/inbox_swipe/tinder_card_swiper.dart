@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../v2_core/theme/notion_tokens.dart';
@@ -35,48 +36,64 @@ class TinderCardSwiper extends StatelessWidget {
     final visible = items.take(3).toList();
     final totalCount = items.length;
 
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        for (int i = visible.length - 1; i >= 0; i--)
-          if (i == 0)
-            _PendingCardView(
-              key: ValueKey('review_top_${visible[0].primary.id}'),
-              item: visible[0],
-              stackIndex: 1,
-              stackTotal: totalCount,
-              resolveWalletName: resolveWalletName,
-              onApproveTap: () {
-                V2Motion.mediumHaptic();
-                onSwipeRight(visible[0]);
-              },
-              onDismissTap: () {
-                V2Motion.lightHaptic();
-                onSwipeLeft(visible[0]);
-              },
-            )
-          else
-            IgnorePointer(
-              key: ValueKey('review_bg_${visible[i].primary.id}'),
-              child: AnimatedContainer(
-                duration: NotionMetrics.motionFast,
-                curve: Curves.easeOut,
-                transform: Matrix4.identity()
-                  ..translate(0.0, i * 14.0)
-                  ..scale(1.0 - (i * 0.04)),
-                transformAlignment: Alignment.center,
-                child: Opacity(
-                  opacity: (1.0 - i * 0.24).clamp(0.45, 1.0),
-                  child: _PendingCardView(
-                    item: visible[i],
-                    stackIndex: i + 1,
-                    stackTotal: totalCount,
-                    resolveWalletName: resolveWalletName,
-                  ),
-                ),
-              ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double cardWidth = constraints.maxWidth.clamp(0.0, 480.0);
+        final double cardHeight = constraints.maxHeight.isFinite
+            ? constraints.maxHeight
+            : 460.0;
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: cardWidth,
+            height: cardHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                for (int i = visible.length - 1; i >= 0; i--)
+                  if (i == 0)
+                    _PendingCardView(
+                      key: ValueKey('review_top_${visible[0].primary.id}'),
+                      item: visible[0],
+                      stackIndex: 1,
+                      stackTotal: totalCount,
+                      resolveWalletName: resolveWalletName,
+                      onApproveTap: () {
+                        V2Motion.mediumHaptic();
+                        onSwipeRight(visible[0]);
+                      },
+                      onDismissTap: () {
+                        V2Motion.lightHaptic();
+                        onSwipeLeft(visible[0]);
+                      },
+                    )
+                  else
+                    IgnorePointer(
+                      key: ValueKey('review_bg_${visible[i].primary.id}'),
+                      child: AnimatedContainer(
+                        duration: NotionMetrics.motionFast,
+                        curve: Curves.easeOut,
+                        transform: Matrix4.identity()
+                          ..translate(0.0, -i * 4.0)
+                          ..scale(1.0 - (i * 0.03)),
+                        transformAlignment: Alignment.topCenter,
+                        child: Opacity(
+                          opacity: (1.0 - i * 0.24).clamp(0.45, 1.0),
+                          child: _PendingCardView(
+                            item: visible[i],
+                            stackIndex: i + 1,
+                            stackTotal: totalCount,
+                            resolveWalletName: resolveWalletName,
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
             ),
-      ],
+          ),
+        );
+      },
     );
   }
 }
@@ -103,7 +120,7 @@ class _PendingCardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isVi = context.locale.languageCode == 'vi';
+    final isVi = isVietnameseLocale(context);
     final p = item.primary;
     final isExpense = p.direction == 'expense';
     final isTransfer = item.isTransferPair;
@@ -168,197 +185,217 @@ class _PendingCardView extends StatelessWidget {
     final showSnippet = snippet.isNotEmpty &&
         snippet.toLowerCase() != p.merchantOrTitle.trim().toLowerCase();
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 440, minHeight: 310),
-      child: Container(
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
-          border: Border.all(color: baseBorder, width: 1.0),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(NotionMetrics.radiusCard - 1),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(height: 4, color: accentColor),
-              Padding(
-                padding: const EdgeInsets.all(NotionMetrics.cardPadding),
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
+        border: Border.all(color: baseBorder, width: 1.0),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusCard - 1),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(height: 4, color: accentColor),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NotionMetrics.cardPadding,
+                  NotionMetrics.cardPadding,
+                  NotionMetrics.cardPadding,
+                  14,
+                ),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Row 1: Source tag + timestamp + stack index
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
-                            decoration: NotionSurface.pillDecoration(
-                              backgroundColor:
-                                  accentColor.withOpacity(isDark ? 0.20 : 0.12),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Row 1: Source tag + timestamp + stack index
+                            Row(
                               children: [
-                                Icon(
-                                  isTransfer
-                                      ? Icons.swap_horiz_rounded
-                                      : (isRefund
-                                          ? Icons.replay_rounded
-                                          : Icons.account_balance_outlined),
-                                  size: 13,
-                                  color: accentColor,
-                                ),
-                                const SizedBox(width: 5),
                                 Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 5),
+                                    decoration: NotionSurface.pillDecoration(
+                                      backgroundColor: accentColor
+                                          .withOpacity(isDark ? 0.20 : 0.12),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isTransfer
+                                              ? Icons.swap_horiz_rounded
+                                              : (isRefund
+                                                  ? Icons.replay_rounded
+                                                  : Icons
+                                                      .account_balance_outlined),
+                                          size: 13,
+                                          color: accentColor,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Flexible(
+                                          child: Text(
+                                            item.sourceLabel,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: NotionTypography.caption(
+                                              color: accentColor,
+                                            ).copyWith(
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _formatTime(context, p.occurredAt),
+                                  style: NotionTypography.caption(
+                                      color: stoneColor),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: NotionSurface.pillDecoration(
+                                    backgroundColor: isDark
+                                        ? Colors.white.withOpacity(0.08)
+                                        : NotionColors.paperRail,
+                                  ),
                                   child: Text(
-                                    item.sourceLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    '$stackIndex/$stackTotal',
                                     style: NotionTypography.caption(
-                                      color: accentColor,
-                                    ).copyWith(fontWeight: FontWeight.w700),
+                                      color: bodyColor,
+                                    ).copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _formatTime(context, p.occurredAt),
-                          style: NotionTypography.caption(color: stoneColor),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: NotionSurface.pillDecoration(
-                            backgroundColor: isDark
-                                ? Colors.white.withOpacity(0.08)
-                                : NotionColors.paperRail,
-                          ),
-                          child: Text(
-                            '$stackIndex/$stackTotal',
-                            style: NotionTypography.caption(
-                              color: bodyColor,
-                            ).copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    // Hero Amount Block
-                    Text(
-                      directionLabel,
-                      style: NotionTypography.caption(color: stoneColor)
-                          .copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.7,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        formattedAmount,
-                        style: V2Theme.tabularAmountStyle(
-                          context,
-                          fontSize: 32,
-                          color: accentColor,
-                        ).copyWith(letterSpacing: -0.8),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Divider(height: 1, thickness: 1, color: baseBorder),
-                    const SizedBox(height: 14),
-                    // Merchant title
-                    Text(
-                      p.merchantOrTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: NotionTypography.sectionTitle(color: titleColor),
-                    ),
-                    if (showSnippet) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: calloutBg,
-                          borderRadius: BorderRadius.circular(
-                              NotionMetrics.radiusButton),
-                          border: Border.all(color: baseBorder, width: 1),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Icon(
-                                Icons.notes_rounded,
-                                size: 14,
-                                color: stoneColor,
+                            const SizedBox(height: 18),
+                            // Hero Amount Block
+                            Text(
+                              directionLabel,
+                              style: NotionTypography.caption(color: stoneColor)
+                                  .copyWith(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.7,
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
                               child: Text(
-                                snippet,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style:
-                                    NotionTypography.bodySm(color: bodyColor),
+                                formattedAmount,
+                                style: V2Theme.tabularAmountStyle(
+                                  context,
+                                  fontSize: 32,
+                                  color: accentColor,
+                                ).copyWith(letterSpacing: -0.8),
                               ),
+                            ),
+                            const SizedBox(height: 14),
+                            Divider(height: 1, thickness: 1, color: baseBorder),
+                            const SizedBox(height: 14),
+                            // Merchant title
+                            Text(
+                              p.merchantOrTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: NotionTypography.sectionTitle(
+                                  color: titleColor),
+                            ),
+                            if (showSnippet) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: calloutBg,
+                                  borderRadius: BorderRadius.circular(
+                                      NotionMetrics.radiusButton),
+                                  border:
+                                      Border.all(color: baseBorder, width: 1),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Icon(
+                                        Icons.notes_rounded,
+                                        size: 14,
+                                        color: stoneColor,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        snippet,
+                                        maxLines: 4,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: NotionTypography.bodySm(
+                                            color: bodyColor),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            // Metadata tags
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _TagPill(
+                                  icon: isTransfer
+                                      ? Icons.swap_horiz_rounded
+                                      : Icons.account_balance_wallet_outlined,
+                                  label: walletLabel,
+                                  isDark: isDark,
+                                ),
+                                _TagPill(
+                                  icon: Icons.sell_outlined,
+                                  label: _categoryDisplay(p.suggestedCategoryId),
+                                  isDark: isDark,
+                                  tintedBlue: true,
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
-                    ],
-                    const SizedBox(height: 14),
-                    // Metadata tags
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _TagPill(
-                          icon: isTransfer
-                              ? Icons.swap_horiz_rounded
-                              : Icons.account_balance_wallet_outlined,
-                          label: walletLabel,
-                          isDark: isDark,
-                        ),
-                        _TagPill(
-                          icon: Icons.sell_outlined,
-                          label: _categoryDisplay(p.suggestedCategoryId),
-                          isDark: isDark,
-                          tintedBlue: true,
-                        ),
-                      ],
                     ),
-                    if (onApproveTap != null && onDismissTap != null) ...[
-                      const SizedBox(height: 18),
-                      // 2 equal-width rectangular icon-only buttons:
+                    const SizedBox(height: 12),
+                    if (onApproveTap != null && onDismissTap != null)
+                      // 2 equal-width rectangular icon-only buttons pinned to bottom:
                       // Left = big X on red, Right = big Check on green
                       ReviewCardActionButtons(
                         onDismiss: onDismissTap!,
                         onApprove: onApproveTap!,
-                      ),
-                    ],
+                        height: 52,
+                      )
+                    else
+                      const SizedBox(height: 52),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -388,7 +425,7 @@ class _PendingCardView extends StatelessWidget {
 
   String _formatTime(BuildContext context, DateTime dt) {
     final local = dt.toLocal();
-    final locale = context.locale.toString();
+    final locale = safeLocaleOf(context).toString();
     return DateFormat.Md(locale).add_Hm().format(local);
   }
 }

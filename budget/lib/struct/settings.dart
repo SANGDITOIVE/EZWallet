@@ -433,6 +433,14 @@ Future<void> resetLanguageToSystem(BuildContext context) async {
 Future backupSettings() async {
   String userSettings = sharedPreferences.getString('userSettings') ?? "";
   if (userSettings == "") throw ("No settings stored");
+  try {
+    final decoded = json.decode(userSettings);
+    if (decoded is Map<String, dynamic>) {
+      decoded['appName'] = 'EZwallet';
+      decoded['backupSource'] = 'EZwallet';
+      userSettings = json.encode(decoded);
+    }
+  } catch (_) {}
   await database.createOrUpdateSettings(
     AppSetting(
       settingsPk: 0,

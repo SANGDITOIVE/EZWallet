@@ -14,6 +14,8 @@ import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/spendingSummaryHelper.dart';
+import 'package:budget/v2_features/home/quick_add_bar.dart';
+import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/budgetHistoryLineGraph.dart';
 import 'package:budget/widgets/button.dart';
@@ -1253,9 +1255,13 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
             : AnimateFABDelayed(
                 fab: AddFAB(
                   tooltip: "add-transaction".tr(),
-                  openPage: AddTransactionPage(
-                    routesToPopAfterDelete: RoutesToPopAfterDelete.One,
-                  ),
+                  onTap: () {
+                    showQuickAddFromBottomBar(
+                      context,
+                      initialWalletPk: widget.wallet?.walletPk,
+                      onScanCompleted: () => showPendingReviewPopup(context),
+                    );
+                  },
                 ),
               ),
         title:

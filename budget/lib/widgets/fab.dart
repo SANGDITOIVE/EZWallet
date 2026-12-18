@@ -1,4 +1,6 @@
+import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -7,8 +9,9 @@ import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-class AddFAB extends StatelessWidget {
+class AddFAB extends StatefulWidget {
   const AddFAB({
     this.openPage,
     this.onTap,
@@ -16,6 +19,7 @@ class AddFAB extends StatelessWidget {
     this.enableLongPress = false,
     this.color,
     this.colorIcon,
+    this.hideOnMainNavBar = true,
     super.key,
   });
   final Widget? openPage;
@@ -25,27 +29,97 @@ class AddFAB extends StatelessWidget {
   final Color? color;
   final Color? colorIcon;
 
+  /// When true (default), hides the floating '+' button on root tabs hosted
+  /// inside the bottom navigation bar (which already has the centered blue '+')
+  /// so it never overlaps or duplicates the menu bar CTA.
+  final bool hideOnMainNavBar;
+
+  @override
+  State<AddFAB> createState() => _AddFABState();
+}
+
+class _AddFABState extends State<AddFAB> {
+  bool _isPressed = false;
+
   @override
   Widget build(BuildContext context) {
-    return FAB(
-      colorIcon: colorIcon,
-      color: color,
-      tooltip: tooltip,
-      iconData: appStateSettings["outlinedIcons"]
-          ? Icons.add_outlined
-          : Icons.add_rounded,
-      openPage: openPage,
-      onTap: onTap,
-      fabSize: getIsFullScreen(context) == false ? 60 : 70,
-      borderRadius: getIsFullScreen(context) == false ? 18 : 22,
-      onLongPress: () {
-        openBottomSheet(
-          context,
-          PopupFramework(
-            child: AddMoreThingsPopup(),
+    if (widget.hideOnMainNavBar &&
+        !getIsFullScreen(context) &&
+        !Navigator.of(context).canPop()) {
+      return const SizedBox.shrink();
+    }
+
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final double diameter = getIsFullScreen(context) == false ? 56.0 : 62.0;
+    final Color bgColor = widget.color ?? NotionColors.notionBlue;
+    final Color iconColor = widget.colorIcon ?? NotionColors.pureWhite;
+
+    return Tooltip(
+      message: widget.tooltip ?? "",
+      child: Semantics(
+        button: true,
+        label: widget.tooltip ?? "",
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => setState(() => _isPressed = true),
+          onTapCancel: () => setState(() => _isPressed = false),
+          onTapUp: (_) => setState(() => _isPressed = false),
+          onTap: () {
+            HapticFeedback.mediumImpact();
+            if (widget.onTap != null) {
+              widget.onTap!();
+            } else if (widget.openPage != null) {
+              pushRoute(context, widget.openPage!);
+            }
+          },
+          onLongPress: widget.enableLongPress
+              ? () {
+                  HapticFeedback.heavyImpact();
+                  openBottomSheet(
+                    context,
+                    PopupFramework(
+                      child: AddMoreThingsPopup(),
+                    ),
+                  );
+                }
+              : null,
+          child: AnimatedScale(
+            scale: _isPressed ? 0.92 : 1.0,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              width: diameter,
+              height: diameter,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: bgColor,
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withOpacity(0.28)
+                      : NotionColors.pureWhite,
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: bgColor.withOpacity(isDark ? 0.36 : 0.26),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Center(
+                child: Icon(
+                  appStateSettings["outlinedIcons"]
+                      ? Icons.add_outlined
+                      : Icons.add_rounded,
+                  size: 28,
+                  color: iconColor,
+                ),
+              ),
+            ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

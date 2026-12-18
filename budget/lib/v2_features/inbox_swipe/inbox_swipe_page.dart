@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,7 +29,7 @@ class InboxSwipePage extends ConsumerWidget {
     final state = ref.watch(inboxSwipeControllerProvider);
     final controller = ref.read(inboxSwipeControllerProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isVi = context.locale.languageCode == 'vi';
+    final isVi = isVietnameseLocale(context);
     final primaryText = isDark ? Colors.white : NotionColors.inkBlack;
     final secondaryText =
         isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
@@ -54,12 +55,17 @@ class InboxSwipePage extends ConsumerWidget {
             ? '${state.pendingCount} pending'
             : '0 pending');
 
+    final bottomSafe = MediaQuery.paddingOf(context).bottom;
+    final isDeckMode = state.viewMode == InboxViewMode.tinderDeck;
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
         NotionMetrics.screenPadding,
-        embeddedInCashew ? 14 : 16,
+        embeddedInCashew ? 10 : 12,
         NotionMetrics.screenPadding,
-        embeddedInCashew ? 12 : 16,
+        isDeckMode
+            ? (bottomSafe > 0 ? bottomSafe : 8)
+            : (embeddedInCashew ? 12 : 16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,7 +102,7 @@ class InboxSwipePage extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: NotionMetrics.cardGap),
+            const SizedBox(height: 10),
           ] else ...[
             Align(
               alignment: Alignment.centerRight,
@@ -107,7 +113,7 @@ class InboxSwipePage extends ConsumerWidget {
                 onChanged: controller.setViewMode,
               ),
             ),
-            const SizedBox(height: NotionMetrics.cardGap),
+            const SizedBox(height: 10),
           ],
           if (state.ignoreSuggestion != null) ...[
             _IgnoreSuggestionCallout(
@@ -129,22 +135,19 @@ class InboxSwipePage extends ConsumerWidget {
                         isVi: isVi,
                       )
                     : state.viewMode == InboxViewMode.tinderDeck
-                        ? Center(
-                            child: TinderCardSwiper(
-                              items: state.items,
-                              resolveWalletName: (walletId, {packageName}) =>
-                                  state.resolveWalletLabel(
-                                walletId,
-                                packageName: packageName,
-                                fallbackLabel: 'v2.common.main_wallet'.tr(),
-                              ),
-                              onSwipeRight: (item) => _openReviewAndApprove(
-                                  context, controller, item),
-                              onSwipeLeft: (item) =>
-                                  controller.dismissLeft(item),
-                              onSwipeUpOrTap: (item) => _openReviewAndApprove(
-                                  context, controller, item),
+                        ? TinderCardSwiper(
+                            items: state.items,
+                            resolveWalletName: (walletId, {packageName}) =>
+                                state.resolveWalletLabel(
+                              walletId,
+                              packageName: packageName,
+                              fallbackLabel: 'v2.common.main_wallet'.tr(),
                             ),
+                            onSwipeRight: (item) => _openReviewAndApprove(
+                                context, controller, item),
+                            onSwipeLeft: (item) => controller.dismissLeft(item),
+                            onSwipeUpOrTap: (item) => _openReviewAndApprove(
+                                context, controller, item),
                           )
                         : ListView.separated(
                             padding: EdgeInsets.only(bottom: bottomListPadding),

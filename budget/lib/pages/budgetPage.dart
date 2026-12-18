@@ -13,6 +13,8 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/spendingSummaryHelper.dart';
+import 'package:budget/v2_features/home/quick_add_bar.dart';
+import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/extraInfoBoxes.dart';
@@ -316,15 +318,22 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
         floatingActionButton: AnimateFABDelayed(
           fab: AddFAB(
             tooltip: "add-transaction".tr(),
-            openPage: AddTransactionPage(
-              selectedBudget: widget.budget.sharedKey != null ||
-                      widget.budget.addedTransactionsOnly == true
-                  ? widget.budget
-                  : null,
-              routesToPopAfterDelete: RoutesToPopAfterDelete.One,
-            ),
-            color: Theme.of(context).colorScheme.secondary,
-            colorIcon: Theme.of(context).colorScheme.onSecondary,
+            onTap: (widget.budget.sharedKey != null ||
+                    widget.budget.addedTransactionsOnly == true)
+                ? null
+                : () {
+                    showQuickAddFromBottomBar(
+                      context,
+                      onScanCompleted: () => showPendingReviewPopup(context),
+                    );
+                  },
+            openPage: (widget.budget.sharedKey != null ||
+                    widget.budget.addedTransactionsOnly == true)
+                ? AddTransactionPage(
+                    selectedBudget: widget.budget,
+                    routesToPopAfterDelete: RoutesToPopAfterDelete.One,
+                  )
+                : null,
           ),
         ),
         actions: [

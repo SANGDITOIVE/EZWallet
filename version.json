@@ -1,9 +1,9 @@
 {
-  "version": "5.5.3",
-  "buildNumber": 427,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.3%2B427/ezwallet-5.5.3.427.apk",
-  "sha256": "ae52c894fbb051502719f9874cfedfe33eb54f06822ae5e3d23dabe3328b0e85",
-  "changelog": "- Sửa lỗi 2 vùng cuối ở tab Tổng quan chi tiêu (nút phía dưới và nút + dư thừa) bị thanh menu dưới che khuất.\n- Thêm màn hình Tùy chỉnh thanh menu trong Cài đặt: kéo thả (drag & drop) tối đa 3 tab vào/ra thanh menu demo, tự động đồng bộ loại trừ hai chiều với tab Thêm.\n- Tối ưu hiệu ứng intro khi mở app (bỏ saveLayer FBO, gom 1 GPU pass, hoãn tác vụ nền sau khi intro kết thúc) để hết khựng khung hình ở đoạn cuối.",
+  "version": "5.5.4",
+  "buildNumber": 428,
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.4%2B428/ezwallet-5.5.4.428.apk",
+  "sha256": "9df7364beba2f8a1bfa2576353cca69a3b00a4f626a05d8a16cc4398b720bc63",
+  "changelog": "- Thay nút cộng vuông cũ thành nút tròn xanh mới kèm giao diện nhập thu chi mới trên các tab phụ, tự ẩn trên tab nằm ở thanh menu dưới.\n- Cố định tỉ lệ thẻ duyệt giao dịch, kéo sát mép trên tab và cạnh đáy màn hình.\n- Sửa lỗi che tiêu đề ô nhập và gom danh mục thành khối bấm mở rộng trong màn hình chỉnh sửa giao dịch.\n- Đồng bộ toàn bộ thông tin xuất file sao lưu sang EZwallet.",
   "mandatory": false,
   "minAndroidSdk": 24
 }

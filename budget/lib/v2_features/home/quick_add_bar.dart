@@ -19,6 +19,7 @@ import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -33,9 +34,12 @@ import 'package:provider/provider.dart';
 Future<void> showQuickAddFromBottomBar(
   BuildContext context, {
   VoidCallback? onScanCompleted,
+  String? initialWalletPk,
 }) async {
-  final double bottomOffset =
-      max(10.0, MediaQuery.paddingOf(context).bottom + 6.0) + 96.0;
+  final bool isSubPage = Navigator.of(context).canPop();
+  final double bottomOffset = isSubPage
+      ? max(16.0, MediaQuery.paddingOf(context).bottom + 16.0) + 74.0
+      : max(10.0, MediaQuery.paddingOf(context).bottom + 6.0) + 96.0;
 
   await showGeneralDialog<void>(
     context: context,
@@ -48,6 +52,7 @@ Future<void> showQuickAddFromBottomBar(
         bottomOffset: bottomOffset,
         parentContext: context,
         onScanCompleted: onScanCompleted,
+        initialWalletPk: initialWalletPk,
       );
     },
     transitionBuilder: (ctx, anim, secondaryAnim, child) {
@@ -70,11 +75,13 @@ class _QuickAddBottomOverlay extends StatelessWidget {
   final double bottomOffset;
   final BuildContext parentContext;
   final VoidCallback? onScanCompleted;
+  final String? initialWalletPk;
 
   const _QuickAddBottomOverlay({
     required this.bottomOffset,
     required this.parentContext,
     this.onScanCompleted,
+    this.initialWalletPk,
   });
 
   @override
@@ -122,6 +129,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                             parentContext,
                             initialCategory: cat,
                             initialIsIncome: cat.income,
+                            initialWalletPk: initialWalletPk,
                           );
                         },
                       ),
@@ -179,6 +187,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                                 showCategoryFirstPickerAndForm(
                                   parentContext,
                                   isIncome: false,
+                                  initialWalletPk: initialWalletPk,
                                 );
                               },
                             ),
@@ -195,6 +204,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                                 showCategoryFirstPickerAndForm(
                                   parentContext,
                                   isIncome: true,
+                                  initialWalletPk: initialWalletPk,
                                 );
                               },
                             ),
@@ -582,6 +592,7 @@ Future<void> _runReceiptScan(
 Future<void> showCategoryFirstPickerAndForm(
   BuildContext context, {
   required bool isIncome,
+  String? initialWalletPk,
 }) async {
   final categories =
       await database.getAllCategories(includeSubCategories: false);
@@ -706,6 +717,7 @@ Future<void> showCategoryFirstPickerAndForm(
     context,
     initialCategory: selectedCategory,
     initialIsIncome: isIncome,
+    initialWalletPk: initialWalletPk,
   );
 }
 
@@ -715,6 +727,7 @@ Future<void> showCategoryFirstTransactionForm(
   BuildContext context, {
   required TransactionCategory initialCategory,
   required bool initialIsIncome,
+  String? initialWalletPk,
 }) async {
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -722,6 +735,7 @@ Future<void> showCategoryFirstTransactionForm(
       builder: (_) => _CategoryFirstTransactionFormPage(
         initialCategory: initialCategory,
         initialIsIncome: initialIsIncome,
+        initialWalletPk: initialWalletPk,
       ),
     ),
   );
@@ -730,10 +744,12 @@ Future<void> showCategoryFirstTransactionForm(
 class _CategoryFirstTransactionFormPage extends StatefulWidget {
   final TransactionCategory initialCategory;
   final bool initialIsIncome;
+  final String? initialWalletPk;
 
   const _CategoryFirstTransactionFormPage({
     required this.initialCategory,
     required this.initialIsIncome,
+    this.initialWalletPk,
   });
 
   @override
@@ -765,7 +781,8 @@ class _CategoryFirstTransactionFormPageState
     super.initState();
     _selectedCategory = widget.initialCategory;
     _isIncome = widget.initialIsIncome;
-    _selectedWalletPk = appStateSettings["selectedWalletPk"] ?? "0";
+    _selectedWalletPk =
+        widget.initialWalletPk ?? appStateSettings["selectedWalletPk"] ?? "0";
   }
 
   @override
@@ -1091,7 +1108,7 @@ class _CategoryFirstTransactionFormPageState
                             Expanded(
                               child: Text(
                                 DateFormat.yMMMMd(
-                                        context.locale.toLanguageTag())
+                                        safeLocaleOf(context).toLanguageTag())
                                     .format(_selectedDate),
                                 style: const TextStyle(fontSize: 15),
                               ),

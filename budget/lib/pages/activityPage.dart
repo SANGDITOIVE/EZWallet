@@ -4,6 +4,8 @@ import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/home/quick_add_bar.dart';
+import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/widgets/dateDivider.dart';
 import 'package:budget/widgets/fab.dart';
 import 'package:budget/widgets/fadeIn.dart';
@@ -168,9 +170,12 @@ class ActivityPageState extends State<ActivityPage> {
         floatingActionButton: AnimateFABDelayed(
           fab: AddFAB(
             tooltip: "add-transaction".tr(),
-            openPage: AddTransactionPage(
-              routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-            ),
+            onTap: () {
+              showQuickAddFromBottomBar(
+                context,
+                onScanCompleted: () => showPendingReviewPopup(context),
+              );
+            },
           ),
         ),
         slivers: [
