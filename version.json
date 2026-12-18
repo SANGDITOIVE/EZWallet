@@ -1,7 +1,7 @@
 {
     "versionCode": 437,
     "versionName": "5.7.1",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.1%2B437/ezwallet-5.7.1.437.apk",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.1%2B437/ezwallet-5.7.1%2B437.apk",
     "sha256": "10dddc51abecb5f894bb4527ab84dfb45c9a7efb10ae738e636176bf891b325f",
     "changelog": "Sửa luồng Share ảnh OCR mở thẳng popup Auto Box; an toàn hóa context.locale toàn bộ module V2 và chống tràn nút Groq; hoàn thiện mạch Delta Sync thật (hook CRUD + clientID + kéo-xuống-đồng-bộ trên Trang chủ) và cập nhật 134/134 test + Golden Nhóm A.",
     "forceUpdate": false,
