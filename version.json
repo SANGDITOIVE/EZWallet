@@ -1,9 +1,9 @@
 {
-    "versionCode": 425,
-    "versionName": "5.5.1",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.1%2B425/ezwallet-5.5.1.425.apk",
-    "sha256": "5526fcf1a47b03589e57d984a77b7d1cbe16dd7d7ddb80b2faca6713d2d82c97",
-    "changelog": "Đổi mã định danh ứng dụng sang com.sangditoive.ezwallet để CH Play không còn nhận diện nhầm thành Cashew; làm mới hoàn toàn trang Giới thiệu (About) và README theo thương hiệu EZwallet của SANGDITOIVE; loại bỏ toàn bộ thông tin, liên kết và tên tệp xuất liên quan đến Cashew; cập nhật giao diện Duyệt giao dịch theo phong cách Notion.",
-    "forceUpdate": false,
-    "publishedAt": "2026-12-18T09:28:30.0000000Z"
+  "versionCode": 426,
+  "versionName": "5.5.2",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.2+426/ezwallet-5.5.2+426.apk",
+  "sha256": "cf436158039621914a8d04608cfd2fff96cc557200484bf707c30f8aba652cbd",
+  "changelog": "Rebuild tab Thêm (Tiện ích mở rộng) theo thiết kế mới; tinh chỉnh thanh điều hướng dưới + haptic feedback; sửa lỗi ví ảo khi đọc thông báo ngân hàng; thiết kế lại Auto Box bỏ vuốt & nút nhắc sau, thay bằng 2 nút X/✓ kiểm tra và lưu 1 chạm.",
+  "forceUpdate": false,
+  "publishedAt": "2026-12-18T11:29:24.1302645Z"
 }

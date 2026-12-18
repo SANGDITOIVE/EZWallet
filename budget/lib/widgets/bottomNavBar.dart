@@ -201,25 +201,27 @@ class BottomNavBarState extends State<BottomNavBar>
         isDark ? Colors.white.withOpacity(0.88) : const Color(0xFF1A1A1A);
 
     const double barHeight = 62.0; // Figma Sfondo height = 62
+    const double barCornerRadius = 20.0;
     const double selectionHeight = 54.0; // Figma Selection height = 54 (4px inset)
+    const double selectionCornerRadius = 16.0; // Concentric with barCornerRadius (20 - 4)
     const double selectionVerticalInset = (barHeight - selectionHeight) / 2;
     const double fabDiameter = 50.0;
     const double fabRadius = fabDiameter / 2;
-    const double notchGap = 5.5;
-    const double notchRadius = fabRadius + notchGap; // 30.5
-    const double shoulderRadius = 9.0;
+    const double notchGap = 5.0;
+    const double notchRadius = fabRadius + notchGap; // 30.0
+    const double shoulderRadius = 8.0;
     const double topProtrusion = fabRadius; // Center of '+' aligns with bar top
     const double totalStackHeight = barHeight + topProtrusion;
-    const double wingHorizontalInset = 6.0;
+    const double wingHorizontalInset = 4.0;
     final double notchHalfOpening =
         sqrt(notchRadius * notchRadius + 2 * notchRadius * shoulderRadius) -
-            shoulderRadius * 0.35;
+            shoulderRadius * 0.45;
 
     final double bottomSafePadding =
         max(10.0, MediaQuery.paddingOf(context).bottom + 6.0);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, bottomSafePadding),
+      padding: EdgeInsets.fromLTRB(10, 0, 10, bottomSafePadding),
       child: SizedBox(
         height: totalStackHeight,
         child: LayoutBuilder(
@@ -240,6 +242,7 @@ class BottomNavBarState extends State<BottomNavBar>
                     painter: _LiquidGlassShadowPainter(
                       notchRadius: notchRadius,
                       shoulderRadius: shoulderRadius,
+                      cornerRadius: barCornerRadius,
                       isDark: isDark,
                     ),
                   ),
@@ -255,6 +258,7 @@ class BottomNavBarState extends State<BottomNavBar>
                     clipper: _CurvedNotchBarClipper(
                       notchRadius: notchRadius,
                       shoulderRadius: shoulderRadius,
+                      cornerRadius: barCornerRadius,
                     ),
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
@@ -300,12 +304,23 @@ class BottomNavBarState extends State<BottomNavBar>
                                 notchHalfOpening: notchHalfOpening,
                               );
                               final double t = _pillAnimation.value;
-                              final double pillLeft =
-                                  lerpDouble(fromRect.left, toRect.left, t)! +
-                                      1.5;
-                              final double pillWidth =
-                                  lerpDouble(fromRect.width, toRect.width, t)! -
-                                      3.0;
+                              // Slightly wider highlight so labels like "Transactions" fit comfortably
+                              // without touching neighboring tab titles.
+                              const double extraExpand = 2.0;
+                              final double rawLeft =
+                                  lerpDouble(fromRect.left, toRect.left, t)! -
+                                      extraExpand;
+                              final double rawWidth =
+                                  lerpDouble(fromRect.width, toRect.width, t)! +
+                                      (extraExpand * 2);
+                              final double pillLeft = rawLeft.clamp(
+                                4.0,
+                                max(4.0, totalWidth - rawWidth - 4.0),
+                              );
+                              final double pillWidth = min(
+                                rawWidth,
+                                max(36.0, totalWidth - 8.0),
+                              );
 
                               return Positioned(
                                 left: pillLeft,
@@ -315,10 +330,11 @@ class BottomNavBarState extends State<BottomNavBar>
                                 child: IgnorePointer(
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(100),
+                                      borderRadius: BorderRadius.circular(
+                                          selectionCornerRadius),
                                       color: isDark
                                           ? const Color(0xB3FFFFFF)
-                                          : const Color(0xD9FFFFFF),
+                                          : const Color(0xE0FFFFFF),
                                       border: Border.all(
                                         color: Colors.white
                                             .withOpacity(isDark ? 0.65 : 0.95),
@@ -358,7 +374,7 @@ class BottomNavBarState extends State<BottomNavBar>
 
                             final Widget baseItemWidget = Padding(
                               padding:
-                                  const EdgeInsets.symmetric(horizontal: 2.0),
+                                  const EdgeInsets.symmetric(horizontal: 5.0),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 mainAxisSize: MainAxisSize.min,
@@ -415,7 +431,7 @@ class BottomNavBarState extends State<BottomNavBar>
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.opaque,
                                   onTap: () {
-                                    Feedback.forTap(context);
+                                    HapticFeedback.selectionClick();
                                     onItemTapped(slotIndex);
                                   },
                                   child: Center(child: itemWidget),
@@ -431,6 +447,7 @@ class BottomNavBarState extends State<BottomNavBar>
                                 painter: _LiquidGlassRimPainter(
                                   notchRadius: notchRadius,
                                   shoulderRadius: shoulderRadius,
+                                  cornerRadius: barCornerRadius,
                                   isDark: isDark,
                                 ),
                               ),
@@ -457,7 +474,7 @@ class BottomNavBarState extends State<BottomNavBar>
                       onTapCancel: () => setState(() => _isPlusPressed = false),
                       onTapUp: (_) => setState(() => _isPlusPressed = false),
                       onTap: () {
-                        HapticFeedback.lightImpact();
+                        HapticFeedback.mediumImpact();
                         widget.onQuickAddPressed?.call();
                       },
                       child: AnimatedScale(
@@ -508,10 +525,11 @@ Path _buildCurvedNotchBarPath(
   Size size, {
   required double notchRadius,
   required double shoulderRadius,
+  double cornerRadius = 20.0,
 }) {
   final double w = size.width;
   final double h = size.height;
-  final double r = h / 2;
+  final double r = min(cornerRadius, h / 2);
   final double cx = w / 2;
   final double R = notchRadius;
   final double s = shoulderRadius;
@@ -550,21 +568,41 @@ Path _buildCurvedNotchBarPath(
 
   path.lineTo(w - r, 0);
 
-  // Right capsule semicircle
+  // Top-right rounded corner
   path.arcTo(
     Rect.fromCircle(center: Offset(w - r, r), radius: r),
     -pi / 2,
-    pi,
+    pi / 2,
+    false,
+  );
+
+  path.lineTo(w, h - r);
+
+  // Bottom-right rounded corner
+  path.arcTo(
+    Rect.fromCircle(center: Offset(w - r, h - r), radius: r),
+    0,
+    pi / 2,
     false,
   );
 
   path.lineTo(r, h);
 
-  // Left capsule semicircle
+  // Bottom-left rounded corner
+  path.arcTo(
+    Rect.fromCircle(center: Offset(r, h - r), radius: r),
+    pi / 2,
+    pi / 2,
+    false,
+  );
+
+  path.lineTo(0, r);
+
+  // Top-left rounded corner
   path.arcTo(
     Rect.fromCircle(center: Offset(r, r), radius: r),
-    pi / 2,
     pi,
+    pi / 2,
     false,
   );
 
@@ -576,33 +614,39 @@ class _CurvedNotchBarClipper extends CustomClipper<Path> {
   const _CurvedNotchBarClipper({
     required this.notchRadius,
     required this.shoulderRadius,
+    required this.cornerRadius,
   });
 
   final double notchRadius;
   final double shoulderRadius;
+  final double cornerRadius;
 
   @override
   Path getClip(Size size) => _buildCurvedNotchBarPath(
         size,
         notchRadius: notchRadius,
         shoulderRadius: shoulderRadius,
+        cornerRadius: cornerRadius,
       );
 
   @override
   bool shouldReclip(covariant _CurvedNotchBarClipper oldClipper) =>
       oldClipper.notchRadius != notchRadius ||
-      oldClipper.shoulderRadius != shoulderRadius;
+      oldClipper.shoulderRadius != shoulderRadius ||
+      oldClipper.cornerRadius != cornerRadius;
 }
 
 class _LiquidGlassShadowPainter extends CustomPainter {
   const _LiquidGlassShadowPainter({
     required this.notchRadius,
     required this.shoulderRadius,
+    required this.cornerRadius,
     required this.isDark,
   });
 
   final double notchRadius;
   final double shoulderRadius;
+  final double cornerRadius;
   final bool isDark;
 
   @override
@@ -611,6 +655,7 @@ class _LiquidGlassShadowPainter extends CustomPainter {
       size,
       notchRadius: notchRadius,
       shoulderRadius: shoulderRadius,
+      cornerRadius: cornerRadius,
     );
     final Paint shadowPaint = Paint()
       ..color = Colors.black.withOpacity(isDark ? 0.42 : 0.11)
@@ -625,6 +670,7 @@ class _LiquidGlassShadowPainter extends CustomPainter {
   bool shouldRepaint(covariant _LiquidGlassShadowPainter oldDelegate) =>
       oldDelegate.notchRadius != notchRadius ||
       oldDelegate.shoulderRadius != shoulderRadius ||
+      oldDelegate.cornerRadius != cornerRadius ||
       oldDelegate.isDark != isDark;
 }
 
@@ -632,11 +678,13 @@ class _LiquidGlassRimPainter extends CustomPainter {
   const _LiquidGlassRimPainter({
     required this.notchRadius,
     required this.shoulderRadius,
+    required this.cornerRadius,
     required this.isDark,
   });
 
   final double notchRadius;
   final double shoulderRadius;
+  final double cornerRadius;
   final bool isDark;
 
   @override
@@ -645,6 +693,7 @@ class _LiquidGlassRimPainter extends CustomPainter {
       size,
       notchRadius: notchRadius,
       shoulderRadius: shoulderRadius,
+      cornerRadius: cornerRadius,
     );
 
     // Subtle dark hairline in light mode so glass silhouette stays crisp on pure white
@@ -682,6 +731,7 @@ class _LiquidGlassRimPainter extends CustomPainter {
   bool shouldRepaint(covariant _LiquidGlassRimPainter oldDelegate) =>
       oldDelegate.notchRadius != notchRadius ||
       oldDelegate.shoulderRadius != shoulderRadius ||
+      oldDelegate.cornerRadius != cornerRadius ||
       oldDelegate.isDark != isDark;
 }
 

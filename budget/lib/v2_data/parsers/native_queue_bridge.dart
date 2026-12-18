@@ -216,6 +216,9 @@ class NativeQueueBridge {
     if (items.isEmpty) return 0;
 
     final rules = await db.select(db.merchantCategoryRules).get();
+    final userWallets = await (db.select(db.wallets)
+          ..orderBy([(w) => OrderingTerm.asc(w.order)]))
+        .get();
     final ignoreEntries = await (db.select(db.ignoreRules)
           ..where((t) => t.enabled.equals(true)))
         .get();
@@ -247,6 +250,7 @@ class NativeQueueBridge {
         snippet: parsed.sanitizedSnippet,
         learnedRules: rules,
         packageName: parsed.packageName,
+        userWallets: userWallets.isNotEmpty ? userWallets : null,
       );
 
       await db.into(db.pendingTransactions).insert(

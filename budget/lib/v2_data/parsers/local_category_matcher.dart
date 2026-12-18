@@ -103,9 +103,23 @@ class LocalCategoryMatcher {
     required String snippet,
     required List<MerchantCategoryRuleEntry> learnedRules,
     String? packageName,
+    List<TransactionWallet>? userWallets,
+    String? fallbackWalletPk,
   }) {
     final normalizedTitle = NotificationSanitizer.normalizeMerchant(merchantOrTitle);
     final normalizedAll = NotificationSanitizer.normalizeMerchant('$merchantOrTitle $snippet');
+
+    String? resolveWallet(String? candidateId) {
+      if (userWallets != null) {
+        return matchExistingWalletPk(
+          packageName: packageName,
+          rawWalletIdOrHint: candidateId,
+          userWallets: userWallets,
+          fallbackWalletPk: fallbackWalletPk,
+        );
+      }
+      return candidateId ?? inferWalletFromPackage(packageName);
+    }
 
     // 1. Check user-learned rules first (highest priority, sorted by hitCount)
     final sortedRules = List<MerchantCategoryRuleEntry>.from(learnedRules)
@@ -118,7 +132,7 @@ class LocalCategoryMatcher {
           rule.normalizedMerchant == normalizedTitle) {
         return CategorySuggestion(
           categoryId: rule.categoryId,
-          walletId: rule.walletId,
+          walletId: resolveWallet(rule.walletId),
           confidence: 0.98,
           learnedFromUserRule: true,
         );
@@ -126,7 +140,7 @@ class LocalCategoryMatcher {
     }
 
     // 2. Fallback to 0-token VN keyword heuristics
-    final inferredWallet = inferWalletFromPackage(packageName);
+    final inferredWallet = resolveWallet(null);
     for (final entry in _builtInKeywords.entries) {
       for (final kw in entry.value) {
         if (normalizedAll.contains(kw)) {
@@ -150,6 +164,77 @@ class LocalCategoryMatcher {
     }
 
     return null;
+  }
+
+  /// Extracts search keywords for a bank/e-wallet from a package name or
+  /// legacy phantom wallet ID (e.g. `com.vnpay.bidv` or `wallet_bidv`).
+  static List<String> bankKeywordsForHint(String? hint) {
+    if (hint == null || hint.trim().isEmpty) return const [];
+    final h = hint.toLowerCase();
+    if (h.contains('bidv')) return const ['bidv'];
+    if (h.contains('vcb') || h.contains('vietcombank')) {
+      return const ['vietcombank', 'vcb'];
+    }
+    if (h.contains('mbmobile') || h == 'wallet_mb' || h.contains('mbbank')) {
+      return const ['mb bank', 'mbbank', 'mb'];
+    }
+    if (h.contains('momo')) return const ['momo'];
+    if (h.contains('vnpay')) return const ['vnpay'];
+    if (h.contains('airpay') || h.contains('shopeepay')) {
+      return const ['shopeepay', 'shopee'];
+    }
+    if (h.contains('zalopay')) return const ['zalopay', 'zalo'];
+    if (h.contains('techcombank') || h == 'wallet_tcb') {
+      return const ['techcombank', 'tcb'];
+    }
+    if (h.contains('tpb') || h.contains('tpbank')) {
+      return const ['tpbank', 'tpb'];
+    }
+    if (h.contains('vpbank')) return const ['vpbank'];
+    if (h.contains('vietinbank')) return const ['vietinbank', 'ctg'];
+    if (h.contains('acb')) return const ['acb'];
+    return const [];
+  }
+
+  /// Matches a notification package or raw wallet hint ONLY against the user's
+  /// real existing wallets in SQLite. Never fabricates phantom wallet IDs.
+  static String? matchExistingWalletPk({
+    String? packageName,
+    String? rawWalletIdOrHint,
+    required List<TransactionWallet> userWallets,
+    String? fallbackWalletPk,
+  }) {
+    if (userWallets.isEmpty) return fallbackWalletPk;
+
+    // 1. Exact walletPk match against real user wallets
+    if (rawWalletIdOrHint != null && rawWalletIdOrHint.isNotEmpty) {
+      for (final w in userWallets) {
+        if (w.walletPk == rawWalletIdOrHint) return w.walletPk;
+      }
+    }
+
+    // 2. Keyword match against user's wallet names (e.g. "Tiền tài khoản BIDV")
+    final keywords = <String>{
+      ...bankKeywordsForHint(packageName),
+      ...bankKeywordsForHint(rawWalletIdOrHint),
+    };
+    if (keywords.isNotEmpty) {
+      for (final w in userWallets) {
+        final lowerName = w.name.toLowerCase();
+        for (final kw in keywords) {
+          if (lowerName.contains(kw)) {
+            return w.walletPk;
+          }
+        }
+      }
+    }
+
+    // 3. Fallback to an existing real wallet (preferring explicit fallbackWalletPk)
+    if (fallbackWalletPk != null &&
+        userWallets.any((w) => w.walletPk == fallbackWalletPk)) {
+      return fallbackWalletPk;
+    }
+    return userWallets.first.walletPk;
   }
 
   static String? inferWalletFromPackage(String? packageName) {

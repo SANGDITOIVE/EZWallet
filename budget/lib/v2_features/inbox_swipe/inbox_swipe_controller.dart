@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../../database/tables.dart';
 import '../../v2_data/db/v2_db_provider.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
+import '../../v2_data/parsers/local_category_matcher.dart';
 import '../../v2_data/parsers/notification_sanitizer.dart';
 import '../../v2_data/sync/delta_sync_engine.dart';
 import '../../v2_data/sync/hlc_clock.dart';
@@ -85,6 +86,8 @@ class InboxSwipeState {
   final IgnoreRuleSuggestion? ignoreSuggestion;
   final UndoApproveAction? lastUndo;
   final int approvedTotalMinorSession;
+  final Map<String, String> walletNamesByPk;
+  final Map<String, String> categoryNamesByPk;
 
   const InboxSwipeState({
     this.items = const [],
@@ -93,9 +96,35 @@ class InboxSwipeState {
     this.ignoreSuggestion,
     this.lastUndo,
     this.approvedTotalMinorSession = 0,
+    this.walletNamesByPk = const {},
+    this.categoryNamesByPk = const {},
   });
 
   int get pendingCount => items.length;
+
+  /// Resolves a pending item's wallet ID to a real user wallet display name.
+  String resolveWalletLabel(String? walletId, {String? packageName, required String fallbackLabel}) {
+    if (walletId != null && walletNamesByPk.containsKey(walletId)) {
+      return walletNamesByPk[walletId]!;
+    }
+    if (walletNamesByPk.isNotEmpty) {
+      final keywords = <String>{
+        ...LocalCategoryMatcher.bankKeywordsForHint(packageName),
+        ...LocalCategoryMatcher.bankKeywordsForHint(walletId),
+      };
+      for (final entry in walletNamesByPk.entries) {
+        final lower = entry.value.toLowerCase();
+        for (final kw in keywords) {
+          if (lower.contains(kw)) return entry.value;
+        }
+      }
+      return walletNamesByPk.values.first;
+    }
+    if (walletId != null && walletId.isNotEmpty && !walletId.startsWith('wallet_')) {
+      return walletId;
+    }
+    return fallbackLabel;
+  }
 
   InboxSwipeState copyWith({
     List<InboxCardItem>? items,
@@ -106,6 +135,8 @@ class InboxSwipeState {
     UndoApproveAction? lastUndo,
     bool clearUndo = false,
     int? approvedTotalMinorSession,
+    Map<String, String>? walletNamesByPk,
+    Map<String, String>? categoryNamesByPk,
   }) {
     return InboxSwipeState(
       items: items ?? this.items,
@@ -117,6 +148,8 @@ class InboxSwipeState {
       lastUndo: clearUndo ? null : (lastUndo ?? this.lastUndo),
       approvedTotalMinorSession:
           approvedTotalMinorSession ?? this.approvedTotalMinorSession,
+      walletNamesByPk: walletNamesByPk ?? this.walletNamesByPk,
+      categoryNamesByPk: categoryNamesByPk ?? this.categoryNamesByPk,
     );
   }
 }
@@ -162,7 +195,19 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
       grouped.add(InboxCardItem(primary: row, paired: paired));
     }
 
-    state = state.copyWith(items: grouped, isLoading: false);
+    final userWallets = await (db.select(db.wallets)
+          ..orderBy([(w) => OrderingTerm.asc(w.order)]))
+        .get();
+    final userCategories = await (db.select(db.categories)
+          ..orderBy([(c) => OrderingTerm.asc(c.order)]))
+        .get();
+
+    state = state.copyWith(
+      items: grouped,
+      isLoading: false,
+      walletNamesByPk: {for (final w in userWallets) w.walletPk: w.name},
+      categoryNamesByPk: {for (final c in userCategories) c.categoryPk: c.name},
+    );
   }
 
   void setViewMode(InboxViewMode mode) {
@@ -182,7 +227,10 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
     final paired = item.paired;
     final now = DateTime.now().toUtc();
 
-    final walletFk = await _ensureWalletExists(primary.suggestedWalletId ?? '0');
+    final walletFk = await _ensureWalletExists(
+      primary.suggestedWalletId ?? '0',
+      packageName: primary.rawAppPkg,
+    );
     final isRefund = item.isRefund;
     final categoryFk = await _ensureCategoryExists(
       isRefund ? 'refund' : (primary.suggestedCategoryId ?? 'other'),
@@ -193,7 +241,8 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
       final txOutPk = _uuid.v4();
       final txInPk = _uuid.v4();
       final destWalletFk = await _ensureWalletExists(
-        paired?.suggestedWalletId ?? 'wallet_transfer_dest',
+        paired?.suggestedWalletId ?? walletFk,
+        packageName: paired?.rawAppPkg,
       );
       final outNote = '[Transfer Out] ${primary.sanitizedSnippet}';
       final inNote =
@@ -666,6 +715,54 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
     onLocalMutation?.call();
   }
 
+  /// Updates a pending item's fields and immediately approves & saves it to
+  /// the main ledger in a single step (no second confirmation needed).
+  Future<UndoApproveAction> editAndApprove(
+    InboxCardItem item, {
+    required String merchantOrTitle,
+    required int amountMinor,
+    required String direction,
+    String? walletId,
+    String? categoryId,
+    bool isRefund = false,
+  }) async {
+    final effectiveDirection = isRefund ? 'income' : direction;
+    final effectiveCategory = isRefund ? 'refund' : categoryId;
+    var snippet = item.primary.sanitizedSnippet;
+    if (isRefund) {
+      if (!snippet.startsWith('[Hoàn tiền]')) {
+        snippet = '[Hoàn tiền] $snippet';
+      }
+    } else if (snippet.startsWith('[Hoàn tiền] ')) {
+      snippet = snippet.substring('[Hoàn tiền] '.length);
+    }
+
+    await (db.update(db.pendingTransactions)
+          ..where((t) => t.id.equals(item.primary.id)))
+        .write(PendingTransactionsCompanion(
+      merchantOrTitle: Value(merchantOrTitle.trim()),
+      amountMinor: Value(amountMinor),
+      direction: Value(effectiveDirection),
+      suggestedWalletId: Value(walletId),
+      suggestedCategoryId: Value(effectiveCategory),
+      sanitizedSnippet: Value(snippet),
+    ));
+
+    final updatedPrimary = item.primary.copyWith(
+      merchantOrTitle: merchantOrTitle.trim(),
+      amountMinor: amountMinor,
+      direction: effectiveDirection,
+      suggestedWalletId: Value(walletId),
+      suggestedCategoryId: Value(effectiveCategory),
+      sanitizedSnippet: snippet,
+    );
+    final updatedItem = InboxCardItem(
+      primary: updatedPrimary,
+      paired: item.paired,
+    );
+    return approveRight(updatedItem);
+  }
+
   Map<String, dynamic> _pendingToPayload(
     PendingTransactionEntry p, {
     String? statusOverride,
@@ -689,23 +786,43 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
     };
   }
 
-  Future<String> _ensureWalletExists(String walletPk) async {
+  Future<String> _ensureWalletExists(
+    String walletPk, {
+    String? packageName,
+  }) async {
     final existing = await (db.select(db.wallets)
           ..where((w) => w.walletPk.equals(walletPk)))
         .getSingleOrNull();
     if (existing != null) return existing.walletPk;
 
+    // Never fabricate phantom bank wallets (e.g. wallet_bidv, wallet_momo)
+    // when the user already has real wallets in the database.
+    final allWallets = await (db.select(db.wallets)
+          ..orderBy([(w) => OrderingTerm.asc(w.order)]))
+        .get();
+    if (allWallets.isNotEmpty) {
+      final matched = LocalCategoryMatcher.matchExistingWalletPk(
+        packageName: packageName,
+        rawWalletIdOrHint: walletPk,
+        userWallets: allWallets,
+      );
+      if (matched != null) return matched;
+      return allWallets.first.walletPk;
+    }
+
+    // Only create a default main wallet if the database has zero wallets at all.
+    final fallbackPk = walletPk.startsWith('wallet_') ? '0' : walletPk;
     await db.into(db.wallets).insert(
           WalletsCompanion.insert(
-            walletPk: Value(walletPk),
-            name: walletPk == '0' ? 'v2.common.main_wallet_vnd'.tr() : walletPk,
+            walletPk: Value(fallbackPk),
+            name: 'v2.common.main_wallet_vnd'.tr(),
             order: 0,
             currency: const Value('vnd'),
             decimals: const Value(0),
           ),
           mode: InsertMode.insertOrIgnore,
         );
-    return walletPk;
+    return fallbackPk;
   }
 
   Future<String> _ensureCategoryExists(String categoryPk) async {

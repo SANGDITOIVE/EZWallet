@@ -34,7 +34,6 @@ Future<void> showPendingReviewPopup(
     backgroundColor: Colors.transparent,
     builder: (sheetCtx) {
       final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
-      final isVi = sheetCtx.locale.languageCode == 'vi';
       final canvasBg = isDark ? const Color(0xFF121212) : NotionColors.paperWarmth;
       final borderColor = isDark
           ? Colors.white.withOpacity(0.10)
@@ -65,86 +64,31 @@ Future<void> showPendingReviewPopup(
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 12, 8),
+              padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
               child: Row(
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: NotionSurface.pillDecoration(
-                      backgroundColor: isDark
-                          ? Colors.white.withOpacity(0.08)
-                          : NotionColors.paperRail,
-                      borderColor: borderColor,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: const BoxDecoration(
-                            color: NotionColors.notionBlue,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isVi ? 'Hàng chờ tự động' : 'Auto Inbox',
-                          style: NotionTypography.caption(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.85)
-                                : NotionColors.charcoal,
-                          ).copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ],
+                  Text(
+                    'Auto Box',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                      color: isDark ? Colors.white : NotionColors.inkBlack,
                     ),
                   ),
                   const Spacer(),
-                  if (showRemindLater)
-                    InkWell(
-                      borderRadius:
-                          BorderRadius.circular(NotionMetrics.radiusButton),
-                      onTap: () => Navigator.of(sheetCtx).pop(),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minHeight: NotionMetrics.minTapTarget,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.schedule_rounded,
-                                size: 16,
-                                color: mutedText,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                isVi ? 'Nhắc tôi sau' : 'Remind later',
-                                style: NotionTypography.button(color: mutedText)
-                                    .copyWith(fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    IconButton(
-                      onPressed: () => Navigator.of(sheetCtx).pop(),
-                      constraints: const BoxConstraints(
-                        minWidth: NotionMetrics.minTapTarget,
-                        minHeight: NotionMetrics.minTapTarget,
-                      ),
-                      icon: Icon(
-                        Icons.close_rounded,
-                        size: 20,
-                        color: mutedText,
-                      ),
+                  IconButton(
+                    onPressed: () => Navigator.of(sheetCtx).pop(),
+                    constraints: const BoxConstraints(
+                      minWidth: NotionMetrics.minTapTarget,
+                      minHeight: NotionMetrics.minTapTarget,
                     ),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 20,
+                      color: mutedText,
+                    ),
+                  ),
                 ],
               ),
             ),

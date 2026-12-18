@@ -29,9 +29,6 @@ class InboxSwipePage extends ConsumerWidget {
     final controller = ref.read(inboxSwipeControllerProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isVi = context.locale.languageCode == 'vi';
-    final borderColor = isDark
-        ? Colors.white.withOpacity(0.10)
-        : NotionColors.hairlineBorder;
     final primaryText = isDark ? Colors.white : NotionColors.inkBlack;
     final secondaryText =
         isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
@@ -44,10 +41,18 @@ class InboxSwipePage extends ConsumerWidget {
         final items = ref.read(inboxSwipeControllerProvider).items;
         final match = items.where((e) => e.primary.id == next.entry.id).toList();
         if (match.isNotEmpty) {
-          _openQuickEdit(context, controller, match.first);
+          _openReviewAndApprove(context, controller, match.first);
         }
       });
     });
+
+    final pendingSummary = isVi
+        ? (state.pendingCount > 0
+            ? '${state.pendingCount} giao dịch chờ duyệt'
+            : '0 chờ duyệt')
+        : (state.pendingCount > 0
+            ? '${state.pendingCount} pending'
+            : '0 pending');
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -73,11 +78,11 @@ class InboxSwipePage extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                         style: NotionTypography.pageTitle(color: primaryText),
                       ),
-                      const SizedBox(height: 6),
-                      _PendingCountPill(
-                        count: state.pendingCount,
-                        isDark: isDark,
-                        isVi: isVi,
+                      const SizedBox(height: 4),
+                      Text(
+                        pendingSummary,
+                        style: NotionTypography.bodySm(color: secondaryText)
+                            .copyWith(fontWeight: FontWeight.w500),
                       ),
                     ],
                   ),
@@ -104,16 +109,6 @@ class InboxSwipePage extends ConsumerWidget {
             ),
             const SizedBox(height: NotionMetrics.cardGap),
           ],
-          if (state.items.isNotEmpty &&
-              state.viewMode == InboxViewMode.tinderDeck) ...[
-            _GestureGuideStrip(
-              isDark: isDark,
-              isVi: isVi,
-              borderColor: borderColor,
-              secondaryText: secondaryText,
-            ),
-            const SizedBox(height: NotionMetrics.cardGap),
-          ],
           if (state.ignoreSuggestion != null) ...[
             _IgnoreSuggestionCallout(
               displayTitle: state.ignoreSuggestion!.displayTitle,
@@ -137,12 +132,18 @@ class InboxSwipePage extends ConsumerWidget {
                         ? Center(
                             child: TinderCardSwiper(
                               items: state.items,
-                              onSwipeRight: (item) =>
-                                  _handleApprove(context, controller, item),
+                              resolveWalletName: (walletId, {packageName}) =>
+                                  state.resolveWalletLabel(
+                                walletId,
+                                packageName: packageName,
+                                fallbackLabel: 'v2.common.main_wallet'.tr(),
+                              ),
+                              onSwipeRight: (item) => _openReviewAndApprove(
+                                  context, controller, item),
                               onSwipeLeft: (item) =>
                                   controller.dismissLeft(item),
-                              onSwipeUpOrTap: (item) =>
-                                  _openQuickEdit(context, controller, item),
+                              onSwipeUpOrTap: (item) => _openReviewAndApprove(
+                                  context, controller, item),
                             ),
                           )
                         : ListView.separated(
@@ -154,15 +155,21 @@ class InboxSwipePage extends ConsumerWidget {
                               final item = state.items[index];
                               return _NotionCompactReviewTile(
                                 item: item,
+                                walletLabel: state.resolveWalletLabel(
+                                  item.primary.suggestedWalletId,
+                                  packageName: item.primary.rawAppPkg,
+                                  fallbackLabel: 'v2.common.main_wallet'.tr(),
+                                ),
                                 categoryLabel: _categoryDisplay(
                                   item.primary.suggestedCategoryId,
+                                  state.categoryNamesByPk,
                                 ),
                                 isDark: isDark,
-                                onTap: () =>
-                                    _openQuickEdit(context, controller, item),
+                                onTap: () => _openReviewAndApprove(
+                                    context, controller, item),
                                 onDismiss: () => controller.dismissLeft(item),
-                                onApprove: () =>
-                                    _handleApprove(context, controller, item),
+                                onApprove: () => _openReviewAndApprove(
+                                    context, controller, item),
                               );
                             },
                           ),
@@ -172,16 +179,33 @@ class InboxSwipePage extends ConsumerWidget {
     );
   }
 
-  Future<void> _handleApprove(
+  /// Opens full transaction review/edit sheet. Tapping Done once saves and
+  /// approves directly into the ledger without returning to Auto Box to
+  /// approve a second time.
+  Future<void> _openReviewAndApprove(
     BuildContext context,
     InboxSwipeController controller,
     InboxCardItem item,
   ) async {
-    if (item.primary.amountMinor <= 0) {
-      await _openQuickEdit(context, controller, item);
-      return;
-    }
-    final undo = await controller.approveRight(item);
+    final result = await showModalBottomSheet<QuickEditResult>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => QuickEditSheet(
+        item: item,
+        approveOnSave: true,
+      ),
+    );
+    if (result == null) return;
+    final undo = await controller.editAndApprove(
+      item,
+      merchantOrTitle: result.merchantOrTitle,
+      amountMinor: result.amountMinor,
+      direction: result.direction,
+      walletId: result.walletId,
+      categoryId: result.categoryId,
+      isRefund: result.isRefund,
+    );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -190,8 +214,8 @@ class InboxSwipePage extends ConsumerWidget {
           duration: const Duration(seconds: 4),
           content: Text(
             'v2.inbox.approved_snackbar'.tr(args: [
-              VndAmountMapper.formatVnd(item.primary.amountMinor),
-              item.primary.merchantOrTitle,
+              VndAmountMapper.formatVnd(result.amountMinor),
+              result.merchantOrTitle,
             ]),
           ),
           action: SnackBarAction(
@@ -202,7 +226,10 @@ class InboxSwipePage extends ConsumerWidget {
       );
   }
 
-  String _categoryDisplay(String? id) {
+  String _categoryDisplay(String? id, Map<String, String> dbCategories) {
+    if (id != null && dbCategories.containsKey(id)) {
+      return dbCategories[id]!;
+    }
     switch (id) {
       case 'coffee':
         return 'v2.cat.coffee'.tr();
@@ -222,84 +249,6 @@ class InboxSwipePage extends ConsumerWidget {
       default:
         return id;
     }
-  }
-
-  Future<void> _openQuickEdit(
-    BuildContext context,
-    InboxSwipeController controller,
-    InboxCardItem item,
-  ) async {
-    final result = await showModalBottomSheet<QuickEditResult>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => QuickEditSheet(item: item),
-    );
-    if (result != null) {
-      await controller.quickEdit(
-        item,
-        merchantOrTitle: result.merchantOrTitle,
-        amountMinor: result.amountMinor,
-        direction: result.direction,
-        walletId: result.walletId,
-        categoryId: result.categoryId,
-        isRefund: result.isRefund,
-      );
-    }
-  }
-}
-
-class _PendingCountPill extends StatelessWidget {
-  final int count;
-  final bool isDark;
-  final bool isVi;
-
-  const _PendingCountPill({
-    required this.count,
-    required this.isDark,
-    required this.isVi,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hasItems = count > 0;
-    final bg = hasItems
-        ? (isDark
-            ? NotionColors.marigold.withOpacity(0.20)
-            : NotionColors.marigold.withOpacity(0.18))
-        : (isDark ? Colors.white.withOpacity(0.08) : NotionColors.paperRail);
-    final fg = hasItems
-        ? (isDark ? NotionColors.marigold : const Color(0xFF8A5A00))
-        : (isDark ? const Color(0xFFB5B2AD) : NotionColors.stone);
-    final dotColor = hasItems ? NotionColors.marigold : NotionColors.stone;
-
-    final label = isVi
-        ? (hasItems ? '$count giao dịch chờ duyệt' : '0 chờ duyệt')
-        : (hasItems ? '$count pending' : '0 pending');
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: NotionSurface.pillDecoration(backgroundColor: bg),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: NotionTypography.caption(color: fg)
-                .copyWith(fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -420,83 +369,6 @@ class _SwitchTab extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _GestureGuideStrip extends StatelessWidget {
-  final bool isDark;
-  final bool isVi;
-  final Color borderColor;
-  final Color secondaryText;
-
-  const _GestureGuideStrip({
-    required this.isDark,
-    required this.isVi,
-    required this.borderColor,
-    required this.secondaryText,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: NotionSurface.cardDecoration(
-        context,
-        borderColor: borderColor,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _GestureHintItem(
-            dotColor: NotionColors.coral,
-            text: isVi ? '← Bỏ qua' : '← Dismiss',
-            textColor: secondaryText,
-          ),
-          _GestureHintItem(
-            dotColor: NotionColors.marigold,
-            text: isVi ? '↑ Sửa nhanh' : '↑ Edit',
-            textColor: secondaryText,
-          ),
-          _GestureHintItem(
-            dotColor: NotionColors.notionBlue,
-            text: isVi ? 'Duyệt →' : 'Approve →',
-            textColor: secondaryText,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _GestureHintItem extends StatelessWidget {
-  final Color dotColor;
-  final String text;
-  final Color textColor;
-
-  const _GestureHintItem({
-    required this.dotColor,
-    required this.text,
-    required this.textColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          text,
-          style: NotionTypography.caption(color: textColor)
-              .copyWith(fontWeight: FontWeight.w600),
-        ),
-      ],
     );
   }
 }
@@ -673,8 +545,8 @@ class _NotionEmptyReviewState extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 isVi
-                    ? 'Biến động số dư ngân hàng và giao dịch tự động sẽ xuất hiện tại đây để bạn vuốt duyệt nhanh.'
-                    : 'Bank balance alerts and automatic transactions will appear here for quick one-swipe review.',
+                    ? 'Biến động số dư ngân hàng và giao dịch tự động sẽ xuất hiện tại đây để bạn kiểm tra và lưu nhanh.'
+                    : 'Bank balance alerts and automatic transactions will appear here for quick review and saving.',
                 textAlign: TextAlign.center,
                 style: NotionTypography.bodySm(color: bodyColor),
               ),
@@ -705,8 +577,8 @@ class _NotionEmptyReviewState extends StatelessWidget {
                         : const Color(0xFF8A5A00),
                   ),
                   _FeaturePill(
-                    icon: Icons.swipe_right_outlined,
-                    label: isVi ? 'Vuốt 1 chạm' : '1-swipe',
+                    icon: Icons.fact_check_outlined,
+                    label: isVi ? 'Kiểm tra & Lưu' : 'Review & Save',
                     bg: isDark
                         ? NotionColors.incomeGreen.withOpacity(0.18)
                         : NotionColors.incomeGreen.withOpacity(0.10),
@@ -760,6 +632,7 @@ class _FeaturePill extends StatelessWidget {
 
 class _NotionCompactReviewTile extends StatelessWidget {
   final InboxCardItem item;
+  final String walletLabel;
   final String categoryLabel;
   final bool isDark;
   final VoidCallback onTap;
@@ -768,6 +641,7 @@ class _NotionCompactReviewTile extends StatelessWidget {
 
   const _NotionCompactReviewTile({
     required this.item,
+    required this.walletLabel,
     required this.categoryLabel,
     required this.isDark,
     required this.onTap,
@@ -797,69 +671,69 @@ class _NotionCompactReviewTile extends StatelessWidget {
         context,
         borderColor: borderColor,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: onTap,
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: accentColor.withOpacity(isDark ? 0.18 : 0.12),
+          Row(
+            children: [
+              InkWell(
                 borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                isTransfer
-                    ? Icons.swap_horiz_rounded
-                    : (isExpense
-                        ? Icons.arrow_upward_rounded
-                        : Icons.arrow_downward_rounded),
-                size: 19,
-                color: accentColor,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: InkWell(
-              onTap: onTap,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    p.merchantOrTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: NotionTypography.body(color: titleColor)
-                        .copyWith(fontWeight: FontWeight.w600),
+                onTap: onTap,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: accentColor.withOpacity(isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(height: 5),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
+                  child: Icon(
+                    isTransfer
+                        ? Icons.swap_horiz_rounded
+                        : (isExpense
+                            ? Icons.arrow_upward_rounded
+                            : Icons.arrow_downward_rounded),
+                    size: 19,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: InkWell(
+                  onTap: onTap,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _MiniTag(
-                        label: item.sourceLabel,
-                        isDark: isDark,
+                      Text(
+                        p.merchantOrTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: NotionTypography.body(color: titleColor)
+                            .copyWith(fontWeight: FontWeight.w600),
                       ),
-                      _MiniTag(
-                        label: categoryLabel,
-                        isDark: isDark,
-                        tintedBlue: true,
+                      const SizedBox(height: 5),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          _MiniTag(
+                            label: walletLabel,
+                            isDark: isDark,
+                          ),
+                          _MiniTag(
+                            label: categoryLabel,
+                            isDark: isDark,
+                            tintedBlue: true,
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
+              const SizedBox(width: 8),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 100),
+                constraints: const BoxConstraints(maxWidth: 112),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
@@ -873,61 +747,19 @@ class _NotionCompactReviewTile extends StatelessWidget {
                         : '—',
                     style: V2Theme.tabularAmountStyle(
                       context,
-                      fontSize: 15,
+                      fontSize: 15.5,
                       color: accentColor,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  InkWell(
-                    borderRadius:
-                        BorderRadius.circular(NotionMetrics.radiusButton),
-                    onTap: onDismiss,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.06)
-                            : NotionColors.paperWarmth,
-                        borderRadius:
-                            BorderRadius.circular(NotionMetrics.radiusButton),
-                        border: Border.all(color: borderColor, width: 1),
-                      ),
-                      child: const Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: NotionColors.coral,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    borderRadius:
-                        BorderRadius.circular(NotionMetrics.radiusButton),
-                    onTap: onApprove,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: NotionColors.notionBlue,
-                        borderRadius:
-                            BorderRadius.circular(NotionMetrics.radiusButton),
-                      ),
-                      child: const Icon(
-                        Icons.check_rounded,
-                        size: 18,
-                        color: NotionColors.pureWhite,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             ],
+          ),
+          const SizedBox(height: 12),
+          ReviewCardActionButtons(
+            onDismiss: onDismiss,
+            onApprove: onApprove,
+            height: 42,
           ),
         ],
       ),

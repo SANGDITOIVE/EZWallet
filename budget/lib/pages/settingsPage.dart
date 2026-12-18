@@ -2,6 +2,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_features/home/ezwallet_tabs.dart';
+import 'package:budget/v2_features/more/extended_utilities_page.dart';
 import 'package:budget/v2_features/settings_auto/android_permissions_page.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
@@ -20,7 +21,6 @@ import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
-import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/exportDB.dart';
 import 'package:budget/widgets/importCSV.dart';
 import 'package:budget/widgets/exportCSV.dart';
@@ -80,48 +80,34 @@ class MoreActionsPage extends StatefulWidget {
 }
 
 class MoreActionsPageState extends State<MoreActionsPage> {
-  GlobalKey<PageFrameworkState> pageState = GlobalKey();
+  final ScrollController _scrollController = ScrollController();
 
   void refreshState() {
-    print("refresh settings");
     setState(() {});
   }
 
   void scrollToTop() {
-    pageState.currentState?.scrollToTop();
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     context.locale.toString();
     return OrientationBuilder(builder: (context, _) {
-      return PageFramework(
-        key: pageState,
-        title: "more-actions".tr(),
-        backButton: false,
-        horizontalPaddingConstrained: true,
-        actions: [
-          CustomPopupMenuButton(
-            showButtons: true,
-            keepOutFirst: true,
-            items: [
-              if (appStateSettings["showFAQAndHelpLink"] == true)
-                DropdownItemMenu(
-                  id: "open-faq",
-                  label: "faq".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.live_help_outlined
-                      : Icons.live_help_rounded,
-                  action: () {
-                    openUrl("https://github.com/SANGDITOIVE/EZWallet#readme");
-                  },
-                ),
-            ],
-          ),
-        ],
-        listWidgets: [
-          MorePages(),
-        ],
+      return ExtendedUtilitiesView(
+        scrollController: _scrollController,
       );
     });
   }

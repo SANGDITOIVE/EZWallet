@@ -1,6 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
@@ -9,12 +8,16 @@ import 'inbox_swipe_controller.dart';
 
 enum SwipeActionDirection { rightApprove, leftDismiss, upEdit }
 
-/// 60/120fps physics-based Notion Editorial Card Stack.
-class TinderCardSwiper extends StatefulWidget {
+/// Clean stacked review deck with explicit rectangular Dismiss (red X) and
+/// Review & Approve (green check) buttons. Swipe gestures are intentionally
+/// disabled for deliberate, mistake-free transaction review.
+class TinderCardSwiper extends StatelessWidget {
   final List<InboxCardItem> items;
   final ValueChanged<InboxCardItem> onSwipeRight;
   final ValueChanged<InboxCardItem> onSwipeLeft;
   final ValueChanged<InboxCardItem> onSwipeUpOrTap;
+  final String Function(String? walletId, {String? packageName})?
+      resolveWalletName;
 
   const TinderCardSwiper({
     super.key,
@@ -22,156 +25,39 @@ class TinderCardSwiper extends StatefulWidget {
     required this.onSwipeRight,
     required this.onSwipeLeft,
     required this.onSwipeUpOrTap,
+    this.resolveWalletName,
   });
 
   @override
-  State<TinderCardSwiper> createState() => _TinderCardSwiperState();
-}
-
-class _TinderCardSwiperState extends State<TinderCardSwiper>
-    with SingleTickerProviderStateMixin {
-  Offset _dragOffset = Offset.zero;
-  late final AnimationController _resetController;
-  Animation<Offset>? _springAnim;
-  bool _crossedThreshold = false;
-  bool _isDragging = false;
-
-  static const double _swipeThresholdX = 110.0;
-  static const double _swipeThresholdY = -95.0;
-
-  @override
-  void initState() {
-    super.initState();
-    _resetController = AnimationController.unbounded(vsync: this)
-      ..addListener(() {
-        if (_springAnim != null) {
-          setState(() => _dragOffset = _springAnim!.value);
-        }
-      });
-  }
-
-  @override
-  void didUpdateWidget(covariant TinderCardSwiper oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.items.isNotEmpty &&
-        widget.items.isNotEmpty &&
-        oldWidget.items.first.primary.id != widget.items.first.primary.id) {
-      _resetController.stop();
-      _dragOffset = Offset.zero;
-      _crossedThreshold = false;
-      _isDragging = false;
-    }
-  }
-
-  @override
-  void dispose() {
-    _resetController.dispose();
-    super.dispose();
-  }
-
-  void _animateBack() {
-    _springAnim = _resetController.drive(
-      Tween<Offset>(begin: _dragOffset, end: Offset.zero),
-    );
-    _resetController.animateWith(
-      SpringSimulation(V2Motion.cardSpring, 0, 1, 0),
-    );
-  }
-
-  void _onPanStart(DragStartDetails details) {
-    _resetController.stop();
-    setState(() => _isDragging = true);
-  }
-
-  void _onPanUpdate(DragUpdateDetails details) {
-    _resetController.stop();
-    setState(() {
-      _dragOffset += details.delta;
-    });
-    final nowCrossed = _dragOffset.dx.abs() >= _swipeThresholdX ||
-        _dragOffset.dy <= _swipeThresholdY;
-    if (nowCrossed && !_crossedThreshold) {
-      _crossedThreshold = true;
-      V2Motion.selectionHaptic();
-    } else if (!nowCrossed && _crossedThreshold) {
-      _crossedThreshold = false;
-    }
-  }
-
-  void _onPanEnd(DragEndDetails details) {
-    setState(() => _isDragging = false);
-    if (widget.items.isEmpty) return;
-    final top = widget.items.first;
-
-    if (_dragOffset.dx >= _swipeThresholdX) {
-      V2Motion.mediumHaptic();
-      setState(() => _dragOffset = Offset.zero);
-      widget.onSwipeRight(top);
-      return;
-    }
-    if (_dragOffset.dx <= -_swipeThresholdX) {
-      V2Motion.lightHaptic();
-      setState(() => _dragOffset = Offset.zero);
-      widget.onSwipeLeft(top);
-      return;
-    }
-    if (_dragOffset.dy <= _swipeThresholdY) {
-      V2Motion.selectionHaptic();
-      _animateBack();
-      widget.onSwipeUpOrTap(top);
-      return;
-    }
-    _animateBack();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (widget.items.isEmpty) return const SizedBox.shrink();
+    if (items.isEmpty) return const SizedBox.shrink();
 
-    final visible = widget.items.take(3).toList();
-    final totalCount = widget.items.length;
+    final visible = items.take(3).toList();
+    final totalCount = items.length;
 
     return Stack(
       alignment: Alignment.center,
       children: [
         for (int i = visible.length - 1; i >= 0; i--)
           if (i == 0)
-            MouseRegion(
-              cursor: _isDragging
-                  ? SystemMouseCursors.grabbing
-                  : SystemMouseCursors.grab,
-              child: GestureDetector(
-                key: ValueKey('swipe_top_${visible[0].primary.id}'),
-                onTap: () => widget.onSwipeUpOrTap(visible[0]),
-                onPanStart: _onPanStart,
-                onPanUpdate: _onPanUpdate,
-                onPanEnd: _onPanEnd,
-                child: Transform.translate(
-                  offset: _dragOffset,
-                  child: Transform.rotate(
-                    angle: (_dragOffset.dx / 1100).clamp(-0.18, 0.18),
-                    child: _PendingCardView(
-                      item: visible[0],
-                      dragOffset: _dragOffset,
-                      stackIndex: 1,
-                      stackTotal: totalCount,
-                      onApproveTap: () {
-                        V2Motion.mediumHaptic();
-                        widget.onSwipeRight(visible[0]);
-                      },
-                      onDismissTap: () {
-                        V2Motion.lightHaptic();
-                        widget.onSwipeLeft(visible[0]);
-                      },
-                      onEditTap: () => widget.onSwipeUpOrTap(visible[0]),
-                    ),
-                  ),
-                ),
-              ),
+            _PendingCardView(
+              key: ValueKey('review_top_${visible[0].primary.id}'),
+              item: visible[0],
+              stackIndex: 1,
+              stackTotal: totalCount,
+              resolveWalletName: resolveWalletName,
+              onApproveTap: () {
+                V2Motion.mediumHaptic();
+                onSwipeRight(visible[0]);
+              },
+              onDismissTap: () {
+                V2Motion.lightHaptic();
+                onSwipeLeft(visible[0]);
+              },
             )
           else
             IgnorePointer(
-              key: ValueKey('swipe_bg_${visible[i].primary.id}'),
+              key: ValueKey('review_bg_${visible[i].primary.id}'),
               child: AnimatedContainer(
                 duration: NotionMetrics.motionFast,
                 curve: Curves.easeOut,
@@ -183,9 +69,9 @@ class _TinderCardSwiperState extends State<TinderCardSwiper>
                   opacity: (1.0 - i * 0.24).clamp(0.45, 1.0),
                   child: _PendingCardView(
                     item: visible[i],
-                    dragOffset: Offset.zero,
                     stackIndex: i + 1,
                     stackTotal: totalCount,
+                    resolveWalletName: resolveWalletName,
                   ),
                 ),
               ),
@@ -197,21 +83,21 @@ class _TinderCardSwiperState extends State<TinderCardSwiper>
 
 class _PendingCardView extends StatelessWidget {
   final InboxCardItem item;
-  final Offset dragOffset;
   final int stackIndex;
   final int stackTotal;
   final VoidCallback? onApproveTap;
   final VoidCallback? onDismissTap;
-  final VoidCallback? onEditTap;
+  final String Function(String? walletId, {String? packageName})?
+      resolveWalletName;
 
   const _PendingCardView({
+    super.key,
     required this.item,
-    required this.dragOffset,
     required this.stackIndex,
     required this.stackTotal,
     this.onApproveTap,
     this.onDismissTap,
-    this.onEditTap,
+    this.resolveWalletName,
   });
 
   @override
@@ -250,26 +136,27 @@ class _PendingCardView extends StatelessWidget {
           )
         : 'v2.inbox.amount_required'.tr();
 
-    final walletLabel = (isTransfer && item.paired != null)
-        ? '${p.suggestedWalletId ?? 'v2.inbox.source_wallet'.tr()} → ${item.paired!.suggestedWalletId ?? 'v2.inbox.dest_wallet'.tr()}'
-        : (p.suggestedWalletId ?? 'v2.common.main_wallet'.tr());
+    String resolveWallet(String? id, String? pkg, String fallback) {
+      if (resolveWalletName != null) {
+        return resolveWalletName!(id, packageName: pkg);
+      }
+      if (id != null && id.isNotEmpty && !id.startsWith('wallet_')) {
+        return id;
+      }
+      return fallback;
+    }
 
-    final approveAlpha = (dragOffset.dx / 110).clamp(0.0, 1.0);
-    final dismissAlpha = (-dragOffset.dx / 110).clamp(0.0, 1.0);
-    final editAlpha = (-dragOffset.dy / 95).clamp(0.0, 1.0);
+    final walletLabel = (isTransfer && item.paired != null)
+        ? '${resolveWallet(p.suggestedWalletId, p.rawAppPkg, 'v2.inbox.source_wallet'.tr())} → ${resolveWallet(item.paired!.suggestedWalletId, item.paired!.rawAppPkg, 'v2.inbox.dest_wallet'.tr())}'
+        : resolveWallet(
+            p.suggestedWalletId,
+            p.rawAppPkg,
+            'v2.common.main_wallet'.tr(),
+          );
 
     final baseBorder = isDark
         ? Colors.white.withOpacity(0.10)
         : NotionColors.hairlineBorder;
-    Color activeBorder = baseBorder;
-    if (approveAlpha > 0.25) {
-      activeBorder = NotionColors.notionBlue.withOpacity(0.55);
-    } else if (dismissAlpha > 0.25) {
-      activeBorder = NotionColors.coral.withOpacity(0.55);
-    } else if (editAlpha > 0.25) {
-      activeBorder = NotionColors.marigold.withOpacity(0.65);
-    }
-
     final cardBg = isDark ? const Color(0xFF161616) : NotionColors.pureWhite;
     final titleColor = isDark ? Colors.white : NotionColors.inkBlack;
     final bodyColor = isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
@@ -278,352 +165,198 @@ class _PendingCardView extends StatelessWidget {
         isDark ? Colors.white.withOpacity(0.05) : NotionColors.paperWarmth;
 
     final snippet = p.sanitizedSnippet.trim();
-    final showSnippet =
-        snippet.isNotEmpty && snippet.toLowerCase() != p.merchantOrTitle.trim().toLowerCase();
+    final showSnippet = snippet.isNotEmpty &&
+        snippet.toLowerCase() != p.merchantOrTitle.trim().toLowerCase();
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 440, minHeight: 330),
+      constraints: const BoxConstraints(maxWidth: 440, minHeight: 310),
       child: Container(
         decoration: BoxDecoration(
           color: cardBg,
           borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
-          border: Border.all(
-            color: activeBorder,
-            width: activeBorder == baseBorder ? 1.0 : 1.5,
-          ),
+          border: Border.all(color: baseBorder, width: 1.0),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(NotionMetrics.radiusCard - 1),
-          child: Stack(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Top flat semantic accent bar (3px, no gradient)
-                  Container(height: 4, color: accentColor),
-                  Padding(
-                    padding: const EdgeInsets.all(NotionMetrics.cardPadding),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              Container(height: 4, color: accentColor),
+              Padding(
+                padding: const EdgeInsets.all(NotionMetrics.cardPadding),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Row 1: Source tag + timestamp + stack index
+                    Row(
                       children: [
-                        // Row 1: Source pill + timestamp + stack index
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 5),
-                                decoration: NotionSurface.pillDecoration(
-                                  backgroundColor:
-                                      accentColor.withOpacity(isDark ? 0.20 : 0.12),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      isTransfer
-                                          ? Icons.swap_horiz_rounded
-                                          : (isRefund
-                                              ? Icons.replay_rounded
-                                              : Icons.account_balance_outlined),
-                                      size: 13,
-                                      color: accentColor,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Flexible(
-                                      child: Text(
-                                        item.sourceLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: NotionTypography.caption(
-                                          color: accentColor,
-                                        ).copyWith(fontWeight: FontWeight.w700),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _formatTime(context, p.occurredAt),
-                              style: NotionTypography.caption(color: stoneColor),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 3),
-                              decoration: NotionSurface.pillDecoration(
-                                backgroundColor: isDark
-                                    ? Colors.white.withOpacity(0.08)
-                                    : NotionColors.paperRail,
-                              ),
-                              child: Text(
-                                '$stackIndex/$stackTotal',
-                                style: NotionTypography.caption(
-                                  color: bodyColor,
-                                ).copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 18),
-                        // Hero Amount Block
-                        Text(
-                          directionLabel,
-                          style: NotionTypography.caption(color: stoneColor)
-                              .copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.7,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            formattedAmount,
-                            style: V2Theme.tabularAmountStyle(
-                              context,
-                              fontSize: 32,
-                              color: accentColor,
-                            ).copyWith(letterSpacing: -0.8),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Divider(height: 1, thickness: 1, color: baseBorder),
-                        const SizedBox(height: 14),
-                        // Merchant title
-                        Text(
-                          p.merchantOrTitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: NotionTypography.sectionTitle(color: titleColor),
-                        ),
-                        if (showSnippet) ...[
-                          const SizedBox(height: 10),
-                          // Notion-style warm paper callout note
-                          Container(
-                            width: double.infinity,
+                        Flexible(
+                          child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: calloutBg,
-                              borderRadius: BorderRadius.circular(
-                                  NotionMetrics.radiusButton),
-                              border: Border.all(color: baseBorder, width: 1),
+                                horizontal: 10, vertical: 5),
+                            decoration: NotionSurface.pillDecoration(
+                              backgroundColor:
+                                  accentColor.withOpacity(isDark ? 0.20 : 0.12),
                             ),
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Icon(
-                                    Icons.notes_rounded,
-                                    size: 14,
-                                    color: stoneColor,
-                                  ),
+                                Icon(
+                                  isTransfer
+                                      ? Icons.swap_horiz_rounded
+                                      : (isRefund
+                                          ? Icons.replay_rounded
+                                          : Icons.account_balance_outlined),
+                                  size: 13,
+                                  color: accentColor,
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
+                                const SizedBox(width: 5),
+                                Flexible(
                                   child: Text(
-                                    snippet,
-                                    maxLines: 3,
+                                    item.sourceLabel,
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style:
-                                        NotionTypography.bodySm(color: bodyColor),
+                                    style: NotionTypography.caption(
+                                      color: accentColor,
+                                    ).copyWith(fontWeight: FontWeight.w700),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 14),
-                        // Metadata pill tags (9999px)
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _TagPill(
-                              icon: isTransfer
-                                  ? Icons.swap_horiz_rounded
-                                  : Icons.account_balance_wallet_outlined,
-                              label: walletLabel,
-                              isDark: isDark,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _formatTime(context, p.occurredAt),
+                          style: NotionTypography.caption(color: stoneColor),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: NotionSurface.pillDecoration(
+                            backgroundColor: isDark
+                                ? Colors.white.withOpacity(0.08)
+                                : NotionColors.paperRail,
+                          ),
+                          child: Text(
+                            '$stackIndex/$stackTotal',
+                            style: NotionTypography.caption(
+                              color: bodyColor,
+                            ).copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
                             ),
-                            _TagPill(
-                              icon: Icons.sell_outlined,
-                              label: _categoryDisplay(p.suggestedCategoryId),
-                              isDark: isDark,
-                              tintedBlue: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    // Hero Amount Block
+                    Text(
+                      directionLabel,
+                      style: NotionTypography.caption(color: stoneColor)
+                          .copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        formattedAmount,
+                        style: V2Theme.tabularAmountStyle(
+                          context,
+                          fontSize: 32,
+                          color: accentColor,
+                        ).copyWith(letterSpacing: -0.8),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Divider(height: 1, thickness: 1, color: baseBorder),
+                    const SizedBox(height: 14),
+                    // Merchant title
+                    Text(
+                      p.merchantOrTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: NotionTypography.sectionTitle(color: titleColor),
+                    ),
+                    if (showSnippet) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: calloutBg,
+                          borderRadius: BorderRadius.circular(
+                              NotionMetrics.radiusButton),
+                          border: Border.all(color: baseBorder, width: 1),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Icon(
+                                Icons.notes_rounded,
+                                size: 14,
+                                color: stoneColor,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                snippet,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style:
+                                    NotionTypography.bodySm(color: bodyColor),
+                              ),
                             ),
                           ],
                         ),
-                        if (onApproveTap != null) ...[
-                          const SizedBox(height: 18),
-                          // Bottom tactile action bar (min 46px tap targets)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: SizedBox(
-                                  height: 46,
-                                  child: OutlinedButton.icon(
-                                    onPressed: onDismissTap,
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: isDark
-                                          ? Colors.white.withOpacity(0.04)
-                                          : NotionColors.paperWarmth,
-                                      foregroundColor: NotionColors.coral,
-                                      side: BorderSide(
-                                        color: baseBorder,
-                                        width: 1,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                            NotionMetrics.radiusButton),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.close_rounded,
-                                      size: 18,
-                                      color: NotionColors.coral,
-                                    ),
-                                    label: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        'v2.inbox.dismiss'.tr(),
-                                        style: NotionTypography.button(
-                                          color: NotionColors.coral,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                width: 46,
-                                height: 46,
-                                child: Tooltip(
-                                  message: 'v2.inbox.quick_edit'.tr(),
-                                  child: Material(
-                                    color: isDark
-                                        ? NotionColors.notionBlue
-                                            .withOpacity(0.18)
-                                        : NotionColors.skyTint,
-                                    borderRadius: BorderRadius.circular(
-                                        NotionMetrics.radiusButton),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                          NotionMetrics.radiusButton),
-                                      onTap: onEditTap,
-                                      child: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 19,
-                                        color: NotionColors.notionBlue,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: SizedBox(
-                                  height: 46,
-                                  child: FilledButton.icon(
-                                    onPressed: onApproveTap,
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: NotionColors.notionBlue,
-                                      foregroundColor: NotionColors.pureWhite,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                            NotionMetrics.radiusButton),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.check_rounded,
-                                      size: 18,
-                                    ),
-                                    label: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        'v2.inbox.approve'.tr(),
-                                        style: NotionTypography.button(
-                                          color: NotionColors.pureWhite,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    // Metadata tags
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _TagPill(
+                          icon: isTransfer
+                              ? Icons.swap_horiz_rounded
+                              : Icons.account_balance_wallet_outlined,
+                          label: walletLabel,
+                          isDark: isDark,
+                        ),
+                        _TagPill(
+                          icon: Icons.sell_outlined,
+                          label: _categoryDisplay(p.suggestedCategoryId),
+                          isDark: isDark,
+                          tintedBlue: true,
+                        ),
                       ],
                     ),
-                  ),
-                ],
+                    if (onApproveTap != null && onDismissTap != null) ...[
+                      const SizedBox(height: 18),
+                      // 2 equal-width rectangular icon-only buttons:
+                      // Left = big X on red, Right = big Check on green
+                      ReviewCardActionButtons(
+                        onDismiss: onDismissTap!,
+                        onApprove: onApproveTap!,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              // Swipe Stamps
-              if (approveAlpha > 0.15)
-                Positioned(
-                  top: 18,
-                  left: 16,
-                  child: Opacity(
-                    opacity: approveAlpha,
-                    child: Transform.rotate(
-                      angle: -0.08,
-                      child: _StampBadge(
-                        label: 'v2.inbox.stamp_approve'.tr(),
-                        color: NotionColors.notionBlue,
-                        isDark: isDark,
-                      ),
-                    ),
-                  ),
-                ),
-              if (dismissAlpha > 0.15)
-                Positioned(
-                  top: 18,
-                  right: 16,
-                  child: Opacity(
-                    opacity: dismissAlpha,
-                    child: Transform.rotate(
-                      angle: 0.08,
-                      child: _StampBadge(
-                        label: 'v2.inbox.stamp_dismiss'.tr(),
-                        color: NotionColors.coral,
-                        isDark: isDark,
-                      ),
-                    ),
-                  ),
-                ),
-              if (editAlpha > 0.20)
-                Positioned(
-                  bottom: 72,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Opacity(
-                      opacity: editAlpha,
-                      child: _StampBadge(
-                        label: 'v2.inbox.stamp_edit'.tr(),
-                        color: NotionColors.saffron,
-                        isDark: isDark,
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -660,36 +393,75 @@ class _PendingCardView extends StatelessWidget {
   }
 }
 
-class _StampBadge extends StatelessWidget {
-  final String label;
-  final Color color;
-  final bool isDark;
+/// Shared 2-button rectangular action bar for Auto Box cards:
+/// Left = big white X on red background (no text)
+/// Right = big white checkmark on green background (no text)
+class ReviewCardActionButtons extends StatelessWidget {
+  final VoidCallback onDismiss;
+  final VoidCallback onApprove;
+  final double height;
 
-  const _StampBadge({
-    required this.label,
-    required this.color,
-    required this.isDark,
+  const ReviewCardActionButtons({
+    super.key,
+    required this.onDismiss,
+    required this.onApprove,
+    this.height = 48,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xEE161616) : const Color(0xF5FFFFFF),
-        border: Border.all(color: color, width: 2),
-        borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: NotionTypography.fontFamily,
-          color: color,
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1.0,
+    return Row(
+      children: [
+        Expanded(
+          child: SizedBox(
+            height: height,
+            child: Semantics(
+              button: true,
+              label: 'v2.inbox.dismiss'.tr(),
+              child: Material(
+                color: const Color(0xFFDC2626),
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: onDismiss,
+                  child: const Center(
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 28,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: SizedBox(
+            height: height,
+            child: Semantics(
+              button: true,
+              label: 'v2.inbox.approve'.tr(),
+              child: Material(
+                color: const Color(0xFF16A34A),
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: onApprove,
+                  child: const Center(
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 28,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

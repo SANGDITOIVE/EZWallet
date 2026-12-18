@@ -1,9 +1,11 @@
+import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
+import '../../v2_data/parsers/local_category_matcher.dart';
 import 'inbox_swipe_controller.dart';
 
 class QuickEditResult {
@@ -26,8 +28,13 @@ class QuickEditResult {
 
 class QuickEditSheet extends ConsumerStatefulWidget {
   final InboxCardItem item;
+  final bool approveOnSave;
 
-  const QuickEditSheet({super.key, required this.item});
+  const QuickEditSheet({
+    super.key,
+    required this.item,
+    this.approveOnSave = false,
+  });
 
   @override
   ConsumerState<QuickEditSheet> createState() => _QuickEditSheetState();
@@ -51,14 +58,8 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
         ('other', 'v2.cat.other'.tr()),
       ];
 
-  static List<(String, String)> _getDefaultWallets() => [
+  static List<(String, String)> _getFallbackWallets() => [
         ('0', 'v2.common.main_wallet'.tr()),
-        ('wallet_bidv', 'BIDV'),
-        ('wallet_vcb', 'Vietcombank'),
-        ('wallet_mb', 'MB Bank'),
-        ('wallet_momo', 'MoMo'),
-        ('wallet_vnpay', 'VNPAY'),
-        ('wallet_shopeepay', 'ShopeePay'),
       ];
 
   late List<(String, String)> _categories;
@@ -68,7 +69,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
   void initState() {
     super.initState();
     _categories = _getDefaultCategories();
-    _wallets = _getDefaultWallets();
+    _wallets = _getFallbackWallets();
     final p = widget.item.primary;
     _titleCtrl = TextEditingController(text: p.merchantOrTitle);
     _amountCtrl = TextEditingController(text: p.amountMinor.toString());
@@ -83,23 +84,40 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
     final db = ref.read(v2DatabaseProvider);
     if (db == null) return;
     try {
-      final dbCats = await db.select(db.categories).get();
-      final dbWallets = await db.select(db.wallets).get();
+      final dbCats = await (db.select(db.categories)
+            ..orderBy([(c) => OrderingTerm.asc(c.order)]))
+          .get();
+      final dbWallets = await (db.select(db.wallets)
+            ..orderBy([(w) => OrderingTerm.asc(w.order)]))
+          .get();
 
       final catMap = {for (final c in _getDefaultCategories()) c.$1: c.$2};
       for (final c in dbCats) {
         catMap[c.categoryPk] = c.name;
       }
 
-      final walletMap = {for (final w in _getDefaultWallets()) w.$1: w.$2};
-      for (final w in dbWallets) {
-        walletMap[w.walletPk] = w.name;
+      // Only show real wallets created by the user in SQLite — never inject
+      // phantom bank/e-wallet entries (BIDV, MoMo, VCB, etc.).
+      final realWallets = dbWallets.isNotEmpty
+          ? dbWallets.map((w) => (w.walletPk, w.name)).toList()
+          : _getFallbackWallets();
+
+      String resolvedWalletId = _walletId;
+      if (dbWallets.isNotEmpty &&
+          !dbWallets.any((w) => w.walletPk == resolvedWalletId)) {
+        resolvedWalletId = LocalCategoryMatcher.matchExistingWalletPk(
+              packageName: widget.item.primary.rawAppPkg,
+              rawWalletIdOrHint: resolvedWalletId,
+              userWallets: dbWallets,
+            ) ??
+            dbWallets.first.walletPk;
       }
 
       if (!mounted) return;
       setState(() {
         _categories = catMap.entries.map((e) => (e.key, e.value)).toList();
-        _wallets = walletMap.entries.map((e) => (e.key, e.value)).toList();
+        _wallets = realWallets;
+        _walletId = resolvedWalletId;
       });
     } catch (_) {}
   }
@@ -177,7 +195,11 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
             ),
             const SizedBox(height: 14),
             Text(
-              'v2.quick_edit.title'.tr(),
+              widget.approveOnSave
+                  ? (context.locale.languageCode == 'vi'
+                      ? 'Kiểm tra & lưu giao dịch'
+                      : 'Review & Save Transaction')
+                  : 'v2.quick_edit.title'.tr(),
               style: NotionTypography.sectionTitle(color: titleColor),
             ),
             const SizedBox(height: 14),
@@ -346,7 +368,9 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                   );
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: NotionColors.notionBlue,
+                  backgroundColor: widget.approveOnSave
+                      ? const Color(0xFF16A34A)
+                      : NotionColors.notionBlue,
                   foregroundColor: NotionColors.pureWhite,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -356,7 +380,11 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                 ),
                 icon: const Icon(Icons.check_rounded, size: 19),
                 label: Text(
-                  'v2.common.save_changes'.tr(),
+                  widget.approveOnSave
+                      ? (context.locale.languageCode == 'vi'
+                          ? 'Xong & Lưu'
+                          : 'Done & Save')
+                      : 'v2.common.save_changes'.tr(),
                   style: NotionTypography.button(color: NotionColors.pureWhite),
                 ),
               ),

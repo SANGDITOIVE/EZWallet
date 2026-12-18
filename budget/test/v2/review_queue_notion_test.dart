@@ -127,18 +127,20 @@ void main() {
     expect(find.text('0 chờ duyệt'), findsOneWidget);
     expect(find.text('Không có giao dịch chờ duyệt'), findsOneWidget);
     expect(find.text('Tất cả đã gọn gàng'), findsOneWidget);
+    expect(find.text('Kiểm tra & Lưu'), findsOneWidget);
 
-    // Ensure no raw v2.* strings and no receipt scanner button remain
+    // Ensure no raw v2.* strings, no receipt scanner, and no 1-swipe copy remain
     expect(find.textContaining('v2.'), findsNothing);
     expect(find.textContaining('Quét hóa đơn'), findsNothing);
+    expect(find.textContaining('1-swipe'), findsNothing);
+    expect(find.textContaining('Vuốt 1 chạm'), findsNothing);
     expect(find.byIcon(Icons.document_scanner_outlined), findsNothing);
   });
 
-  testWidgets('Redesigned TinderCardSwiper renders Notion card stack and triggers actions',
+  testWidgets('Redesigned TinderCardSwiper renders 2 rectangular icon-only buttons (red X, green check)',
       (tester) async {
     InboxCardItem? approved;
     InboxCardItem? dismissed;
-    InboxCardItem? edited;
 
     final items = [
       _sampleItem(id: '1', merchant: 'Highlands Coffee', amountMinor: 65000),
@@ -159,7 +161,7 @@ void main() {
               items: items,
               onSwipeRight: (i) => approved = i,
               onSwipeLeft: (i) => dismissed = i,
-              onSwipeUpOrTap: (i) => edited = i,
+              onSwipeUpOrTap: (_) {},
             ),
           ),
         ),
@@ -172,23 +174,22 @@ void main() {
     expect(find.text('CHI TIÊU'), findsNWidgets(2));
     expect(find.text('Vietcombank'), findsAtLeastNWidgets(1));
 
-    // Tap Approve primary CTA (Notion Blue)
-    final approveBtn = find.text('Duyệt');
+    // Buttons must be icon-only (no text labels on the 2 rectangular action buttons)
+    expect(find.text('Duyệt'), findsNothing);
+    expect(find.text('Bỏ qua'), findsNothing);
+
+    // Tap green check button
+    final approveBtn = find.byIcon(Icons.check_rounded);
     expect(approveBtn, findsOneWidget);
     await tester.tap(approveBtn);
     await tester.pump();
     expect(approved?.primary.id, '1');
 
-    // Tap Dismiss button
-    final dismissBtn = find.text('Bỏ qua');
+    // Tap red X button
+    final dismissBtn = find.byIcon(Icons.close_rounded);
     expect(dismissBtn, findsOneWidget);
     await tester.tap(dismissBtn);
     await tester.pump();
     expect(dismissed?.primary.id, '1');
-
-    // Tap Edit button
-    await tester.tap(find.byIcon(Icons.edit_outlined));
-    await tester.pump();
-    expect(edited?.primary.id, '1');
   });
 }
