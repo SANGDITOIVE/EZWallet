@@ -1,7 +1,7 @@
 {
   "version": "5.5.5",
   "buildNumber": 429,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.5%2B429/ezwallet-5.5.5%2B429.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.5%2B429/ezwallet-5.5.5.429.apk",
   "sha256": "e23b629e95540ceb2b28be133464cc968b205ea3b63cd0fdbcb8a24367fcbb26",
   "changelog": "- Ra mắt 14 tiện ích màn hình chính (Home Screen Widgets) với 4 chủ đề (Pastel Mặc định, Đồng Vàng, Ngày Mưa, Bầu Trời Đêm), cấu hình riêng từng widget và tùy chọn ẩn số dư.\n- Tự động đồng bộ dữ liệu theo thời gian thực khi thêm/sửa/xóa giao dịch, đổi ngôn ngữ/tiền tệ, lúc nửa đêm và qua WorkManager.\n- Thêm mục Tiện ích màn hình chính trong tab Thêm với xem trước trực tiếp 1:1 và ghim nhanh ra màn hình chính.",
   "mandatory": false,
