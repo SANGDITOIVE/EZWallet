@@ -1,4 +1,4 @@
-package com.budget.tracker_app
+package com.sangditoive.ezwallet
 
 import android.app.Notification
 import android.content.ComponentName
@@ -32,7 +32,7 @@ class FinanceNotificationListener : NotificationListenerService() {
             "vn.com.vng.zalopay",          // ZaloPay
             "xyz.be.cake",                 // Cake by VPBank
             "io.timo.digitalbank",         // Timo Digital Bank
-            "com.budget.tracker_app"       // Local simulated test notification
+            "com.sangditoive.ezwallet"       // Local simulated test notification
         )
     }
 

@@ -24,7 +24,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 class AboutPage extends StatefulWidget {
   const AboutPage({Key? key}) : super(key: key);
@@ -34,8 +33,11 @@ class AboutPage extends StatefulWidget {
 }
 
 class AboutPageState extends State<AboutPage> {
+  static const String _repoUrl = "https://github.com/SANGDITOIVE/EZWallet";
+
   @override
   Widget build(BuildContext context) {
+    final bool isVi = context.locale.languageCode == 'vi';
     bool fullScreenLayout = enableDoubleColumn(context);
     Color containerColor = appStateSettings["materialYou"]
         ? dynamicPastel(
@@ -43,68 +45,140 @@ class AboutPageState extends State<AboutPage> {
             amountLight: 0.2, amountDark: 0.6)
         : getColor(context, "lightDarkAccent");
 
-    Widget ezwalletInformation = Wrap(
-      alignment: WrapAlignment.center,
-      runAlignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 10,
-      runSpacing: 10,
+    Widget ezwalletInformation = Column(
       children: [
-        Image(
-          image: AssetImage("assets/icon/icon-small.png"),
-          height: 70,
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.start,
+        Wrap(
+          alignment: WrapAlignment.center,
+          runAlignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
           children: [
-            Tappable(
-              borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-              onLongPress: () {
-                if (allowDebugFlags)
-                  pushRoute(
-                    context,
-                    DebugPage(),
-                  );
-              },
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    vertical: 3, horizontal: 10),
-                child: TextFont(
-                  text: globalAppName,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 25,
-                  textAlign: TextAlign.center,
-                  maxLines: 5,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: const Image(
+                image: AssetImage("assets/icon/icon-small.png"),
+                height: 72,
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                Tappable(
+                  borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
+                  onLongPress: () {
+                    if (allowDebugFlags) {
+                      pushRoute(
+                        context,
+                        DebugPage(),
+                      );
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                        vertical: 3, horizontal: 10),
+                    child: TextFont(
+                      text: globalAppName,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 26,
+                      textAlign: TextAlign.start,
+                      maxLines: 2,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                  vertical: 0, horizontal: 10),
-              child: TextFont(
-                text: getVersionString(),
-                fontSize: 14,
-                textAlign: TextAlign.center,
-                maxLines: 5,
-              ),
-            ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                      vertical: 0, horizontal: 10),
+                  child: TextFont(
+                    text: getVersionString(),
+                    fontSize: 14,
+                    textColor: getColor(context, "textLight"),
+                    textAlign: TextAlign.start,
+                    maxLines: 2,
+                  ),
+                ),
+              ],
+            )
           ],
-        )
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 15),
+          child: TextFont(
+            text: isVi
+                ? "Ứng dụng quản lý tài chính cá nhân thông minh, tối giản và ưu tiên quyền riêng tư."
+                : "Smart, minimalist personal finance & expense tracker built with privacy first.",
+            fontSize: 14,
+            textColor: getColor(context, "textLight"),
+            textAlign: TextAlign.center,
+            maxLines: 4,
+          ),
+        ),
       ],
     );
 
-    List<Widget> developmentTeam = [
+    Widget ezwalletHighlights = Padding(
+      padding:
+          const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
+      child: Container(
+        decoration: BoxDecoration(
+          color: containerColor,
+          borderRadius:
+              BorderRadius.circular(getPlatform() == PlatformOS.isIOS ? 10 : 15),
+        ),
+        padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 16, vertical: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFont(
+              text: isVi ? "Về EZwallet" : "About EZwallet",
+              fontSize: 17,
+              fontWeight: FontWeight.bold,
+              maxLines: 2,
+            ),
+            const SizedBox(height: 10),
+            _AboutBullet(
+              icon: Icons.bolt_rounded,
+              text: isVi
+                  ? "Ghi chép chi tiêu, thu nhập, chuyển khoản và quét hóa đơn nhanh chóng trong vài chạm."
+                  : "Record expenses, income, transfers, and receipt scans in just a few taps.",
+            ),
+            _AboutBullet(
+              icon: Icons.notifications_active_rounded,
+              text: isVi
+                  ? "Tự động đọc biến động số dư ngân hàng cục bộ ngay trên thiết bị, không gửi dữ liệu ra máy chủ ngoài."
+                  : "Local on-device bank notification parsing with zero external server tracking.",
+            ),
+            _AboutBullet(
+              icon: Icons.cloud_done_rounded,
+              text: isVi
+                  ? "Sao lưu & đồng bộ Delta Sync an toàn trực tiếp qua Google Drive cá nhân của bạn."
+                  : "Secure Delta Sync backup directly through your personal Google Drive.",
+            ),
+            _AboutBullet(
+              icon: Icons.insights_rounded,
+              text: isVi
+                  ? "Theo dõi ngân sách, khoản vay, mục tiêu tiết kiệm và biểu đồ phân tích chi tiêu trực quan."
+                  : "Track budgets, loans, savings goals, and interactive spending analytics.",
+            ),
+          ],
+        ),
+      ),
+    );
+
+    List<Widget> authorSection = [
       Padding(
         padding:
             const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 7),
         child: Center(
           child: TextFont(
-            text: "development-team".tr(),
+            text: isVi ? "Tác giả & Phát triển" : "Author & Developer",
             fontSize: 20,
             fontWeight: FontWeight.bold,
             textAlign: TextAlign.center,
-            maxLines: 5,
+            maxLines: 2,
           ),
         ),
       ),
@@ -113,87 +187,45 @@ class AboutPageState extends State<AboutPage> {
             const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
         child: Tappable(
           onTap: () {
-            openUrl('mailto:dapperappdeveloper@gmail.com');
+            openUrl(_repoUrl);
           },
           onLongPress: () {
-            copyToClipboard("dapperappdeveloper@gmail.com");
+            copyToClipboard(_repoUrl);
           },
           color: containerColor,
           borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
           child: Padding(
             padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 13, vertical: 15),
+                horizontal: 16, vertical: 18),
             child: Column(
               children: [
                 TextFont(
-                  text: "lead-developer".tr(),
-                  fontSize: 18,
+                  text: isVi ? "Tác giả" : "Author",
+                  fontSize: 15,
                   fontWeight: FontWeight.bold,
+                  textColor: getColor(context, "textLight"),
                   textAlign: TextAlign.center,
-                  maxLines: 5,
+                  maxLines: 2,
                 ),
+                const SizedBox(height: 4),
                 TextFont(
-                  text: "James",
-                  fontSize: 29,
+                  text: "SANGDITOIVE",
+                  fontSize: 28,
                   fontWeight: FontWeight.bold,
                   textColor: Theme.of(context).colorScheme.onPrimaryContainer,
                   textAlign: TextAlign.center,
-                  maxLines: 5,
+                  maxLines: 2,
                 ),
+                const SizedBox(height: 6),
                 TextFont(
-                  text: "dapperappdeveloper@gmail.com",
-                  fontSize: 16,
+                  text: "github.com/SANGDITOIVE/EZWallet",
+                  fontSize: 14,
                   textAlign: TextAlign.center,
-                  maxLines: 5,
+                  maxLines: 2,
                   textColor: getColor(context, "textLight"),
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-      Padding(
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
-        child: Tappable(
-          onTap: () {},
-          color: containerColor,
-          borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 13, vertical: 15),
-            child: Column(
-              children: [
-                TextFont(
-                  text: "database-designer".tr(),
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  textAlign: TextAlign.center,
-                  maxLines: 5,
-                ),
-                TextFont(
-                  text: "YuYing",
-                  fontSize: 29,
-                  fontWeight: FontWeight.bold,
-                  textColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                  textAlign: TextAlign.center,
-                  maxLines: 5,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      SizedBox(height: 10),
-      Padding(
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 7),
-        child: Center(
-          child: TextFont(
-            text: "made-in-canada".tr() + " " + "🍁",
-            fontSize: 14,
-            textAlign: TextAlign.center,
-            maxLines: 5,
           ),
         ),
       ),
@@ -219,284 +251,41 @@ class AboutPageState extends State<AboutPage> {
         title: "Flutter",
         link: "https://flutter.dev/",
         padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
-            : null,
-      ),
-      AboutInfoBox(
-        title: "Google Cloud APIs",
-        link: "https://cloud.google.com/",
-        padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
+            ? const EdgeInsetsDirectional.symmetric(
+                horizontal: 7.5, vertical: 5)
             : null,
       ),
       AboutInfoBox(
         title: "Drift SQL Database",
         link: "https://drift.simonbinder.eu/",
         padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
+            ? const EdgeInsetsDirectional.symmetric(
+                horizontal: 7.5, vertical: 5)
             : null,
       ),
       AboutInfoBox(
         title: "FL Charts",
         link: "https://github.com/imaNNeoFighT/fl_chart",
         padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
+            ? const EdgeInsetsDirectional.symmetric(
+                horizontal: 7.5, vertical: 5)
+            : null,
+      ),
+      AboutInfoBox(
+        title: "Google Drive API",
+        link: "https://developers.google.com/drive",
+        padding: fullScreenLayout
+            ? const EdgeInsetsDirectional.symmetric(
+                horizontal: 7.5, vertical: 5)
             : null,
       ),
       AboutInfoBox(
         title: "exchange-rates-api".tr(),
         link: "https://github.com/fawazahmed0/exchange-api",
         padding: fullScreenLayout
-            ? EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5)
+            ? const EdgeInsetsDirectional.symmetric(
+                horizontal: 7.5, vertical: 5)
             : null,
-      ),
-    ];
-
-    List<Widget> translators = [
-      TranslationInfoBox(
-        title: "Italian",
-        list: [
-          "Thomas B.",
-          "Mattia A.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Polish",
-        list: [
-          "Michał S.",
-          "Michał P.",
-          "Kaczusia",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Serbian",
-        list: [
-          "Jovan P.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Swahili",
-        list: [
-          "Anthony K.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "German",
-        list: [
-          "Fabian S.",
-          "Christian R.",
-          "Samuel R.",
-          "Bettina S.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Arabic",
-        list: [
-          "Dorra Y.",
-          "Ammar N.",
-          "Hussain A.",
-          "Mahmoud E.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Portuguese",
-        list: [
-          "Alexander G.",
-          "Jean J.",
-          "João P.",
-          "Junior M.",
-          "Leandro",
-          "Xavier B.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Bulgarian",
-        list: [
-          "Денислав C.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Chinese (Simplified)",
-        list: [
-          "Clyde",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Chinese (Traditional)",
-        list: [
-          "qazlll456",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Hindi",
-        list: [
-          "Dikshant S.",
-          "Nikunj K.",
-          "Darshan L.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Vietnamese",
-        list: [
-          "Ng. Anh",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "French",
-        list: [
-          "Antoine C.",
-          "Fabien H.",
-          "Samuel S.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Indonesian",
-        list: [
-          "Gusairi P.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Ukrainian",
-        list: [
-          "Chris M.",
-          "Yurii S.",
-          "Mariia",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Russian",
-        list: [
-          "Ilya A.",
-          "Konstantin B.",
-          "Dennis Q",
-          "Innokentii B.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Romanian",
-        list: [
-          "Valentin G.",
-          "Tarciziu",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Spanish",
-        list: [
-          "Pablo S.",
-          "Gonzalo R.",
-          "Ramon M.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Swedish",
-        list: [
-          "Anna M.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Danish",
-        list: [
-          "Mittheo",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Turkish",
-        list: [
-          "Serdar A.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Slovak",
-        list: [
-          "Igor V.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Macedonian",
-        list: [
-          "Andrej A.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Czech",
-        list: [
-          "Kamil T.",
-          "Hana B.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Hebrew",
-        list: [
-          "Happy Bear",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Afrikaans",
-        list: [
-          "Andrè B.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Filipino",
-        list: [
-          "Waren G.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Tamil",
-        list: [
-          "Mohamed A.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Japanese",
-        list: [
-          "Tetta N.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Hungarian",
-        list: [
-          "Döbröntei S.",
-          "Myra S.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Thai",
-        list: [
-          "Jateniphat U.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Gujarati",
-        list: [
-          "Darshan L.",
-          "Harsh S.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Finnish",
-        list: [
-          "Mirko J.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Dutch",
-        list: [
-          "Niels S.",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Malay",
-        list: [
-          "アリフ",
-        ],
-      ),
-      TranslationInfoBox(
-        title: "Sinhala",
-        list: [
-          "Bhagya S.",
-        ],
       ),
     ];
 
@@ -512,26 +301,8 @@ class AboutPageState extends State<AboutPage> {
             : getHorizontalPaddingConstrained(context);
       },
       sliversBefore: false,
-      slivers: [
-        SliverPadding(
-          padding: fullScreenLayout
-              ? EdgeInsets.zero
-              : EdgeInsetsDirectional.symmetric(horizontal: 7.5),
-          sliver: SliverMasonryGrid(
-            gridDelegate: SliverSimpleGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: fullScreenLayout ? 4 : 2,
-            ),
-            mainAxisSpacing: 0,
-            crossAxisSpacing: 0,
-            delegate: SliverChildBuilderDelegate(
-              (BuildContext context, int index) {
-                return translators[index];
-              },
-              childCount: translators.length,
-            ),
-          ),
-        ),
-        SliverToBoxAdapter(child: SizedBox(height: 20)),
+      slivers: const [
+        SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
       listWidgets: fullScreenLayout
           ? [
@@ -544,21 +315,23 @@ class AboutPageState extends State<AboutPage> {
                         child: Column(
                           children: [
                             ezwalletInformation,
-                            SizedBox(height: 15),
+                            const SizedBox(height: 15),
+                            ezwalletHighlights,
+                            const SizedBox(height: 10),
                             AboutLinks(containerColor: containerColor),
-                            HorizontalBreak(
+                            const HorizontalBreak(
                                 padding: EdgeInsetsDirectional.symmetric(
                                     horizontal: 10, vertical: 20)),
-                            AboutDeepLinking(),
+                            const AboutDeepLinking(),
                           ],
                         ),
                       ),
                       Flexible(
                         child: Column(
                           children: [
-                            for (Widget teamMember in developmentTeam)
-                              Row(children: [Expanded(child: teamMember)]),
-                            HorizontalBreak(
+                            for (Widget item in authorSection)
+                              Row(children: [Expanded(child: item)]),
+                            const HorizontalBreak(
                                 padding: EdgeInsetsDirectional.symmetric(
                                     horizontal: 10, vertical: 20)),
                             for (Widget graphicAcknowledge in graphics)
@@ -572,16 +345,12 @@ class AboutPageState extends State<AboutPage> {
                   );
                 },
               ),
-              HorizontalBreak(
+              const HorizontalBreak(
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 10, vertical: 20)),
               Padding(
-                padding: EdgeInsetsDirectional.symmetric(horizontal: 7.5),
+                padding: const EdgeInsetsDirectional.symmetric(horizontal: 7.5),
                 child: SpreadExpandFlex(majorTools: majorTools, maxPerRow: 3),
-              ),
-              HorizontalBreak(
-                padding: EdgeInsetsDirectional.only(
-                    start: 10, end: 10, top: 25, bottom: 10),
               ),
             ]
           : [
@@ -590,13 +359,15 @@ class AboutPageState extends State<AboutPage> {
                     horizontal: 15, vertical: 7),
                 child: ezwalletInformation,
               ),
-              SizedBox(height: 5),
+              const SizedBox(height: 10),
+              ezwalletHighlights,
+              const SizedBox(height: 10),
+              ...authorSection,
+              const SizedBox(height: 10),
+              const HorizontalBreak(),
+              const SizedBox(height: 10),
               AboutLinks(containerColor: containerColor),
-              SizedBox(height: 10),
-              HorizontalBreak(),
-              SizedBox(height: 10),
-              ...developmentTeam,
-              SizedBox(height: 5),
+              const SizedBox(height: 5),
               if (getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid ||
                   kIsWeb)
                 Padding(
@@ -605,7 +376,7 @@ class AboutPageState extends State<AboutPage> {
                   child: HorizontalBreakAbove(
                       child: Column(
                     children: [
-                      SizedBox(height: 10),
+                      const SizedBox(height: 10),
                       Padding(
                         padding: const EdgeInsetsDirectional.symmetric(
                             horizontal: 15, vertical: 7),
@@ -619,28 +390,13 @@ class AboutPageState extends State<AboutPage> {
                           ),
                         ),
                       ),
-                      AboutDeepLinking(),
-                      SizedBox(height: 10),
+                      const AboutDeepLinking(),
+                      const SizedBox(height: 10),
                     ],
                   )),
                 ),
-              HorizontalBreak(),
-              SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 15, vertical: 7),
-                child: Center(
-                  child: TextFont(
-                    text: "graphics".tr(),
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                ),
-              ),
-              ...graphics,
-              SizedBox(height: 15),
+              const HorizontalBreak(),
+              const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: 15, vertical: 7),
@@ -655,13 +411,13 @@ class AboutPageState extends State<AboutPage> {
                 ),
               ),
               ...majorTools,
-              Container(height: 15),
+              const SizedBox(height: 15),
               Padding(
                 padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: 15, vertical: 7),
                 child: Center(
                   child: TextFont(
-                    text: "translations".tr().capitalizeFirst,
+                    text: "graphics".tr(),
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     textAlign: TextAlign.center,
@@ -669,15 +425,41 @@ class AboutPageState extends State<AboutPage> {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                    start: 15, end: 15, top: 5),
-                child: TranslationsHelp(
-                  showIcon: false,
-                  backgroundColor: containerColor,
-                ),
-              ),
+              ...graphics,
             ],
+    );
+  }
+}
+
+class _AboutBullet extends StatelessWidget {
+  const _AboutBullet({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            icon,
+            size: 19,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextFont(
+              text: text,
+              fontSize: 13.5,
+              textColor: getColor(context, "textLight"),
+              maxLines: 5,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -696,7 +478,6 @@ class SpreadExpandFlex extends StatelessWidget {
     for (int i = 0; i < majorTools.length; i++) {
       currentRow.add(Expanded(child: majorTools[i]));
 
-      // If the current row is full or it's the last widget, add the row to the rows list
       if ((i + 1) % maxPerRow == 0 || i == majorTools.length - 1) {
         rows.add(Row(
           children: currentRow,
@@ -745,9 +526,10 @@ void openOnBoarding(BuildContext context) {
 void openLicensesPage(BuildContext context) {
   showLicensePage(
       context: context,
+      applicationName: globalAppName,
       applicationVersion: getVersionString(),
       applicationLegalese:
-          "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE." +
+          "EZwallet — Developed by SANGDITOIVE.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE." +
               "\n\n" +
               "exchange-rate-notice-description".tr());
 }
@@ -792,7 +574,7 @@ void deleteAllDataFlow(BuildContext context) {
                       },
                     ),
                   ),
-                  SizedBox(width: 18),
+                  const SizedBox(width: 18),
                   Expanded(
                     child: BackupsCloudBackupButton(
                       onTap: () async {
@@ -862,7 +644,7 @@ class AboutLinks extends StatelessWidget {
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
             _buildTappable(
               context: context,
-              isExternalLink: true,
+              isExternalLink: false,
               onTap: () => _openEZwalletFaqSheet(context),
               icon: appStateSettings["outlinedIcons"]
                   ? Icons.live_help_outlined
@@ -992,8 +774,7 @@ class AboutDeepLinking extends StatelessWidget {
     return AboutInfoBox(
       title: "deep-linking".tr(),
       showLink: false,
-      link:
-          "https://github.com/SANGDITOIVE/EZWallet#readme",
+      link: "https://github.com/SANGDITOIVE/EZWallet#readme",
       list: [
         "deep-linking-description".tr(),
       ],
@@ -1008,27 +789,6 @@ Future clearDatabase(BuildContext context) async {
   await database.close();
   popRoute(context);
   restartAppPopup(context);
-}
-
-class TranslationInfoBox extends StatelessWidget {
-  const TranslationInfoBox({
-    Key? key,
-    required this.title,
-    this.list,
-  }) : super(key: key);
-
-  final String title;
-  final List<String>? list;
-
-  @override
-  Widget build(BuildContext context) {
-    return AboutInfoBox(
-      title: title,
-      list: list,
-      listTextColor: getColor(context, "black").withOpacity(0.5),
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 7.5, vertical: 5),
-    );
-  }
 }
 
 class AboutInfoBox extends StatelessWidget {
@@ -1055,7 +815,7 @@ class AboutInfoBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding ??
-          EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
+          const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
       child: Tappable(
         onTap: () async {
           if (link != null) openUrl(link ?? "");
@@ -1082,7 +842,7 @@ class AboutInfoBox extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 5,
               ),
-              SizedBox(height: 6),
+              const SizedBox(height: 6),
               if (link != null && showLink)
                 TextFont(
                   text: link ?? "",
@@ -1121,16 +881,16 @@ void _openEZwalletFaqSheet(BuildContext context) {
                 ? "1. Cách thêm chi tiêu / thu nhập / chuyển khoản nhanh?"
                 : "1. How do I quickly add expense, income, or transfer?",
             a: isVi
-                ? "Chạm nút dấu + nằm ngay bên dưới biểu tượng tab đang chọn trên thanh menu đáy để mở cụm Chi tiêu / Thu nhập / Chuyển khoản / Quét hóa đơn."
-                : "Tap the + button directly underneath the active tab icon in the bottom bar to open Spend / Income / Transfer / Scan.",
+                ? "Chạm nút dấu + trên thanh điều hướng để mở nhanh Chi tiêu / Thu nhập / Chuyển khoản / Quét hóa đơn."
+                : "Tap the + button in the navigation bar to quickly open Spend / Income / Transfer / Scan.",
           ),
           _FaqTile(
             q: isVi
                 ? "2. Giao dịch tự động từ ngân hàng hoạt động thế nào?"
                 : "2. How does automatic bank notification parsing work?",
             a: isVi
-                ? "Bật quyền Đọc thông báo trong Cài đặt → Tự động & Đồng bộ. Khi có giao dịch mới, biểu tượng ô vuông góc trên bên phải màn hình sẽ hiện thông báo để bạn duyệt."
-                : "Enable Notification Listener in Settings → Auto & Sync. Incoming transactions appear in the top-right square review icon for quick approval.",
+                ? "Bật quyền Đọc thông báo trong Cài đặt → Tự động & Đồng bộ. Khi có giao dịch mới, biểu tượng duyệt ở góc trên bên phải sẽ hiện thông báo để bạn xác nhận."
+                : "Enable Notification Listener in Settings → Auto & Sync. Incoming transactions appear in the top-right review icon for quick approval.",
           ),
           _FaqTile(
             q: isVi

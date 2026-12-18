@@ -1,4 +1,4 @@
-package com.budget.tracker_app
+package com.sangditoive.ezwallet
 
 /**
  * 0-Token Notification Sanitizer running inside Kotlin before anything touches disk.

@@ -126,7 +126,7 @@ void main() {
     testWidgets(
         'AndroidPermissionsAndSyncPage displays granted badges immediately and has zero overflow at 320x700 and 360x780',
         (tester) async {
-      const channel = MethodChannel('com.budget.tracker_app/v2_native_queue');
+      const channel = MethodChannel('com.sangditoive.ezwallet/v2_native_queue');
       var grantAll = true;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {

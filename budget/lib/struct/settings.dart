@@ -457,10 +457,10 @@ class TranslationsHelp extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tappable(
       onTap: () {
-        openUrl('mailto:dapperappdeveloper@gmail.com');
+        openUrl('https://github.com/SANGDITOIVE/EZWallet/issues');
       },
       onLongPress: () {
-        copyToClipboard("dapperappdeveloper@gmail.com");
+        copyToClipboard("https://github.com/SANGDITOIVE/EZWallet/issues");
       },
       color: backgroundColor ??
           Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.7),
@@ -497,7 +497,7 @@ class TranslationsHelp extends StatelessWidget {
                     ),
                   ),
                   TextSpan(
-                    text: 'dapperappdeveloper@gmail.com',
+                    text: 'github.com/SANGDITOIVE/EZWallet',
                     style: TextStyle(
                       decoration: TextDecoration.underline,
                       decorationStyle: TextDecorationStyle.solid,

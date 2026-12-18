@@ -19,7 +19,7 @@ class UpdateDownloadCancelledException implements Exception {
 
 class InAppUpdateService {
   static const MethodChannel channel =
-      MethodChannel('com.budget.tracker_app/v2_in_app_update');
+      MethodChannel('com.sangditoive.ezwallet/v2_in_app_update');
 
   static const Duration _manifestTimeout = Duration(seconds: 15);
   static const Duration _downloadHeaderTimeout = Duration(seconds: 30);

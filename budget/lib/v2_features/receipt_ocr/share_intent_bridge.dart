@@ -29,7 +29,7 @@ class OcrIngestionResult {
 /// Pushes `source = 'ocr'` into `pending_transactions` (never straight to main ledger).
 class ReceiptOcrPipeline {
   static const MethodChannel shareChannel =
-      MethodChannel('com.budget.tracker_app/v2_share_intent');
+      MethodChannel('com.sangditoive.ezwallet/v2_share_intent');
   static const _uuid = Uuid();
 
   final FinanceDatabase db;

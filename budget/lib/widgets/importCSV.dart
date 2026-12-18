@@ -349,7 +349,7 @@ class _ImportCSVState extends State<ImportCSV> {
                       ? Icons.live_help_outlined
                       : Icons.live_help_rounded,
                   onPressed: () => openUrl(
-                      "https://cashewapp.web.app/faq.html#import-csv-data"),
+                      "https://github.com/SANGDITOIVE/EZWallet#readme"),
                 )
               : null,
           title: "assign-columns".tr(),

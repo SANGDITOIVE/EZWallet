@@ -32,14 +32,14 @@ StreamSubscription<List<PurchaseDetails>>? purchaseListener;
 Map<String, ProductDetails> storeProducts = {};
 Map<String, String> productIDs = {
   'yearly': getPlatform(ignoreEmulation: true) == PlatformOS.isIOS
-      ? 'cashew.pro.yearly' //iOS
-      : 'cashew.pro.yearly', //Android
+      ? 'ezwallet.pro.yearly' //iOS
+      : 'ezwallet.pro.yearly', //Android
   'monthly': getPlatform(ignoreEmulation: true) == PlatformOS.isIOS
-      ? 'cashew.pro.monthly' //iOS
-      : 'cashew.pro.monthly', //Android
+      ? 'ezwallet.pro.monthly' //iOS
+      : 'ezwallet.pro.monthly', //Android
   'lifetime': getPlatform(ignoreEmulation: true) == PlatformOS.isIOS
-      ? 'cashew.pro.life' //iOS
-      : 'cashew.pro.lifetime', //Android
+      ? 'ezwallet.pro.life' //iOS
+      : 'ezwallet.pro.lifetime', //Android
 };
 
 // A user has paid is appStateSettings["purchaseID"] is not null
@@ -483,10 +483,10 @@ openManagePurchase() {
     openUrl("https://apps.apple.com/account/subscriptions");
   } else if (appStateSettings["purchaseID"] == productIDs["monthly"]) {
     openUrl(
-        "https://play.google.com/store/account/subscriptions?sku=cashew.pro.monthly&package=com.budget.tracker_app");
+        "https://play.google.com/store/account/subscriptions?sku=ezwallet.pro.monthly&package=com.sangditoive.ezwallet");
   } else if (appStateSettings["purchaseID"] == productIDs["yearly"]) {
     openUrl(
-        "https://play.google.com/store/account/subscriptions?sku=cashew.pro.yearly&package=com.budget.tracker_app");
+        "https://play.google.com/store/account/subscriptions?sku=ezwallet.pro.yearly&package=com.sangditoive.ezwallet");
   } else {
     if (getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid)
       openUrl("https://play.google.com/store/account/subscriptions");
@@ -705,11 +705,13 @@ showHelpRestorePopup(BuildContext context) {
     onCancelLabel: "close".tr(),
     onSubmitLabel: "contact".tr(),
     onSubmit: () async {
-      bool openResult = await openUrl('mailto:dapperappdeveloper@gmail.com');
-      if (openResult == false) copyToClipboard("dapperappdeveloper@gmail.com");
+      bool openResult =
+          await openUrl('https://github.com/SANGDITOIVE/EZWallet/issues');
+      if (openResult == false) {
+        copyToClipboard("https://github.com/SANGDITOIVE/EZWallet/issues");
+      }
     },
-    onExtra: () =>
-        openUrl("https://cashewapp.web.app/faq.html#restoring-purchases"),
+    onExtra: () => openUrl("https://github.com/SANGDITOIVE/EZWallet#readme"),
     onExtraLabel: "FAQ".tr(),
   );
 }

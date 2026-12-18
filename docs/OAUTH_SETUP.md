@@ -1,6 +1,6 @@
 # OAuth 2.0 & Google Drive Sync Setup (Phase 0)
 
-Legacy Cashew Google Drive Sync (`sync-*.sqlite`) and Firebase Cloud Sync are disabled via `lib/v2_core/config/feature_flags.dart` (`kEnableLegacyCashewSync = false`, `kEnableLegacyFirebaseSync = false`).
+Legacy full-DB Google Drive Sync (`sync-*.sqlite`) and Firebase Cloud Sync are disabled via `lib/v2_core/config/feature_flags.dart` (`kEnableLegacyCashewSync = false`, `kEnableLegacyFirebaseSync = false`).
 
 To enable Phase 2 Google Drive Delta Sync (`/FinanceOS_Sync/`) on your own Google Cloud project:
 
@@ -10,7 +10,7 @@ To enable Phase 2 Google Drive Delta Sync (`/FinanceOS_Sync/`) on your own Googl
      - Authorized JavaScript origins: `http://localhost`, `http://localhost:8080` (and your production PWA domain if hosted).
      - Also update `<meta name="google-signin-client_id" content="YOUR_WEB_CLIENT_ID">` in `budget/web/index.html` when deploying Web/PWA.
    - **Android (`--dart-define=GOOGLE_ANDROID_CLIENT_ID=...`)**:
-     - Package name: `com.budget.tracker_app` (or your custom `applicationId`).
+     - Package name: `com.sangditoive.ezwallet` (or your custom `applicationId`).
      - SHA-1 signing fingerprint (`cd budget/android && ./gradlew signingReport`).
    - **Desktop Native PKCE (optional if not using Webview)**:
      - `--dart-define=GOOGLE_DESKTOP_CLIENT_ID=...`

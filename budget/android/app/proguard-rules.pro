@@ -8,8 +8,10 @@
 -dontwarn com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions$Builder
 -dontwarn com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 
-# Keep v2 native Android bridge, listener, sanitizer, and share intent handler
--keep class com.budget.tracker_app.FinanceNotificationListener { *; }
--keep class com.budget.tracker_app.NativePendingQueueStore { *; }
--keep class com.budget.tracker_app.NotificationSanitizer { *; }
--keep class com.budget.tracker_app.ShareIntentHandler { *; }
+# Keep v2 native Android bridge, listener, sanitizer, updater, and share intent handler
+-keep class com.sangditoive.ezwallet.FinanceNotificationListener { *; }
+-keep class com.sangditoive.ezwallet.NativePendingQueueStore { *; }
+-keep class com.sangditoive.ezwallet.NotificationSanitizer { *; }
+-keep class com.sangditoive.ezwallet.ShareIntentHandler { *; }
+-keep class com.sangditoive.ezwallet.ApkUpdater { *; }
+-keep class com.sangditoive.ezwallet.UpdateFileProvider { *; }

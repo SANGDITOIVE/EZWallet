@@ -75,10 +75,10 @@ class NativeQueuedItem {
 }
 
 /// Bridges Android `NativePendingQueueStore` -> 0-token Regex Parser -> Drift `PendingTransactions`.
-/// Never inserts directly into Cashew's main `Transactions` table!
+/// Never inserts directly into the main `Transactions` table!
 class NativeQueueBridge {
   static const MethodChannel _channel =
-      MethodChannel('com.budget.tracker_app/v2_native_queue');
+      MethodChannel('com.sangditoive.ezwallet/v2_native_queue');
   static const _uuid = Uuid();
 
   final FinanceDatabase db;

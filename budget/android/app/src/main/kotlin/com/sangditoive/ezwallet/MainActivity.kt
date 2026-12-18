@@ -1,4 +1,4 @@
-package com.budget.tracker_app
+package com.sangditoive.ezwallet
 
 import android.content.ComponentName
 import android.content.Context
@@ -15,9 +15,9 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
-        private const val CHANNEL_NATIVE_QUEUE = "com.budget.tracker_app/v2_native_queue"
-        private const val CHANNEL_SHARE_INTENT = "com.budget.tracker_app/v2_share_intent"
-        private const val CHANNEL_IN_APP_UPDATE = "com.budget.tracker_app/v2_in_app_update"
+        private const val CHANNEL_NATIVE_QUEUE = "com.sangditoive.ezwallet/v2_native_queue"
+        private const val CHANNEL_SHARE_INTENT = "com.sangditoive.ezwallet/v2_share_intent"
+        private const val CHANNEL_IN_APP_UPDATE = "com.sangditoive.ezwallet/v2_in_app_update"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

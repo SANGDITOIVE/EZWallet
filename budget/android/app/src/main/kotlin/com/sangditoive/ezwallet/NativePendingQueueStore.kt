@@ -1,4 +1,4 @@
-package com.budget.tracker_app
+package com.sangditoive.ezwallet
 
 import android.content.Context
 import org.json.JSONArray

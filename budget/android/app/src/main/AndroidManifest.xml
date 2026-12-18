@@ -45,12 +45,12 @@
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
 
-            <intent-filter android:autoVerify="true">
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="cashewapp.web.app" android:pathPrefix="/addTransaction"/>
-                <data android:scheme="https" android:host="cashewapp.web.app" android:pathPrefix="/addTransactionRoute"/>
+                <data android:scheme="ezwallet" android:host="addTransaction"/>
+                <data android:scheme="ezwallet" android:host="addTransactionRoute"/>
             </intent-filter>
 
             <!-- Specifies an Android theme to apply to this Activity as soon as
@@ -148,7 +148,7 @@
             </intent-filter>
         </receiver> -->
         <provider
-            android:name="com.budget.tracker_app.UpdateFileProvider"
+            android:name="com.sangditoive.ezwallet.UpdateFileProvider"
             android:authorities="${applicationId}.update_file_provider"
             android:exported="false"
             android:grantUriPermissions="true">
