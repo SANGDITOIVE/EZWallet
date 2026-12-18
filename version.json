@@ -1,7 +1,7 @@
 {
   "versionCode": 426,
   "versionName": "5.5.2",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.2+426/ezwallet-5.5.2+426.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.2%2B426/ezwallet-5.5.2.426.apk",
   "sha256": "cf436158039621914a8d04608cfd2fff96cc557200484bf707c30f8aba652cbd",
   "changelog": "Rebuild tab Thêm (Tiện ích mở rộng) theo thiết kế mới; tinh chỉnh thanh điều hướng dưới + haptic feedback; sửa lỗi ví ảo khi đọc thông báo ngân hàng; thiết kế lại Auto Box bỏ vuốt & nút nhắc sau, thay bằng 2 nút X/✓ kiểm tra và lưu 1 chạm.",
   "forceUpdate": false,
