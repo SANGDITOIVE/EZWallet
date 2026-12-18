@@ -1,0 +1,298 @@
+import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../database/tables.dart';
+import 'local_category_matcher.dart';
+import 'transfer_pair_detector.dart';
+import 'vn_bank_regex_parser.dart';
+
+class AndroidPermissionStatuses {
+  final bool notificationListenerEnabled;
+  final bool ignoringBatteryOptimizations;
+  final bool postNotificationsEnabled;
+  final int androidSdkInt;
+
+  const AndroidPermissionStatuses({
+    this.notificationListenerEnabled = false,
+    this.ignoringBatteryOptimizations = false,
+    this.postNotificationsEnabled = false,
+    this.androidSdkInt = 0,
+  });
+
+  int get grantedCoreCount =>
+      (notificationListenerEnabled ? 1 : 0) +
+      (ignoringBatteryOptimizations ? 1 : 0);
+
+  bool get isCoreReady =>
+      notificationListenerEnabled && ignoringBatteryOptimizations;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AndroidPermissionStatuses &&
+          notificationListenerEnabled == other.notificationListenerEnabled &&
+          ignoringBatteryOptimizations == other.ignoringBatteryOptimizations &&
+          postNotificationsEnabled == other.postNotificationsEnabled &&
+          androidSdkInt == other.androidSdkInt;
+
+  @override
+  int get hashCode => Object.hash(
+        notificationListenerEnabled,
+        ignoringBatteryOptimizations,
+        postNotificationsEnabled,
+        androidSdkInt,
+      );
+}
+
+class NativeQueuedItem {
+  final String queueId;
+  final String packageName;
+  final String title;
+  final String sanitizedBody;
+  final DateTime postedAt;
+
+  const NativeQueuedItem({
+    required this.queueId,
+    required this.packageName,
+    required this.title,
+    required this.sanitizedBody,
+    required this.postedAt,
+  });
+
+  factory NativeQueuedItem.fromMap(Map<dynamic, dynamic> map) {
+    final ms = (map['postedAtMs'] as num?)?.toInt() ??
+        DateTime.now().millisecondsSinceEpoch;
+    return NativeQueuedItem(
+      queueId: (map['queueId'] ?? '').toString(),
+      packageName: (map['packageName'] ?? '').toString(),
+      title: (map['title'] ?? '').toString(),
+      sanitizedBody: (map['sanitizedBody'] ?? '').toString(),
+      postedAt: DateTime.fromMillisecondsSinceEpoch(ms),
+    );
+  }
+}
+
+/// Bridges Android `NativePendingQueueStore` -> 0-token Regex Parser -> Drift `PendingTransactions`.
+/// Never inserts directly into Cashew's main `Transactions` table!
+class NativeQueueBridge {
+  static const MethodChannel _channel =
+      MethodChannel('com.budget.tracker_app/v2_native_queue');
+  static const _uuid = Uuid();
+
+  final FinanceDatabase db;
+
+  NativeQueueBridge(this.db);
+
+  static Future<AndroidPermissionStatuses> fetchAndroidPermissionStatuses() async {
+    if (kIsWeb) {
+      return const AndroidPermissionStatuses(
+        notificationListenerEnabled: false,
+        ignoringBatteryOptimizations: true,
+        postNotificationsEnabled: false,
+        androidSdkInt: 0,
+      );
+    }
+    try {
+      final raw = await _channel
+          .invokeMapMethod<String, dynamic>('getAndroidPermissionStatuses');
+      if (raw != null) {
+        return AndroidPermissionStatuses(
+          notificationListenerEnabled: raw['notificationListenerEnabled'] == true,
+          ignoringBatteryOptimizations:
+              raw['ignoringBatteryOptimizations'] == true,
+          postNotificationsEnabled: raw['postNotificationsEnabled'] == true,
+          androidSdkInt: (raw['androidSdkInt'] as num?)?.toInt() ?? 0,
+        );
+      }
+    } catch (_) {
+      // Fallback to legacy boolean channel if platform only exposes the single flag.
+    }
+    try {
+      final legacy =
+          await _channel.invokeMethod<bool>('isNotificationListenerEnabled');
+      return AndroidPermissionStatuses(
+        notificationListenerEnabled: legacy ?? false,
+      );
+    } catch (_) {
+      return const AndroidPermissionStatuses();
+    }
+  }
+
+  static Future<void> openBatteryOptimizationSettingsStatic() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod('openBatteryOptimizationSettings');
+    } catch (_) {
+      await openAppDetailsSettingsStatic();
+    }
+  }
+
+  static Future<void> openNotificationListenerSettingsStatic() async {
+    if (kIsWeb) return;
+    await _channel.invokeMethod('openNotificationListenerSettings');
+  }
+
+  static Future<void> openAppDetailsSettingsStatic() async {
+    if (kIsWeb) return;
+    await _channel.invokeMethod('openAppDetailsSettings');
+  }
+
+  Future<AndroidPermissionStatuses> getAndroidPermissionStatuses() {
+    return fetchAndroidPermissionStatuses();
+  }
+
+  Future<bool> isNotificationListenerEnabled() async {
+    final statuses = await getAndroidPermissionStatuses();
+    return statuses.notificationListenerEnabled;
+  }
+
+  Future<void> openBatteryOptimizationSettings() {
+    return openBatteryOptimizationSettingsStatic();
+  }
+
+  Future<void> openNotificationListenerSettings() {
+    return openNotificationListenerSettingsStatic();
+  }
+
+  Future<void> openAppDetailsSettings() {
+    return openAppDetailsSettingsStatic();
+  }
+
+  Future<bool> enqueueSimulatedNotification({
+    required String packageName,
+    required String title,
+    required String body,
+    DateTime? postedAt,
+  }) async {
+    try {
+      final res = await _channel.invokeMethod<bool>(
+        'enqueueSimulatedNotification',
+        {
+          'packageName': packageName,
+          'title': title,
+          'body': body,
+          'postedAtMs':
+              (postedAt ?? DateTime.now()).millisecondsSinceEpoch,
+        },
+      );
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Drains native Android queue into Drift `pending_transactions`, then runs
+  /// `TransferPairDetector` to link matching internal transfers (`<= 3 min`).
+  Future<int> drainNativeQueueIntoPending() async {
+    List<dynamic> rawList = const [];
+    try {
+      rawList = await _channel
+              .invokeMethod<List<dynamic>>('readPendingNotifications') ??
+          const [];
+    } catch (_) {
+      return 0;
+    }
+    if (rawList.isEmpty) return 0;
+
+    final items = rawList
+        .whereType<Map<dynamic, dynamic>>()
+        .map(NativeQueuedItem.fromMap)
+        .toList();
+
+    final inserted = await ingestItems(items);
+    final ackIds = items.map((e) => e.queueId).where((id) => id.isNotEmpty).toList();
+    if (ackIds.isNotEmpty) {
+      try {
+        await _channel.invokeMethod('ackPendingNotifications', {'ids': ackIds});
+      } catch (_) {}
+    }
+    return inserted;
+  }
+
+  /// Pure ingestion method usable both by native channel drain and unit tests / simulator.
+  Future<int> ingestItems(List<NativeQueuedItem> items) async {
+    if (items.isEmpty) return 0;
+
+    final rules = await db.select(db.merchantCategoryRules).get();
+    final ignoreEntries = await (db.select(db.ignoreRules)
+          ..where((t) => t.enabled.equals(true)))
+        .get();
+    final ignoreRegexes = <RegExp>[];
+    for (final r in ignoreEntries) {
+      try {
+        ignoreRegexes.add(RegExp(r.keywordRegex, caseSensitive: false));
+      } catch (_) {}
+    }
+
+    var insertedCount = 0;
+    for (final item in items) {
+      final parsed = VnBankRegexParser.parse(
+        packageName: item.packageName,
+        title: item.title,
+        body: item.sanitizedBody,
+        occurredAt: item.postedAt,
+        extraIgnoreRegexes: ignoreRegexes,
+      );
+      if (parsed == null) continue;
+
+      final existing = await (db.select(db.pendingTransactions)
+            ..where((t) => t.dedupeHash.equals(parsed.dedupeHash)))
+          .getSingleOrNull();
+      if (existing != null) continue;
+
+      final suggestion = LocalCategoryMatcher.suggest(
+        merchantOrTitle: parsed.merchantOrTitle,
+        snippet: parsed.sanitizedSnippet,
+        learnedRules: rules,
+        packageName: parsed.packageName,
+      );
+
+      await db.into(db.pendingTransactions).insert(
+            PendingTransactionsCompanion.insert(
+              id: _uuid.v4(),
+              source: 'notification',
+              rawAppPkg: Value(parsed.packageName),
+              merchantOrTitle: parsed.merchantOrTitle,
+              amountMinor: parsed.amountMinor,
+              direction: parsed.direction,
+              suggestedWalletId: Value(suggestion?.walletId),
+              suggestedCategoryId: Value(suggestion?.categoryId),
+              confidence: Value(suggestion?.confidence ?? parsed.confidence),
+              dedupeHash: parsed.dedupeHash,
+              status: const Value('pending'),
+              occurredAt: parsed.occurredAt,
+              createdAt: DateTime.now().toUtc(),
+              sanitizedSnippet: parsed.sanitizedSnippet,
+            ),
+          );
+      insertedCount++;
+    }
+
+    await detectAndLinkTransferPairs();
+    return insertedCount;
+  }
+
+  Future<int> detectAndLinkTransferPairs() async {
+    final pending = await (db.select(db.pendingTransactions)
+          ..where((t) => t.status.equals('pending')))
+        .get();
+    final pairs = TransferPairDetector.findMatches(pending);
+    for (final pair in pairs) {
+      await (db.update(db.pendingTransactions)
+            ..where((t) => t.id.equals(pair.outgoingExpense.id)))
+          .write(PendingTransactionsCompanion(
+        direction: const Value('transfer'),
+        pairedPendingId: Value(pair.incomingIncome.id),
+      ));
+      await (db.update(db.pendingTransactions)
+            ..where((t) => t.id.equals(pair.incomingIncome.id)))
+          .write(PendingTransactionsCompanion(
+        direction: const Value('transfer'),
+        pairedPendingId: Value(pair.outgoingExpense.id),
+      ));
+    }
+    return pairs.length;
+  }
+}

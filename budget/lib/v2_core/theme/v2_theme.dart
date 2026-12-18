@@ -1,0 +1,380 @@
+import 'dart:ui';
+
+import 'package:budget/colors.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// Motion & physics tokens for Phase 1 & Phase 4 (60/120fps friendly).
+class V2Motion {
+  const V2Motion._();
+
+  static const Duration fast = Duration(milliseconds: 160);
+  static const Duration standard = Duration(milliseconds: 220);
+  static const Curve easeOut = Curves.easeOutCubic;
+
+  static const SpringDescription cardSpring = SpringDescription(
+    mass: 1.0,
+    stiffness: 380.0,
+    damping: 28.0,
+  );
+
+  static void lightHaptic() => HapticFeedback.lightImpact();
+  static void mediumHaptic() => HapticFeedback.mediumImpact();
+  static void selectionHaptic() => HapticFeedback.selectionClick();
+}
+
+@immutable
+class V2Colors extends ThemeExtension<V2Colors> {
+  final Color surfaceBase;
+  final Color surfaceElevated;
+  final Color surfaceRail;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color income;
+  final Color expense;
+  final Color transfer;
+  final Color warning;
+  final Color accent;
+  final Color borderSubtle;
+  final Color glassFill;
+  final Color glassBorder;
+
+  const V2Colors({
+    required this.surfaceBase,
+    required this.surfaceElevated,
+    required this.surfaceRail,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.income,
+    required this.expense,
+    required this.transfer,
+    required this.warning,
+    required this.accent,
+    required this.borderSubtle,
+    required this.glassFill,
+    required this.glassBorder,
+  });
+
+  static const V2Colors light = V2Colors(
+    surfaceBase: Color(0xFFF6F7F9),
+    surfaceElevated: Color(0xFFFFFFFF),
+    surfaceRail: Color(0xFFEDF0F5),
+    textPrimary: Color(0xFF0F172A),
+    textSecondary: Color(0xFF475569),
+    income: Color(0xFF047857),
+    expense: Color(0xFFDC2626),
+    transfer: Color(0xFF1D4ED8),
+    warning: Color(0xFFB45309),
+    accent: Color(0xFF1B447A),
+    borderSubtle: Color(0xFFE2E8F0),
+    glassFill: Color(0xCCFFFFFF),
+    glassBorder: Color(0x99CBD5E1),
+  );
+
+  /// True AMOLED Dark (`#000000` base) with elevated slate surfaces and crisp contrast.
+  static const V2Colors amoledDark = V2Colors(
+    surfaceBase: Color(0xFF000000),
+    surfaceElevated: Color(0xFF0D1117),
+    surfaceRail: Color(0xFF07090D),
+    textPrimary: Color(0xFFF8FAFC),
+    textSecondary: Color(0xFF94A3B8),
+    income: Color(0xFF34D399),
+    expense: Color(0xFFF87171),
+    transfer: Color(0xFF60A5FA),
+    warning: Color(0xFFFBBF24),
+    accent: Color(0xFF3B82F6),
+    borderSubtle: Color(0xFF1E293B),
+    glassFill: Color(0xB30D1117),
+    glassBorder: Color(0x4D334155),
+  );
+
+  @override
+  V2Colors copyWith({
+    Color? surfaceBase,
+    Color? surfaceElevated,
+    Color? surfaceRail,
+    Color? textPrimary,
+    Color? textSecondary,
+    Color? income,
+    Color? expense,
+    Color? transfer,
+    Color? warning,
+    Color? accent,
+    Color? borderSubtle,
+    Color? glassFill,
+    Color? glassBorder,
+  }) {
+    return V2Colors(
+      surfaceBase: surfaceBase ?? this.surfaceBase,
+      surfaceElevated: surfaceElevated ?? this.surfaceElevated,
+      surfaceRail: surfaceRail ?? this.surfaceRail,
+      textPrimary: textPrimary ?? this.textPrimary,
+      textSecondary: textSecondary ?? this.textSecondary,
+      income: income ?? this.income,
+      expense: expense ?? this.expense,
+      transfer: transfer ?? this.transfer,
+      warning: warning ?? this.warning,
+      accent: accent ?? this.accent,
+      borderSubtle: borderSubtle ?? this.borderSubtle,
+      glassFill: glassFill ?? this.glassFill,
+      glassBorder: glassBorder ?? this.glassBorder,
+    );
+  }
+
+  @override
+  V2Colors lerp(ThemeExtension<V2Colors>? other, double t) {
+    if (other is! V2Colors) return this;
+    return V2Colors(
+      surfaceBase: Color.lerp(surfaceBase, other.surfaceBase, t)!,
+      surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
+      surfaceRail: Color.lerp(surfaceRail, other.surfaceRail, t)!,
+      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
+      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
+      income: Color.lerp(income, other.income, t)!,
+      expense: Color.lerp(expense, other.expense, t)!,
+      transfer: Color.lerp(transfer, other.transfer, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
+      glassFill: Color.lerp(glassFill, other.glassFill, t)!,
+      glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
+    );
+  }
+}
+
+extension V2ThemeContext on BuildContext {
+  V2Colors get v2Colors {
+    final explicit = Theme.of(this).extension<V2Colors>();
+    if (explicit != null) return explicit;
+
+    final theme = Theme.of(this);
+    final cashew = theme.extension<AppColors>();
+    if (cashew != null) {
+      final colors = cashew.colors;
+      final scheme = theme.colorScheme;
+      final isDark = theme.brightness == Brightness.dark;
+      final elevated = colors['lightDarkAccentHeavyLight'] ?? scheme.surface;
+      final border = colors['dividerColor'] ?? scheme.outlineVariant;
+      return V2Colors(
+        surfaceBase: scheme.background,
+        surfaceElevated: elevated,
+        surfaceRail: colors['lightDarkAccent'] ?? scheme.surfaceVariant,
+        textPrimary: colors['black'] ?? scheme.onSurface,
+        textSecondary: scheme.onSurface.withOpacity(isDark ? 0.68 : 0.62),
+        income: colors['incomeAmount'] ?? const Color(0xFF59A849),
+        expense: colors['expenseAmount'] ?? const Color(0xFFCA5A5A),
+        transfer: scheme.primary,
+        warning: colors['warningOrange'] ?? const Color(0xFFCA995A),
+        accent: scheme.primary,
+        borderSubtle: border,
+        glassFill: elevated,
+        glassBorder: border,
+      );
+    }
+
+    return theme.brightness == Brightness.dark
+        ? V2Colors.amoledDark
+        : V2Colors.light;
+  }
+}
+
+class V2Theme {
+  const V2Theme._();
+
+  static const String fontFamily = 'Inter';
+
+  /// Line height >= 1.38 prevents Vietnamese diacritic clipping (`ễ, ộ, ử, ỹ`)
+  /// across both 1.0x and 1.2x text scale factors.
+  static TextTheme buildTextTheme(V2Colors colors) {
+    return TextTheme(
+      headlineMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 26,
+        height: 1.35,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.5,
+        color: colors.textPrimary,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 20,
+        height: 1.38,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+        color: colors.textPrimary,
+      ),
+      titleMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 16,
+        height: 1.4,
+        fontWeight: FontWeight.w600,
+        color: colors.textPrimary,
+      ),
+      bodyLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 15,
+        height: 1.45,
+        fontWeight: FontWeight.w400,
+        color: colors.textPrimary,
+      ),
+      bodyMedium: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 14,
+        height: 1.45,
+        fontWeight: FontWeight.w400,
+        color: colors.textSecondary,
+      ),
+      labelLarge: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 14,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
+        color: colors.textPrimary,
+      ),
+      labelSmall: TextStyle(
+        fontFamily: fontFamily,
+        fontSize: 12,
+        height: 1.38,
+        fontWeight: FontWeight.w500,
+        color: colors.textSecondary,
+      ),
+    );
+  }
+
+  static TextStyle tabularAmountStyle(
+    BuildContext context, {
+    double fontSize = 16,
+    FontWeight fontWeight = FontWeight.w700,
+    Color? color,
+  }) {
+    final c = context.v2Colors;
+    return TextStyle(
+      fontFamily: fontFamily,
+      fontSize: fontSize,
+      height: 1.35,
+      fontWeight: fontWeight,
+      color: color ?? c.textPrimary,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+  }
+
+  static ThemeData light() {
+    const colors = V2Colors.light;
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      fontFamily: fontFamily,
+      scaffoldBackgroundColor: colors.surfaceBase,
+      colorScheme: ColorScheme.light(
+        primary: colors.accent,
+        onPrimary: Colors.white,
+        surface: colors.surfaceElevated,
+        onSurface: colors.textPrimary,
+        error: colors.expense,
+        outline: colors.borderSubtle,
+      ),
+      textTheme: buildTextTheme(colors),
+      cardTheme: CardTheme(
+        color: colors.surfaceElevated,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.borderSubtle),
+        ),
+      ),
+      extensions: const [colors],
+    );
+  }
+
+  static ThemeData amoledDark() {
+    const colors = V2Colors.amoledDark;
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      fontFamily: fontFamily,
+      scaffoldBackgroundColor: colors.surfaceBase,
+      colorScheme: ColorScheme.dark(
+        primary: colors.accent,
+        onPrimary: Colors.white,
+        surface: colors.surfaceElevated,
+        onSurface: colors.textPrimary,
+        error: colors.expense,
+        outline: colors.borderSubtle,
+      ),
+      textTheme: buildTextTheme(colors),
+      cardTheme: CardTheme(
+        color: colors.surfaceElevated,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.borderSubtle),
+        ),
+      ),
+      extensions: const [colors],
+    );
+  }
+}
+
+/// Restrained glass surface: soft translucent layer, optional backdrop blur
+/// automatically disabled when reduced motion is requested to keep 60/120fps.
+class V2GlassContainer extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final BorderRadius borderRadius;
+  final bool enableBlur;
+
+  const V2GlassContainer({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.borderRadius = const BorderRadius.all(Radius.circular(20)),
+    this.enableBlur = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.v2Colors;
+    final theme = Theme.of(context);
+    final isCashewRuntime = theme.extension<AppColors>() != null;
+    final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final effectiveRadius = isCashewRuntime
+        ? const BorderRadius.all(Radius.circular(15))
+        : borderRadius;
+    final box = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: !isCashewRuntime && enableBlur && !disableAnimations
+            ? c.glassFill
+            : c.surfaceElevated,
+        borderRadius: effectiveRadius,
+        border: Border.all(
+          color: !isCashewRuntime && enableBlur ? c.glassBorder : c.borderSubtle,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(
+              isCashewRuntime
+                  ? (theme.brightness == Brightness.dark ? 0.24 : 0.06)
+                  : (theme.brightness == Brightness.dark ? 0.35 : 0.05),
+            ),
+            offset: Offset(0, isCashewRuntime ? 4 : 8),
+            blurRadius: isCashewRuntime ? 16 : 24,
+          ),
+        ],
+      ),
+      child: child,
+    );
+
+    if (isCashewRuntime || !enableBlur || disableAnimations) {
+      return box;
+    }
+
+    return ClipRRect(
+      borderRadius: effectiveRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: box,
+      ),
+    );
+  }
+}

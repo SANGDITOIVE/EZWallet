@@ -1,0 +1,421 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../v2_core/auth/auth_service.dart';
+import '../../v2_core/config/feature_flags.dart';
+import '../db/drift_delta_store.dart';
+import '../db/v2_db_provider.dart';
+import 'drive_sync_gateway.dart';
+import 'hlc_clock.dart';
+import 'ledger_snapshot.dart';
+
+class SyncRunResult {
+  final int pushedOps;
+  final int pulledOps;
+  final bool compacted;
+  final int compactedFilesRemoved;
+  final int mcpInboxConsumed;
+  final LedgerSnapshot snapshot;
+
+  const SyncRunResult({
+    required this.pushedOps,
+    required this.pulledOps,
+    required this.compacted,
+    required this.compactedFilesRemoved,
+    required this.mcpInboxConsumed,
+    required this.snapshot,
+  });
+}
+
+/// Abstract local store for Delta Sync state so the engine runs cleanly
+/// both against Drift SQLite in production and in-memory stores in tests.
+abstract class LocalDeltaStore {
+  Future<List<DeltaOp>> getUnsyncedOps();
+  Future<void> appendLocalOp(DeltaOp op);
+  Future<void> markOpsSynced(List<String> opIds, DateTime syncedAt);
+  Future<void> applyMergedSnapshot(LedgerSnapshot snapshot);
+  Future<LedgerSnapshot> readLocalSnapshot();
+  Future<void> consumeMcpInboxPayload(Map<String, dynamic> payload);
+  Future<void> ensureCatalogOps(HlcClock clock);
+}
+
+class InMemoryLocalDeltaStore implements LocalDeltaStore {
+  final List<DeltaOp> _pendingOps = [];
+  final Set<String> _syncedOpIds = {};
+  final List<Map<String, dynamic>> consumedMcpPayloads = [];
+  LedgerSnapshot _snapshot = LedgerSnapshot.empty();
+
+  @override
+  Future<void> appendLocalOp(DeltaOp op) async {
+    _pendingOps.add(op);
+    _snapshot = _snapshot.applyOps([op]);
+  }
+
+  @override
+  Future<List<DeltaOp>> getUnsyncedOps() async {
+    return _pendingOps.where((op) => !_syncedOpIds.contains(op.opId)).toList();
+  }
+
+  @override
+  Future<void> markOpsSynced(List<String> opIds, DateTime syncedAt) async {
+    _syncedOpIds.addAll(opIds);
+  }
+
+  @override
+  Future<void> applyMergedSnapshot(LedgerSnapshot snapshot) async {
+    _snapshot = snapshot;
+  }
+
+  @override
+  Future<LedgerSnapshot> readLocalSnapshot() async => _snapshot;
+
+  @override
+  Future<void> consumeMcpInboxPayload(Map<String, dynamic> payload) async {
+    consumedMcpPayloads.add(payload);
+  }
+
+  @override
+  Future<void> ensureCatalogOps(HlcClock clock) async {}
+}
+
+/// Phase 2 Delta Sync + Compaction engine (`kehoach.md` Section 4 Phase 2).
+class DeltaSyncEngine {
+  static const int compactionFileThreshold = 50;
+  static const Duration compactionMaxAge = Duration(days: 7);
+
+  final DriveSyncGateway gateway;
+  final LocalDeltaStore localStore;
+  final HlcClock clock;
+  final DateTime Function() _nowUtc;
+
+  DeltaSyncEngine({
+    required this.gateway,
+    required this.localStore,
+    required this.clock,
+    DateTime Function()? nowUtc,
+  }) : _nowUtc = nowUtc ?? (() => DateTime.now().toUtc());
+
+  bool _isSyncing = false;
+
+  Future<SyncRunResult> syncNow() async {
+    if (_isSyncing) {
+      final snap = await localStore.readLocalSnapshot();
+      return SyncRunResult(
+        pushedOps: 0,
+        pulledOps: 0,
+        compacted: false,
+        compactedFilesRemoved: 0,
+        mcpInboxConsumed: 0,
+        snapshot: snap,
+      );
+    }
+
+    _isSyncing = true;
+    try {
+      final initialLocalSnapshot = await localStore.readLocalSnapshot();
+      if (initialLocalSnapshot.lastHlc.isNotEmpty) {
+        try {
+          clock.receive(HlcTimestamp.parse(initialLocalSnapshot.lastHlc));
+        } catch (_) {}
+      }
+
+      // 0. Ensure wallet/category/budget metadata ops exist for clean cross-device & MCP views
+      await localStore.ensureCatalogOps(clock);
+
+      // 1. Push unsynced local changelog ops (append-only)
+      final pushedOps = <DeltaOp>[];
+      pushedOps.addAll(await _pushUnsyncedOps());
+
+      // 2. Consume MCP Inbox items if present; push resulting DeltaOps BEFORE marking processed
+      final mcpFiles = await gateway.listMcpInboxFiles();
+      var mcpConsumed = 0;
+      for (final file in mcpFiles) {
+        try {
+          final decoded = jsonDecode(file.content) as Map<String, dynamic>;
+          await localStore.consumeMcpInboxPayload(decoded);
+          pushedOps.addAll(await _pushUnsyncedOps());
+          await gateway.markMcpInboxProcessed(file);
+          mcpConsumed++;
+        } catch (_) {
+          // Leave malformed or mid-failure MCP file untouched rather than dropping data
+        }
+      }
+
+      // 3. Pull remote snapshot + remote changelog
+      final remoteSnapshot =
+          await gateway.readLatestSnapshot() ?? LedgerSnapshot.empty(now: _nowUtc());
+      final localSnapshot = await localStore.readLocalSnapshot();
+      if (localSnapshot.lastHlc.isNotEmpty) {
+        try {
+          clock.receive(HlcTimestamp.parse(localSnapshot.lastHlc));
+        } catch (_) {}
+      }
+      if (remoteSnapshot.lastHlc.isNotEmpty) {
+        try {
+          clock.receive(HlcTimestamp.parse(remoteSnapshot.lastHlc));
+        } catch (_) {}
+      }
+      final changelogFiles = await gateway.listChangelogFiles();
+
+      final remoteOps = <DeltaOp>[];
+      for (final file in changelogFiles) {
+        try {
+          final op =
+              DeltaOp.fromJson(jsonDecode(file.content) as Map<String, dynamic>);
+          clock.receive(HlcTimestamp.parse(op.hlcTimestamp));
+          remoteOps.add(op);
+        } catch (_) {
+          // Ignore corrupt single changelog file rather than failing full sync
+        }
+      }
+
+      // Merge local + remote snapshot entities + remote & freshly-pushed ops via LWW
+      final baseMerged = _mergeSnapshots(localSnapshot, remoteSnapshot);
+      final finalMerged = baseMerged.applyOps([...remoteOps, ...pushedOps]);
+      await localStore.applyMergedSnapshot(finalMerged);
+
+      // 4. Auto Compaction if > 50 files OR > 7 days since last compaction
+      final age = _nowUtc().difference(remoteSnapshot.compactedAt);
+      final needsCompaction =
+          changelogFiles.length > compactionFileThreshold ||
+              (changelogFiles.isNotEmpty && age >= compactionMaxAge);
+
+      var compacted = false;
+      var removedCount = 0;
+      if (needsCompaction) {
+        final compactedSnapshot = LedgerSnapshot(
+          version: finalMerged.version,
+          compactedAt: _nowUtc(),
+          lastHlc: finalMerged.lastHlc,
+          entities: finalMerged.entities,
+        );
+        await gateway.writeAtomicSnapshot(compactedSnapshot);
+        final idsToDelete = changelogFiles.map((e) => e.id).toList();
+        await gateway.deleteChangelogFiles(idsToDelete);
+        await localStore.applyMergedSnapshot(compactedSnapshot);
+        compacted = true;
+        removedCount = idsToDelete.length;
+      }
+
+      return SyncRunResult(
+        pushedOps: pushedOps.length,
+        pulledOps: remoteOps.length,
+        compacted: compacted,
+        compactedFilesRemoved: removedCount,
+        mcpInboxConsumed: mcpConsumed,
+        snapshot: await localStore.readLocalSnapshot(),
+      );
+    } finally {
+      _isSyncing = false;
+    }
+  }
+
+  Future<List<DeltaOp>> _pushUnsyncedOps() async {
+    final unsynced = await localStore.getUnsyncedOps();
+    if (unsynced.isEmpty) return const [];
+    final pushed = <DeltaOp>[];
+    final pushedIds = <String>[];
+    for (final op in unsynced) {
+      await gateway.uploadChangelogFile(
+        op.driveFileName,
+        jsonEncode(op.toJson()),
+      );
+      pushed.add(op);
+      pushedIds.add(op.opId);
+    }
+    if (pushedIds.isNotEmpty) {
+      await localStore.markOpsSynced(pushedIds, _nowUtc());
+    }
+    return pushed;
+  }
+
+  LedgerSnapshot _mergeSnapshots(LedgerSnapshot a, LedgerSnapshot b) {
+    final merged = Map<String, SyncEntityRecord>.from(a.entities);
+    for (final entry in b.entities.entries) {
+      final existing = merged[entry.key];
+      if (existing == null || entry.value.winsOver(existing)) {
+        merged[entry.key] = entry.value;
+      }
+    }
+    String latestHlc = a.lastHlc;
+    if (b.lastHlc.isNotEmpty) {
+      if (latestHlc.isEmpty ||
+          HlcTimestamp.parse(b.lastHlc)
+                  .compareTo(HlcTimestamp.parse(latestHlc)) >
+              0) {
+        latestHlc = b.lastHlc;
+      }
+    }
+    final newerCompacted = a.compactedAt.isAfter(b.compactedAt)
+        ? a.compactedAt
+        : b.compactedAt;
+    return LedgerSnapshot(
+      version: a.version > b.version ? a.version : b.version,
+      compactedAt: newerCompacted,
+      lastHlc: latestHlc,
+      entities: merged,
+    );
+  }
+}
+
+enum SyncUiPhase { idle, syncing, offline, needsReauth, error }
+
+class SyncUiState {
+  final SyncUiPhase phase;
+  final DateTime? lastSyncedAt;
+  final int pendingLocalOps;
+  final String? message;
+
+  const SyncUiState({
+    required this.phase,
+    this.lastSyncedAt,
+    this.pendingLocalOps = 0,
+    this.message,
+  });
+
+  SyncUiState copyWith({
+    SyncUiPhase? phase,
+    DateTime? lastSyncedAt,
+    int? pendingLocalOps,
+    String? message,
+    bool clearMessage = false,
+  }) {
+    return SyncUiState(
+      phase: phase ?? this.phase,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      pendingLocalOps: pendingLocalOps ?? this.pendingLocalOps,
+      message: clearMessage ? null : (message ?? this.message),
+    );
+  }
+}
+
+/// Coordinates debounced change sync (5-10s), resume sync, pull-to-refresh,
+/// and periodic WorkManager callbacks.
+class SyncController extends StateNotifier<SyncUiState> {
+  final DeltaSyncEngine _engine;
+  final Duration debounceDuration;
+  final bool Function()? canAutoSync;
+  Timer? _debounceTimer;
+
+  SyncController(
+    this._engine, {
+    this.debounceDuration = const Duration(seconds: 6),
+    this.canAutoSync,
+  }) : super(const SyncUiState(phase: SyncUiPhase.idle));
+
+  void notifyLocalMutation() {
+    if (canAutoSync != null && !canAutoSync!()) return;
+    _debounceTimer?.cancel();
+    _debounceTimer = Timer(debounceDuration, () {
+      if (canAutoSync != null && !canAutoSync!()) return;
+      syncNow(trigger: 'debounced_mutation');
+    });
+  }
+
+  Future<void> onAppResumed() async {
+    if (canAutoSync != null && !canAutoSync!()) return;
+    await syncNow(trigger: 'app_resumed');
+  }
+
+  Future<void> onPullToRefresh() => syncNow(trigger: 'pull_to_refresh');
+
+  Future<void> onWorkManagerTick() async {
+    if (canAutoSync != null && !canAutoSync!()) return;
+    await syncNow(trigger: 'work_manager');
+  }
+
+  Future<SyncRunResult?> syncNow({String trigger = 'manual'}) async {
+    state = state.copyWith(phase: SyncUiPhase.syncing, clearMessage: true);
+    try {
+      final result = await _engine.syncNow();
+      final pending = await _engine.localStore.getUnsyncedOps();
+      state = state.copyWith(
+        phase: SyncUiPhase.idle,
+        lastSyncedAt: DateTime.now().toUtc(),
+        pendingLocalOps: pending.length,
+        message: result.compacted
+            ? 'v2.sync.synced_and_compacted'
+                .tr(args: ['${result.compactedFilesRemoved}'])
+            : 'v2.sync.synced_with_trigger'.tr(args: [_triggerLabel(trigger)]),
+      );
+      return result;
+    } on AuthReauthRequiredException catch (e) {
+      state = state.copyWith(
+        phase: SyncUiPhase.needsReauth,
+        message: e.message,
+      );
+      return null;
+    } on SyncNetworkException catch (e) {
+      state = state.copyWith(
+        phase: SyncUiPhase.offline,
+        message: e.message,
+      );
+      return null;
+    } catch (e) {
+      state = state.copyWith(
+        phase: SyncUiPhase.error,
+        message: e.toString(),
+      );
+      return null;
+    }
+  }
+
+  static String _triggerLabel(String trigger) {
+    switch (trigger) {
+      case 'manual':
+        return 'v2.sync.trigger_manual'.tr();
+      case 'debounced_mutation':
+        return 'v2.sync.trigger_auto'.tr();
+      case 'app_resumed':
+        return 'v2.sync.trigger_resume'.tr();
+      case 'pull_to_refresh':
+        return 'v2.sync.trigger_refresh'.tr();
+      case 'work_manager':
+        return 'v2.sync.trigger_background'.tr();
+      default:
+        return trigger;
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    super.dispose();
+  }
+}
+
+final v2HlcClockProvider =
+    Provider<HlcClock>((ref) => HlcClock(deviceId: 'local_device'));
+
+final localDeltaStoreProvider = Provider<LocalDeltaStore>((ref) {
+  final db = ref.watch(v2DatabaseProvider);
+  if (db != null) {
+    return DriftLocalDeltaStore(db, clock: ref.watch(v2HlcClockProvider));
+  }
+  return InMemoryLocalDeltaStore();
+});
+
+final driveSyncGatewayProvider = Provider<DriveSyncGateway>((ref) {
+  final authService = ref.watch(authServiceProvider);
+  return GoogleDriveRestGateway(authService: authService);
+});
+
+final deltaSyncEngineProvider = Provider<DeltaSyncEngine>((ref) {
+  return DeltaSyncEngine(
+    gateway: ref.watch(driveSyncGatewayProvider),
+    localStore: ref.watch(localDeltaStoreProvider),
+    clock: ref.watch(v2HlcClockProvider),
+  );
+});
+
+final syncControllerProvider =
+    StateNotifierProvider<SyncController, SyncUiState>((ref) {
+  return SyncController(
+    ref.watch(deltaSyncEngineProvider),
+    canAutoSync: () =>
+        kEnableV2DeltaSync && ref.read(authControllerProvider).canSync,
+  );
+});

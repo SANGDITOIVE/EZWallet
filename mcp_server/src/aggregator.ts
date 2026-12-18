@@ -1,0 +1,403 @@
+import { createHash } from 'node:crypto';
+
+import type {
+  McpInboxPayload,
+  NormalizedTransaction,
+  ReadThroughState,
+} from './types.js';
+
+export type SummaryPeriod = 'day' | 'week' | 'month' | 'year' | 'all';
+
+export function normalizeTitle(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(
+      /[^a-z0-9àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ\s]/g,
+      ''
+    )
+    .trim();
+}
+
+export function computeIdempotencyKey(params: {
+  amountMinor: number;
+  title: string;
+  occurredAtIso: string;
+  direction: string;
+  mode: string;
+}): string {
+  const ms = Date.parse(params.occurredAtIso);
+  const minuteBucket = Number.isFinite(ms) ? Math.floor(ms / 60_000) : 0;
+  const payload = `${params.amountMinor}|${normalizeTitle(params.title)}|${minuteBucket}|${params.direction}|${params.mode}`;
+  return createHash('sha256').update(payload).digest('hex').slice(0, 32);
+}
+
+/**
+ * Prevents duplicate writes across retries within 60 seconds (including `:59` -> `:01` cross-minute retries).
+ */
+export function findRecentDuplicate(
+  inboxItems: Partial<McpInboxPayload>[],
+  params: {
+    idempotencyKey: string;
+    amountMinor: number;
+    title: string;
+    direction: string;
+    mode: string;
+    nowMs: number;
+  }
+): Partial<McpInboxPayload> | null {
+  const normTarget = normalizeTitle(params.title);
+  for (const item of inboxItems) {
+    if (item.idempotency_key === params.idempotencyKey) {
+      return item;
+    }
+    const createdMs = item.created_at ? Date.parse(item.created_at) : NaN;
+    if (!Number.isFinite(createdMs)) continue;
+    if (Math.abs(params.nowMs - createdMs) > 60_000) continue;
+
+    if (
+      Math.round(Number(item.amount_minor ?? 0)) === params.amountMinor &&
+      normalizeTitle(String(item.merchant_or_title ?? '')) === normTarget &&
+      String(item.direction ?? 'expense') === params.direction &&
+      String(item.mode ?? 'pending') === params.mode
+    ) {
+      return item;
+    }
+  }
+  return null;
+}
+
+export function resolvePeriodWindow(
+  period: SummaryPeriod,
+  now: Date,
+  customFrom?: string,
+  customTo?: string
+): { fromMs: number; toMs: number; fromIso: string; toIso: string } {
+  if (customFrom || customTo) {
+    const f = customFrom ? Date.parse(customFrom) : 0;
+    const t = customTo ? Date.parse(customTo) : Date.now() + 86_400_000;
+    return {
+      fromMs: Number.isFinite(f) ? f : 0,
+      toMs: Number.isFinite(t) ? t : now.getTime(),
+      fromIso: new Date(Number.isFinite(f) ? f : 0).toISOString(),
+      toIso: new Date(Number.isFinite(t) ? t : now.getTime()).toISOString(),
+    };
+  }
+
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+
+  let start: Date;
+  let end: Date;
+  switch (period) {
+    case 'day':
+      start = new Date(y, m, d, 0, 0, 0, 0);
+      end = new Date(y, m, d, 23, 59, 59, 999);
+      break;
+    case 'week': {
+      const weekday = now.getDay() === 0 ? 7 : now.getDay(); // Mon=1..Sun=7
+      start = new Date(y, m, d - (weekday - 1), 0, 0, 0, 0);
+      end = new Date(
+        start.getFullYear(),
+        start.getMonth(),
+        start.getDate() + 6,
+        23,
+        59,
+        59,
+        999
+      );
+      break;
+    }
+    case 'year':
+      start = new Date(y, 0, 1, 0, 0, 0, 0);
+      end = new Date(y, 11, 31, 23, 59, 59, 999);
+      break;
+    case 'all':
+      start = new Date(0);
+      end = new Date(y + 10, 11, 31, 23, 59, 59, 999);
+      break;
+    case 'month':
+    default:
+      start = new Date(y, m, 1, 0, 0, 0, 0);
+      end = new Date(y, m + 1, 0, 23, 59, 59, 999);
+      break;
+  }
+
+  return {
+    fromMs: start.getTime(),
+    toMs: end.getTime(),
+    fromIso: start.toISOString(),
+    toIso: end.toISOString(),
+  };
+}
+
+export function summarizeSpending(
+  state: ReadThroughState,
+  opts: {
+    period?: SummaryPeriod;
+    walletId?: string;
+    categoryId?: string;
+    from?: string;
+    to?: string;
+  },
+  now = new Date()
+): Record<string, unknown> {
+  const period: SummaryPeriod = opts.period ?? 'month';
+  const window = resolvePeriodWindow(period, now, opts.from, opts.to);
+  const catNames = new Map(state.categories.map((c) => [c.id, c.name]));
+
+  let income = 0;
+  let grossExpense = 0;
+  let refund = 0;
+
+  const catGross = new Map<string, number>();
+  const catRefund = new Map<string, number>();
+
+  for (const tx of state.transactions) {
+    if (tx.isTransfer) continue;
+    if (opts.walletId && tx.walletId !== opts.walletId) continue;
+    if (opts.categoryId && tx.categoryId !== opts.categoryId) continue;
+    const ms = Date.parse(tx.occurredAt);
+    if (!Number.isFinite(ms) || ms < window.fromMs || ms > window.toMs) continue;
+
+    if (tx.isRefund) {
+      refund += tx.amountMinor;
+      if (tx.categoryId && tx.categoryId !== 'refund') {
+        catRefund.set(
+          tx.categoryId,
+          (catRefund.get(tx.categoryId) ?? 0) + tx.amountMinor
+        );
+      }
+    } else if (tx.isIncome) {
+      income += tx.amountMinor;
+    } else {
+      grossExpense += tx.amountMinor;
+      catGross.set(
+        tx.categoryId,
+        (catGross.get(tx.categoryId) ?? 0) + tx.amountMinor
+      );
+    }
+  }
+
+  const expense = Math.max(0, grossExpense - refund);
+  const net = income - expense;
+
+  let pendingExpense = 0;
+  let pendingCount = 0;
+  for (const p of state.pendingItems) {
+    if (p.isTransfer) continue;
+    if (opts.walletId && p.walletId !== opts.walletId) continue;
+    if (opts.categoryId && p.categoryId !== opts.categoryId) continue;
+    const ms = Date.parse(p.occurredAt);
+    if (!Number.isFinite(ms) || ms < window.fromMs || ms > window.toMs) continue;
+
+    pendingCount++;
+    if (!p.isIncome) {
+      pendingExpense += p.amountMinor;
+    }
+  }
+
+  const catEntries = [...catGross.entries()]
+    .map(([catId, gross]) => ({
+      cat: catId,
+      name: (catNames.get(catId) ?? catId).slice(0, 24),
+      amt: Math.max(0, gross - (catRefund.get(catId) ?? 0)),
+    }))
+    .filter((c) => c.amt > 0)
+    .sort((a, b) => b.amt - a.amt);
+
+  let topCategories = catEntries.slice(0, 8);
+  if (catEntries.length > 8) {
+    const otherAmt = catEntries
+      .slice(8)
+      .reduce((sum, item) => sum + item.amt, 0);
+    if (otherAmt > 0) {
+      topCategories.push({ cat: '_other', name: 'Khác (gộp)', amt: otherAmt });
+    }
+  }
+
+  const payload: Record<string, unknown> = {
+    period,
+    from: window.fromIso.slice(0, 10),
+    to: window.toIso.slice(0, 10),
+    currency: 'VND',
+    income,
+    expense,
+    refund,
+    net,
+    pending_expense: pendingExpense,
+    pending_count: pendingCount,
+    effective_expense: expense + pendingExpense,
+    top_categories: topCategories,
+  };
+
+  // Enforce strict < 1.5 KB compact JSON guarantee for minimal LLM token consumption
+  while (
+    Buffer.byteLength(JSON.stringify(payload), 'utf8') >= 1500 &&
+    topCategories.length > 0
+  ) {
+    topCategories = topCategories.slice(0, topCategories.length - 1);
+    payload.top_categories = topCategories;
+  }
+
+  return payload;
+}
+
+export function queryTransactions(
+  state: ReadThroughState,
+  opts: {
+    from?: string;
+    to?: string;
+    walletId?: string;
+    categoryId?: string;
+    direction?: 'expense' | 'income' | 'transfer';
+    includePending?: boolean;
+    limit?: number;
+    offset?: number;
+  }
+): Record<string, unknown> {
+  const pool: NormalizedTransaction[] = opts.includePending
+    ? [...state.transactions, ...state.pendingItems]
+    : [...state.transactions];
+
+  const fromMs = opts.from ? Date.parse(opts.from) : Number.NEGATIVE_INFINITY;
+  const toMs = opts.to ? Date.parse(opts.to) : Number.POSITIVE_INFINITY;
+
+  const filtered = pool.filter((tx) => {
+    if (opts.walletId && tx.walletId !== opts.walletId) return false;
+    if (opts.categoryId && tx.categoryId !== opts.categoryId) return false;
+    if (opts.direction && tx.direction !== opts.direction) return false;
+    const ms = Date.parse(tx.occurredAt);
+    if (Number.isFinite(fromMs) && ms < fromMs) return false;
+    if (Number.isFinite(toMs) && ms > toMs) return false;
+    return true;
+  });
+
+  filtered.sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt));
+
+  const limit = Math.min(50, Math.max(1, opts.limit ?? 20));
+  const offset = Math.max(0, opts.offset ?? 0);
+  const sliced = filtered.slice(offset, offset + limit);
+
+  return {
+    total_count: filtered.length,
+    returned: sliced.length,
+    offset,
+    items: sliced.map((tx) => ({
+      id: tx.id,
+      t: tx.title.slice(0, 60),
+      amt: tx.amountMinor,
+      dir: tx.direction,
+      cat: tx.categoryId,
+      wal: tx.walletId,
+      dt: tx.occurredAt.slice(0, 16),
+      status: tx.status,
+    })),
+  };
+}
+
+export function listPendingSwipes(
+  state: ReadThroughState,
+  limit = 20
+): Record<string, unknown> {
+  const clamped = Math.min(50, Math.max(1, limit));
+  const sorted = [...state.pendingItems].sort(
+    (a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt)
+  );
+  const sliced = sorted.slice(0, clamped);
+  return {
+    total_pending: sorted.length,
+    items: sliced.map((p) => ({
+      id: p.id,
+      src: p.source,
+      t: p.title.slice(0, 60),
+      amt: p.amountMinor,
+      dir: p.direction,
+      cat: p.categoryId,
+      wal: p.walletId,
+      dt: p.occurredAt.slice(0, 16),
+    })),
+  };
+}
+
+export function getWalletsAndCategories(
+  state: ReadThroughState
+): Record<string, unknown> {
+  return {
+    wallets: state.wallets.map((w) => ({ id: w.id, name: w.name })),
+    categories: state.categories.map((c) => ({ id: c.id, name: c.name })),
+  };
+}
+
+export function searchBudgets(
+  state: ReadThroughState,
+  opts: { query?: string; walletId?: string },
+  now = new Date()
+): Record<string, unknown> {
+  const queryNorm = opts.query ? normalizeTitle(opts.query) : '';
+  const anchorDayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const msPerDay = 86_400_000;
+
+  const out: Array<Record<string, unknown>> = [];
+  for (const b of state.budgets) {
+    if (b.archived || b.income || b.limitMinor <= 0) continue;
+    if (queryNorm && !normalizeTitle(b.name).includes(queryNorm)) continue;
+    if (
+      opts.walletId &&
+      b.walletFks.length > 0 &&
+      !b.walletFks.includes(opts.walletId)
+    ) {
+      continue;
+    }
+
+    const sDate = new Date(b.startDate);
+    const eDate = new Date(b.endDate);
+    const startMs = Date.UTC(sDate.getUTCFullYear(), sDate.getUTCMonth(), sDate.getUTCDate());
+    const endDayMs = Date.UTC(eDate.getUTCFullYear(), eDate.getUTCMonth(), eDate.getUTCDate());
+    const endInclusiveMs = endDayMs + msPerDay - 1;
+
+    let gross = 0;
+    let ref = 0;
+    for (const tx of state.transactions) {
+      if (tx.isTransfer) continue;
+      if (tx.isIncome && !tx.isRefund) continue;
+      if (opts.walletId && tx.walletId !== opts.walletId) continue;
+      const ms = Date.parse(tx.occurredAt);
+      if (!Number.isFinite(ms) || ms < startMs || ms > endInclusiveMs) continue;
+      if (b.walletFks.length > 0 && !b.walletFks.includes(tx.walletId)) continue;
+      if (b.categoryFks.length > 0 && !b.categoryFks.includes(tx.categoryId)) {
+        continue;
+      }
+      if (b.categoryFksExclude.includes(tx.categoryId)) continue;
+
+      if (tx.isRefund) {
+        ref += tx.amountMinor;
+      } else {
+        gross += tx.amountMinor;
+      }
+    }
+
+    const spent = Math.max(0, gross - ref);
+    const remaining = Math.max(0, b.limitMinor - spent);
+    const totalDays = Math.max(1, Math.round((endDayMs - startMs) / msPerDay) + 1);
+    const rawElapsed = Math.round((anchorDayMs - startMs) / msPerDay) + 1;
+    const elapsedDays = Math.min(totalDays, Math.max(1, rawElapsed));
+    const daysLeft = Math.max(0, totalDays - elapsedDays);
+    const burnRate = Math.round(spent / elapsedDays);
+    const pct = Math.round((spent / b.limitMinor) * 100);
+
+    out.push({
+      id: b.id,
+      name: b.name.slice(0, 48),
+      limit: b.limitMinor,
+      spent,
+      remaining,
+      pct,
+      days_left: daysLeft,
+      burn_rate: burnRate,
+    });
+  }
+
+  return { budgets: out };
+}

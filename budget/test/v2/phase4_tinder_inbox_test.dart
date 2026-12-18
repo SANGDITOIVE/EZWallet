@@ -1,0 +1,366 @@
+import 'package:budget/database/tables.dart';
+import 'package:budget/v2_core/theme/v2_theme.dart';
+import 'package:budget/v2_data/parsers/local_category_matcher.dart';
+import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
+import 'package:budget/v2_features/home/v2_shell_screen.dart';
+import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
+import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('Phase 4 — Tinder Swipe Deck, 4s Undo, 0-Token Learning & Ignore Rules', () {
+    late FinanceDatabase db;
+    late bool dbClosed;
+
+    setUp(() {
+      db = FinanceDatabase(NativeDatabase.memory());
+      dbClosed = false;
+    });
+
+    tearDown(() async {
+      if (!dbClosed) {
+        await db.close();
+      }
+    });
+
+    Future<void> seedPending(String id, String title, int amount,
+        {String direction = 'expense', String? category}) async {
+      final now = DateTime.utc(2026, 12, 17, 10, 0)
+          .add(Duration(minutes: id.hashCode % 60));
+      await db.into(db.pendingTransactions).insert(
+            PendingTransactionsCompanion.insert(
+              id: id,
+              source: 'notification',
+              rawAppPkg: const Value('com.VCB'),
+              merchantOrTitle: title,
+              amountMinor: amount,
+              direction: direction,
+              suggestedWalletId: const Value('wallet_vcb'),
+              suggestedCategoryId: Value(category),
+              dedupeHash: 'hash_$id',
+              occurredAt: now,
+              createdAt: now,
+              sanitizedSnippet: 'GD -$amount VND tai $title',
+            ),
+          );
+    }
+
+    test('Approve right writes to ledger, updates rule, sync_changelog & undo reverts cleanly',
+        () async {
+      await seedPending('p_highlands', 'Highlands', 55000, category: 'other');
+      final controller = InboxSwipeController(db: db);
+      await controller.refresh();
+      expect(controller.state.pendingCount, 1);
+
+      // Quick edit category from 'other' -> 'Cà phê'
+      await controller.quickEdit(
+        controller.state.items.first,
+        merchantOrTitle: 'Highlands',
+        amountMinor: 55000,
+        direction: 'expense',
+        walletId: 'wallet_vcb',
+        categoryId: 'cat_coffee_vn',
+      );
+
+      final undo = await controller.approveRight(controller.state.items.first);
+      expect(controller.state.pendingCount, 0);
+      expect(controller.state.approvedTotalMinorSession, 55000);
+
+      final txs = await db.select(db.transactions).get();
+      expect(txs.length, 1);
+      expect(txs.single.amount, -55000.0);
+
+      final changelog = await db.select(db.syncChangelog).get();
+      expect(changelog.any((c) => c.entityId == 'p_highlands'), isTrue);
+
+      // 0-Token learning check: next notification for Highlands auto-suggests cat_coffee_vn
+      final learnedRules = await db.select(db.merchantCategoryRules).get();
+      final nextSuggestion = LocalCategoryMatcher.suggest(
+        merchantOrTitle: 'Highlands Coffee Q1',
+        snippet: 'GD -60,000 VND tai Highlands',
+        learnedRules: learnedRules,
+        packageName: 'com.VCB',
+      );
+      expect(nextSuggestion?.categoryId, 'cat_coffee_vn');
+      expect(nextSuggestion?.learnedFromUserRule, isTrue);
+
+      // Undo within 4s reverts ledger, pending card & learned rule
+      await controller.undoApprove(undo);
+      expect(controller.state.pendingCount, 1);
+      expect(controller.state.approvedTotalMinorSession, 0);
+      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await db.select(db.merchantCategoryRules).get(), isEmpty);
+    });
+
+    test('Dismissing same merchant twice surfaces ignore_rules suggestion & blocks future spam',
+        () async {
+      await seedPending('s_1', 'Quang Cao ABC', 10000);
+      await seedPending('s_2', 'Quang Cao ABC', 10000);
+      final controller = InboxSwipeController(db: db);
+      await controller.refresh();
+
+      await controller.dismissLeft(controller.state.items.first);
+      expect(controller.state.ignoreSuggestion, isNull);
+
+      await controller.dismissLeft(controller.state.items.first);
+      expect(controller.state.ignoreSuggestion, isNotNull);
+
+      await controller.acceptIgnoreSuggestion(controller.state.ignoreSuggestion!);
+      expect(controller.state.ignoreSuggestion, isNull);
+
+      final ignoreRules = await db.select(db.ignoreRules).get();
+      expect(ignoreRules.length, 1);
+
+      // Subsequent ingestion of matching spam is blocked by NativeQueueBridge
+      final bridge = NativeQueueBridge(db);
+      final inserted = await bridge.ingestItems([
+        NativeQueuedItem(
+          queueId: 'q_spam',
+          packageName: 'com.VCB',
+          title: 'Quang Cao ABC',
+          sanitizedBody: 'Thanh toán 10.000đ tại Quang Cao ABC',
+          postedAt: DateTime.utc(2026, 12, 17, 12, 0),
+        ),
+      ]);
+      expect(inserted, 0);
+    });
+
+    testWidgets('Swipe 10 consecutive cards smoothly + Undo Snackbar works in UI',
+        (tester) async {
+      await tester.runAsync(() async {
+        for (var i = 0; i < 10; i++) {
+          await seedPending('card_$i', 'Merchant $i', 25000 + i * 1000);
+        }
+      });
+
+      final controller = InboxSwipeController(db: db);
+      await tester.runAsync(() => controller.refresh());
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            v2DatabaseProvider.overrideWithValue(db),
+            inboxSwipeControllerProvider.overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            theme: V2Theme.light(),
+            home: const Scaffold(body: InboxSwipePage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Hàng đợi Duyệt (10)'), findsOneWidget);
+
+      // Swipe/tap approve 10 times consecutively (mix real right drag + button tap)
+      for (var i = 0; i < 10; i++) {
+        final beforeCount = controller.state.pendingCount;
+        await tester.runAsync(() async {
+          if (i < 3) {
+            final topKey = ValueKey(
+                'swipe_top_${controller.state.items.first.primary.id}');
+            await tester.drag(find.byKey(topKey), const Offset(240, 0));
+          } else {
+            final approveBtn = find.text('Nhập');
+            expect(approveBtn, findsOneWidget);
+            await tester.tap(approveBtn);
+          }
+          for (var k = 0;
+              k < 50 && controller.state.pendingCount == beforeCount;
+              k++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        });
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      expect(find.text('Hàng đợi Duyệt (0)'), findsOneWidget);
+      expect(find.text('Hàng đợi sạch sẽ'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Hoàn tác'), findsOneWidget);
+
+      // Tap Hoàn tác on the 4s Snackbar
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Hoàn tác'), warnIfMissed: false);
+        for (var k = 0; k < 50 && controller.state.pendingCount == 0; k++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Hàng đợi Duyệt (1)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Allow 4s SnackBar timer to settle cleanly while ScaffoldMessenger is mounted
+      await tester.pump(const Duration(seconds: 5));
+      await tester.runAsync(() => db.close());
+      dbClosed = true;
+    });
+
+    testWidgets(
+        'Quick Edit Hoàn tiền + Transfer pair update live V2ShellScreen accounting totals',
+        (tester) async {
+      try {
+        await tester.runAsync(() async {
+          // Seed 100k expense, 30k refund candidate, and 500k transfer pair
+          await seedPending('exp_100', 'GrabFood', 100000, category: 'food');
+          await seedPending('ref_30', 'Shopee Hoàn tiền', 30000,
+              direction: 'expense', category: 'other');
+          final t0 = DateTime.utc(2026, 12, 17, 15, 0);
+          await db.into(db.pendingTransactions).insert(
+                PendingTransactionsCompanion.insert(
+                  id: 'tr_out',
+                  source: 'notification',
+                  rawAppPkg: const Value('com.vnpay.bidv'),
+                  merchantOrTitle: 'Chuyển sang MoMo',
+                  amountMinor: 500000,
+                  direction: 'transfer',
+                  pairedPendingId: const Value('tr_in'),
+                  suggestedWalletId: const Value('wallet_bidv'),
+                  dedupeHash: 'hash_tr_out',
+                  occurredAt: t0,
+                  createdAt: t0,
+                  sanitizedSnippet: 'BIDV -500.000đ',
+                ),
+              );
+          await db.into(db.pendingTransactions).insert(
+                PendingTransactionsCompanion.insert(
+                  id: 'tr_in',
+                  source: 'notification',
+                  rawAppPkg: const Value('com.mservice.momotransfer'),
+                  merchantOrTitle: 'Nhận từ BIDV',
+                  amountMinor: 500000,
+                  direction: 'transfer',
+                  pairedPendingId: const Value('tr_out'),
+                  suggestedWalletId: const Value('wallet_momo'),
+                  dedupeHash: 'hash_tr_in',
+                  occurredAt: t0.add(const Duration(seconds: 20)),
+                  createdAt: t0,
+                  sanitizedSnippet: 'MoMo +500.000đ',
+                ),
+              );
+        });
+
+        final controller = InboxSwipeController(db: db);
+        await tester.runAsync(() => controller.refresh());
+        expect(controller.state.pendingCount, 3);
+
+        // Mark ref_30 as Hoàn tiền via quickEdit and approve all 3 items
+        await tester.runAsync(() async {
+          final refundCard = controller.state.items
+              .firstWhere((e) => e.primary.id == 'ref_30');
+          await controller.quickEdit(
+            refundCard,
+            merchantOrTitle: 'Shopee Hoàn tiền',
+            amountMinor: 30000,
+            direction: 'income',
+            walletId: 'wallet_vcb',
+            categoryId: 'refund',
+            isRefund: true,
+          );
+          for (final item in List<InboxCardItem>.from(controller.state.items)) {
+            await controller.approveRight(item);
+          }
+        });
+
+        // Verify DB accounting invariants: 100k expense + 30k refund_credit + 2 paired transfers
+        final allTxs =
+            (await tester.runAsync(() => db.select(db.transactions).get()))!;
+        expect(allTxs.length, 4);
+        final refundTx = allTxs.firstWhere((t) => t.categoryFk == 'refund');
+        expect(refundTx.budgetFksExclude, contains('refund_credit'));
+
+        await tester.binding.setSurfaceSize(const Size(1100, 800));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              v2DatabaseProvider.overrideWithValue(db),
+              inboxSwipeControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: V2Theme.light(),
+              home: const V2ShellScreen(),
+            ),
+          ),
+        );
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 80)));
+        await tester.pumpAndSettle();
+
+        // Net Expense = 100.000 - 30.000 = 70.000 ₫ (500.000 transfer excluded!)
+        expect(find.text('70.000 ₫'), findsOneWidget);
+        expect(find.text('-70.000 ₫'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.binding.setSurfaceSize(null);
+        final closeFuture = db.close();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => closeFuture);
+        dbClosed = true;
+      }
+    });
+
+    testWidgets('QuickEditSheet UI toggles Hoàn tiền switch and updates pending item',
+        (tester) async {
+      try {
+        await tester.runAsync(() async {
+          await seedPending('ui_ref_1', 'Tiki Trading', 40000,
+              direction: 'expense', category: 'other');
+        });
+        final controller = InboxSwipeController(db: db);
+        await tester.runAsync(() => controller.refresh());
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              v2DatabaseProvider.overrideWithValue(db),
+              inboxSwipeControllerProvider.overrideWith((ref) => controller),
+            ],
+            child: MaterialApp(
+              theme: V2Theme.light(),
+              home: const Scaffold(body: InboxSwipePage()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap Quick Edit button on the Tinder card
+        await tester.tap(find.byTooltip('Sửa nhanh'));
+        await tester.pumpAndSettle();
+        expect(find.text('Chỉnh nhanh giao dịch'), findsOneWidget);
+        expect(find.text('Đánh dấu là Hoàn tiền'), findsOneWidget);
+
+        // Toggle Hoàn tiền switch and save
+        await tester.tap(find.text('Đánh dấu là Hoàn tiền'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          await tester.tap(find.text('Lưu thay đổi'));
+          for (var k = 0;
+              k < 50 && !controller.state.items.first.isRefund;
+              k++) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        });
+        await tester.pumpAndSettle();
+
+        expect(controller.state.items.first.isRefund, isTrue);
+        expect(controller.state.items.first.primary.direction, 'income');
+        expect(controller.state.items.first.primary.suggestedCategoryId, 'refund');
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 100));
+        final closeFuture = db.close();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(() => closeFuture);
+        dbClosed = true;
+      }
+    });
+  });
+}

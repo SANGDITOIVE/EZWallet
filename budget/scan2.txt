@@ -1,0 +1,914 @@
+functions.dart 1439 "( ×" + VI
+modified\reorderable_list.dart 122 'You can only pass itemExtent or prototypeItem, not both', STANDALONE
+modified\reorderable_list.dart 268 'This can happen when the context provided is from the same StatefulWidget that ' STANDALONE
+modified\reorderable_list.dart 269 'built the ReorderableList. Please see the ReorderableList documentation for examples ' STANDALONE
+modified\reorderable_list.dart 271 '  https://api.flutter.dev/flutter/widgets/ReorderableListState-class.html', STANDALONE
+modified\reorderable_list.dart 438 'You can only pass itemExtent or prototypeItem, not both', STANDALONE
+modified\reorderable_list.dart 499 'This can happen when the context provided is from the same StatefulWidget that ' STANDALONE
+modified\reorderable_list.dart 500 'built the SliverReorderableList. Please see the SliverReorderableList documentation for examples ' STANDALONE
+modified\reorderable_list.dart 502 '  https://api.flutter.dev/flutter/widgets/SliverReorderableListState-class.html', STANDALONE
+pages\addBudgetPage.dart 927 "Added Only", STANDALONE
+pages\addBudgetPage.dart 928 "All Transactions", STANDALONE
+pages\billSplitter.dart 985 TextFont(text: "×"), VI
+pages\homePage\homePage.dart 606 text: '$pendingCount giao dịch mới chờ duyệt', VI
+pages\homePage\homePage.dart 614 text: 'Chạm để quẹt duyệt nhanh 0-Token', VI
+pages\settingsPage.dart 679 description = "Chưa cấu hình OAuth Client ID (--dart-define)"; VI
+pages\settingsPage.dart 681 description = "Cần Re-auth 1 chạm để tiếp tục đồng bộ"; VI
+pages\settingsPage.dart 684 "Đã kết nối ${authState.session?.email ?? 'Google Drive'}"; VI
+pages\settingsPage.dart 686 description = "Đăng nhập Google Drive để đồng bộ đa thiết bị"; VI
+pages\settingsPage.dart 689 title = "Tự động & Đồng bộ"; VI
+pages\settingsPage.dart 693 ? "Web/PWA • Drive đã kết nối" VI
+pages\settingsPage.dart 694 : "Web/PWA • Cài đặt đồng bộ Google Drive 0-Token"; VI
+pages\settingsPage.dart 697 statuses.notificationListenerEnabled ? "Đã bật" : "Chưa bật"; VI
+pages\settingsPage.dart 699 ? "Không giới hạn" VI
+pages\settingsPage.dart 700 : "Đang tối ưu"; VI
+pages\settingsPage.dart 702 "Đọc thông báo: $notifLabel • Pin: $batteryLabel"; VI
+pages\sharedBudgetSettings.dart 600 "The transactions this user has downloaded will still be available to them", STANDALONE
+struct\commonDateFormats.dart 22 "MMM dd, yyyy", STANDALONE
+struct\commonDateFormats.dart 24 "EEEE, dd MMMM yyyy", STANDALONE
+struct\commonDateFormats.dart 25 "HH:mm:ss dd/MM/yyyy", STANDALONE
+struct\commonDateFormats.dart 27 "HH:mm:ss MM/dd/yyyy", STANDALONE
+struct\commonDateFormats.dart 28 "HH:mm:ss dd.MM.yyyy", STANDALONE
+struct\commonDateFormats.dart 29 "HHmmss yyyyMMdd", STANDALONE
+struct\commonDateFormats.dart 31 "HH:mm:ss dd-MM-yyyy", STANDALONE
+struct\commonDateFormats.dart 32 "HH:mm:ss MM.dd.yyyy", STANDALONE
+struct\commonDateFormats.dart 33 "HH:mm:ss dd/MM/yyyy", STANDALONE
+struct\commonDateFormats.dart 34 "HH:mm:ss MM.dd.yyyy", STANDALONE
+struct\commonDateFormats.dart 35 "HH:mm:ss dd-MM-yyyy", STANDALONE
+struct\commonDateFormats.dart 36 "HH:mm:ss MMM dd, yyyy", STANDALONE
+struct\commonDateFormats.dart 37 "HH:mm:ss EEEE, dd MMMM yyyy", STANDALONE
+struct\commonDateFormats.dart 38 "HH:mm:ss dd/MM/yyyy", STANDALONE
+struct\commonDateFormats.dart 39 "HH:mm:ss MM.dd.yyyy", STANDALONE
+struct\commonDateFormats.dart 40 "HH:mm:ss dd-MM-yyyy", STANDALONE
+struct\commonDateFormats.dart 41 "HH:mm:ss MMM dd, yyyy", STANDALONE
+struct\commonDateFormats.dart 42 "HH:mm:ss EEEE, dd MMMM yyyy", STANDALONE
+struct\commonDateFormats.dart 49 "yyyy-MM-dd HH:mm:ss.SSS", STANDALONE
+struct\iconObjects.dart 14 "air hockey", STANDALONE
+struct\iconObjects.dart 107 "beach umbrella", STANDALONE
+struct\iconObjects.dart 131 "eco friendly", STANDALONE
+struct\iconObjects.dart 132 "two wheeler", STANDALONE
+struct\iconObjects.dart 254 "bubble tea", STANDALONE
+struct\iconObjects.dart 430 "car key", STANDALONE
+struct\iconObjects.dart 497 "chef hat", STANDALONE
+struct\iconObjects.dart 578 "clothes hanger", STANDALONE
+struct\iconObjects.dart 594 "coconut tree", STANDALONE
+struct\iconObjects.dart 626 "coffee cup", STANDALONE
+struct\iconObjects.dart 635 "coffee shop" STANDALONE
+struct\iconObjects.dart 648 "coffee shop", STANDALONE
+struct\iconObjects.dart 658 "color palette", STANDALONE
+struct\iconObjects.dart 706 "construction helmet", STANDALONE
+struct\iconObjects.dart 709 "job site", STANDALONE
+struct\iconObjects.dart 722 "cowboy hat", STANDALONE
+struct\iconObjects.dart 738 "credit card", STANDALONE
+struct\iconObjects.dart 739 "debit card", STANDALONE
+struct\iconObjects.dart 754 "cricket bat", STANDALONE
+struct\iconObjects.dart 802 "dental care", STANDALONE
+struct\iconObjects.dart 818 "desktop computer", STANDALONE
+struct\iconObjects.dart 898 "double bed", STANDALONE
+struct\iconObjects.dart 967 "emergency exit", STANDALONE
+struct\iconObjects.dart 1018 "put out", STANDALONE
+struct\iconObjects.dart 1031 "face mask", STANDALONE
+struct\iconObjects.dart 1047 "fast food", STANDALONE
+struct\iconObjects.dart 1052 "french fries", STANDALONE
+struct\iconObjects.dart 1053 "drive thru", STANDALONE
+struct\iconObjects.dart 1079 "feeding bottle", STANDALONE
+struct\iconObjects.dart 1120 "fish meal" STANDALONE
+struct\iconObjects.dart 1127 "fishing rod", STANDALONE
+struct\iconObjects.dart 1136 "fish finder" STANDALONE
+struct\iconObjects.dart 1150 "power outage", STANDALONE
+struct\iconObjects.dart 1159 "flat tire", STANDALONE
+struct\iconObjects.dart 1207 "food tray", STANDALONE
+struct\iconObjects.dart 1212 "fast food", STANDALONE
+struct\iconObjects.dart 1223 "fried potatoes", STANDALONE
+struct\iconObjects.dart 1226 "french fries", STANDALONE
+struct\iconObjects.dart 1228 "fried food", STANDALONE
+struct\iconObjects.dart 1230 "side dish", STANDALONE
+struct\iconObjects.dart 1231 "fast food", STANDALONE
+struct\iconObjects.dart 1271 "garden hose", STANDALONE
+struct\iconObjects.dart 1287 "gas station", STANDALONE
+struct\iconObjects.dart 1291 "fill up", STANDALONE
+struct\iconObjects.dart 1296 "road trip", STANDALONE
+struct\iconObjects.dart 1339 "wrapping paper", STANDALONE
+struct\iconObjects.dart 1349 "golf ball", STANDALONE
+struct\iconObjects.dart 1386 "cap and gown", STANDALONE
+struct\iconObjects.dart 1404 "grocery store", STANDALONE
+struct\iconObjects.dart 1464 "hand fan", STANDALONE
+struct\iconObjects.dart 1512 "hearing aid", STANDALONE
+struct\iconObjects.dart 1519 "hearing loss", STANDALONE
+struct\iconObjects.dart 1561 "high heels", STANDALONE
+struct\iconObjects.dart 1576 "hiking backpack", STANDALONE
+struct\iconObjects.dart 1592 "hockey stick", STANDALONE
+struct\iconObjects.dart 1612 "real estate", STANDALONE
+struct\iconObjects.dart 1644 "real estate", STANDALONE
+struct\iconObjects.dart 1649 "property ownership" STANDALONE
+struct\iconObjects.dart 1656 "ice cream", STANDALONE
+struct\iconObjects.dart 1784 "lightning bolt", STANDALONE
+struct\iconObjects.dart 1817 "magnifying glass", STANDALONE
+struct\iconObjects.dart 1833 "make up", STANDALONE
+struct\iconObjects.dart 1913 "money bag", STANDALONE
+struct\iconObjects.dart 1930 "money bag", STANDALONE
+struct\iconObjects.dart 1937 "piggy bank", STANDALONE
+struct\iconObjects.dart 1972 "music industry", STANDALONE
+struct\iconObjects.dart 2028 "oldschool telephone", STANDALONE
+struct\iconObjects.dart 2034 "old school", STANDALONE
+struct\iconObjects.dart 2045 "open book", STANDALONE
+struct\iconObjects.dart 2061 "open email", STANDALONE
+struct\iconObjects.dart 2173 "piggy bank", STANDALONE
+struct\iconObjects.dart 2269 "price tag", STANDALONE
+struct\iconObjects.dart 2273 "price tag", STANDALONE
+struct\iconObjects.dart 2274 "price sticker", STANDALONE
+struct\iconObjects.dart 2275 "price label", STANDALONE
+struct\iconObjects.dart 2276 "price mark", STANDALONE
+struct\iconObjects.dart 2277 "price marker", STANDALONE
+struct\iconObjects.dart 2278 "price stick" STANDALONE
+struct\iconObjects.dart 2349 "safety helmet", STANDALONE
+struct\iconObjects.dart 2356 "hard hat", STANDALONE
+struct\iconObjects.dart 2357 "job site", STANDALONE
+struct\iconObjects.dart 2397 "school backpack", STANDALONE
+struct\iconObjects.dart 2619 "teddy bear", STANDALONE
+struct\iconObjects.dart 2620 "stuffed animal", STANDALONE
+struct\iconObjects.dart 2668 "public transportation", STANDALONE
+struct\iconObjects.dart 2676 "light rail", STANDALONE
+struct\iconObjects.dart 2801 "credit cards", STANDALONE
+struct\iconObjects.dart 2844 "watering can", STANDALONE
+struct\iconObjects.dart 2876 "yarn ball", STANDALONE
+struct\iconObjects.dart 2894 "real estate", STANDALONE
+struct\iconObjects.dart 2925 "shopping cart", STANDALONE
+struct\iconObjects.dart 2942 "digital currency", STANDALONE
+struct\iconObjects.dart 2978 "television set", STANDALONE
+struct\iconObjects.dart 3041 "personal care", STANDALONE
+struct\iconObjects.dart 3062 "pet care" STANDALONE
+struct\iconObjects.dart 3221 "shipping service", STANDALONE
+struct\iconObjects.dart 3323 "world wide web" STANDALONE
+struct\iconObjects.dart 3348 "video games", STANDALONE
+struct\iconObjects.dart 3368 "bowling ball", STANDALONE
+struct\iconObjects.dart 3370 "bowling pins", STANDALONE
+struct\iconObjects.dart 3514 "gas station", STANDALONE
+struct\iconObjects.dart 3530 "gas station", STANDALONE
+struct\iconObjects.dart 3642 "go back", STANDALONE
+struct\iconObjects.dart 3748 "place of worship", STANDALONE
+struct\iconObjects.dart 3834 "vitamin C", STANDALONE
+struct\upcomingTransactionsFunctions.dart 231 : "\n× " + VI
+v2_core\ai\groq_config.dart 53 if (trimmed.isEmpty) return 'Chưa cấu hình'; VI
+v2_core\ai\groq_import_assistant.dart 170 throw StateError('Groq API key không hợp lệ (${response.statusCode})'); VI
+v2_core\ai\groq_import_assistant.dart 180 if (e is StateError && e.message.contains('không hợp lệ')) { VI
+v2_core\ai\groq_import_assistant.dart 223 'Bạn là trợ lý kế toán cá nhân cho ứng dụng EZwallet. ' VI
+v2_core\ai\groq_import_assistant.dart 224 'Chỉ trả về JSON hợp lệ theo schema {"items":[...]}. ' VI
+v2_core\ai\groq_import_assistant.dart 225 'Ưu tiên chọn đúng tên danh mục có sẵn trong danh sách. ' VI
+v2_core\ai\groq_import_assistant.dart 226 'Chỉ chuyển kind sang "goal", "loan_borrowed" (đang nợ/mượn của ai) hoặc ' VI
+v2_core\ai\groq_import_assistant.dart 227 '"loan_lent" (đang cho ai vay/mượn) khi ghi chú hoặc tiêu đề thể hiện rất rõ ý định đó. ' VI
+v2_core\ai\groq_import_assistant.dart 228 'Không tự bịa số tiền hay ngày.'; VI
+v2_core\ai\groq_import_assistant.dart 247 'Trả JSON {"items":[{"id":int,"kind":"transaction|goal|loan_borrowed|loan_lent","category":string,"cleanTitle" VI
+v2_core\ai\groq_import_assistant.dart 313 'Bạn là bộ trích xuất dữ liệu tài chính chính xác cho ứng dụng EZwallet. ' VI
+v2_core\ai\groq_import_assistant.dart 314 'Chỉ trích xuất các mục THỰC SỰ có trong văn bản PDF (ví, mục tiêu tài chính, khoản đang nợ, khoản đang cho nợ VI
+v2_core\ai\groq_import_assistant.dart 315 'Số tiền ở đơn vị số thuần (VNĐ nếu không ghi ngoại tệ, âm cho chi tiêu, dương cho thu nhập). ' VI
+v2_core\ai\groq_import_assistant.dart 316 'Ngày định dạng YYYY-MM-DD. Không tự bịa dữ liệu. Chỉ trả JSON hợp lệ.'; VI
+v2_core\auth\auth_service.dart 343 errorMessage: 'Phiên Google Drive đã hết hạn. Chạm để xác thực lại 1 chạm.', VI
+v2_core\auth\auth_service.dart 402 'Token Google Drive đã hết hạn (chế độ Testing 7 ngày hoặc lỗi 401). Chạm Re-auth 1 chạm.', VI
+v2_core\auth\auth_service.dart 436 'Người dùng đã hủy hoặc phiên Google Drive cần xác thực lại 1 chạm.', VI
+v2_core\auth\auth_service.dart 443 'Không nhận được access token từ Google Sign-In. Vui lòng Re-auth 1 chạm.', VI
+v2_core\update\in_app_update_config.dart 100 'URL nguồn cập nhật phải bắt đầu bằng https:// hoặc http://', VI
+v2_core\update\in_app_update_controller.dart 106 'Chưa cấu hình URL nguồn cập nhật. Hãy dán link GitHub Releases hoặc file version.json trong phần Cấu hình.', VI
+v2_core\update\in_app_update_controller.dart 131 message: 'Đang kiểm tra phiên bản mới...', VI
+v2_core\update\in_app_update_controller.dart 150 message: 'Bạn đang dùng phiên bản mới nhất (${installed.displayLabel}).', VI
+v2_core\update\in_app_update_controller.dart 166 message: 'Đã có bản mới ${release.displayVersion}.', VI
+v2_core\update\in_app_update_controller.dart 208 message: 'Đang tải bản cập nhật ${release.displayVersion}...', VI
+v2_core\update\in_app_update_controller.dart 229 message: 'Tải xong. Đang mở trình cài đặt Android...', VI
+v2_core\update\in_app_update_controller.dart 239 message: 'Đã hủy tải bản cập nhật.', VI
+v2_core\update\in_app_update_controller.dart 301 'Đã mở hộp thoại cài đặt Android. Bấm "Cập nhật" để hoàn tất — dữ liệu của bạn sẽ được giữ nguyên.', VI
+v2_core\update\in_app_update_controller.dart 310 'Cần bật quyền "Cho phép cài đặt ứng dụng từ nguồn này" cho EZwallet (chỉ cần bật 1 lần).', VI
+v2_core\update\in_app_update_controller.dart 319 'Tệp APK tạm đã bị xóa, vui lòng tải lại bản cập nhật.', VI
+v2_core\update\in_app_update_controller.dart 326 errorMessage: result.message ?? 'Không thể kích hoạt trình cài đặt.', VI
+v2_core\update\in_app_update_dialog.dart 45 isForced ? 'Cập nhật bắt buộc' : 'Có bản cập nhật mới', VI
+v2_core\update\in_app_update_dialog.dart 78 'Cài đè trực tiếp trên bản hiện tại — dữ liệu thu chi được giữ nguyên.', VI
+v2_core\update\in_app_update_dialog.dart 87 'Nội dung thay đổi', STANDALONE
+v2_core\update\in_app_update_dialog.dart 116 'Cần cấp quyền "Cho phép cài đặt ứng dụng từ nguồn này" cho EZwallet (chỉ 1 lần).', VI
+v2_core\update\in_app_update_dialog.dart 161 child: const Text('Hủy tải'), VI
+v2_core\update\in_app_update_dialog.dart 171 child: const Text('Đóng'), VI
+v2_core\update\in_app_update_dialog.dart 175 child: const Text('Thử cài lại'), VI
+v2_core\update\in_app_update_dialog.dart 179 child: const Text('Mở cài đặt cấp quyền'), VI
+v2_core\update\in_app_update_dialog.dart 189 child: const Text('Đóng'), VI
+v2_core\update\in_app_update_dialog.dart 193 child: const Text('Mở lại trình cài đặt'), VI
+v2_core\update\in_app_update_dialog.dart 205 child: const Text('Bỏ qua bản này'), VI
+v2_core\update\in_app_update_dialog.dart 210 child: const Text('Để sau'), VI
+v2_core\update\in_app_update_dialog.dart 215 state.phase == UpdatePhase.error ? 'Thử lại' : 'Cập nhật ngay', VI
+v2_core\update\in_app_update_dialog.dart 225 return 'Đã tải $receivedMb MB...'; VI
+v2_core\update\in_app_update_dialog.dart 229 return 'Đang tải $percent% ($receivedMb / $totalMb MB)'; VI
+v2_core\update\in_app_update_models.dart 64 if (versionName.isEmpty && versionCode <= 0) return 'Chưa xác định'; VI
+v2_core\update\in_app_update_models.dart 116 'Manifest thiếu trường versionCode hợp lệ (> 0).', VI
+v2_core\update\in_app_update_models.dart 136 throw const FormatException('Trường sha256 không đúng định dạng 64 ký tự hex.'); VI
+v2_core\update\in_app_update_models.dart 158 throw const FormatException('Dữ liệu cập nhật phải là một JSON object.'); VI
+v2_core\update\in_app_update_models.dart 173 'GitHub Release thiếu versionCode (hãy đặt tag dạng v5.4.4+417 hoặc ghi "versionCode: 417" trong mô tả).', VI
+v2_core\update\in_app_update_models.dart 196 'GitHub Release chưa có tệp .apk nào trong phần Assets.', VI
+v2_core\update\in_app_update_models.dart 281 'Đường dẫn apkUrl phải là URL http/https hợp lệ.', VI
+v2_core\update\in_app_update_service.dart 94 message: 'Cài đặt APK trực tiếp chỉ hỗ trợ trên Android.', VI
+v2_core\update\in_app_update_service.dart 106 message: 'Kênh cài đặt APK chưa sẵn sàng trên nền tảng này.', VI
+v2_core\update\in_app_update_service.dart 111 message: e.message ?? 'Không thể mở trình cài đặt APK.', VI
+v2_core\update\in_app_update_service.dart 134 'Không tìm thấy thông tin bản phát hành (HTTP 404). Hãy kiểm tra lại URL cập nhật.', VI
+v2_core\update\in_app_update_service.dart 139 'Máy chủ cập nhật trả về lỗi HTTP ${response.statusCode}.', VI
+v2_core\update\in_app_update_service.dart 146 'Kiểm tra cập nhật quá thời gian chờ. Vui lòng thử lại khi có mạng.', VI
+v2_core\update\in_app_update_service.dart 211 'Không thể tải tệp APK (HTTP ${response.statusCode}).', VI
+v2_core\update\in_app_update_service.dart 241 throw const HttpException('Tệp APK tải về rỗng (0 byte).'); VI
+v2_core\update\in_app_update_service.dart 245 'Tệp APK tải chưa đủ ($receivedBytes / $totalBytes bytes).', VI
+v2_core\update\in_app_update_service.dart 254 'Mã kiểm tra toàn vẹn SHA-256 của APK không khớp. Đã hủy cài đặt để đảm bảo an toàn.', VI
+v2_core\update\in_app_update_service.dart 312 throw StateError('SHA-256 digest chưa được hoàn tất.'); VI
+v2_data\db\drift_delta_store.dart 296 final finalNote = isRefund && !rawNote.startsWith('[Hoàn tiền]') VI
+v2_data\db\drift_delta_store.dart 297 ? '[Hoàn tiền] $rawNote' VI
+v2_data\db\drift_delta_store.dart 359 final finalSnippet = isRefund && !rawNote.startsWith('[Hoàn tiền]') VI
+v2_data\db\drift_delta_store.dart 360 ? '[Hoàn tiền] $rawNote' VI
+v2_data\db\drift_delta_store.dart 637 name: (data['name'] ?? data['merchant_or_title'] ?? 'Giao dịch') VI
+v2_data\db\drift_delta_store.dart 815 name: walletPk == '0' ? 'Ví chính VNĐ' : walletPk, VI
+v2_data\db\drift_delta_store.dart 843 return 'Cà phê'; VI
+v2_data\db\drift_delta_store.dart 845 return 'Ăn uống'; VI
+v2_data\db\drift_delta_store.dart 847 return 'Di chuyển'; VI
+v2_data\db\drift_delta_store.dart 849 return 'Siêu thị'; VI
+v2_data\db\drift_delta_store.dart 851 return 'Hóa đơn'; VI
+v2_data\db\drift_delta_store.dart 853 return 'Hoàn tiền'; VI
+v2_data\import\pdf_text_extractor.dart 95 throw const FormatException('Tệp không phải định dạng PDF hợp lệ (%PDF-).'); VI
+v2_data\import\smart_category_classifier.dart 36 'khong co', STANDALONE
+v2_data\import\smart_category_classifier.dart 38 'chua phan loai', STANDALONE
+v2_data\import\smart_category_classifier.dart 48 defaultVi: 'Ăn uống', VI
+v2_data\import\smart_category_classifier.dart 51 'an uong', STANDALONE
+v2_data\import\smart_category_classifier.dart 54 'food & drink', STANDALONE
+v2_data\import\smart_category_classifier.dart 55 'food and drink', STANDALONE
+v2_data\import\smart_category_classifier.dart 57 'nha hang', STANDALONE
+v2_data\import\smart_category_classifier.dart 60 'ca phe', STANDALONE
+v2_data\import\smart_category_classifier.dart 61 'tra sua', STANDALONE
+v2_data\import\smart_category_classifier.dart 62 'do uong', STANDALONE
+v2_data\import\smart_category_classifier.dart 68 'an sang', STANDALONE
+v2_data\import\smart_category_classifier.dart 69 'an trua', STANDALONE
+v2_data\import\smart_category_classifier.dart 70 'an toi', STANDALONE
+v2_data\import\smart_category_classifier.dart 71 'an vat', STANDALONE
+v2_data\import\smart_category_classifier.dart 76 defaultVi: 'Tạp hóa & Đi chợ', VI
+v2_data\import\smart_category_classifier.dart 81 'tap hoa', STANDALONE
+v2_data\import\smart_category_classifier.dart 82 'di cho', STANDALONE
+v2_data\import\smart_category_classifier.dart 83 'sieu thi', STANDALONE
+v2_data\import\smart_category_classifier.dart 85 'thuc pham', STANDALONE
+v2_data\import\smart_category_classifier.dart 91 defaultVi: 'Mua sắm', VI
+v2_data\import\smart_category_classifier.dart 95 'mua sam', STANDALONE
+v2_data\import\smart_category_classifier.dart 97 'quan ao', STANDALONE
+v2_data\import\smart_category_classifier.dart 98 'thoi trang', STANDALONE
+v2_data\import\smart_category_classifier.dart 100 'dien tu', STANDALONE
+v2_data\import\smart_category_classifier.dart 101 'gia dung', STANDALONE
+v2_data\import\smart_category_classifier.dart 102 'home & living', STANDALONE
+v2_data\import\smart_category_classifier.dart 107 defaultVi: 'Di chuyển', VI
+v2_data\import\smart_category_classifier.dart 113 'di chuyen', STANDALONE
+v2_data\import\smart_category_classifier.dart 114 'di lai', STANDALONE
+v2_data\import\smart_category_classifier.dart 117 'xang xe', STANDALONE
+v2_data\import\smart_category_classifier.dart 122 'gui xe', STANDALONE
+v2_data\import\smart_category_classifier.dart 128 defaultVi: 'Giải trí', VI
+v2_data\import\smart_category_classifier.dart 132 'giai tri', STANDALONE
+v2_data\import\smart_category_classifier.dart 133 'xem phim', STANDALONE
+v2_data\import\smart_category_classifier.dart 137 'the thao', STANDALONE
+v2_data\import\smart_category_classifier.dart 140 'am nhac', STANDALONE
+v2_data\import\smart_category_classifier.dart 145 defaultVi: 'Hóa đơn & Phí', VI
+v2_data\import\smart_category_classifier.dart 148 'bills & fees', STANDALONE
+v2_data\import\smart_category_classifier.dart 149 'bills and fees', STANDALONE
+v2_data\import\smart_category_classifier.dart 152 'hoa don', STANDALONE
+v2_data\import\smart_category_classifier.dart 153 'hoa don & phi', STANDALONE
+v2_data\import\smart_category_classifier.dart 154 'hoa don & tien ich', STANDALONE
+v2_data\import\smart_category_classifier.dart 155 'tien dien', STANDALONE
+v2_data\import\smart_category_classifier.dart 156 'tien nuoc', STANDALONE
+v2_data\import\smart_category_classifier.dart 157 'tien nha', STANDALONE
+v2_data\import\smart_category_classifier.dart 158 'thue nha', STANDALONE
+v2_data\import\smart_category_classifier.dart 165 'phi dich vu', STANDALONE
+v2_data\import\smart_category_classifier.dart 167 'bao hiem', STANDALONE
+v2_data\import\smart_category_classifier.dart 172 defaultVi: 'Quà tặng', VI
+v2_data\import\smart_category_classifier.dart 177 'qua tang', STANDALONE
+v2_data\import\smart_category_classifier.dart 178 'hieu hi', STANDALONE
+v2_data\import\smart_category_classifier.dart 179 'dam cuoi', STANDALONE
+v2_data\import\smart_category_classifier.dart 180 'mung tuoi', STANDALONE
+v2_data\import\smart_category_classifier.dart 181 'li xi', STANDALONE
+v2_data\import\smart_category_classifier.dart 183 'tu thien', STANDALONE
+v2_data\import\smart_category_classifier.dart 188 defaultVi: 'Sức khỏe & Làm đẹp', VI
+v2_data\import\smart_category_classifier.dart 192 'lam dep', STANDALONE
+v2_data\import\smart_category_classifier.dart 194 'suc khoe', STANDALONE
+v2_data\import\smart_category_classifier.dart 195 'y te', STANDALONE
+v2_data\import\smart_category_classifier.dart 199 'nha thuoc', STANDALONE
+v2_data\import\smart_category_classifier.dart 200 'kham benh', STANDALONE
+v2_data\import\smart_category_classifier.dart 201 'my pham', STANDALONE
+v2_data\import\smart_category_classifier.dart 204 'cat toc', STANDALONE
+v2_data\import\smart_category_classifier.dart 209 defaultVi: 'Công việc & Học tập', VI
+v2_data\import\smart_category_classifier.dart 213 'cong viec', STANDALONE
+v2_data\import\smart_category_classifier.dart 215 'hoc tap', STANDALONE
+v2_data\import\smart_category_classifier.dart 216 'giao duc', STANDALONE
+v2_data\import\smart_category_classifier.dart 217 'hoc phi', STANDALONE
+v2_data\import\smart_category_classifier.dart 219 'van phong pham', STANDALONE
+v2_data\import\smart_category_classifier.dart 226 defaultVi: 'Du lịch', VI
+v2_data\import\smart_category_classifier.dart 230 'du lich', STANDALONE
+v2_data\import\smart_category_classifier.dart 232 'khach san', STANDALONE
+v2_data\import\smart_category_classifier.dart 233 've may bay', STANDALONE
+v2_data\import\smart_category_classifier.dart 235 'nghi duong', STANDALONE
+v2_data\import\smart_category_classifier.dart 240 defaultVi: 'Thu nhập', VI
+v2_data\import\smart_category_classifier.dart 246 'thu nhap', STANDALONE
+v2_data\import\smart_category_classifier.dart 250 'hoan tien', STANDALONE
+v2_data\import\smart_category_classifier.dart 254 'tien lai', STANDALONE
+v2_data\import\smart_category_classifier.dart 255 'ban hang', STANDALONE
+v2_data\import\smart_category_classifier.dart 257 'other income', STANDALONE
+v2_data\import\smart_category_classifier.dart 265 'phuc long', STANDALONE
+v2_data\import\smart_category_classifier.dart 267 'the coffee house', STANDALONE
+v2_data\import\smart_category_classifier.dart 269 'cong ca phe', STANDALONE
+v2_data\import\smart_category_classifier.dart 270 'phe la', STANDALONE
+v2_data\import\smart_category_classifier.dart 271 'ca phe', STANDALONE
+v2_data\import\smart_category_classifier.dart 273 'tra sua', STANDALONE
+v2_data\import\smart_category_classifier.dart 274 'gong cha', STANDALONE
+v2_data\import\smart_category_classifier.dart 275 'koi the', STANDALONE
+v2_data\import\smart_category_classifier.dart 281 'pho ', STANDALONE
+v2_data\import\smart_category_classifier.dart 282 'bun ', STANDALONE
+v2_data\import\smart_category_classifier.dart 283 'com tam', STANDALONE
+v2_data\import\smart_category_classifier.dart 284 'banh mi', STANDALONE
+v2_data\import\smart_category_classifier.dart 285 'lau ', STANDALONE
+v2_data\import\smart_category_classifier.dart 287 'nha hang', STANDALONE
+v2_data\import\smart_category_classifier.dart 288 'quan an', STANDALONE
+v2_data\import\smart_category_classifier.dart 294 'an sang', STANDALONE
+v2_data\import\smart_category_classifier.dart 295 'an trua', STANDALONE
+v2_data\import\smart_category_classifier.dart 296 'an toi', STANDALONE
+v2_data\import\smart_category_classifier.dart 297 'an vat', STANDALONE
+v2_data\import\smart_category_classifier.dart 298 'do an', STANDALONE
+v2_data\import\smart_category_classifier.dart 299 'nuoc uong', STANDALONE
+v2_data\import\smart_category_classifier.dart 304 'bach hoa xanh', STANDALONE
+v2_data\import\smart_category_classifier.dart 306 'circle k', STANDALONE
+v2_data\import\smart_category_classifier.dart 311 'lotte mart', STANDALONE
+v2_data\import\smart_category_classifier.dart 312 'mega market', STANDALONE
+v2_data\import\smart_category_classifier.dart 314 'sieu thi', STANDALONE
+v2_data\import\smart_category_classifier.dart 315 'tap hoa', STANDALONE
+v2_data\import\smart_category_classifier.dart 316 'di cho', STANDALONE
+v2_data\import\smart_category_classifier.dart 317 'rau cu', STANDALONE
+v2_data\import\smart_category_classifier.dart 318 'thit ca', STANDALONE
+v2_data\import\smart_category_classifier.dart 319 'sua tuoi', STANDALONE
+v2_data\import\smart_category_classifier.dart 325 'tiktok shop', STANDALONE
+v2_data\import\smart_category_classifier.dart 330 'the gioi di dong', STANDALONE
+v2_data\import\smart_category_classifier.dart 331 'fpt shop', STANDALONE
+v2_data\import\smart_category_classifier.dart 333 'dien may xanh', STANDALONE
+v2_data\import\smart_category_classifier.dart 334 'mua sam', STANDALONE
+v2_data\import\smart_category_classifier.dart 335 'quan ao', STANDALONE
+v2_data\import\smart_category_classifier.dart 336 'giay dep', STANDALONE
+v2_data\import\smart_category_classifier.dart 337 'my pham', STANDALONE
+v2_data\import\smart_category_classifier.dart 338 'do gia dung', STANDALONE
+v2_data\import\smart_category_classifier.dart 343 'xanh sm', STANDALONE
+v2_data\import\smart_category_classifier.dart 344 'be ', STANDALONE
+v2_data\import\smart_category_classifier.dart 347 'mai linh', STANDALONE
+v2_data\import\smart_category_classifier.dart 351 'do xang', STANDALONE
+v2_data\import\smart_category_classifier.dart 352 'tien xang', STANDALONE
+v2_data\import\smart_category_classifier.dart 353 'xang dau', STANDALONE
+v2_data\import\smart_category_classifier.dart 354 'gui xe', STANDALONE
+v2_data\import\smart_category_classifier.dart 355 've xe', STANDALONE
+v2_data\import\smart_category_classifier.dart 358 'thu phi', STANDALONE
+v2_data\import\smart_category_classifier.dart 359 'sua xe', STANDALONE
+v2_data\import\smart_category_classifier.dart 360 'thay nhot', STANDALONE
+v2_data\import\smart_category_classifier.dart 361 'rua xe', STANDALONE
+v2_data\import\smart_category_classifier.dart 362 'tau dien', STANDALONE
+v2_data\import\smart_category_classifier.dart 363 'xe buyt', STANDALONE
+v2_data\import\smart_category_classifier.dart 368 'lotte cinema', STANDALONE
+v2_data\import\smart_category_classifier.dart 369 'galaxy cinema', STANDALONE
+v2_data\import\smart_category_classifier.dart 378 'xem phim', STANDALONE
+v2_data\import\smart_category_classifier.dart 379 've phim', STANDALONE
+v2_data\import\smart_category_classifier.dart 383 'california fitness', STANDALONE
+v2_data\import\smart_category_classifier.dart 388 'tien dien', STANDALONE
+v2_data\import\smart_category_classifier.dart 389 'dien luc', STANDALONE
+v2_data\import\smart_category_classifier.dart 390 'tien nuoc', STANDALONE
+v2_data\import\smart_category_classifier.dart 391 'cap nuoc', STANDALONE
+v2_data\import\smart_category_classifier.dart 392 'tien nha', STANDALONE
+v2_data\import\smart_category_classifier.dart 393 'thue nha', STANDALONE
+v2_data\import\smart_category_classifier.dart 394 'phong tro', STANDALONE
+v2_data\import\smart_category_classifier.dart 395 'phi quan ly', STANDALONE
+v2_data\import\smart_category_classifier.dart 396 'tien rac', STANDALONE
+v2_data\import\smart_category_classifier.dart 399 'fpt telecom', STANDALONE
+v2_data\import\smart_category_classifier.dart 402 'cuoc mang', STANDALONE
+v2_data\import\smart_category_classifier.dart 405 'nap dien thoai', STANDALONE
+v2_data\import\smart_category_classifier.dart 407 'google one', STANDALONE
+v2_data\import\smart_category_classifier.dart 409 'bao hiem', STANDALONE
+v2_data\import\smart_category_classifier.dart 410 'phi thuong nien', STANDALONE
+v2_data\import\smart_category_classifier.dart 411 'phi chuyen khoan', STANDALONE
+v2_data\import\smart_category_classifier.dart 412 'phi sms', STANDALONE
+v2_data\import\smart_category_classifier.dart 413 'tra gop', STANDALONE
+v2_data\import\smart_category_classifier.dart 416 'qua tang', STANDALONE
+v2_data\import\smart_category_classifier.dart 417 'mung cuoi', STANDALONE
+v2_data\import\smart_category_classifier.dart 418 'dam cuoi', STANDALONE
+v2_data\import\smart_category_classifier.dart 419 'sinh nhat', STANDALONE
+v2_data\import\smart_category_classifier.dart 420 'li xi', STANDALONE
+v2_data\import\smart_category_classifier.dart 421 'mung tuoi', STANDALONE
+v2_data\import\smart_category_classifier.dart 422 'thoi noi', STANDALONE
+v2_data\import\smart_category_classifier.dart 423 'dam gio', STANDALONE
+v2_data\import\smart_category_classifier.dart 424 'tu thien', STANDALONE
+v2_data\import\smart_category_classifier.dart 425 'ung ho', STANDALONE
+v2_data\import\smart_category_classifier.dart 428 'long chau', STANDALONE
+v2_data\import\smart_category_classifier.dart 430 'an khang', STANDALONE
+v2_data\import\smart_category_classifier.dart 431 'nha thuoc', STANDALONE
+v2_data\import\smart_category_classifier.dart 432 'benh vien', STANDALONE
+v2_data\import\smart_category_classifier.dart 433 'phong kham', STANDALONE
+v2_data\import\smart_category_classifier.dart 434 'kham benh', STANDALONE
+v2_data\import\smart_category_classifier.dart 435 'nha khoa', STANDALONE
+v2_data\import\smart_category_classifier.dart 436 'tien thuoc', STANDALONE
+v2_data\import\smart_category_classifier.dart 441 'cat toc', STANDALONE
+v2_data\import\smart_category_classifier.dart 444 'goi dau', STANDALONE
+v2_data\import\smart_category_classifier.dart 447 'hoc phi', STANDALONE
+v2_data\import\smart_category_classifier.dart 451 'nha sach', STANDALONE
+v2_data\import\smart_category_classifier.dart 452 'van phong pham', STANDALONE
+v2_data\import\smart_category_classifier.dart 454 'in an', STANDALONE
+v2_data\import\smart_category_classifier.dart 455 'tieng anh', STANDALONE
+v2_data\import\smart_category_classifier.dart 457 'khoa hoc', STANDALONE
+v2_data\import\smart_category_classifier.dart 460 'vietnam airlines', STANDALONE
+v2_data\import\smart_category_classifier.dart 467 'khach san', STANDALONE
+v2_data\import\smart_category_classifier.dart 469 've may bay', STANDALONE
+v2_data\import\smart_category_classifier.dart 470 'du lich', STANDALONE
+v2_data\import\smart_category_classifier.dart 472 'tau hoa', STANDALONE
+v2_data\import\smart_category_classifier.dart 473 'phuong trang', STANDALONE
+v2_data\import\smart_category_classifier.dart 476 'tien luong', STANDALONE
+v2_data\import\smart_category_classifier.dart 477 'thanh toan luong', STANDALONE
+v2_data\import\smart_category_classifier.dart 480 'thuong ', STANDALONE
+v2_data\import\smart_category_classifier.dart 482 'hoan tien', STANDALONE
+v2_data\import\smart_category_classifier.dart 484 'tien lai', STANDALONE
+v2_data\import\smart_category_classifier.dart 485 'lai suat', STANDALONE
+v2_data\import\smart_category_classifier.dart 486 'co tuc', STANDALONE
+v2_data\import\smart_category_classifier.dart 487 'ban hang', STANDALONE
+v2_data\import\smart_category_classifier.dart 488 'doanh thu', STANDALONE
+v2_data\import\smart_category_classifier.dart 489 'hoa hong', STANDALONE
+v2_data\import\smart_category_classifier.dart 490 'tro cap', STANDALONE
+v2_data\import\smart_category_classifier.dart 497 'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ' VI
+v2_data\import\smart_category_classifier.dart 498 'ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ'; VI
+v2_data\import\smart_category_classifier.dart 728 categoryName: fallbackCat?.name ?? (isIncome ? 'Thu nhập' : 'Chi tiêu khác'), VI
+v2_data\import\smart_import_executor.dart 37 onProgress?.call(5, 'Đang kiểm tra ví...'); VI
+v2_data\import\smart_import_executor.dart 52 final cleanName = name.trim().isEmpty ? 'Tiền mặt' : name.trim(); VI
+v2_data\import\smart_import_executor.dart 85 name: 'Số dư ban đầu', VI
+v2_data\import\smart_import_executor.dart 86 note: 'Nhập tự động cho ví $cleanName', VI
+v2_data\import\smart_import_executor.dart 118 errors.add('Ví "${wDraft.name}": $e'); VI
+v2_data\import\smart_import_executor.dart 144 onProgress?.call(20, 'Đang đồng bộ danh mục...'); VI
+v2_data\import\smart_import_executor.dart 169 ? (isIncome ? 'Thu nhập' : 'Chi tiêu khác') VI
+v2_data\import\smart_import_executor.dart 204 onProgress?.call(38, 'Đang nhập mục tiêu...'); VI
+v2_data\import\smart_import_executor.dart 257 name: gDraft.isSavingsGoal ? 'Tiết kiệm mục tiêu' : 'Mục tiêu chi tiêu', VI
+v2_data\import\smart_import_executor.dart 267 note: 'Tiến độ mục tiêu ban đầu (nhập từ tệp)', VI
+v2_data\import\smart_import_executor.dart 285 errors.add('Mục tiêu "${gDraft.name}": $e'); VI
+v2_data\import\smart_import_executor.dart 290 onProgress?.call(55, 'Đang nhập khoản nợ & cho nợ...'); VI
+v2_data\import\smart_import_executor.dart 311 (lDraft.isLent ? 'Cho vay' : 'Vay nợ'), VI
+v2_data\import\smart_import_executor.dart 374 (lDraft.isLent ? 'Thu hồi nợ' : 'Trả nợ'), VI
+v2_data\import\smart_import_executor.dart 383 name: '${lDraft.isLent ? "Thu" : "Trả"}: ${lDraft.name.trim()}', VI
+v2_data\import\smart_import_executor.dart 384 note: 'Đã thanh toán / thu hồi (nhập từ tệp)', VI
+v2_data\import\smart_import_executor.dart 431 errors.add('Khoản nợ "${lDraft.name}": $e'); VI
+v2_data\import\smart_import_executor.dart 444 onProgress?.call(pct, 'Đang nhập giao dịch ${i + 1}/${selectedTx.length}...'); VI
+v2_data\import\smart_import_executor.dart 515 errors.add('Dòng #${tDraft.rowIndex}: $e'); VI
+v2_data\import\smart_import_executor.dart 540 onProgress?.call(100, 'Hoàn tất nhập dữ liệu!'); VI
+v2_data\import\smart_import_executor.dart 563 name: 'Cân bằng số dư', VI
+v2_data\import\smart_import_parser.dart 114 lowerRaw.contains('vnđ') || VI
+v2_data\import\smart_import_parser.dart 115 RegExp(r'(?:^|\d)\s*đ\b').hasMatch(lowerRaw)) { VI
+v2_data\import\smart_import_parser.dart 314 String defaultWalletName = 'Tiền mặt', VI
+v2_data\import\smart_import_parser.dart 374 String defaultWalletName = 'Tiền mặt', VI
+v2_data\import\smart_import_parser.dart 402 skippedWarnings: const ['Tệp CSV/TSV không có dữ liệu hợp lệ.'], VI
+v2_data\import\smart_import_parser.dart 528 final preferVnd = currencyCode == 'vnd' || currencyCode == 'vnđ'; VI
+v2_data\import\smart_import_parser.dart 587 warnings.add('Dòng ${i + 1}: mục tiêu thiếu tên, đã bỏ qua.'); VI
+v2_data\import\smart_import_parser.dart 622 warnings.add('Dòng ${i + 1}: khoản nợ/cho nợ thiếu số tiền.'); VI
+v2_data\import\smart_import_parser.dart 642 : (isLent ? 'Cho vay' : 'Vay nợ'); VI
+v2_data\import\smart_import_parser.dart 676 warnings.add('Dòng ${i + 1}: không đọc được số tiền "$rawTitle $rawNote".'); VI
+v2_data\import\smart_import_parser.dart 702 : (signedAmount > 0 ? 'Thu nhập' : 'Chi tiêu'))); VI
+v2_data\import\smart_import_parser.dart 768 String defaultWalletName = 'Tiền mặt', VI
+v2_data\import\smart_import_parser.dart 814 r'(?:\(\s*[0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,]\d+)?\s*\)|[+\-−–—]?\s*\d[\d.,]*\s*(?:k|tr|trieu|vnđ|vnd|đ|₫|usd|\ VI
+v2_data\import\smart_import_parser.dart 917 categoryName: isLent ? 'Cho vay' : 'Vay nợ', VI
+v2_data\import\smart_import_parser.dart 941 if (RegExp(r'^[0-9.,+\-−–()\s₫đvnđVNDkKtrTR]+$') VI
+v2_data\import\smart_import_parser.dart 955 final hasSuffixOrSep = RegExp(r'[.,kK]|tr|₫|đ|\$|\+|-').hasMatch(token); VI
+v2_data\import\smart_import_parser.dart 1010 desc = signed > 0 ? 'Tiền vào tài khoản' : 'Chi tiêu từ sao kê'; VI
+v2_data\import\smart_import_parser.dart 1057 ? 'PDF dạng ảnh scan không có lớp văn bản nhúng — hãy bật AI hoặc dùng tính năng Quét hóa đơn (OCR).' VI
+v2_data\import\smart_import_parser.dart 1058 : 'PDF không có bảng cột chuẩn — Groq AI sẽ tự động phân tích văn bản nếu đang bật.', VI
+v2_data\import\smart_import_parser.dart 1084 String defaultWalletName = 'Tiền mặt', VI
+v2_data\import\smart_import_parser.dart 1212 categoryName: isLent ? 'Cho vay' : 'Vay nợ', VI
+v2_data\import\smart_import_parser.dart 1384 : (isLent ? 'Cho vay' : 'Vay nợ'), VI
+v2_data\import\smart_import_parser.dart 1524 'date created', STANDALONE
+v2_data\import\smart_import_parser.dart 1527 'ngay tao', STANDALONE
+v2_data\import\smart_import_parser.dart 1528 'ngay giao dich', STANDALONE
+v2_data\import\smart_import_parser.dart 1529 'ngay gd', STANDALONE
+v2_data\import\smart_import_parser.dart 1530 'thoi gian', STANDALONE
+v2_data\import\smart_import_parser.dart 1532 'transaction date', STANDALONE
+v2_data\import\smart_import_parser.dart 1533 'posting date', STANDALONE
+v2_data\import\smart_import_parser.dart 1537 'so tien', STANDALONE
+v2_data\import\smart_import_parser.dart 1539 'gia tri', STANDALONE
+v2_data\import\smart_import_parser.dart 1542 'tong tien', STANDALONE
+v2_data\import\smart_import_parser.dart 1547 'ghi no', STANDALONE
+v2_data\import\smart_import_parser.dart 1548 'phat sinh no', STANDALONE
+v2_data\import\smart_import_parser.dart 1549 'tien ra', STANDALONE
+v2_data\import\smart_import_parser.dart 1550 'so tien chi', STANDALONE
+v2_data\import\smart_import_parser.dart 1557 'ghi co', STANDALONE
+v2_data\import\smart_import_parser.dart 1558 'phat sinh co', STANDALONE
+v2_data\import\smart_import_parser.dart 1559 'tien vao', STANDALONE
+v2_data\import\smart_import_parser.dart 1560 'so tien thu', STANDALONE
+v2_data\import\smart_import_parser.dart 1567 'transaction type', STANDALONE
+v2_data\import\smart_import_parser.dart 1569 'loai giao dich', STANDALONE
+v2_data\import\smart_import_parser.dart 1571 'record type', STANDALONE
+v2_data\import\smart_import_parser.dart 1576 'category name', STANDALONE
+v2_data\import\smart_import_parser.dart 1578 'danh muc', STANDALONE
+v2_data\import\smart_import_parser.dart 1579 'hang muc', STANDALONE
+v2_data\import\smart_import_parser.dart 1580 'phan loai', STANDALONE
+v2_data\import\smart_import_parser.dart 1584 'subcategory name', STANDALONE
+v2_data\import\smart_import_parser.dart 1586 'danh muc con', STANDALONE
+v2_data\import\smart_import_parser.dart 1587 'nhom con', STANDALONE
+v2_data\import\smart_import_parser.dart 1592 'tieu de', STANDALONE
+v2_data\import\smart_import_parser.dart 1594 'ten khoan', STANDALONE
+v2_data\import\smart_import_parser.dart 1595 'doi tac', STANDALONE
+v2_data\import\smart_import_parser.dart 1602 'ghi chu', STANDALONE
+v2_data\import\smart_import_parser.dart 1604 'mo ta', STANDALONE
+v2_data\import\smart_import_parser.dart 1605 'noi dung', STANDALONE
+v2_data\import\smart_import_parser.dart 1606 'dien giai', STANDALONE
+v2_data\import\smart_import_parser.dart 1613 'account name', STANDALONE
+v2_data\import\smart_import_parser.dart 1616 'ten vi', STANDALONE
+v2_data\import\smart_import_parser.dart 1617 'tai khoan', STANDALONE
+v2_data\import\smart_import_parser.dart 1618 'nguon tien', STANDALONE
+v2_data\import\smart_import_parser.dart 1624 'muc tieu', STANDALONE
+v2_data\import\smart_import_parser.dart 1625 'saving goal', STANDALONE
+v2_data\import\smart_import_parser.dart 1626 'khoan no', STANDALONE
+v2_data\import\smart_import_parser.dart 1630 'target amount', STANDALONE
+v2_data\import\smart_import_parser.dart 1631 'so tien muc tieu', STANDALONE
+v2_data\import\smart_import_parser.dart 1632 'muc tieu so tien', STANDALONE
+v2_data\import\smart_import_parser.dart 1633 'han muc', STANDALONE
+v2_data\import\smart_import_parser.dart 1638 'da tiet kiem', STANDALONE
+v2_data\import\smart_import_parser.dart 1639 'da tra', STANDALONE
+v2_data\import\smart_import_parser.dart 1641 'tien do', STANDALONE
+v2_data\import\smart_import_parser.dart 1644 'end date', STANDALONE
+v2_data\import\smart_import_parser.dart 1646 'due date', STANDALONE
+v2_data\import\smart_import_parser.dart 1650 'ngay dao han', STANDALONE
+v2_data\import\smart_import_parser.dart 1651 'ngay ket thuc', STANDALONE
+v2_data\import\smart_import_parser.dart 1656 'initial balance', STANDALONE
+v2_data\import\smart_import_parser.dart 1657 'opening balance', STANDALONE
+v2_data\import\smart_import_parser.dart 1658 'so du', STANDALONE
+v2_data\import\smart_import_parser.dart 1659 'so du ban dau', STANDALONE
+v2_data\import\smart_import_parser.dart 1660 'so du dau ky', STANDALONE
+v2_data\import\smart_import_parser.dart 1961 return isLent ? 'Khoản cho mượn' : 'Khoản đang nợ'; VI
+v2_data\import\smart_import_parser.dart 1992 'momo': 'Ví MoMo', VI
+v2_data\parsers\local_category_matcher.dart 27 'phuc long', STANDALONE
+v2_data\parsers\local_category_matcher.dart 28 'phúc long', STANDALONE
+v2_data\parsers\local_category_matcher.dart 30 'the coffee house', STANDALONE
+v2_data\parsers\local_category_matcher.dart 32 'cà phê', STANDALONE
+v2_data\parsers\local_category_matcher.dart 33 'ca phe', STANDALONE
+v2_data\parsers\local_category_matcher.dart 35 'trà sữa', STANDALONE
+v2_data\parsers\local_category_matcher.dart 36 'tra sua', STANDALONE
+v2_data\parsers\local_category_matcher.dart 37 'gong cha', STANDALONE
+v2_data\parsers\local_category_matcher.dart 38 'koi the', STANDALONE
+v2_data\parsers\local_category_matcher.dart 44 'phở', VI
+v2_data\parsers\local_category_matcher.dart 46 'bún', VI
+v2_data\parsers\local_category_matcher.dart 48 'cơm', VI
+v2_data\parsers\local_category_matcher.dart 49 'com tam', STANDALONE
+v2_data\parsers\local_category_matcher.dart 50 'nhà hàng', STANDALONE
+v2_data\parsers\local_category_matcher.dart 51 'nha hang', STANDALONE
+v2_data\parsers\local_category_matcher.dart 56 'ăn uống', STANDALONE
+v2_data\parsers\local_category_matcher.dart 60 'xanh sm', STANDALONE
+v2_data\parsers\local_category_matcher.dart 61 'be ', STANDALONE
+v2_data\parsers\local_category_matcher.dart 64 'xăng', VI
+v2_data\parsers\local_category_matcher.dart 66 'gửi xe', STANDALONE
+v2_data\parsers\local_category_matcher.dart 67 'gui xe', STANDALONE
+v2_data\parsers\local_category_matcher.dart 70 'vé xe', STANDALONE
+v2_data\parsers\local_category_matcher.dart 75 'circle k', STANDALONE
+v2_data\parsers\local_category_matcher.dart 79 'bách hóa xanh', STANDALONE
+v2_data\parsers\local_category_matcher.dart 80 'bach hoa xanh', STANDALONE
+v2_data\parsers\local_category_matcher.dart 81 'lotte mart', STANDALONE
+v2_data\parsers\local_category_matcher.dart 83 'siêu thị', STANDALONE
+v2_data\parsers\local_category_matcher.dart 84 'sieu thi', STANDALONE
+v2_data\parsers\local_category_matcher.dart 88 'tiền điện', STANDALONE
+v2_data\parsers\local_category_matcher.dart 89 'tien dien', STANDALONE
+v2_data\parsers\local_category_matcher.dart 90 'tiền nước', STANDALONE
+v2_data\parsers\local_category_matcher.dart 91 'tien nuoc', STANDALONE
+v2_data\parsers\notification_sanitizer.dart 14 RegExp(r'm[aã]\s*x[aá]c\s*(th[uự]c|nh[aậ]n)', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 17 RegExp(r'm[aã]\s*k[ií]ch\s*ho[aạ]t', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 19 RegExp(r'kh[oô]ng\s*chia\s*s[eẻ]\s*m[aã]', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 23 RegExp(r'khuy[eế]n\s*m[aã]i', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 27 RegExp(r'ưu\s*đãi\s*đặc\s*biệt', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 28 RegExp(r'gi[aả]m\s*ngay\s*\d+%', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 29 RegExp(r't[aặ]ng\s*qu[aà]', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 30 RegExp(r'm[oở]\s*th[eẻ]\s*ngay', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 31 RegExp(r'ho[aà]n\s*ti[eề]n\s*l[eê]n\s*[dđ][eế]n', caseSensitive: false), VI
+v2_data\parsers\notification_sanitizer.dart 35 r'\b(\d{4})(\d{4,12})(\d{4})\b(?!\s*(?:VN[ĐD]|đ)\b)', VI
+v2_data\parsers\notification_sanitizer.dart 39 r'((?:TK|STK|T[aà]i\s*kho[aả]n|S[oố]\s*TK|th[eẻ]|card)\s*:?\s*)(\d{4,})(\d{4})\b', VI
+v2_data\parsers\notification_sanitizer.dart 67 .replaceAll(RegExp(r'[^a-z0-9àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ\s]'), '') VI
+v2_data\parsers\vn_bank_regex_parser.dart 43 r'([+-])\s*(\d{1,3}(?:[.,]\d{3})+|\d{4,12})\s*(?:VNĐ|VND|đ|d)(?=\s|$|[.,;!?])', VI
+v2_data\parsers\vn_bank_regex_parser.dart 48 r'(\d{1,3}(?:[.,]\d{3})+|\d{4,12})\s*(?:VNĐ|VND|đ)(?=\s|$|[.,;!?])', VI
+v2_data\parsers\vn_bank_regex_parser.dart 53 r'(?:^|[.;,])\s*(?:SD|Số dư cuối|So du cuoi|Số dư hiện tại|So du hien tai|SD hiện tại|SD cuối|Số dư|So du)\s*: VI
+v2_data\parsers\vn_bank_regex_parser.dart 58 RegExp(r'thanh\s*to[aá]n', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 59 RegExp(r'chuy[eể]n\s*ti[eề]n', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 60 RegExp(r'chuy[eể]n\s*kho[aả]n', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 61 RegExp(r'r[uú]t\s*ti[eề]n', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 62 RegExp(r'tr[uừ]\s*ti[eề]n', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 63 RegExp(r'chi\s*ti[eê]u', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 64 RegExp(r'mua\s*h[aà]ng', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 65 RegExp(r'ghi\s*n[oợ]', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 66 RegExp(r'bi[eế]n\s*[dđ][oộ]ng\s*gi[aả]m', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 70 RegExp(r'nh[aậ]n\s*[dđ][uư][oơợ]c', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 71 RegExp(r'nh[aậ]n\s*ti[eề]n', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 72 RegExp(r'ho[aà]n\s*ti[eề]n', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 73 RegExp(r'c[oộ]ng\s*ti[eề]n', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 74 RegExp(r'ti[eề]n\s*v[aà]o', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 75 RegExp(r'ghi\s*c[oó]', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 76 RegExp(r'n[aạ]p\s*ti[eề]n\s*th[aà]nh\s*c[oô]ng', caseSensitive: false), VI
+v2_data\parsers\vn_bank_regex_parser.dart 204 RegExp(r'(?:tại|tai|cho|ở|o|tới|toi|từ|tu)\s+([A-Za-zÀ-ỹ0-9\s&._-]{2,40})', VI
+v2_data\parsers\vn_bank_regex_parser.dart 206 RegExp(r'(?:ND|Noi dung|Nội dung)\s*:?\s*([A-Za-zÀ-ỹ0-9\s&._-]{2,48})', VI
+v2_data\parsers\vn_bank_regex_parser.dart 243 return 'Ngân hàng'; VI
+v2_data\sync\delta_sync_engine.dart 339 ? 'Đã đồng bộ & dọn gọn ${result.compactedFilesRemoved} file changelog' VI
+v2_data\sync\delta_sync_engine.dart 340 : 'Đã đồng bộ ($trigger)', VI
+v2_features\charts\budget_bullet_card.dart 22 'Ngân sách & Tốc độ Tiêu (Burn Rate)', VI
+v2_features\charts\budget_bullet_card.dart 26 'Vạch dọc biểu thị tiến độ thời gian kỳ ngân sách', STANDALONE
+v2_features\charts\budget_bullet_card.dart 35 'Chưa có hạn mức ngân sách đang hoạt động', STANDALONE
+v2_features\charts\budget_bullet_card.dart 50 'Hạn mức ${VndAmountMapper.formatVnd(b.limitMinor)} • Còn ${b.remainingDays} ngày', VI
+v2_features\charts\budget_bullet_card.dart 138 'Còn ${VndAmountMapper.formatVnd(b.remainingMinor)} • ${b.remainingDays} ngày • ' VI
+v2_features\charts\budget_bullet_card.dart 139 'Tốc độ ${VndAmountMapper.formatVnd(b.burnRatePerDayMinor)}/ngày ' VI
+v2_features\charts\budget_bullet_card.dart 140 '(an toàn ${VndAmountMapper.formatVnd(b.safeDailyAllowanceMinor)}/ngày)', VI
+v2_features\charts\cashflow_chart_card.dart 48 'Dòng tiền (Thu / Chi ròng)', VI
+v2_features\charts\cashflow_chart_card.dart 52 'Đã loại chuyển khoản nội bộ & trừ hoàn tiền', STANDALONE
+v2_features\charts\cashflow_chart_card.dart 61 _LegendDot(label: 'Chi ròng', color: c.expense), VI
+v2_features\charts\cashflow_chart_card.dart 72 'Chưa có dữ liệu dòng tiền trong kỳ', STANDALONE
+v2_features\charts\cashflow_chart_card.dart 146 'Dư: ${VndAmountMapper.formatVnd(savings.abs(), showSign: true, isIncome: savings >= 0)}', VI
+v2_features\charts\category_donut_card.dart 42 'Cơ cấu Chi tiêu theo Danh mục', STANDALONE
+v2_features\charts\category_donut_card.dart 46 'Chạm lát cắt hoặc dòng bên dưới để xem giao dịch gốc', STANDALONE
+v2_features\charts\category_donut_card.dart 55 'Chưa có chi tiêu trong kỳ đang chọn', STANDALONE
+v2_features\charts\category_donut_card.dart 89 '${s.sharePct.toStringAsFixed(1)}% cơ cấu chi tiêu', VI
+v2_features\charts\category_donut_card.dart 121 selected?.categoryName ?? 'Tổng chi', VI
+v2_features\charts\category_donut_card.dart 159 'Đã trừ hoàn tiền chung trong tổng ròng: -${VndAmountMapper.formatVnd(widget.unattributedRefundMinor)}', VI
+v2_features\charts\category_donut_card.dart 179 '${slices[i].sharePct.toStringAsFixed(1)}% cơ cấu chi tiêu', VI
+v2_features\charts\category_donut_card.dart 255 label = 'Mới'; VI
+v2_features\charts\category_drilldown_sheet.dart 26 return '$sign${(absVal / 1000000000).toStringAsFixed(1)}tỷ'; VI
+v2_features\charts\category_drilldown_sheet.dart 148 'Không có giao dịch nào trong nhóm này.', VI
+v2_features\charts\category_drilldown_sheet.dart 199 'Hoàn tiền', STANDALONE
+v2_features\charts\category_drilldown_sheet.dart 248 'Tổng khớp biểu đồ (${transactions.length} GD)', VI
+v2_features\charts\charts_dashboard_page.dart 41 'Phân tích Chuẩn Kế toán', STANDALONE
+v2_features\charts\charts_dashboard_page.dart 58 tooltip: 'Kỳ trước', VI
+v2_features\charts\charts_dashboard_page.dart 63 tooltip: 'Kỳ sau', VI
+v2_features\charts\charts_dashboard_page.dart 76 value: ChartGranularity.week, label: Text('Tuần')), VI
+v2_features\charts\charts_dashboard_page.dart 78 value: ChartGranularity.month, label: Text('Tháng')), VI
+v2_features\charts\charts_dashboard_page.dart 80 value: ChartGranularity.year, label: Text('Năm')), VI
+v2_features\charts\charts_dashboard_page.dart 100 labelText: 'Ví', VI
+v2_features\charts\charts_dashboard_page.dart 109 child: Text('Tất cả ví', VI
+v2_features\charts\charts_dashboard_page.dart 137 labelText: 'Danh mục', VI
+v2_features\charts\charts_dashboard_page.dart 146 child: Text('Tất cả danh mục', VI
+v2_features\charts\charts_dashboard_page.dart 176 label: 'Thu nhập', VI
+v2_features\charts\charts_dashboard_page.dart 181 label: 'Chi tiêu ròng', VI
+v2_features\charts\charts_dashboard_page.dart 186 label: 'Hoàn tiền đã trừ', VI
+v2_features\charts\charts_dashboard_page.dart 191 label: 'Tiết kiệm ròng', VI
+v2_features\charts\charts_dashboard_page.dart 381 return 'Tuần chứa ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}'; VI
+v2_features\charts\charts_dashboard_page.dart 383 return 'Tháng ${d.month}/${d.year}'; VI
+v2_features\charts\charts_dashboard_page.dart 385 return 'Năm ${d.year}'; VI
+v2_features\charts\charts_providers.dart 84 (tx.walletFk == '0' ? 'Ví chính VNĐ' : tx.walletFk), VI
+v2_features\charts\charts_providers.dart 87 ? 'Chuyển khoản nội bộ' VI
+v2_features\charts\charts_providers.dart 88 : (isRefund ? 'Hoàn tiền' : (catMap[tx.categoryFk] ?? tx.categoryFk)), VI
+v2_features\charts\net_worth_trend_card.dart 52 'Xu hướng Tài sản ròng', STANDALONE
+v2_features\charts\net_worth_trend_card.dart 56 'Tổng số dư lũy kế theo thời gian', STANDALONE
+v2_features\charts\net_worth_trend_card.dart 86 'Chưa có biến động số dư để vẽ xu hướng', STANDALONE
+v2_features\charts\spending_heatmap_card.dart 69 'Heatmap Chi tiêu theo Ngày', STANDALONE
+v2_features\charts\spending_heatmap_card.dart 75 Text('Ít', style: Theme.of(context).textTheme.labelSmall), VI
+v2_features\charts\spending_heatmap_card.dart 89 Text('Nhiều', style: Theme.of(context).textTheme.labelSmall), VI
+v2_features\charts\spending_heatmap_card.dart 181 'Ngày ${selectedCell!.date.day}/${selectedCell.date.month}', VI
+v2_features\charts\spending_heatmap_card.dart 185 child: const Text('Chi tiết'), VI
+v2_features\home\ezwallet_tabs.dart 33 title: 'OCR ngoại tuyến chỉ chạy trên Android/iOS', VI
+v2_features\home\ezwallet_tabs.dart 34 description: 'Hãy thêm giao dịch trực tiếp bằng nút +.', VI
+v2_features\home\ezwallet_tabs.dart 43 title: 'Quét hóa đơn (0-Token OCR)', VI
+v2_features\home\ezwallet_tabs.dart 49 title: 'Chụp ảnh hóa đơn', VI
+v2_features\home\ezwallet_tabs.dart 50 description: 'Mở camera chụp bill giấy hoặc màn hình giao dịch', VI
+v2_features\home\ezwallet_tabs.dart 57 title: 'Chọn ảnh từ thư viện', VI
+v2_features\home\ezwallet_tabs.dart 58 description: 'Đọc ảnh chụp chuyển khoản hoặc hóa đơn có sẵn', VI
+v2_features\home\ezwallet_tabs.dart 90 title: 'Đã đưa hóa đơn vào hàng đợi Duyệt', VI
+v2_features\home\ezwallet_tabs.dart 124 title: 'Biểu đồ', VI
+v2_features\home\ezwallet_tabs.dart 151 title: 'Tự động & Đồng bộ', VI
+v2_features\import\smart_import_preview_sheet.dart 62 title: 'Trợ lý AI Groq', VI
+v2_features\import\smart_import_preview_sheet.dart 64 'Bổ trợ phân loại ghi chú mơ hồ & đọc PDF không bảng. Bộ lọc cục bộ luôn chạy trước.', VI
+v2_features\import\smart_import_preview_sheet.dart 77 text: 'Bật AI bổ trợ khi nhập', VI
+v2_features\import\smart_import_preview_sheet.dart 84 ? 'Key hiện tại: ${GroqConfig.maskApiKey(activeKey)}' VI
+v2_features\import\smart_import_preview_sheet.dart 85 : 'Chưa có Groq API key — đang chạy 100% cục bộ', VI
+v2_features\import\smart_import_preview_sheet.dart 97 ? 'Đã bật AI Groq bổ trợ.' VI
+v2_features\import\smart_import_preview_sheet.dart 98 : 'Đã tắt AI Groq (chỉ dùng bộ lọc cục bộ 0-token).'; VI
+v2_features\import\smart_import_preview_sheet.dart 106 labelText: 'Đổi hoặc dán Groq API Key mới (gsk_...)', VI
+v2_features\import\smart_import_preview_sheet.dart 124 _statusMessage = 'Đã xóa Groq API key khỏi máy.'; VI
+v2_features\import\smart_import_preview_sheet.dart 129 label: const TextFont(text: 'Xóa key', fontSize: 13), VI
+v2_features\import\smart_import_preview_sheet.dart 132 label: 'Lưu key', VI
+v2_features\import\smart_import_preview_sheet.dart 141 _statusMessage = 'Vui lòng nhập Groq API key trước khi lưu.'; VI
+v2_features\import\smart_import_preview_sheet.dart 152 'Đã lưu key (${GroqConfig.maskApiKey(raw)}).'; VI
+v2_features\import\smart_import_preview_sheet.dart 309 (5, 'Đang chuẩn bị nhập...'), VI
+v2_features\import\smart_import_preview_sheet.dart 384 if (summary.walletsCreated > 0) '• ${summary.walletsCreated} ví mới', VI
+v2_features\import\smart_import_preview_sheet.dart 386 '• ${summary.categoriesCreated} danh mục mới', VI
+v2_features\import\smart_import_preview_sheet.dart 387 if (summary.goalsCreated > 0) '• ${summary.goalsCreated} mục tiêu', VI
+v2_features\import\smart_import_preview_sheet.dart 388 if (summary.loansCreated > 0) '• ${summary.loansCreated} khoản nợ/cho nợ', VI
+v2_features\import\smart_import_preview_sheet.dart 389 '• ${summary.transactionsInserted} giao dịch chi tiết', VI
+v2_features\import\smart_import_preview_sheet.dart 390 if (summary.errors.isNotEmpty) '• Lỗi bỏ qua: ${summary.errors.length}', VI
+v2_features\import\smart_import_preview_sheet.dart 414 title: 'Xem trước dữ liệu nhập', VI
+v2_features\import\smart_import_preview_sheet.dart 433 'Không tìm thấy ví, mục tiêu, khoản nợ hay giao dịch hợp lệ trong tệp này.', VI
+v2_features\import\smart_import_preview_sheet.dart 445 title: 'Các ví (${_bundle.wallets.length})', VI
+v2_features\import\smart_import_preview_sheet.dart 463 title: 'Mục tiêu (${_bundle.goals.length})', VI
+v2_features\import\smart_import_preview_sheet.dart 481 title: 'Đang nợ & Đang cho nợ (${_bundle.loans.length})', VI
+v2_features\import\smart_import_preview_sheet.dart 499 title: 'Khoản chi tiết (${_bundle.transactions.length})', VI
+v2_features\import\smart_import_preview_sheet.dart 524 'Xem thêm ${_bundle.transactions.length - _txVisibleLimit} giao dịch...', VI
+v2_features\import\smart_import_preview_sheet.dart 535 ? 'Nhập ${_bundle.totalSelectedCount} mục đã chọn' VI
+v2_features\import\smart_import_preview_sheet.dart 548 ? 'AI Groq đang phân tích...' VI
+v2_features\import\smart_import_preview_sheet.dart 550 ? 'AI Groq đã hỗ trợ (${_bundle.aiEnhancedCount})' VI
+v2_features\import\smart_import_preview_sheet.dart 552 ? 'AI Groq: Sẵn sàng bổ trợ' VI
+v2_features\import\smart_import_preview_sheet.dart 553 : 'Cục bộ 0-token'; VI
+v2_features\import\smart_import_preview_sheet.dart 593 label: _runningAi ? 'Đang chạy...' : 'Chạy lại AI', VI
+v2_features\import\smart_import_preview_sheet.dart 599 label: 'Cấu hình AI', VI
+v2_features\import\smart_import_preview_sheet.dart 605 label: 'Gán cột', VI
+v2_features\import\smart_import_preview_sheet.dart 623 'AI Groq tạm không khả dụng (đã giữ kết quả cục bộ): ${_bundle.aiWarning}', VI
+v2_features\import\smart_import_preview_sheet.dart 682 if (wallet.existingWalletPk != null) 'Ví đã có' else 'Tạo ví mới', VI
+v2_features\import\smart_import_preview_sheet.dart 684 'Số dư đầu: ${VndAmountMapper.formatVnd(wallet.initialBalance!.round())}', VI
+v2_features\import\smart_import_preview_sheet.dart 739 final kindLabel = goal.isSavingsGoal ? 'Tiết kiệm' : 'Mục tiêu chi'; VI
+v2_features\import\smart_import_preview_sheet.dart 742 ? ' • Đã có: ${VndAmountMapper.formatVnd(goal.currentAmount.round())}' VI
+v2_features\import\smart_import_preview_sheet.dart 789 text: 'Mục tiêu: $targetStr$currentStr • Ví: ${goal.walletName}', VI
+v2_features\import\smart_import_preview_sheet.dart 810 final badgeLabel = loan.isLent ? 'Đang cho nợ' : 'Đang nợ'; VI
+v2_features\import\smart_import_preview_sheet.dart 875 label: loan.asLongTermObjective ? 'Dài hạn' : '1 lần', VI
+v2_features\import\smart_import_preview_sheet.dart 1031 return 'Từ tệp'; VI
+v2_features\import\smart_import_preview_sheet.dart 1033 return 'Đã học'; VI
+v2_features\import\smart_import_preview_sheet.dart 1035 return 'Từ khóa'; VI
+v2_features\import\smart_import_preview_sheet.dart 1039 return 'Thủ công'; VI
+v2_features\import\smart_import_preview_sheet.dart 1041 return 'Mặc định'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 35 primary.sanitizedSnippet.startsWith('[Hoàn tiền]')); VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 38 if (isTransferPair) return 'Cặp Chuyển khoản'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 39 if (isRefund) return 'Hoàn tiền'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 42 return 'OCR Hóa đơn'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 47 return 'Ngân hàng'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 281 final note = isRefund && !primary.sanitizedSnippet.startsWith('[Hoàn tiền]') VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 282 ? '[Hoàn tiền] ${primary.sanitizedSnippet}' VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 505 undo.previousPrimary.sanitizedSnippet.startsWith('[Hoàn tiền]')); VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 632 if (!snippet.startsWith('[Hoàn tiền]')) { VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 633 snippet = '[Hoàn tiền] $snippet'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 635 } else if (snippet.startsWith('[Hoàn tiền] ')) { VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 636 snippet = snippet.substring('[Hoàn tiền] '.length); VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 700 name: walletPk == '0' ? 'Ví chính VNĐ' : walletPk, VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 731 return 'Cà phê'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 733 return 'Ăn uống'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 735 return 'Di chuyển'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 737 return 'Siêu thị'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 739 return 'Hóa đơn'; VI
+v2_features\inbox_swipe\inbox_swipe_controller.dart 741 return 'Hoàn tiền'; VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 60 'Hàng đợi Duyệt (${state.pendingCount})', VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 67 'Quẹt phải: Nhập • Trái: Bỏ qua • Lên: Sửa nhanh', STANDALONE
+v2_features\inbox_swipe\inbox_swipe_page.dart 90 label: Text('Thẻ'), VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 95 label: Text('Danh sách'), VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 106 label: const Text('Quét hóa đơn'), VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 125 'Bạn đã bỏ qua "${state.ignoreSuggestion!.displayTitle}" 2 lần. Tạo quy tắc tự chặn?', VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 132 child: const Text('Chặn tự động'), VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 149 title: 'Hàng đợi sạch sẽ', VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 151 'Mọi biến động số dư, hóa đơn OCR và giao dịch MCP sẽ đổ vào đây để bạn duyệt nhanh 0 token AI.', VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 201 '${item.sourceLabel} • ${p.suggestedCategoryId ?? 'Khác'}', VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 293 'Đã nhập ${VndAmountMapper.formatVnd(item.primary.amountMinor)} (${item.primary.merchantOrTitle})', VI
+v2_features\inbox_swipe\inbox_swipe_page.dart 296 label: 'Hoàn tác', VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 43 ('coffee', 'Cà phê'), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 44 ('food', 'Ăn uống'), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 45 ('transport', 'Di chuyển'), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 46 ('groceries', 'Siêu thị'), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 47 ('bills', 'Hóa đơn'), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 48 ('refund', 'Hoàn tiền'), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 49 ('other', 'Khác'), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 53 ('0', 'Ví chính'), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 134 Text('Chỉnh nhanh giao dịch', VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 147 labelText: 'Cửa hàng / Nội dung', VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 157 labelText: 'Số tiền (VNĐ)', VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 168 value: 'transfer', label: Text('Chuyển khoản')), VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 207 'Đánh dấu là Hoàn tiền', STANDALONE
+v2_features\inbox_swipe\quick_edit_sheet.dart 211 'Tự động trừ khỏi tổng chi tiêu ròng trong báo cáo', STANDALONE
+v2_features\inbox_swipe\quick_edit_sheet.dart 217 Text('Danh mục', VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 241 Text('Ví / Tài khoản', VI
+v2_features\inbox_swipe\quick_edit_sheet.dart 281 label: const Text('Lưu thay đổi'), VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 223 : 'Cần nhập số tiền'; VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 230 ? '${p.suggestedWalletId ?? 'Ví nguồn'} → ${item.paired!.suggestedWalletId ?? 'Ví đích'}' VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 231 : (p.suggestedWalletId ?? 'Ví chính'); VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 338 child: Text('Bỏ qua', VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 346 tooltip: 'Sửa nhanh', VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 369 child: Text('Nhập'), VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 384 child: _StampBadge(label: 'NHẬP', color: c.income), VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 393 child: _StampBadge(label: 'BỎ QUA', color: c.expense), VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 404 child: _StampBadge(label: 'SỬA', color: c.warning), VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 417 return 'Cà phê'; VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 419 return 'Ăn uống'; VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 421 return 'Di chuyển'; VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 423 return 'Siêu thị'; VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 425 return 'Hóa đơn'; VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 427 return 'Hoàn tiền'; VI
+v2_features\inbox_swipe\tinder_card_swiper.dart 430 return 'Khác'; VI
+v2_features\receipt_ocr\mlkit_receipt_ocr_provider.dart 37 errorMessage: 'Không nhận diện được chữ trên hóa đơn. Vui lòng nhập tay.', VI
+v2_features\receipt_ocr\mlkit_receipt_ocr_provider.dart 72 errorMessage: 'Không thể đọc ảnh hóa đơn. Vui lòng nhập tay.', VI
+v2_features\receipt_ocr\receipt_ocr_provider.dart 50 errorMessage: 'Trình duyệt/Desktop dùng chế độ nhập tay kèm ảnh.', VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 52 r'(mst|m[aã]\s*s[oố]\s*thu[eế]|ma\s*so\s*thue|hotline|\b[đd]t\b|\btel\b|s[đd]t|\bfax\b|' VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 53 r's[oố]\s*h[đd]|so\s*hd|m[aã]\s*gd|ma\s*gd|m[aã]\s*[đd][oơ]n|ma\s*don|h[oó]a\s*[đd][oơ]n\s*s[oố]|s[oố]\s*b[aà] VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 54 r'ti[eề]n\s*kh[aá]ch\s*[đd][uư]a|tien\s*khach\s*dua|kh[aá]ch\s*[đd][uư]a|khach\s*dua|ti[eề]n\s*m[aặ]t\s*[đd][u VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 55 r'ti[eề]n\s*th[uừ]a|tien\s*thua|ti[eề]n\s*th[oố]i|tien\s*thoi|\bchange\b|cash\s*tendered|' VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 56 r'ti[eế]t\s*ki[eệ]m|tiet\s*kiem|gi[aả]m\s*gi[aá]|giam\s*gia|khuy[eế]n\s*m[aã]i|\bdiscount\b|\bvoucher\b|' VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 57 r'[đd]i[eể]m\s*t[ií]ch\s*l[uũ]y|\bvat\b|thu[eế]\s*su[aấ]t|ph[ií]\s*giao\s*d[iị]ch|s[oố]\s*d[uư]|so\s*du)', VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 62 ('Tổng thanh toán', RegExp(r't[oổ]ng\s*(?:ti[eề]n\s*)?thanh\s*to[aá]n|tong\s*(?:tien\s*)?thanh\s*toan', caseSe VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 63 ('Khách phải trả', RegExp(r'kh[aá]ch\s*ph[aả]i\s*tr[aả]|khach\s*phai\s*tra|ph[aả]i\s*thanh\s*to[aá]n|phai\s*th VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 64 ('Tổng cộng', RegExp(r't[oổ]ng\s*c[oộ]ng|tong\s*cong|grand\s*total|total\s*due', caseSensitive: false)), VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 65 ('Tổng tiền', RegExp(r't[oổ]ng\s*ti[eề]n|tong\s*tien', caseSensitive: false)), VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 69 ('Thành tiền', RegExp(r'th[aà]nh\s*ti[eề]n|thanh\s*tien', caseSensitive: false)), VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 70 ('Cộng tiền hàng', RegExp(r'c[oộ]ng\s*ti[eề]n\s*h[aà]ng|cong\s*tien\s*hang', caseSensitive: false)), VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 71 ('Số tiền', RegExp(r's[oố]\s*ti[eề]n|so\s*tien', caseSensitive: false)), VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 76 r'(\bsl\b|s[oố]\s*l[uư][oợ]ng|[đd][oơ]n\s*gi[aá]|t[eê]n\s*h[aà]ng|m[aặ]t\s*h[aà]ng)', VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 81 r'(giao\s*d[iị]ch\s*th[aà]nh\s*c[oô]ng|chuy[eể]n\s*ti[eề]n\s*th[aà]nh\s*c[oô]ng|thanh\s*to[aá]n\s*th[aà]nh\s*c VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 86 r'^(?:t[eê]n\s*ng[uư][oờ]i\s*nh[aậ]n|ng[uư][oờ]i\s*nh[aậ]n|ng[uư][oờ]i\s*th[uụ]\s*h[uư][oở]ng|nguoi\s*nhan|[đd VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 91 r'^(h[oó]a\s*[đd][oơ]n|hoa\s*don|phi[eế]u\s*(?:t[ií]nh\s*ti[eề]n|thanh\s*to[aá]n|thu)|bi[eê]n\s*lai|' VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 92 r'receipt|invoice|giao\s*d[iị]ch|chuy[eể]n\s*(?:ti[eề]n|kho[aả]n)|thanh\s*to[aá]n|' VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 93 r'(?:momo|vnpay|zalopay|shopeepay)\s+thanh\s*to[aá]n|' VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 94 r'mst|m[aã]\s*s[oố]\s*thu[eế]|[đd][iị]a\s*ch[iỉ]|[đd]c\s*:|\btel\b|hotline|s[đd]t|' VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 95 r'ng[aà]y\s*:|date\s*:|qu[aầ]y|thu\s*ng[aâ]n|nh[aâ]n\s*vi[eê]n)', VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 102 r'(?:^|[\s:=\-\+])([0-9OoQlI|SsB]+(?:[.,][0-9OoQlI|SsB]+)*)(?:\s*(vn[đd]|vnd|đ|₫|d|k))?(?=$|[\s,;)\]/])', VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 134 final msg = raw.errorMessage ?? 'Ảnh hóa đơn mờ hoặc không đọc được chữ.'; VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 136 merchantOrTitle: 'Hóa đơn cần kiểm tra', VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 141 sanitizedSnippet: _sanitizeSnippet('Hóa đơn OCR', msg), VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 247 matchedKeyword = 'Biên lai chuyển khoản'; VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 265 ? 'Không tìm thấy tổng tiền rõ ràng, vui lòng nhập tay.' VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 266 : 'Độ tin cậy thấp, vui lòng kiểm tra lại tổng tiền.') VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 441 if (RegExp(r'^[\d.,]+\s*(?:vn[đd]|vnd|đ|₫)?$', caseSensitive: false) VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 451 return 'Hóa đơn cần kiểm tra'; VI
+v2_features\receipt_ocr\vn_receipt_post_processor.dart 561 return 'Hóa đơn OCR (đã ẩn mã bảo mật)'; VI
+v2_features\settings_auto\android_permissions_page.dart 109 'TK 123456789012 thay doi -500,000 VND. ND: Chuyen tien sang MoMo. SD: 4,200,000 VND', STANDALONE
+v2_features\settings_auto\android_permissions_page.dart 115 body: 'Bạn đã nhận được +500.000đ từ BIDV', VI
+v2_features\settings_auto\android_permissions_page.dart 138 'TK ****9012 thay doi -500,000 VND. ND: Chuyen tien sang MoMo. SD: 4,200,000 VND', STANDALONE
+v2_features\settings_auto\android_permissions_page.dart 145 sanitizedBody: 'Bạn đã nhận được +500.000đ từ BIDV', VI
+v2_features\settings_auto\android_permissions_page.dart 170 'Đã nạp $inserted giao dịch giả lập vào mục Duyệt (cặp BIDV↔MoMo tự gộp, OTP bị chặn sạch).'; VI
+v2_features\settings_auto\android_permissions_page.dart 186 'Tự động hóa 0-Token & Đồng bộ Drive', STANDALONE
+v2_features\settings_auto\android_permissions_page.dart 194 title: 'Quyền đọc thông báo & chạy nền Android', VI
+v2_features\settings_auto\android_permissions_page.dart 203 ? 'Đầy đủ (${statuses.grantedCoreCount}/2)' VI
+v2_features\settings_auto\android_permissions_page.dart 204 : 'Thiếu (${statuses.grantedCoreCount}/2)', VI
+v2_features\settings_auto\android_permissions_page.dart 211 ? 'Đang chạy Web/PWA máy tính — đọc thông báo tự động chỉ hoạt động trên Android.' VI
+v2_features\settings_auto\android_permissions_page.dart 212 : 'Trạng thái được kiểm tra trực tiếp từ hệ thống Android mỗi khi bạn mở lại ứng dụng.', VI
+v2_features\settings_auto\android_permissions_page.dart 225 _checkingPermissions ? 'Đang kiểm tra...' : 'Kiểm tra lại'), VI
+v2_features\settings_auto\android_permissions_page.dart 235 title: 'Truy cập thông báo (Notification Access)', VI
+v2_features\settings_auto\android_permissions_page.dart 237 ? 'Chỉ Android' VI
+v2_features\settings_auto\android_permissions_page.dart 239 ? 'Đã cấp quyền' VI
+v2_features\settings_auto\android_permissions_page.dart 240 : 'Chưa cấp quyền'), VI
+v2_features\settings_auto\android_permissions_page.dart 244 ? 'EZwallet Auto-Transaction đang hoạt động và sẵn sàng bắt biến động số dư.' VI
+v2_features\settings_auto\android_permissions_page.dart 245 : 'Cấp quyền cho "EZwallet Auto-Transaction". Nếu cài APK ngoài trên Android 13+ bị mờ nút: mở App Info → ⋮ gó VI
+v2_features\settings_auto\android_permissions_page.dart 252 ? 'Xem lại quyền' VI
+v2_features\settings_auto\android_permissions_page.dart 253 : 'Mở quyền thông báo'), VI
+v2_features\settings_auto\android_permissions_page.dart 258 child: Text('Mở App Info'), VI
+v2_features\settings_auto\android_permissions_page.dart 266 title: 'Chạy nền & Pin (Samsung One UI)', VI
+v2_features\settings_auto\android_permissions_page.dart 268 ? 'Không cần' VI
+v2_features\settings_auto\android_permissions_page.dart 270 ? 'Không giới hạn' VI
+v2_features\settings_auto\android_permissions_page.dart 271 : 'Đang bị tối ưu'), VI
+v2_features\settings_auto\android_permissions_page.dart 275 ? 'Ứng dụng đã được miễn tối ưu pin, dịch vụ bắt giao dịch không bị hệ thống tắt ngầm.' VI
+v2_features\settings_auto\android_permissions_page.dart 276 : 'Đặt Pin → Không hạn chế (Unrestricted) để không bị kill khi tắt màn hình hoặc vuốt đóng app.', VI
+v2_features\settings_auto\android_permissions_page.dart 283 ? 'Cài đặt Pin' VI
+v2_features\settings_auto\android_permissions_page.dart 284 : 'Bỏ tối ưu Pin'), VI
+v2_features\settings_auto\android_permissions_page.dart 289 child: Text('Mở App Info'), VI
+v2_features\settings_auto\android_permissions_page.dart 298 title: 'Thông báo ứng dụng (Android 13+)', VI
+v2_features\settings_auto\android_permissions_page.dart 300 statuses.postNotificationsEnabled ? 'Đã bật' : 'Chưa bật', VI
+v2_features\settings_auto\android_permissions_page.dart 303 ? 'EZwallet có thể hiển thị nhắc nhở giao dịch chờ duyệt hoặc lịch định kỳ.' VI
+v2_features\settings_auto\android_permissions_page.dart 304 : 'Bật quyền Thông báo trong App Info để nhận nhắc nhở khi có giao dịch mới.', VI
+v2_features\settings_auto\android_permissions_page.dart 308 child: Text('Mở App Info'), VI
+v2_features\settings_auto\android_permissions_page.dart 321 ? 'Nền tảng: ${authState.platformLabel} • ' VI
+v2_features\settings_auto\android_permissions_page.dart 322 '${authState.session?.email.isNotEmpty == true ? 'Tài khoản: ${authState.session!.email}' : 'Trạng thái: ${aut VI
+v2_features\settings_auto\android_permissions_page.dart 324 : 'Chưa cấu hình OAuth Client ID (--dart-define GOOGLE_*_CLIENT_ID). App vẫn hoạt động offline đầy đủ.', VI
+v2_features\settings_auto\android_permissions_page.dart 331 child: const Text('Re-auth 1 chạm'), VI
+v2_features\settings_auto\android_permissions_page.dart 338 child: const Text('Đăng nhập Drive'), VI
+v2_features\settings_auto\android_permissions_page.dart 349 ? 'Đang đồng bộ...' VI
+v2_features\settings_auto\android_permissions_page.dart 350 : 'Đồng bộ ngay'), VI
+v2_features\settings_auto\android_permissions_page.dart 358 title: 'Kiểm thử Pipeline 0-Token cục bộ', VI
+v2_features\settings_auto\android_permissions_page.dart 360 'Bắn thông báo giả lập BIDV (-500k), MoMo (+500k), Highlands (-55k) và 1 tin OTP để kiểm tra lọc rác + gộp cặp VI
+v2_features\settings_auto\android_permissions_page.dart 365 label: const Text('Gửi thông báo test giả lập'), VI
+v2_features\settings_auto\android_permissions_page.dart 404 label: 'Chưa cấu hình', VI
+v2_features\settings_auto\android_permissions_page.dart 411 label: 'Cần Re-auth', VI
+v2_features\settings_auto\android_permissions_page.dart 418 label: 'Đã kết nối', VI
+v2_features\settings_auto\android_permissions_page.dart 424 label: 'Chưa đăng nhập', VI
+v2_features\settings_auto\android_permissions_page.dart 444 label: 'Có bản mới', VI
+v2_features\settings_auto\android_permissions_page.dart 450 label: 'Sẵn sàng', VI
+v2_features\settings_auto\android_permissions_page.dart 456 label: 'Không khả dụng', VI
+v2_features\settings_auto\android_permissions_page.dart 463 ..write('Phiên bản hiện tại: ${updateState.installedVersion.displayLabel}'); VI
+v2_features\settings_auto\android_permissions_page.dart 465 subtitleBuffer.write('\nBản cập nhật chính thức được tải tự động. Dữ liệu của bạn luôn được giữ nguyên.'); VI
+v2_features\settings_auto\android_permissions_page.dart 467 subtitleBuffer.write('\nChưa có nguồn cập nhật chính thức trong bản build này.'); VI
+v2_features\settings_auto\android_permissions_page.dart 471 '\nQuyền cài APK từ nguồn này: Chưa bật (bắt buộc cho cập nhật trong app).', VI
+v2_features\settings_auto\android_permissions_page.dart 480 title: 'Cập nhật ứng dụng (In-App Update)', VI
+v2_features\settings_auto\android_permissions_page.dart 503 ? 'Đang kiểm tra...' VI
+v2_features\settings_auto\android_permissions_page.dart 505 ? 'Xem bản cập nhật' VI
+v2_features\settings_auto\android_permissions_page.dart 506 : 'Kiểm tra cập nhật'), VI
+v2_features\settings_auto\android_permissions_page.dart 513 label: const Text('Cấp quyền cài APK'), VI
+v2_features\settings_auto\android_permissions_page.dart 524 title: const Text('Tự động kiểm tra khi mở ứng dụng'), VI
+v2_features\settings_auto\android_permissions_page.dart 565 'Chế độ Web/PWA: hỗ trợ xem báo cáo, duyệt giao dịch và đồng bộ Drive. Bắt thông báo ngân hàng chạy trên Andro VI
+v2_features\settings_auto\android_permissions_page.dart 577 if (!statuses.notificationListenerEnabled) 'Truy cập thông báo', VI
+v2_features\settings_auto\android_permissions_page.dart 578 if (!statuses.ignoringBatteryOptimizations) 'Pin Không hạn chế', VI
+v2_features\settings_auto\android_permissions_page.dart 603 ? 'Tự động bắt giao dịch đã sẵn sàng' VI
+v2_features\settings_auto\android_permissions_page.dart 604 : 'Cần hoàn tất quyền chạy nền (${statuses.grantedCoreCount}/2)', VI
+v2_features\settings_auto\android_permissions_page.dart 613 ? 'EZwallet đã được cấp quyền đọc thông báo ngân hàng và miễn tối ưu pin.' VI
+v2_features\settings_auto\android_permissions_page.dart 614 : 'Còn thiếu: ${missing.join(', ')}. Sau khi bật ở Cài đặt Android, quay lại màn hình này trạng thái sẽ tự cập VI
+widgets\accountAndBackup.dart 1308 " MB", STANDALONE
+widgets\budgetContainer.dart 1290 "% of budget", STANDALONE
+widgets\importCSV.dart 159 final defaultWalletName = defaultWallet?.name ?? 'Tiền mặt'; VI
+widgets\importCSV.dart 244 "date created", STANDALONE
+widgets\importCSV.dart 982 "Mua rau củ và sữa tươi", STANDALONE
+widgets\importCSV.dart 993 "Lương tháng", STANDALONE
+widgets\importCSV.dart 994 "Thanh toán lương công ty", STANDALONE
+widgets\importCSV.dart 1005 "Quỹ mua laptop", STANDALONE
+widgets\importCSV.dart 1006 "Tiết kiệm mục tiêu tháng này", STANDALONE
+widgets\importCSV.dart 1009 "Quỹ mua laptop", STANDALONE
+widgets\importCSV.dart 1017 "Mượn anh Nam", STANDALONE
+widgets\importCSV.dart 1018 "Đang nợ đóng tiền nhà", STANDALONE
+widgets\importCSV.dart 1019 "Tiền mặt", STANDALONE
+widgets\importCSV.dart 1029 "Cho Minh vay", STANDALONE
+widgets\importCSV.dart 1030 "Đang cho nợ cuối tháng trả", STANDALONE
+widgets\navigationFramework.dart 919 title: "Quét hóa đơn (OCR)", VI
+widgets\navigationSidebar.dart 326 label: 'Tự động & Đồng bộ', VI
+widgets\notificationsSettings.dart 330 'Transaction Reminders', STANDALONE
+widgets\notificationsSettings.dart 401 'Upcoming Transactions', STANDALONE
+widgets\selectAmount.dart 236 addToAmount("×"); VI
+widgets\selectAmount.dart 239 addToAmount("×"); VI
+widgets\selectAmount.dart 241 addToAmount("÷"); VI
+widgets\selectAmount.dart 244 addToAmount("÷"); VI
+widgets\selectAmount.dart 394 "÷", VI
+widgets\selectAmount.dart 395 "×", VI
+widgets\selectAmount.dart 411 "÷", VI
+widgets\selectAmount.dart 412 "×", VI
+widgets\selectAmount.dart 444 .replaceAll("÷", " ÷ ") VI
+widgets\selectAmount.dart 445 .replaceAll("×", " × ") VI
+widgets\selectAmount.dart 458 changedInput = changedInput.replaceAll("÷", "/"); VI
+widgets\selectAmount.dart 459 changedInput = changedInput.replaceAll("×", "*"); VI
+widgets\selectAmount.dart 1140 label: "÷", VI
+widgets\selectAmount.dart 1142 addToAmount("÷"); VI
+widgets\selectAmount.dart 1156 label: "×", VI
+widgets\selectAmount.dart 1158 addToAmount("×"); VI
+widgets\transactionEntry\transactionEntry.dart 370 text: " ×" + numberRepeats.toString() + " ", VI

@@ -1,0 +1,9 @@
+{
+  "versionCode": 418,
+  "versionName": "5.4.5",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.5+418/ezwallet-5.4.5+418.apk",
+  "sha256": "c05166a9483dae4ad4a8c55143bdcad6952a2a546d76fa30ac5a02e2b94fc424",
+  "changelog": "Sửa font tiếng Việt toàn app, chuẩn hóa dịch thuật Việt-Anh, bổ sung bộ icon vector tự động, làm mới giao diện thêm giao dịch & khoản vay, cố định nguồn cập nhật chính thức.",
+  "forceUpdate": false,
+  "publishedAt": "2026-12-18T04:01:40.1356237Z"
+}

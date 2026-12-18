@@ -1,0 +1,296 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+
+import {
+  computeIdempotencyKey,
+  findRecentDuplicate,
+  getWalletsAndCategories,
+  listPendingSwipes,
+  queryTransactions,
+  searchBudgets,
+  summarizeSpending,
+  type SummaryPeriod,
+} from './aggregator.js';
+import { ReadThroughLedgerReader } from './driveClient.js';
+import type { DriveStore, McpInboxPayload } from './types.js';
+
+export const AddExpenseShape = {
+  title: z.string().trim().min(1).max(120),
+  amount_minor: z.number().int().positive().max(1_000_000_000_000),
+  direction: z.enum(['expense', 'income', 'transfer']).optional().default('expense'),
+  mode: z.enum(['pending', 'direct']).optional().default('pending'),
+  wallet_id: z.string().trim().min(1).max(80).optional(),
+  category_id: z.string().trim().min(1).max(80).optional(),
+  occurred_at: z.string().datetime({ offset: true }).optional(),
+  note: z.string().max(300).optional(),
+  is_refund: z.boolean().optional().default(false),
+};
+
+export const QueryTransactionsShape = {
+  from: z.string().optional(),
+  to: z.string().optional(),
+  wallet_id: z.string().optional(),
+  category_id: z.string().optional(),
+  direction: z.enum(['expense', 'income', 'transfer']).optional(),
+  include_pending: z.boolean().optional().default(false),
+  limit: z.number().int().min(1).max(50).optional().default(20),
+  offset: z.number().int().min(0).optional().default(0),
+};
+
+export const GetSpendingSummaryShape = {
+  period: z.enum(['day', 'week', 'month', 'year', 'all']).optional().default('month'),
+  wallet_id: z.string().optional(),
+  category_id: z.string().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+};
+
+export const ListPendingSwipesShape = {
+  limit: z.number().int().min(1).max(50).optional().default(20),
+};
+
+export const GetWalletsAndCategoriesShape = {};
+
+export const SearchBudgetsShape = {
+  query: z.string().max(80).optional(),
+  wallet_id: z.string().optional(),
+};
+
+export const AddExpenseSchema = z.object(AddExpenseShape);
+export const QueryTransactionsSchema = z.object(QueryTransactionsShape);
+export const GetSpendingSummarySchema = z.object(GetSpendingSummaryShape);
+export const ListPendingSwipesSchema = z.object(ListPendingSwipesShape);
+export const GetWalletsAndCategoriesSchema = z.object(GetWalletsAndCategoriesShape);
+export const SearchBudgetsSchema = z.object(SearchBudgetsShape);
+
+export interface FinanceToolHandlers {
+  add_expense(rawArgs: unknown): Promise<Record<string, unknown>>;
+  query_transactions(rawArgs: unknown): Promise<Record<string, unknown>>;
+  get_spending_summary(rawArgs: unknown): Promise<Record<string, unknown>>;
+  list_pending_swipes(rawArgs: unknown): Promise<Record<string, unknown>>;
+  get_wallets_and_categories(rawArgs: unknown): Promise<Record<string, unknown>>;
+  search_budgets(rawArgs: unknown): Promise<Record<string, unknown>>;
+}
+
+export function createFinanceTools(
+  store: DriveStore,
+  nowFn: () => Date = () => new Date()
+): FinanceToolHandlers {
+  const reader = new ReadThroughLedgerReader(store);
+
+  return {
+    async add_expense(rawArgs: unknown) {
+      const input = AddExpenseSchema.parse(rawArgs);
+      const now = nowFn();
+      const occurredAtIso = input.occurred_at ?? now.toISOString();
+      const idempotencyKey = computeIdempotencyKey({
+        amountMinor: input.amount_minor,
+        title: input.title,
+        occurredAtIso,
+        direction: input.direction,
+        mode: input.mode,
+      });
+      const entityId = `mcp_${idempotencyKey}`;
+
+      // 1. Check existing mcp_inbox files for exact key OR 60s cross-minute duplicate
+      const inboxFiles = await store.listMcpInboxFiles();
+      const existingInbox: Partial<McpInboxPayload>[] = [];
+      for (const f of inboxFiles) {
+        try {
+          existingInbox.push(JSON.parse(f.content) as Partial<McpInboxPayload>);
+        } catch {
+          // Ignore malformed external entry
+        }
+      }
+
+      const recentDup = findRecentDuplicate(existingInbox, {
+        idempotencyKey,
+        amountMinor: input.amount_minor,
+        title: input.title,
+        direction: input.direction,
+        mode: input.mode,
+        nowMs: now.getTime(),
+      });
+      if (recentDup) {
+        return {
+          status: 'duplicate',
+          idempotency_key: recentDup.idempotency_key ?? idempotencyKey,
+          entity_id: recentDup.entity_id ?? entityId,
+          mode: recentDup.mode ?? input.mode,
+        };
+      }
+
+      // 2. Also check already synced snapshot + changelog for prior consumption
+      const state = await reader.loadState();
+      if (
+        state.knownIdempotencyKeys.has(idempotencyKey) ||
+        state.knownEntityIds.has(entityId)
+      ) {
+        return {
+          status: 'duplicate',
+          idempotency_key: idempotencyKey,
+          entity_id: entityId,
+          mode: input.mode,
+        };
+      }
+
+      const payload: McpInboxPayload = {
+        idempotency_key: idempotencyKey,
+        entity_id: entityId,
+        mode: input.mode,
+        merchant_or_title: input.title,
+        amount_minor: input.amount_minor,
+        direction: input.direction,
+        ...(input.wallet_id ? { wallet_id: input.wallet_id } : {}),
+        ...(input.category_id ? { category_id: input.category_id } : {}),
+        occurred_at: occurredAtIso,
+        created_at: now.toISOString(),
+        ...(input.note ? { note: input.note } : {}),
+        ...(input.is_refund ? { is_refund: true } : {}),
+      };
+
+      await store.writeMcpInboxFile(
+        `${idempotencyKey}.json`,
+        JSON.stringify(payload)
+      );
+
+      return {
+        status: 'queued',
+        idempotency_key: idempotencyKey,
+        entity_id: entityId,
+        mode: input.mode,
+        amount_minor: input.amount_minor,
+      };
+    },
+
+    async query_transactions(rawArgs: unknown) {
+      const input = QueryTransactionsSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return queryTransactions(state, {
+        from: input.from,
+        to: input.to,
+        walletId: input.wallet_id,
+        categoryId: input.category_id,
+        direction: input.direction,
+        includePending: input.include_pending,
+        limit: input.limit,
+        offset: input.offset,
+      });
+    },
+
+    async get_spending_summary(rawArgs: unknown) {
+      const input = GetSpendingSummarySchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return summarizeSpending(
+        state,
+        {
+          period: input.period as SummaryPeriod,
+          walletId: input.wallet_id,
+          categoryId: input.category_id,
+          from: input.from,
+          to: input.to,
+        },
+        nowFn()
+      );
+    },
+
+    async list_pending_swipes(rawArgs: unknown) {
+      const input = ListPendingSwipesSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return listPendingSwipes(state, input.limit);
+    },
+
+    async get_wallets_and_categories(rawArgs: unknown) {
+      GetWalletsAndCategoriesSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return getWalletsAndCategories(state);
+    },
+
+    async search_budgets(rawArgs: unknown) {
+      const input = SearchBudgetsSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return searchBudgets(
+        state,
+        { query: input.query, walletId: input.wallet_id },
+        nowFn()
+      );
+    },
+  };
+}
+
+function asCompactTextResult(data: Record<string, unknown>) {
+  return {
+    content: [{ type: 'text' as const, text: JSON.stringify(data) }],
+  };
+}
+
+export function registerFinanceTools(
+  server: McpServer,
+  store: DriveStore,
+  nowFn: () => Date = () => new Date()
+): void {
+  const handlers = createFinanceTools(store, nowFn);
+
+  server.registerTool(
+    'add_expense',
+    {
+      description:
+        'Add a VND expense/income entry via Drive mcp_inbox (defaults to pending swipe review; idempotent within 60s).',
+      inputSchema: AddExpenseSchema,
+    },
+    async (args) => asCompactTextResult(await handlers.add_expense(args))
+  );
+
+  server.registerTool(
+    'query_transactions',
+    {
+      description:
+        'Query ledger transactions (max 50, default 20) excluding internal transfers unless filtered.',
+      inputSchema: QueryTransactionsSchema,
+    },
+    async (args) => asCompactTextResult(await handlers.query_transactions(args))
+  );
+
+  server.registerTool(
+    'get_spending_summary',
+    {
+      description:
+        'Get compact (<1.5KB JSON) accounting-correct spending summary computed server-side across snapshot + changelog + mcp_inbox.',
+      inputSchema: GetSpendingSummarySchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.get_spending_summary(args))
+  );
+
+  server.registerTool(
+    'list_pending_swipes',
+    {
+      description:
+        'List pending items waiting in Tinder swipe inbox across Drive and mcp_inbox.',
+      inputSchema: ListPendingSwipesSchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.list_pending_swipes(args))
+  );
+
+  server.registerTool(
+    'get_wallets_and_categories',
+    {
+      description:
+        'List compact {id, name} pairs for all wallets and categories.',
+      inputSchema: GetWalletsAndCategoriesSchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.get_wallets_and_categories(args))
+  );
+
+  server.registerTool(
+    'search_budgets',
+    {
+      description:
+        'Search active expense budgets with remaining VND, % used, remaining days and daily burn rate.',
+      inputSchema: SearchBudgetsSchema,
+    },
+    async (args) => asCompactTextResult(await handlers.search_budgets(args))
+  );
+}

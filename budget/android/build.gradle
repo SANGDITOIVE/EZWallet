@@ -1,0 +1,68 @@
+buildscript {
+    ext.kotlin_version = '1.9.10'
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.3.2'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+        classpath 'com.google.gms:google-services:4.3.14'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        jcenter()
+        mavenCentral()
+    }
+}
+
+rootProject.buildDir = '../build'
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+    if (project.name != 'app') {
+        afterEvaluate { proj ->
+            if (proj.plugins.hasPlugin("com.android.library") || proj.plugins.hasPlugin("com.android.application")) {
+                def androidExt = proj.extensions.findByName("android")
+                if (androidExt != null && androidExt.namespace == null) {
+                    def manifest = proj.file("src/main/AndroidManifest.xml")
+                    if (manifest.exists()) {
+                        def matcher = (manifest.text =~ /package\s*=\s*["']([^"']+)["']/)
+                        if (matcher.find()) {
+                            androidExt.namespace = matcher.group(1)
+                        }
+                    }
+                }
+            }
+            proj.tasks.withType(JavaCompile).configureEach { jTask ->
+                if (!jTask.options.compilerArgs.contains('-Xlint:-options')) {
+                    jTask.options.compilerArgs.add('-Xlint:-options')
+                }
+            }
+        }
+        tasks.withType(JavaCompile).configureEach { jTask ->
+            if (jTask.targetCompatibility != null && JavaVersion.toVersion(jTask.targetCompatibility).majorVersion.toInteger() > 17) {
+                jTask.sourceCompatibility = "17"
+                jTask.targetCompatibility = "17"
+            }
+        }
+        tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach { kTask ->
+            def jTask = project.tasks.withType(JavaCompile).find { it.name.toLowerCase().contains("javac") }
+            def jTarget = jTask?.targetCompatibility
+            if (jTarget != null) {
+                def ver = JavaVersion.toVersion(jTarget)
+                kTask.kotlinOptions.jvmTarget = ver == JavaVersion.VERSION_1_8 ? "1.8" : (ver.majorVersion.toInteger() > 17 ? "17" : ver.majorVersion)
+            } else if (kTask.kotlinOptions.jvmTarget == null || kTask.kotlinOptions.jvmTarget == "21" || kTask.kotlinOptions.jvmTarget == "21.0") {
+                kTask.kotlinOptions.jvmTarget = "1.8"
+            }
+        }
+    }
+    project.evaluationDependsOn(':app')
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}
