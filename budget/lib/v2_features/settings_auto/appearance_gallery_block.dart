@@ -2,7 +2,8 @@ import 'package:budget/colors.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
-import 'package:budget/v2_core/widgets/sen_background_layer.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
+import 'package:budget/v2_core/widgets/app_background.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/selectColor.dart';
@@ -58,36 +59,37 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
       AppBackgroundThemes.settingKey,
       spec.storageKey,
       updateGlobalState: true,
+      forceGlobalStateUpdate: true,
     );
     updateWidgetColorsAndText(context);
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   void _selectSolidMode([Color? specificColor]) {
     HapticFeedback.selectionClick();
-    if (specificColor != null) {
-      appStateSettings['accentColor'] = toHexString(specificColor);
-      appStateSettings['accentSystemColor'] = false;
-    }
+    // Do NOT mutate appStateSettings before updateSettings() — otherwise
+    // updateSettings checks `isChanged == false` and skips refreshAppState().
     updateSettings(
       AppBackgroundThemes.settingKey,
       'none',
-      updateGlobalState: true,
+      updateGlobalState: specificColor == null,
+      forceGlobalStateUpdate: specificColor == null,
     );
     if (specificColor != null) {
-      updateSettings(
-        'accentColor',
-        toHexString(specificColor),
-        updateGlobalState: true,
-      );
       updateSettings(
         'accentSystemColor',
         false,
         updateGlobalState: false,
       );
+      updateSettings(
+        'accentColor',
+        toHexString(specificColor),
+        updateGlobalState: true,
+        forceGlobalStateUpdate: true,
+      );
     }
     updateWidgetColorsAndText(context);
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   void _openCustomColorPicker(Color currentSolid) {
@@ -124,18 +126,14 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
       defaultColor: const Color(0xFF0075DE),
     ).withOpacity(1);
 
-    final Color cardBg = isDark
-        ? const Color(0xFF151820).withOpacity(0.92)
-        : Colors.white.withOpacity(0.94);
-    final Color cardBorder = isDark
-        ? Colors.white.withOpacity(0.10)
-        : Colors.black.withOpacity(0.08);
+    final AppThemeTokens tokens = context.appTokens;
+    final Color cardBg = tokens.surface;
+    final Color cardBorder = tokens.cardBorder;
     final Color segBg = isDark
         ? Colors.white.withOpacity(0.06)
         : Colors.black.withOpacity(0.05);
-    final Color titleColor = isDark ? Colors.white : const Color(0xFF111827);
-    final Color subtitleColor =
-        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+    final Color titleColor = tokens.textPrimary;
+    final Color subtitleColor = tokens.textSecondary;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -313,9 +311,7 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
             itemBuilder: (context, index) {
               final spec = AppBackgroundThemes.gallery[index];
               final bool isSelected = spec.id == activeId;
-              final Color toneColor = spec.accentForBrightness(
-                isDark ? Brightness.dark : Brightness.light,
-              );
+              final Color toneColor = spec.tokens.accent;
 
               return GestureDetector(
                 onTap: () => _selectBackgroundTheme(spec),
@@ -328,7 +324,7 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                       color: isSelected
                           ? toneColor
                           : (isDark
-                              ? Colors.white.withOpacity(0.12)
+                              ? Colors.white.withOpacity(0.14)
                               : Colors.black.withOpacity(0.10)),
                       width: isSelected ? 2.4 : 1.0,
                     ),
@@ -347,11 +343,69 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        SenBackgroundLayer(
-                          theme: spec,
-                          isPreview: true,
-                          animate: isSelected,
-                          staticTimeSeconds: 2.2 + index * 1.1,
+                        AppBackgroundPreview(tokens: spec.tokens),
+                        // Miniature card preview showing surface + accent harmony
+                        Positioned(
+                          left: 10,
+                          right: 10,
+                          top: 42,
+                          bottom: 38,
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: spec.tokens.surface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: spec.tokens.cardBorder,
+                                width: 1,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: spec.tokens.textSecondary
+                                        .withOpacity(0.35),
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                                Container(
+                                  width: 58,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: spec.tokens.textPrimary
+                                        .withOpacity(0.78),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 14,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: spec.tokens.income,
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Container(
+                                      width: 14,
+                                      height: 5,
+                                      decoration: BoxDecoration(
+                                        color: spec.tokens.expense,
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                         // Top-right selection badge
                         if (isSelected)
@@ -369,10 +423,12 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                                   width: 1.5,
                                 ),
                               ),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.check_rounded,
                                 size: 14,
-                                color: Colors.white,
+                                color: spec.tokens.isDark
+                                    ? const Color(0xFF0A141E)
+                                    : Colors.white,
                               ),
                             ),
                           ),
@@ -390,7 +446,7 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                                   color: toneColor,
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: isDark
+                                    color: spec.tokens.isDark
                                         ? Colors.white54
                                         : Colors.white,
                                     width: 1.2,
@@ -408,9 +464,7 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                                     fontWeight: isSelected
                                         ? FontWeight.w700
                                         : FontWeight.w600,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF111827),
+                                    color: spec.tokens.textPrimary,
                                   ),
                                 ),
                               ),

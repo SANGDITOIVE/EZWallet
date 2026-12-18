@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:budget/colors.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -149,6 +150,25 @@ extension V2ThemeContext on BuildContext {
     if (explicit != null) return explicit;
 
     final theme = Theme.of(this);
+    final tokens = theme.extension<AppThemeTokens>();
+    if (tokens != null) {
+      return V2Colors(
+        surfaceBase: tokens.bgBase,
+        surfaceElevated: tokens.surface,
+        surfaceRail: tokens.surfaceAlt,
+        textPrimary: tokens.textPrimary,
+        textSecondary: tokens.textSecondary,
+        income: tokens.income,
+        expense: tokens.expense,
+        transfer: tokens.accent,
+        warning: NotionColors.marigold,
+        accent: tokens.accent,
+        borderSubtle: tokens.cardBorder,
+        glassFill: tokens.surface,
+        glassBorder: tokens.cardBorder,
+      );
+    }
+
     final cashew = theme.extension<AppColors>();
     if (cashew != null) {
       final colors = cashew.colors;

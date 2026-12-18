@@ -313,7 +313,6 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
         ),
         subtitleAlignment: AlignmentDirectional.bottomStart,
         subtitleSize: 10,
-        backgroundColor: pageBackgroundColor,
         listID: pageId,
         floatingActionButton: AnimateFABDelayed(
           fab: AddFAB(

@@ -1,8 +1,7 @@
 import 'package:budget/functions.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/sliverStickyLabelDivider.dart';
-import 'package:flutter/src/widgets/basic.dart';
-import 'package:flutter/src/widgets/framework.dart';
+import 'package:flutter/material.dart';
 
 class DateDivider extends StatelessWidget {
   DateDivider({
@@ -24,21 +23,18 @@ class DateDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsetsDirectional.symmetric(
-        horizontal: useHorizontalPaddingConstrained == false
-            ? 0
-            : getHorizontalPaddingConstrained(context),
-      ),
-      child: StickyLabelDivider(
-        info: getWordedDate(date,
-                includeMonthDate: true, includeYearIfNotCurrentYear: true) +
-            afterDate,
-        extraInfo: info,
-        color: color,
-        fontSize: 14,
-        maxLines: maxLines,
-      ),
+    final double extraHorizontal = useHorizontalPaddingConstrained == false
+        ? 0
+        : getHorizontalPaddingConstrained(context);
+    return StickyLabelDivider(
+      info: getWordedDate(date,
+              includeMonthDate: true, includeYearIfNotCurrentYear: true) +
+          afterDate,
+      extraInfo: info,
+      color: color,
+      fontSize: 14,
+      maxLines: maxLines,
+      horizontalPadding: 16 + extraHorizontal,
     );
   }
 }

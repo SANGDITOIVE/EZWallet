@@ -272,9 +272,7 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
         Provider.of<AllWallets>(context, listen: true), widget.budget);
 
     return PageFramework(
-      backgroundColor: pageBackgroundColor,
       appBarBackgroundColor: Theme.of(context).colorScheme.secondaryContainer,
-      appBarBackgroundColorStart: pageBackgroundColor,
       key: budgetHistoryKey,
       title: "history".tr(),
       subtitle: TextFont(

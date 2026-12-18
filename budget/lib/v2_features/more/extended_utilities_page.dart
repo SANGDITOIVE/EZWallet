@@ -22,7 +22,7 @@ import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/ratingPopup.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
-import 'package:budget/v2_core/theme/app_background_themes.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -53,16 +53,12 @@ class ExtendedUtilitiesView extends StatelessWidget {
     final isVi = isVietnameseLocale(context);
     final hasSideNavigation = getIsFullScreen(context);
 
-    final bgColor = AppBackgroundThemes.hasActiveBackground
-        ? Colors.transparent
-        : (isDark ? const Color(0xFF101318) : const Color(0xFFF7F9FC));
-    final sectionLabelColor =
-        isDark ? const Color(0xFF8E99AB) : const Color(0xFF7B8494);
-    final headingBlue = Theme.of(context).colorScheme.primary;
-    final subtitleColor =
-        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
-    final cardTitleColor =
-        isDark ? const Color(0xFFF3F4F6) : const Color(0xFF1A2233);
+    final tokens = context.appTokens;
+    const bgColor = Colors.transparent;
+    final sectionLabelColor = tokens.textSecondary;
+    final headingBlue = tokens.accent;
+    final subtitleColor = tokens.textSecondary;
+    final cardTitleColor = tokens.textPrimary;
 
     // Tabs currently pinned on the bottom menu bar are hidden from "More" ("Thêm")
     // and vice versa (mutual exclusion).

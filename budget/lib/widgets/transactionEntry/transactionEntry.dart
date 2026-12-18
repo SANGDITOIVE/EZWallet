@@ -674,9 +674,7 @@ class TransactionEntry extends StatelessWidget {
                           isTransactionAfterSelected ? 0 : borderRadius,
                         ),
                       ),
-                      closedColor: containerColor == null
-                          ? Theme.of(context).colorScheme.background
-                          : containerColor,
+                      closedColor: containerColor ?? Colors.transparent,
                       button: (openContainer) {
                         return FlashingContainer(
                           loopCount: loopCount,

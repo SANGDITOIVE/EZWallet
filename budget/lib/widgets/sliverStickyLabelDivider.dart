@@ -1,4 +1,4 @@
-import 'package:budget/colors.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
@@ -28,16 +28,13 @@ class SliverStickyLabelDivider extends StatelessWidget {
       ignoring: !visible,
       sliver: SliverStickyHeader(
         sliver: sliver,
-        header: Transform.translate(
-          offset: Offset(0, -1),
-          child: AnimatedExpanded(
-            expand: visible && sliver != null,
-            child: StickyLabelDivider(
-              info: info,
-              extraInfo: extraInfo,
-              extraInfoWidget: extraInfoWidget,
-              color: color,
-            ),
+        header: AnimatedExpanded(
+          expand: visible && sliver != null,
+          child: StickyLabelDivider(
+            info: info,
+            extraInfo: extraInfo,
+            extraInfoWidget: extraInfoWidget,
+            color: color,
           ),
         ),
       ),
@@ -54,6 +51,7 @@ class StickyLabelDivider extends StatelessWidget {
     this.color,
     this.fontSize = 15,
     this.maxLines,
+    this.horizontalPadding = 16,
   });
 
   final String info;
@@ -62,12 +60,25 @@ class StickyLabelDivider extends StatelessWidget {
   final Color? color;
   final double fontSize;
   final int? maxLines;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
+    final Color effectiveColor = color ?? tokens.stickyHeaderSurface;
     return Container(
-      color: color == null ? Theme.of(context).colorScheme.background : color,
-      padding: EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 5),
+      decoration: BoxDecoration(
+        color: effectiveColor,
+        border: Border(
+          bottom: BorderSide(color: tokens.divider, width: 1.0),
+        ),
+      ),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        horizontalPadding,
+        10,
+        horizontalPadding,
+        10,
+      ),
       alignment: AlignmentDirectional.centerStart,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -76,7 +87,8 @@ class StickyLabelDivider extends StatelessWidget {
             child: TextFont(
               text: info,
               fontSize: fontSize,
-              textColor: getColor(context, "textLight"),
+              fontWeight: FontWeight.w600,
+              textColor: tokens.textSecondary,
               maxLines: maxLines,
             ),
           ),
@@ -84,7 +96,8 @@ class StickyLabelDivider extends StatelessWidget {
             TextFont(
               text: extraInfo ?? "",
               fontSize: fontSize,
-              textColor: getColor(context, "textLight"),
+              fontWeight: FontWeight.w600,
+              textColor: tokens.textSecondary,
               textAlign: TextAlign.end,
             ),
           if (extraInfoWidget != null) extraInfoWidget!,

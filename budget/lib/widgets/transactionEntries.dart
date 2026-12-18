@@ -398,10 +398,7 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                   sectionsOut.add(
                     Section()
                       ..expanded = true
-                      ..header = Transform.translate(
-                        offset: Offset(0, -1),
-                        child: dateDividerWidget,
-                      )
+                      ..header = dateDividerWidget
                       ..items = [
                         for (int index = 0;
                             index < transactionListForDay.length;
@@ -441,13 +438,11 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                         SliverToBoxAdapter(child: pastTransactionsDivider));
                   widgetsOut.add(
                     SliverStickyHeader(
-                      header: Transform.translate(
-                          offset: Offset(0, -1),
-                          child: transactionListForDay.length > 0
-                              ? widget.includeDateDivider == false
-                                  ? SizedBox.shrink()
-                                  : dateDividerWidget
-                              : SizedBox.shrink()),
+                      header: transactionListForDay.length > 0
+                          ? widget.includeDateDivider == false
+                              ? SizedBox.shrink()
+                              : dateDividerWidget
+                          : SizedBox.shrink(),
                       sticky: true,
                       sliver:
                           SliverImplicitlyAnimatedList<TransactionWithCategory>(

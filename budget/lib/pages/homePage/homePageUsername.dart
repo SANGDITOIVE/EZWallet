@@ -1,5 +1,5 @@
 import 'package:budget/functions.dart';
-import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -52,9 +52,7 @@ class HomePageUsername extends StatelessWidget {
                     text: getWelcomeMessage(),
                     fontWeight: FontWeight.w500,
                     fontSize: 14,
-                    textColor: Theme.of(context).brightness == Brightness.light
-                        ? NotionColors.graphite
-                        : null,
+                    textColor: context.appTokens.textSecondary,
                   ),
                 ),
               ),
@@ -92,9 +90,7 @@ class HomePageUsername extends StatelessWidget {
                   text: !showUsername ? "home".tr() : username,
                   fontWeight: FontWeight.w700,
                   fontSize: 28,
-                  textColor: Theme.of(context).brightness == Brightness.light
-                      ? NotionColors.inkBlack
-                      : Theme.of(context).colorScheme.onPrimaryContainer,
+                  textColor: context.appTokens.textPrimary,
                 ),
               ),
             ),
@@ -125,9 +121,7 @@ class HomePageWelcomeBannerSmall extends StatelessWidget {
               showGreeting && showUsername ? getWelcomeMessage() : "home".tr(),
           fontWeight: FontWeight.w700,
           fontSize: getIsFullScreen(context) ? 24 : 26,
-          textColor: Theme.of(context).brightness == Brightness.light
-              ? NotionColors.inkBlack
-              : Theme.of(context).colorScheme.onPrimaryContainer,
+          textColor: context.appTokens.textPrimary,
         ),
       ),
     );

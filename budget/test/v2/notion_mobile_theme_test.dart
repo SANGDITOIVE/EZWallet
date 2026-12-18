@@ -31,30 +31,33 @@ void main() {
     navBarIconsData = getNavBarIconsData();
   });
 
-  test('Notion light theme enforces Paper Warmth canvas, Pure White cards, 1px hairline border, and Notion Blue CTA', () {
+  test('Notion light theme enforces transparent Scaffold for root AppBackground, Paper Warmth canvas, Pure White cards, 1px hairline border, and Notion Blue CTA', () {
     final theme = getLightTheme();
-    expect(theme.scaffoldBackgroundColor, NotionColors.paperWarmth);
+    expect(theme.scaffoldBackgroundColor, Colors.transparent);
     expect(theme.colorScheme.background, NotionColors.paperWarmth);
-    expect(theme.colorScheme.surface, NotionColors.pureWhite);
+    expect(theme.colorScheme.surface, NotionColors.pureWhite.withOpacity(0.92));
     expect(theme.colorScheme.primary, NotionColors.notionBlue);
     expect(
       theme.colorScheme.secondaryContainer,
       Color.alphaBlend(
         NotionColors.notionBlue.withOpacity(0.14),
-        NotionColors.pureWhite,
+        NotionColors.pureWhite.withOpacity(0.92),
       ),
     );
-    expect(theme.cardTheme.color, NotionColors.pureWhite);
+    expect(theme.cardTheme.color, NotionColors.pureWhite.withOpacity(0.92));
     expect(theme.cardTheme.elevation, 0);
 
     final shape = theme.cardTheme.shape as RoundedRectangleBorder;
     expect(shape.borderRadius, BorderRadius.circular(NotionMetrics.radiusCard));
-    expect(shape.side.color, NotionColors.hairlineBorder);
+    expect(shape.side.color, const Color(0x0F000000));
     expect(shape.side.width, 1.0);
 
     final appColors = theme.extension<AppColors>()!;
-    expect(appColors.colors['lightDarkAccent'], NotionColors.paperWarmth);
-    expect(appColors.colors['lightDarkAccentHeavyLight'], NotionColors.pureWhite);
+    expect(appColors.colors['lightDarkAccent'], const Color(0xFFEFEDEA));
+    expect(
+      appColors.colors['lightDarkAccentHeavyLight'],
+      NotionColors.pureWhite.withOpacity(0.92),
+    );
     expect(appColors.colors['dividerColor'], NotionColors.hairlineBorder);
   });
 
@@ -88,7 +91,7 @@ void main() {
       ).first,
     );
     final decoration = container.decoration as BoxDecoration;
-    expect(decoration.color, NotionColors.pureWhite);
+    expect(decoration.color, NotionColors.pureWhite.withOpacity(0.92));
     expect(decoration.borderRadius, BorderRadius.circular(12));
     expect(decoration.boxShadow, isEmpty);
   });

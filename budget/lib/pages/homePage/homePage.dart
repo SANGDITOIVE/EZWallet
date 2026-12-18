@@ -40,8 +40,9 @@ import 'package:budget/widgets/pullDownToRefreshSync.dart';
 import 'package:budget/widgets/util/rightSideClipper.dart';
 import 'package:flutter/services.dart';
 import 'package:budget/widgets/util/checkWidgetLaunch.dart';
-import 'package:budget/main.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/widgets/app_frosted_header.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/v2_features/charts/charts_dashboard_page.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
@@ -80,6 +81,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
   }
 
   bool showElevation = false;
+  bool _isScrolled = false;
   late ScrollController _scrollController;
   late AnimationController _animationControllerHeader;
   late AnimationController _animationControllerHeader2;
@@ -95,6 +97,13 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
   }
 
   _scrollListener() {
+    final bool scrolled =
+        _scrollController.hasClients && _scrollController.offset > 4.0;
+    if (scrolled != _isScrolled && mounted) {
+      setState(() {
+        _isScrolled = scrolled;
+      });
+    }
     double percent = _scrollController.offset / (200);
     if (percent <= 1) {
       double offset = _scrollController.offset;
@@ -251,6 +260,11 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
       }
     }
 
+    final tokens = context.appTokens;
+    final double safeTop = MediaQuery.paddingOf(context).top;
+    final double headerBarHeight = useSmallBanner ? 58.0 : 50.0;
+    final double totalHeaderHeight = safeTop + headerBarHeight;
+
     return SwipeToSelectTransactions(
       listID: "0",
       child: PullDownToRefreshSync(
@@ -260,88 +274,58 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
             AndroidOnly(child: CheckWidgetLaunch()),
             AndroidOnly(child: RenderHomePageWidgets()),
             Scaffold(
+              backgroundColor: Colors.transparent,
               resizeToAvoidBottomInset: false,
-              body: ScrollbarWrap(
-                scrollController: _scrollController,
-                child: ListView(
-                  controller: _scrollController,
-                  children: [
-                    PreviewDemoWarning(),
-                    if (useSmallBanner) SizedBox(height: 13),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+              body: Stack(
+                children: [
+                  ScrollbarWrap(
+                    scrollController: _scrollController,
+                    child: ListView(
+                      controller: _scrollController,
+                      padding: EdgeInsets.only(top: totalHeaderHeight),
                       children: [
-                        useSmallBanner
-                            ? Expanded(
-                                child: HomePageWelcomeBannerSmall(
-                                  showUsername: showUsername,
-                                  showGreeting: showGreeting,
-                                  username: appStateSettings["username"] ?? "",
+                        PreviewDemoWarning(),
+                        showWelcomeBanner
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 16),
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                      minHeight: getExpandedHeaderHeight(
+                                              context, null,
+                                              isHomePageSpace: true) /
+                                          1.34),
+                                  child: Container(
+                                    alignment: AlignmentDirectional.bottomStart,
+                                    padding: EdgeInsetsDirectional.only(
+                                        start: 9,
+                                        bottom:
+                                            enableDoubleColumn(context) ? 10 : 17,
+                                        end: 9),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        HomePageUsername(
+                                          animationControllerHeader:
+                                              _animationControllerHeader,
+                                          animationControllerHeader2:
+                                              _animationControllerHeader2,
+                                          showUsername: showUsername,
+                                          showGreeting: showGreeting,
+                                          enterNameBottomSheet:
+                                              enterNameBottomSheet,
+                                          username:
+                                              appStateSettings["username"] ??
+                                                  "",
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               )
-                            : SizedBox.shrink(),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const TopRightReviewSquareButton(),
-                            Tooltip(
-                              message: "edit-home".tr(),
-                              child: IconButton(
-                                padding: EdgeInsetsDirectional.all(15),
-                                onPressed: () {
-                                  pushRoute(context, EditHomePage());
-                                },
-                                icon: Icon(appStateSettings["outlinedIcons"]
-                                    ? Icons.more_vert_outlined
-                                    : Icons.more_vert_rounded),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    // Wipe all remaining pixels off - sometimes graphics artifacts are left behind
-                    Container(
-                        height: 1,
-                        color: Theme.of(context).colorScheme.background),
-
-                    showWelcomeBanner
-                        ? ConstrainedBox(
-                            constraints: BoxConstraints(
-                                minHeight: getExpandedHeaderHeight(
-                                        context, null,
-                                        isHomePageSpace: true) /
-                                    1.34),
-                            child: Container(
-                              // Subtract one (1) here because of the thickness of the wiper above
-                              alignment: AlignmentDirectional.bottomStart,
-                              padding: EdgeInsetsDirectional.only(
-                                  start: 9,
-                                  bottom: enableDoubleColumn(context) ? 10 : 17,
-                                  end: 9),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  HomePageUsername(
-                                    animationControllerHeader:
-                                        _animationControllerHeader,
-                                    animationControllerHeader2:
-                                        _animationControllerHeader2,
-                                    showUsername: showUsername,
-                                    showGreeting: showGreeting,
-                                    enterNameBottomSheet: enterNameBottomSheet,
-                                    username:
-                                        appStateSettings["username"] ?? "",
-                                  ),
-                                ],
-                              ),
-                            ),
-                          )
-                        : SizedBox(height: 5),
+                            : const SizedBox(height: 8),
                     // Not full screen
                     if (enableDoubleColumn(context) != true) ...[
                       const HomePagePendingBanner(),
@@ -424,12 +408,89 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     SizedBox(
                       height: enableDoubleColumn(context) == true ? 40 : 115,
                     ),
-                    // Wipe all remaining pixels off - sometimes graphics artifacts are left behind
-                    Container(
-                        height: 1,
-                        color: Theme.of(context).colorScheme.background),
                   ],
                 ),
+              ),
+                  // Pinned Frosted Header inside SafeArea
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: AppFrostedHeaderSurface(
+                      isScrolled: _isScrolled,
+                      child: SafeArea(
+                        bottom: false,
+                        child: SizedBox(
+                          height: headerBarHeight,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              if (useSmallBanner)
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: HomePageWelcomeBannerSmall(
+                                      showUsername: showUsername,
+                                      showGreeting: showGreeting,
+                                      username:
+                                          appStateSettings["username"] ?? "",
+                                    ),
+                                  ),
+                                )
+                              else
+                                Expanded(
+                                  child: AnimatedOpacity(
+                                    duration:
+                                        const Duration(milliseconds: 180),
+                                    opacity: _isScrolled ? 1.0 : 0.0,
+                                    child: Padding(
+                                      padding:
+                                          const EdgeInsetsDirectional.only(
+                                              start: 18),
+                                      child: TextFont(
+                                        text: !showUsername
+                                            ? "home".tr()
+                                            : (appStateSettings["username"] ??
+                                                    "")
+                                                .toString(),
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        textColor: tokens.textPrimary,
+                                        maxLines: 1,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const TopRightReviewSquareButton(),
+                                  Tooltip(
+                                    message: "edit-home".tr(),
+                                    child: IconButton(
+                                      padding:
+                                          const EdgeInsetsDirectional.all(15),
+                                      onPressed: () {
+                                        pushRoute(context, EditHomePage());
+                                      },
+                                      icon: Icon(
+                                        appStateSettings["outlinedIcons"]
+                                            ? Icons.more_vert_outlined
+                                            : Icons.more_vert_rounded,
+                                        color: tokens.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             SelectedTransactionsAppBar(

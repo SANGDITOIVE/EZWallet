@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_features/home/ezwallet_tabs.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -112,15 +113,11 @@ class NavigationSidebarState extends State<NavigationSidebar> {
         width: getWidthNavigationSidebar(context),
         child: Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.background,
+            color: context.appTokens.surface.withOpacity(0.55),
             border: BorderDirectional(
               end: BorderSide(
-                color: appStateSettings["materialYou"]
-                    ? dynamicPastel(context,
-                        Theme.of(context).colorScheme.secondaryContainer,
-                        amountLight: 0, amountDark: 0.6)
-                    : getColor(context, "lightDarkAccent"),
-                width: 3,
+                color: context.appTokens.divider,
+                width: 1,
               ),
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -16,82 +17,65 @@ Color getColor(BuildContext context, String colorName) {
       Colors.red;
 }
 
-AppColors getAppColors(
-    {required Brightness brightness,
-    required ThemeData themeData,
-    required Color accentColor}) {
-  Color lightDarkAccentHeavyLight = brightness == Brightness.light
-      ? NotionColors.pureWhite
-      : appStateSettings["accentSystemColor"] == true &&
-              appStateSettings["materialYou"] &&
-              appStateSettings["batterySaver"] == false
-          ? darkenPastel(
-              themeData.colorScheme.primary,
-              amount: 0.85,
-            )
-          : appStateSettings["materialYou"]
-              ? darkenPastel(accentColor, amount: 0.8)
-              : Color(0xFF161616);
+AppColors getAppColors({
+  required Brightness brightness,
+  required ThemeData themeData,
+  required Color accentColor,
+  AppThemeTokens? tokens,
+}) {
+  final AppThemeTokens resolvedTokens = tokens ??
+      getActiveThemeTokens(
+        brightness,
+        accentOverride: accentColor,
+      );
+
   return brightness == Brightness.light
       ? AppColors(
           colors: {
             "white": NotionColors.pureWhite,
-            "black": NotionColors.inkBlack,
-            "textLight": appStateSettings["increaseTextContrast"]
-                ? NotionColors.graphite
-                : NotionColors.stone,
-            "lightDarkAccent": NotionColors.paperWarmth,
-            "lightDarkAccentHeavyLight": lightDarkAccentHeavyLight,
-            "canvasContainer": NotionColors.paperRail,
-            "lightDarkAccentHeavy": NotionColors.paperPressed,
-            "shadowColor": Colors.transparent,
-            "shadowColorLight": Colors.transparent,
+            "black": resolvedTokens.textPrimary,
+            "textLight": resolvedTokens.textSecondary,
+            "lightDarkAccent": resolvedTokens.surfaceAlt,
+            "lightDarkAccentHeavyLight": resolvedTokens.surface,
+            "canvasContainer": resolvedTokens.surfaceAlt,
+            "lightDarkAccentHeavy": Color.alphaBlend(
+              Colors.black.withOpacity(0.05),
+              resolvedTokens.surfaceAlt,
+            ),
+            "shadowColor": Colors.black.withOpacity(0.045),
+            "shadowColorLight": Colors.black.withOpacity(0.035),
             "unPaidUpcoming": NotionColors.signalBlue,
-            "unPaidOverdue": NotionColors.vermillion,
-            "incomeAmount": NotionColors.incomeGreen,
-            "expenseAmount": NotionColors.coral,
+            "unPaidOverdue": resolvedTokens.expense,
+            "incomeAmount": resolvedTokens.income,
+            "expenseAmount": resolvedTokens.expense,
             "warningOrange": NotionColors.marigold,
             "starYellow": NotionColors.marigold,
-            "dividerColor": NotionColors.hairlineBorder,
-            "standardContainerColor": NotionColors.pureWhite,
+            "dividerColor": resolvedTokens.divider,
+            "standardContainerColor": resolvedTokens.surface,
           },
         )
       : AppColors(
           colors: {
             "white": Colors.black,
-            "black": Colors.white,
-            "textLight": appStateSettings["increaseTextContrast"]
-                ? Colors.white.withOpacity(0.65)
-                : appStateSettings["materialYou"]
-                    ? Colors.white.withOpacity(0.25)
-                    : Color(0xFF494949),
-            "lightDarkAccent": appStateSettings["materialYou"]
-                ? darkenPastel(accentColor, amount: 0.83)
-                : Color(0xFF161616),
-            "lightDarkAccentHeavyLight": lightDarkAccentHeavyLight,
-            "canvasContainer": const Color(0xFF242424),
-            "lightDarkAccentHeavy": const Color(0xFF444444),
-            "shadowColor": const Color(0x69BDBDBD),
-            "shadowColorLight": appStateSettings["materialYou"]
-                ? Colors.transparent
-                : Color(0x28747474),
-            "unPaidUpcoming": Color(0xFF7DB6CC),
-            "unPaidOverdue": Color(0xFF8395FF),
-            "incomeAmount": Color(0xFF62CA77),
-            "expenseAmount": Color(0xFFDA7272),
-            "warningOrange": Color(0xFFDA9C72),
+            "black": resolvedTokens.textPrimary,
+            "textLight": resolvedTokens.textSecondary,
+            "lightDarkAccent": resolvedTokens.surfaceAlt,
+            "lightDarkAccentHeavyLight": resolvedTokens.surface,
+            "canvasContainer": resolvedTokens.surfaceAlt,
+            "lightDarkAccentHeavy": Color.alphaBlend(
+              Colors.white.withOpacity(0.08),
+              resolvedTokens.surfaceAlt,
+            ),
+            "shadowColor": Colors.transparent,
+            "shadowColorLight": Colors.transparent,
+            "unPaidUpcoming": const Color(0xFF7DB6CC),
+            "unPaidOverdue": resolvedTokens.expense,
+            "incomeAmount": resolvedTokens.income,
+            "expenseAmount": resolvedTokens.expense,
+            "warningOrange": const Color(0xFFDA9C72),
             "starYellow": Colors.yellow,
-            "dividerColor": appStateSettings["materialYou"]
-                ? Color(0x13FFFFFF)
-                : Color(0x6F363636),
-            "standardContainerColor": getPlatform() == PlatformOS.isIOS
-                ? themeData.colorScheme.background
-                : appStateSettings["materialYou"]
-                    ? darkenPastel(
-                        themeData.colorScheme.secondaryContainer,
-                        amount: 0.6,
-                      )
-                    : lightDarkAccentHeavyLight,
+            "dividerColor": resolvedTokens.divider,
+            "standardContainerColor": resolvedTokens.surface,
           },
         );
 }
@@ -358,6 +342,31 @@ bool isGrayScale(Color color, {int threshold = 10}) {
       (green - blue).abs() <= threshold;
 }
 
+ThemeMode getEffectiveThemeMode() {
+  final spec = AppBackgroundThemes.activeSpec;
+  if (spec != null) {
+    return spec.brightness == Brightness.dark
+        ? ThemeMode.dark
+        : ThemeMode.light;
+  }
+  final mode = getSettingConstants(appStateSettings)["theme"];
+  return mode is ThemeMode ? mode : ThemeMode.system;
+}
+
+AppThemeTokens getActiveThemeTokens(
+  Brightness brightness, {
+  Color? accentOverride,
+}) {
+  final Color solid = accentOverride ??
+      (getSettingConstants(appStateSettings)["accentColor"] as Color? ??
+          NotionColors.notionBlue);
+  return AppBackgroundThemes.resolveTokens(
+    brightness: brightness,
+    fallbackSolidColor: solid,
+    forceFullDark: appStateSettings["forceFullDarkBackground"] == true,
+  );
+}
+
 Color getEffectiveAccentColor(Brightness brightness) {
   final Color solid =
       getSettingConstants(appStateSettings)["accentColor"] as Color? ??
@@ -369,41 +378,46 @@ Color getEffectiveAccentColor(Brightness brightness) {
 }
 
 ColorScheme getColorScheme(Brightness brightness) {
-  final Color effectiveAccent = getEffectiveAccentColor(brightness);
+  final AppThemeTokens tokens = getActiveThemeTokens(brightness);
+  final Color effectiveAccent = tokens.accent;
   if (brightness == Brightness.light) {
-    if (isGrayScale(effectiveAccent, threshold: 15)) {
+    if (AppBackgroundThemes.activeSpec == null &&
+        isGrayScale(effectiveAccent, threshold: 15)) {
       return getGrayScaleColorScheme(brightness);
     }
     final Color primaryContainer =
-        Color.alphaBlend(effectiveAccent.withOpacity(0.14), NotionColors.pureWhite);
+        Color.alphaBlend(effectiveAccent.withOpacity(0.14), tokens.surface);
     final Color onPrimary = effectiveAccent.computeLuminance() > 0.65
-        ? NotionColors.inkBlack
+        ? tokens.textPrimary
         : NotionColors.pureWhite;
+    final Color onSecondaryContainer = effectiveAccent.computeLuminance() > 0.55
+        ? darken(effectiveAccent, 0.25)
+        : effectiveAccent;
     return ColorScheme.light(
       primary: effectiveAccent,
       onPrimary: onPrimary,
       primaryContainer: primaryContainer,
-      onPrimaryContainer: NotionColors.inkBlack,
+      onPrimaryContainer: tokens.textPrimary,
       secondary: effectiveAccent,
       onSecondary: onPrimary,
       secondaryContainer: primaryContainer,
-      onSecondaryContainer: effectiveAccent,
+      onSecondaryContainer: onSecondaryContainer,
       tertiary: NotionColors.marigold,
-      onTertiary: NotionColors.inkBlack,
+      onTertiary: tokens.textPrimary,
       tertiaryContainer: NotionColors.peachHighlight,
-      onTertiaryContainer: NotionColors.inkBlack,
-      error: NotionColors.vermillion,
+      onTertiaryContainer: tokens.textPrimary,
+      error: tokens.expense,
       onError: NotionColors.pureWhite,
       errorContainer: const Color(0xFFFDECE9),
-      onErrorContainer: NotionColors.vermillion,
-      surface: NotionColors.pureWhite,
-      onSurface: NotionColors.inkBlack,
-      background: NotionColors.paperWarmth,
-      onBackground: NotionColors.inkBlack,
-      surfaceVariant: NotionColors.paperRail,
-      onSurfaceVariant: NotionColors.graphite,
-      outline: NotionColors.hairlineBorder,
-      outlineVariant: NotionColors.hairlineBorder,
+      onErrorContainer: tokens.expense,
+      surface: tokens.surface,
+      onSurface: tokens.textPrimary,
+      background: tokens.bgBase,
+      onBackground: tokens.textPrimary,
+      surfaceVariant: tokens.surfaceAlt,
+      onSurfaceVariant: tokens.textSecondary,
+      outline: tokens.divider,
+      outlineVariant: tokens.cardBorder,
       shadow: Colors.transparent,
       scrim: const Color(0x66000000),
       inverseSurface: NotionColors.midnightInk,
@@ -412,20 +426,46 @@ ColorScheme getColorScheme(Brightness brightness) {
       surfaceTint: Colors.transparent,
     );
   }
-  if (isGrayScale(
-    effectiveAccent,
-    threshold: 15,
-  )) {
+  if (AppBackgroundThemes.activeSpec == null &&
+      isGrayScale(effectiveAccent, threshold: 15)) {
     return getGrayScaleColorScheme(brightness);
   }
-  return ColorScheme.fromSeed(
-    seedColor: effectiveAccent,
-    brightness: Brightness.dark,
-    background: appStateSettings["forceFullDarkBackground"] == true
-        ? Colors.black
-        : appStateSettings["materialYou"]
-            ? darkenPastel(effectiveAccent, amount: 0.92)
-            : Colors.black,
+  final Color primaryContainerDark =
+      Color.alphaBlend(effectiveAccent.withOpacity(0.22), tokens.surfaceAlt);
+  final Color onPrimaryDark = effectiveAccent.computeLuminance() > 0.52
+      ? const Color(0xFF0A141E)
+      : Colors.white;
+  return ColorScheme.dark(
+    primary: effectiveAccent,
+    onPrimary: onPrimaryDark,
+    primaryContainer: primaryContainerDark,
+    onPrimaryContainer: tokens.textPrimary,
+    secondary: effectiveAccent,
+    onSecondary: onPrimaryDark,
+    secondaryContainer: primaryContainerDark,
+    onSecondaryContainer: lightenPastel(effectiveAccent, amount: 0.35),
+    tertiary: const Color(0xFFFBBF24),
+    onTertiary: const Color(0xFF0A141E),
+    tertiaryContainer: const Color(0xFF332814),
+    onTertiaryContainer: tokens.textPrimary,
+    error: tokens.expense,
+    onError: Colors.white,
+    errorContainer: const Color(0xFF3B151B),
+    onErrorContainer: tokens.expense,
+    surface: tokens.surface,
+    onSurface: tokens.textPrimary,
+    background: tokens.bgBase,
+    onBackground: tokens.textPrimary,
+    surfaceVariant: tokens.surfaceAlt,
+    onSurfaceVariant: tokens.textSecondary,
+    outline: tokens.divider,
+    outlineVariant: tokens.cardBorder,
+    shadow: Colors.transparent,
+    scrim: const Color(0x99000000),
+    inverseSurface: const Color(0xFFF3F6FC),
+    onInverseSurface: const Color(0xFF0E1424),
+    inversePrimary: darken(effectiveAccent, 0.2),
+    surfaceTint: Colors.transparent,
   );
 }
 
@@ -581,25 +621,25 @@ class CustomColorTheme extends StatelessWidget {
   Widget build(BuildContext context) {
     if (accentColor == null) return child;
 
+    final Brightness b = determineBrightnessTheme(context);
+    final AppThemeTokens baseTokens = Theme.of(context).extension<AppThemeTokens>() ??
+        getActiveThemeTokens(b);
+    final AppThemeTokens customTokens = baseTokens.copyWith(accent: accentColor!);
+
     ColorScheme colorScheme = ColorScheme.fromSeed(
       seedColor: accentColor!,
-      brightness: determineBrightnessTheme(context),
-      background: determineBrightnessTheme(context) == Brightness.dark
-          ? (appStateSettings["forceFullDarkBackground"] == true
-              ? Colors.black
-              : appStateSettings["materialYou"]
-                  ? darkenPastel(accentColor!, amount: 0.92)
-                  : Colors.black)
-          : appStateSettings["materialYou"]
-              ? lightenPastel(accentColor!, amount: 0.91)
-              : Colors.white,
+      brightness: b,
+      background: baseTokens.bgBase,
+      surface: baseTokens.surface,
     );
     return Theme(
       data: generateThemeDataWithExtension(
         accentColor: accentColor!,
         brightness: Theme.of(context).brightness,
+        tokens: customTokens,
         themeData: Theme.of(context).copyWith(
           colorScheme: colorScheme,
+          scaffoldBackgroundColor: Colors.transparent,
         ),
       ),
       child: child,
@@ -607,73 +647,88 @@ class CustomColorTheme extends StatelessWidget {
   }
 }
 
-ThemeData generateThemeDataWithExtension(
-    {required ThemeData themeData,
-    required Brightness brightness,
-    required Color accentColor}) {
+ThemeData generateThemeDataWithExtension({
+  required ThemeData themeData,
+  required Brightness brightness,
+  required Color accentColor,
+  AppThemeTokens? tokens,
+}) {
+  final AppThemeTokens resolvedTokens = tokens ??
+      getActiveThemeTokens(
+        brightness,
+        accentOverride: accentColor,
+      );
   AppColors colors = getAppColors(
     accentColor: accentColor,
     brightness: brightness,
     themeData: themeData,
+    tokens: resolvedTokens,
   );
 
   return themeData.copyWith(
-    extensions: <ThemeExtension<dynamic>>[colors],
-    appBarTheme: AppBarTheme(
-      systemOverlayStyle: getSystemUiOverlayStyle(colors, brightness),
+    extensions: <ThemeExtension<dynamic>>[colors, resolvedTokens],
+    appBarTheme: themeData.appBarTheme.copyWith(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      foregroundColor: resolvedTokens.textPrimary,
+      systemOverlayStyle: resolvedTokens.systemUiOverlayStyle,
     ),
   );
 }
 
 ThemeData getLightTheme() {
   Brightness brightness = Brightness.light;
+  final AppThemeTokens tokens = getActiveThemeTokens(brightness);
   final colorScheme = getColorScheme(brightness);
   ThemeData themeData = ThemeData(
     fontFamily: getResolvedFontFamily(),
     fontFamilyFallback: const ['Inter'],
     colorScheme: colorScheme,
-    scaffoldBackgroundColor: NotionColors.paperWarmth,
-    canvasColor: NotionColors.paperWarmth,
-    cardColor: NotionColors.pureWhite,
-    dividerColor: NotionColors.hairlineBorder,
+    scaffoldBackgroundColor: Colors.transparent,
+    canvasColor: tokens.surface,
+    cardColor: tokens.surface,
+    dividerColor: tokens.divider,
     useMaterial3: true,
     applyElevationOverlayColor: false,
     typography: Typography.material2014(),
     cardTheme: CardTheme(
-      color: NotionColors.pureWhite,
+      color: tokens.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
-        side: const BorderSide(
-          color: NotionColors.hairlineBorder,
+        side: BorderSide(
+          color: tokens.cardBorder,
           width: 1,
         ),
       ),
     ),
-    dividerTheme: const DividerThemeData(
-      color: NotionColors.hairlineBorder,
+    dividerTheme: DividerThemeData(
+      color: tokens.divider,
       thickness: 1,
       space: 1,
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: NotionColors.paperWarmth,
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      foregroundColor: NotionColors.inkBlack,
+      foregroundColor: tokens.textPrimary,
+      systemOverlayStyle: tokens.systemUiOverlayStyle,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: NotionColors.pureWhite,
+      fillColor: tokens.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
-        borderSide: const BorderSide(color: NotionColors.hairlineBorder),
+        borderSide: BorderSide(color: tokens.divider),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
-        borderSide: const BorderSide(color: NotionColors.hairlineBorder),
+        borderSide: BorderSide(color: tokens.divider),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
@@ -686,16 +741,16 @@ ThemeData getLightTheme() {
           if (states.contains(MaterialState.selected)) {
             return colorScheme.secondaryContainer;
           }
-          return NotionColors.pureWhite;
+          return tokens.surface;
         }),
         foregroundColor: MaterialStateProperty.resolveWith((states) {
           if (states.contains(MaterialState.selected)) {
             return colorScheme.primary;
           }
-          return NotionColors.graphite;
+          return tokens.textSecondary;
         }),
         side: MaterialStateProperty.all(
-          const BorderSide(color: NotionColors.hairlineBorder, width: 1),
+          BorderSide(color: tokens.divider, width: 1),
         ),
         shape: MaterialStateProperty.all(
           RoundedRectangleBorder(
@@ -728,39 +783,59 @@ ThemeData getLightTheme() {
     themeData: themeData,
     brightness: brightness,
     accentColor: colorScheme.primary,
+    tokens: tokens,
   );
 }
 
 ThemeData getDarkTheme() {
   Brightness brightness = Brightness.dark;
-  final Color effectiveAccent = getEffectiveAccentColor(brightness);
+  final AppThemeTokens tokens = getActiveThemeTokens(brightness);
+  final Color effectiveAccent = tokens.accent;
+  final colorScheme = getColorScheme(brightness);
   ThemeData themeData = ThemeData(
-    // pageTransitionsTheme: PageTransitionsTheme(builders: {
-    //   // the page route animation is set in pushRoute() - functions.dart
-    //   TargetPlatform.android: appStateSettings["iOSNavigation"]
-    //       ? CupertinoPageTransitionsBuilder()
-    //       : ZoomPageTransitionsBuilder(),
-    //   TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-    // }),
     fontFamily: getResolvedFontFamily(),
     fontFamilyFallback: const ['Inter'],
-    colorScheme: getColorScheme(brightness),
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor: Colors.transparent,
+    canvasColor: tokens.surface,
+    cardColor: tokens.surface,
+    dividerColor: tokens.divider,
     useMaterial3: true,
+    applyElevationOverlayColor: false,
     typography: Typography.material2014(),
+    cardTheme: CardTheme(
+      color: tokens.surface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
+        side: BorderSide(
+          color: tokens.cardBorder,
+          width: 1,
+        ),
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: tokens.divider,
+      thickness: 1,
+      space: 1,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      foregroundColor: tokens.textPrimary,
+      systemOverlayStyle: tokens.systemUiOverlayStyle,
+    ),
     splashColor: getPlatform() == PlatformOS.isIOS
         ? Colors.transparent
-        : appStateSettings["materialYou"]
-            ? darkenPastel(
-                    lightenPastel(
-                        effectiveAccent,
-                        amount: 0.86),
-                    amount: 0.1)
-                .withOpacity(0.2)
-            : null,
+        : colorScheme.secondaryContainer.withOpacity(0.25),
   );
   return generateThemeDataWithExtension(
     themeData: themeData,
     brightness: brightness,
     accentColor: effectiveAccent,
+    tokens: tokens,
   );
 }

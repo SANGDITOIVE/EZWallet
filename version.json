@@ -1,9 +1,9 @@
 {
-    "versionCode": 438,
-    "versionName": "5.7.2",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.7.2%2B438/ezwallet-5.7.2%2B438.apk",
-    "sha256": "fe265d7046071b724bed49e98ee2f4c4b49797d26e7ff91234d3205ffa6a469c",
-    "changelog": "Sửa triệt để lỗi màn hình xanh chữ Lưu thay đổi khi bấm vào giao dịch trong tab Giao dịch (giới hạn chiều cao nút Button trong thanh đáy màn hình sửa/thêm giao dịch) và bổ sung widget test kiểm soát bố cục.",
+    "versionCode": 439,
+    "versionName": "5.8.0",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.8.0%2B439/ezwallet-5.8.0%2B439.apk",
+    "sha256": "1fb4b36292d7d34bb9ebc5c8cebba10652071f1f3d81b97fad2381eb52407d14",
+    "changelog": "Làm lại toàn bộ hệ thống theme & nền AppBackground (5 chủ đề tối giản chuẩn WCAG AA, chuyển mượt 300ms), thêm frosted header + sticky date header đặc không xuyên/cắt thẻ, và sửa triệt để lỗi đồng bộ màu Solid Color.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-18T16:09:00.0068968Z"
+    "publishedAt": "2026-12-18T17:29:27.8267356Z"
 }

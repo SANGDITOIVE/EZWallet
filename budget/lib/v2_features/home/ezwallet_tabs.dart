@@ -2,7 +2,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../functions.dart';
-import '../../v2_core/theme/notion_tokens.dart';
 import '../../widgets/framework/pageFramework.dart';
 import '../../widgets/openBottomSheet.dart';
 import '../charts/charts_dashboard_page.dart';
@@ -16,9 +15,8 @@ class EZwalletReviewTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fullScreen = getIsFullScreen(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF121212) : NotionColors.paperWarmth,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: InboxSwipePage(

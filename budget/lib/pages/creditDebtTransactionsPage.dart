@@ -7,6 +7,7 @@ import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/fab.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -160,10 +161,10 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                     final int totalCount = (lentSnap.data?.count ?? 0) +
                         (borrowedSnap.data?.count ?? 0);
 
-                    final Color greenColor = getColor(context, "incomeAmount");
-                    final Color redColor = getColor(context, "expenseAmount");
-                    final Color cardColor =
-                        getColor(context, "lightDarkAccentHeavyLight");
+                    final tokens = context.appTokens;
+                    final Color greenColor = tokens.income;
+                    final Color redColor = tokens.expense;
+                    final Color cardColor = tokens.surface;
 
                     final bool isNetPositive = netBalance > 0.0001;
                     final bool isNetNegative = netBalance < -0.0001;
@@ -171,7 +172,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                         ? greenColor
                         : isNetNegative
                             ? redColor
-                            : getColor(context, "black").withOpacity(0.7);
+                            : tokens.textSecondary;
                     final String netLabel = isNetPositive
                         ? "loans.net-owed-to-you".tr()
                         : isNetNegative
@@ -183,10 +184,10 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                         color: cardColor,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: getColor(context, "black").withOpacity(0.07),
+                          color: tokens.cardBorder,
                           width: 1,
                         ),
-                        boxShadow: boxShadowCheck(boxShadowGeneral(context)),
+                        boxShadow: tokens.cardShadow,
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -452,11 +453,11 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
   }
 
   Widget _buildModeSwitcher(BuildContext context) {
-    final Color surfaceColor =
-        getColor(context, "lightDarkAccentHeavyLight");
-    final Color activeBg = Theme.of(context).colorScheme.primary;
+    final tokens = context.appTokens;
+    final Color surfaceColor = tokens.surface;
+    final Color activeBg = tokens.accent;
     final Color activeFg = Theme.of(context).colorScheme.onPrimary;
-    final Color inactiveFg = getColor(context, "black").withOpacity(0.65);
+    final Color inactiveFg = tokens.textSecondary;
 
     Widget buildTab({
       required int index,
@@ -510,9 +511,10 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
         color: surfaceColor,
         borderRadius: BorderRadius.circular(15),
         border: Border.all(
-          color: getColor(context, "black").withOpacity(0.07),
+          color: tokens.cardBorder,
           width: 1,
         ),
+        boxShadow: tokens.cardShadow,
       ),
       child: Row(
         children: [
@@ -537,9 +539,10 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
   }
 
   Widget _buildDirectionFilterChips(BuildContext context) {
-    final Color primaryColor = Theme.of(context).colorScheme.primary;
-    final Color greenColor = getColor(context, "incomeAmount");
-    final Color redColor = getColor(context, "expenseAmount");
+    final tokens = context.appTokens;
+    final Color primaryColor = tokens.accent;
+    final Color greenColor = tokens.income;
+    final Color redColor = tokens.expense;
 
     Widget buildChip({
       required String label,
@@ -552,7 +555,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
         borderRadius: 999,
         color: selected
             ? accent.withOpacity(0.16)
-            : getColor(context, "lightDarkAccentHeavyLight").withOpacity(0.65),
+            : tokens.surface,
         onTap: onTap,
         child: Container(
           padding: const EdgeInsetsDirectional.symmetric(
@@ -564,7 +567,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
             border: Border.all(
               color: selected
                   ? accent.withOpacity(0.55)
-                  : getColor(context, "black").withOpacity(0.09),
+                  : tokens.cardBorder,
               width: 1,
             ),
           ),
@@ -575,9 +578,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                 Icon(
                   icon,
                   size: 14,
-                  color: selected
-                      ? accent
-                      : getColor(context, "black").withOpacity(0.55),
+                  color: selected ? accent : tokens.textSecondary,
                 ),
                 SizedBox(width: 5),
               ],
@@ -585,9 +586,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                 text: label,
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                textColor: selected
-                    ? accent
-                    : getColor(context, "black").withOpacity(0.72),
+                textColor: selected ? accent : tokens.textPrimary,
                 maxLines: 1,
               ),
             ],
@@ -852,7 +851,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                       : (appStateSettings["outlinedIcons"]
                           ? Icons.search_outlined
                           : Icons.search_rounded),
-                  color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  color: context.appTokens.textPrimary,
                 ),
               ),
               StreamBuilder<List<Objective?>>(
@@ -881,7 +880,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                       appStateSettings["outlinedIcons"]
                           ? Icons.edit_outlined
                           : Icons.edit_rounded,
-                      color: Theme.of(context).colorScheme.onSecondaryContainer,
+                      color: context.appTokens.textPrimary,
                     ),
                   );
                 },

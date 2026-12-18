@@ -650,7 +650,6 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
           PageFramework(
             belowAppBarPaddingWhenCenteredTitleSmall: 0,
             subtitleAlignment: AlignmentDirectional.bottomStart,
-            backgroundColor: pageBackgroundColor,
             listID: pageId,
             floatingActionButton: AnimateFABDelayed(
               fab: AddFAB(

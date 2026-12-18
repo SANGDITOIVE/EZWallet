@@ -3,9 +3,9 @@ import 'dart:math';
 import 'dart:ui';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/v2_core/theme/app_background_themes.dart';
+import 'package:budget/v2_core/theme/app_theme_tokens.dart';
+import 'package:budget/v2_core/widgets/app_frosted_header.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
-import 'package:budget/v2_core/widgets/sen_background_layer.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -152,6 +152,7 @@ class PageFrameworkState extends State<PageFramework>
   );
 
   final double scrollingLimit = 50000;
+  bool _isScrolled = false;
 
   double? getDistanceToBottom() {
     try {
@@ -249,6 +250,12 @@ class PageFrameworkState extends State<PageFramework>
   // }
 
   void _scrollListener() {
+    if (_scrollController.hasClients) {
+      final bool scrolled = _scrollController.offset > 4.0;
+      if (scrolled != _isScrolled && mounted) {
+        setState(() => _isScrolled = scrolled);
+      }
+    }
     if (widget.onScroll != null) {
       widget.onScroll!(_scrollController.offset);
     }
@@ -303,7 +310,9 @@ class PageFrameworkState extends State<PageFramework>
     _animationControllerDragY.dispose();
     _scrollToTopAnimationController.dispose();
 
-    _scrollController.dispose();
+    if (widget.scrollController == null) {
+      _scrollController.dispose();
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -437,6 +446,7 @@ class PageFrameworkState extends State<PageFramework>
       belowAppBarPaddingWhenCenteredTitleSmall:
           widget.belowAppBarPaddingWhenCenteredTitleSmall,
       forceBackgroundColors: widget.forceBackgroundColors,
+      isScrolled: _isScrolled,
     );
 
     double horizontalPadding = (widget.getExtraHorizontalPadding != null
@@ -483,53 +493,60 @@ class PageFrameworkState extends State<PageFramework>
 
     Widget scaffold = Scaffold(
       resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
-      backgroundColor: widget.backgroundColor ??
-          (AppBackgroundThemes.hasActiveBackground ? Colors.transparent : null),
-      body: widget.bodyBuilder != null
-          ? widget.bodyBuilder!(
-              _scrollController,
-              widget.scrollPhysics,
-              sliverAppBar,
-            )
-          : Stack(
-              children: [
-                ScrollbarWrap(
-                  enabled: widget.scrollbar,
-                  child: widget.customScrollViewBuilder != null
-                      ? widget.customScrollViewBuilder!(
-                          _scrollController,
-                          widget.scrollPhysics,
-                          sliverAppBar,
-                        )
-                      : CustomScrollView(
-                          physics: widget.scrollPhysics,
-                          controller: _scrollController,
-                          slivers: [
-                            if (widget.enableHeader) sliverAppBar,
-                            if (widget.enableHeader &&
-                                (centeredTitleSmall || centeredTitle))
-                              SliverToBoxAdapter(
-                                child: Padding(
-                                  padding: EdgeInsetsDirectional.only(
-                                      bottom: widget
-                                              .addExtraPaddingAfterCenteredSubtitle ??
-                                          0),
-                                  child: Center(child: widget.subtitle),
+      backgroundColor: widget.backgroundColor ?? Colors.transparent,
+      body: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification is ScrollUpdateNotification &&
+              notification.metrics.axis == Axis.vertical) {
+            final bool scrolled = notification.metrics.pixels > 4.0;
+            if (scrolled != _isScrolled && mounted) {
+              setState(() => _isScrolled = scrolled);
+            }
+          }
+          return false;
+        },
+        child: widget.bodyBuilder != null
+            ? widget.bodyBuilder!(
+                _scrollController,
+                widget.scrollPhysics,
+                sliverAppBar,
+              )
+            : Stack(
+                children: [
+                  ScrollbarWrap(
+                    enabled: widget.scrollbar,
+                    child: widget.customScrollViewBuilder != null
+                        ? widget.customScrollViewBuilder!(
+                            _scrollController,
+                            widget.scrollPhysics,
+                            sliverAppBar,
+                          )
+                        : CustomScrollView(
+                            physics: widget.scrollPhysics,
+                            controller: _scrollController,
+                            slivers: [
+                              if (widget.enableHeader) sliverAppBar,
+                              if (widget.enableHeader &&
+                                  (centeredTitleSmall || centeredTitle))
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: EdgeInsetsDirectional.only(
+                                        bottom: widget
+                                                .addExtraPaddingAfterCenteredSubtitle ??
+                                            0),
+                                    child: Center(child: widget.subtitle),
+                                  ),
                                 ),
-                              ),
-                            ...allSliversContent
-                          ],
-                        ),
-                ),
-                if (widget.overlay != null) widget.overlay ?? SizedBox.shrink(),
-              ],
-            ),
+                              ...allSliversContent
+                            ],
+                          ),
+                  ),
+                  if (widget.overlay != null)
+                    widget.overlay ?? SizedBox.shrink(),
+                ],
+              ),
+      ),
     );
-    if (AppBackgroundThemes.hasActiveBackground &&
-        widget.backgroundColor == null &&
-        ModalRoute.of(context)?.isFirst == false) {
-      scaffold = GlobalAppBackgroundHost(child: scaffold);
-    }
     Widget? dragDownToDismissScaffold = null;
     if (widget.dragDownToDismiss) {
       dragDownToDismissScaffold = Listener(
@@ -539,17 +556,6 @@ class PageFrameworkState extends State<PageFramework>
         behavior: HitTestBehavior.opaque,
         child: Stack(
           children: [
-            if (widget.transparentAppBar != true)
-              ...getAppBarBackgroundColorLayers(
-                animationControllerOpacity: _animationControllerOpacity,
-                percent: null,
-                appBarBackgroundColor: widget.appBarBackgroundColor,
-                appBarBackgroundColorStart: widget.appBarBackgroundColorStart,
-                centeredTitle: centeredTitle,
-                centeredTitleSmall: centeredTitleSmall,
-                context: context,
-                forceBackgroundColors: widget.forceBackgroundColors,
-              ),
             AnimatedBuilder(
               animation: _animationControllerDragY,
               builder: (_, child) {
@@ -832,6 +838,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
     this.centeredTitleSmall,
     this.belowAppBarPaddingWhenCenteredTitleSmall,
     this.forceBackgroundColors = false,
+    this.isScrolled = false,
   }) : super(key: key);
 
   final String title;
@@ -859,8 +866,10 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
   final bool? centeredTitleSmall;
   final double? belowAppBarPaddingWhenCenteredTitleSmall;
   final bool forceBackgroundColors;
+  final bool isScrolled;
   @override
   Widget build(BuildContext context) {
+    final tokens = context.appTokens;
     bool backButtonEnabled =
         ModalRoute.of(context)?.isFirst == false && backButton;
     bool centeredTitleWithDefault = centeredTitle ??
@@ -869,13 +878,19 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
     bool centeredTitleSmallWithDefault = centeredTitleSmall ??
         getCenteredTitleSmall(
             context: context, backButtonEnabled: backButtonEnabled);
+    final bool useUnifiedFrostedHeader = appBarBackgroundColor == null &&
+        appBarBackgroundColorStart == null &&
+        !forceBackgroundColors;
 
     Widget appBar = SliverAppBar(
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
       bottom: bottom,
-      shadowColor: getPlatform() == PlatformOS.isIOS
-          ? Colors.transparent
-          : Theme.of(context).shadowColor.withAlpha(130),
+      shadowColor: Colors.transparent,
+      foregroundColor: tokens.textPrimary,
+      iconTheme: IconThemeData(color: tokens.textPrimary),
+      actionsIconTheme: IconThemeData(color: tokens.textPrimary),
       leading: backButtonEnabled == true && animationControllerOpacity != null
           ? FadeTransition(
               opacity: animationControllerOpacity!,
@@ -899,16 +914,18 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                       : appStateSettings["outlinedIcons"]
                           ? Icons.arrow_back_outlined
                           : Icons.arrow_back_rounded,
-                  color: getColor(context, "black"),
+                  color: tokens.textPrimary,
                 ),
               ),
             )
           : Container(),
-      backgroundColor: calculateAppBarBGColor(
-        context: context,
-        appBarBackgroundColor: appBarBackgroundColor,
-        centeredTitleSmall: centeredTitleSmallWithDefault,
-      ),
+      backgroundColor: useUnifiedFrostedHeader
+          ? Colors.transparent
+          : calculateAppBarBGColor(
+              context: context,
+              appBarBackgroundColor: appBarBackgroundColor,
+              centeredTitleSmall: centeredTitleSmallWithDefault,
+            ),
       floating: false,
       pinned: enableDoubleColumn(context) ? true : pinned,
       expandedHeight: centeredTitleSmallWithDefault
@@ -962,9 +979,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                             ? (enableDoubleColumn(context) ? 19 : 16)
                             : 22,
                         fontWeight: FontWeight.bold,
-                        textColor: textColor == null
-                            ? Theme.of(context).colorScheme.onSecondaryContainer
-                            : textColor,
+                        textColor: textColor ?? tokens.textPrimary,
                         textAlign: centeredTitleWithDefault
                             ? TextAlign.center
                             : TextAlign.start,
@@ -975,22 +990,27 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
           ),
           background: Stack(
             children: [
-              ...getAppBarBackgroundColorLayers(
-                // If it is collapsed - there is no percent!
-                // we need to rely on the animation controller values
-                animationControllerOpacity:
-                    centeredTitleSmallWithDefault == false &&
-                            centeredTitleWithDefault == false
-                        ? null
-                        : animationControllerOpacity,
-                percent: percent,
-                appBarBackgroundColor: appBarBackgroundColor,
-                appBarBackgroundColorStart: appBarBackgroundColorStart,
-                centeredTitle: centeredTitleWithDefault,
-                centeredTitleSmall: centeredTitleSmallWithDefault,
-                context: context,
-                forceBackgroundColors: forceBackgroundColors,
-              ),
+              if (useUnifiedFrostedHeader)
+                Positioned.fill(
+                  child: AppFrostedHeaderSurface(isScrolled: isScrolled),
+                )
+              else
+                ...getAppBarBackgroundColorLayers(
+                  // If it is collapsed - there is no percent!
+                  // we need to rely on the animation controller values
+                  animationControllerOpacity:
+                      centeredTitleSmallWithDefault == false &&
+                              centeredTitleWithDefault == false
+                          ? null
+                          : animationControllerOpacity,
+                  percent: percent,
+                  appBarBackgroundColor: appBarBackgroundColor,
+                  appBarBackgroundColorStart: appBarBackgroundColorStart,
+                  centeredTitle: centeredTitleWithDefault,
+                  centeredTitleSmall: centeredTitleSmallWithDefault,
+                  context: context,
+                  forceBackgroundColors: forceBackgroundColors,
+                ),
               subtitle != null &&
                       centeredTitleSmallWithDefault == false &&
                       centeredTitleWithDefault == false
@@ -1058,17 +1078,10 @@ Color calculateAppBarBGColor({
   required Color? appBarBackgroundColor,
   required bool centeredTitleSmall,
 }) {
-  if (appBarBackgroundColor == null && AppBackgroundThemes.hasActiveBackground) {
+  if (appBarBackgroundColor == null) {
     return Colors.transparent;
   }
-  Color appBarBGColorCalculated = appBarBackgroundColor == null
-      ? Theme.of(context).colorScheme.secondaryContainer
-      : appBarBackgroundColor;
-  if (centeredTitleSmall && getPlatform() == PlatformOS.isIOS) {
-    appBarBGColorCalculated =
-        appBarBackgroundColor ?? Theme.of(context).colorScheme.background;
-  }
-  return appBarBGColorCalculated;
+  return appBarBackgroundColor;
 }
 
 List<Widget> getAppBarBackgroundColorLayers({
@@ -1082,10 +1095,7 @@ List<Widget> getAppBarBackgroundColorLayers({
   required double? percent,
   bool forceBackgroundColors = false,
 }) {
-  // animationControllerOpacity does from top:1 to bottom: 0
-  // and to make it into a percent: we use (animationControllerOpacity.value - 0.5) / 0.5
-  final bool useTransparentCanvas = AppBackgroundThemes.hasActiveBackground &&
-      appBarBackgroundColor == null &&
+  final bool useTransparentCanvas = appBarBackgroundColor == null &&
       appBarBackgroundColorStart == null &&
       !forceBackgroundColors;
   Color appBarBGColorCalculated = calculateAppBarBGColor(
