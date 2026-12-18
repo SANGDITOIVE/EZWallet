@@ -191,167 +191,178 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          IntrinsicHeight(
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Tappable(
-                                    color: isCredit == true
-                                        ? greenColor.withOpacity(0.1)
-                                        : Colors.transparent,
-                                    customBorderRadius: BorderRadius.only(
-                                      topLeft: Radius.circular(20),
-                                    ),
-                                    onTap: () {
-                                      setState(() {
-                                        isCredit =
-                                            isCredit == true ? null : true;
-                                      });
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsetsDirectional
-                                          .fromSTEB(16, 15, 12, 14),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Container(
-                                                width: 22,
-                                                height: 22,
-                                                decoration: BoxDecoration(
-                                                  color: greenColor
-                                                      .withOpacity(0.16),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Icon(
-                                                  Icons.arrow_upward_rounded,
-                                                  size: 13,
-                                                  color: greenColor,
-                                                ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(
+                                child: Tappable(
+                                  color: isCredit == true
+                                      ? greenColor.withOpacity(0.1)
+                                      : Colors.transparent,
+                                  customBorderRadius: BorderRadius.only(
+                                    topLeft: Radius.circular(20),
+                                  ),
+                                  onTap: () {
+                                    setState(() {
+                                      isCredit =
+                                          isCredit == true ? null : true;
+                                    });
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional
+                                        .fromSTEB(16, 15, 12, 15),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 22,
+                                              height: 22,
+                                              decoration: BoxDecoration(
+                                                color: greenColor
+                                                    .withOpacity(0.16),
+                                                shape: BoxShape.circle,
                                               ),
-                                              SizedBox(width: 7),
-                                              Flexible(
-                                                child: TextFont(
-                                                  text: "loans.you-lent".tr(),
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  textColor: getColor(
-                                                          context, "black")
-                                                      .withOpacity(0.68),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
+                                              child: Icon(
+                                                Icons.arrow_upward_rounded,
+                                                size: 13,
+                                                color: greenColor,
                                               ),
-                                            ],
-                                          ),
-                                          SizedBox(height: 8),
-                                          TextFont(
-                                            text: convertToMoney(
-                                              allWallets,
-                                              lentDisplay,
                                             ),
-                                            fontSize: 19,
-                                            fontWeight: FontWeight.bold,
-                                            textColor: lentDisplay > 0
-                                                ? greenColor
-                                                : getColor(context, "black")
-                                                    .withOpacity(0.55),
-                                            maxLines: 1,
-                                            autoSizeText: true,
-                                            minFontSize: 14,
+                                            SizedBox(width: 7),
+                                            Flexible(
+                                              child: TextFont(
+                                                text: "loans.you-lent".tr(),
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                textColor: getColor(
+                                                        context, "black")
+                                                    .withOpacity(0.68),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        SizedBox(height: 8),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: AlignmentDirectional
+                                                .centerStart,
+                                            child: TextFont(
+                                              text: convertToMoney(
+                                                allWallets,
+                                                lentDisplay,
+                                              ),
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.bold,
+                                              textColor: lentDisplay > 0
+                                                  ? greenColor
+                                                  : getColor(context, "black")
+                                                      .withOpacity(0.55),
+                                              maxLines: 1,
+                                            ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                                VerticalDivider(
-                                  width: 1,
-                                  thickness: 1,
-                                  indent: 14,
-                                  endIndent: 14,
-                                  color: getColor(context, "black")
-                                      .withOpacity(0.08),
-                                ),
-                                Expanded(
-                                  child: Tappable(
-                                    color: isCredit == false
-                                        ? redColor.withOpacity(0.1)
-                                        : Colors.transparent,
-                                    customBorderRadius: BorderRadius.only(
-                                      topRight: Radius.circular(20),
-                                    ),
-                                    onTap: () {
-                                      setState(() {
-                                        isCredit =
-                                            isCredit == false ? null : false;
-                                      });
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsetsDirectional
-                                          .fromSTEB(14, 15, 16, 14),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Container(
-                                                width: 22,
-                                                height: 22,
-                                                decoration: BoxDecoration(
-                                                  color: redColor
-                                                      .withOpacity(0.16),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Icon(
-                                                  Icons.arrow_downward_rounded,
-                                                  size: 13,
-                                                  color: redColor,
-                                                ),
+                              ),
+                              Container(
+                                width: 1,
+                                height: 48,
+                                color: getColor(context, "black")
+                                    .withOpacity(0.08),
+                              ),
+                              Expanded(
+                                child: Tappable(
+                                  color: isCredit == false
+                                      ? redColor.withOpacity(0.1)
+                                      : Colors.transparent,
+                                  customBorderRadius: BorderRadius.only(
+                                    topRight: Radius.circular(20),
+                                  ),
+                                  onTap: () {
+                                    setState(() {
+                                      isCredit =
+                                          isCredit == false ? null : false;
+                                    });
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsetsDirectional
+                                        .fromSTEB(14, 15, 16, 15),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 22,
+                                              height: 22,
+                                              decoration: BoxDecoration(
+                                                color: redColor
+                                                    .withOpacity(0.16),
+                                                shape: BoxShape.circle,
                                               ),
-                                              SizedBox(width: 7),
-                                              Flexible(
-                                                child: TextFont(
-                                                  text: "loans.you-owe".tr(),
-                                                  fontSize: 12.5,
-                                                  fontWeight: FontWeight.w600,
-                                                  textColor: getColor(
-                                                          context, "black")
-                                                      .withOpacity(0.68),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
+                                              child: Icon(
+                                                Icons.arrow_downward_rounded,
+                                                size: 13,
+                                                color: redColor,
                                               ),
-                                            ],
-                                          ),
-                                          SizedBox(height: 8),
-                                          TextFont(
-                                            text: convertToMoney(
-                                              allWallets,
-                                              borrowedDisplay,
                                             ),
-                                            fontSize: 19,
-                                            fontWeight: FontWeight.bold,
-                                            textColor: borrowedDisplay > 0
-                                                ? redColor
-                                                : getColor(context, "black")
-                                                    .withOpacity(0.55),
-                                            maxLines: 1,
-                                            autoSizeText: true,
-                                            minFontSize: 14,
+                                            SizedBox(width: 7),
+                                            Flexible(
+                                              child: TextFont(
+                                                text: "loans.you-owe".tr(),
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w600,
+                                                textColor: getColor(
+                                                        context, "black")
+                                                    .withOpacity(0.68),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        SizedBox(height: 8),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: AlignmentDirectional
+                                                .centerStart,
+                                            child: TextFont(
+                                              text: convertToMoney(
+                                                allWallets,
+                                                borrowedDisplay,
+                                              ),
+                                              fontSize: 19,
+                                              fontWeight: FontWeight.bold,
+                                              textColor: borrowedDisplay > 0
+                                                  ? redColor
+                                                  : getColor(context, "black")
+                                                      .withOpacity(0.55),
+                                              maxLines: 1,
+                                            ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                           Divider(
                             height: 1,

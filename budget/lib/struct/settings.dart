@@ -162,22 +162,21 @@ Future<bool> initializeSettings() async {
   fixHomePageOrder(defaultPreferences, "homePageOrder");
   fixHomePageOrder(defaultPreferences, "homePageOrderFullScreen");
 
-  // Enforce exact EZwallet 5-tab bar order (Home, Transactions, Loans, All Spending, More)
-  // and strip any legacy "inboxReview" shortcut.
-  final bool hasLegacyInboxReview = [
+  // Enforce symmetrical EZwallet 4-tab bar order (Home, Transactions, All Spending, More)
+  // and strip any legacy "inboxReview" or "loans" shortcut from the bottom bar.
+  final bool hasLegacyShortcut = [
     appStateSettings["customNavBarShortcut0"],
     appStateSettings["customNavBarShortcut1"],
     appStateSettings["customNavBarShortcut2"],
-    appStateSettings["customNavBarShortcut3"],
-  ].contains("inboxReview");
-  if (appStateSettings["ezwalletNavMigratedV3"] != true || hasLegacyInboxReview) {
+  ].any((k) => k == "inboxReview" || k == "loans");
+  if (appStateSettings["ezwalletNavMigratedV4"] != true || hasLegacyShortcut) {
     appStateSettings["customNavBarShortcut0"] = "home";
     appStateSettings["customNavBarShortcut1"] = "transactions";
-    appStateSettings["customNavBarShortcut2"] = "loans";
-    appStateSettings["customNavBarShortcut3"] = "allSpending";
+    appStateSettings["customNavBarShortcut2"] = "allSpending";
     appStateSettings["ezwalletNavMigratedV1"] = true;
     appStateSettings["ezwalletNavMigratedV2"] = true;
     appStateSettings["ezwalletNavMigratedV3"] = true;
+    appStateSettings["ezwalletNavMigratedV4"] = true;
   }
 
   // save settings

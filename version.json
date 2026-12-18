@@ -1,9 +1,9 @@
 {
-    "versionCode":  421,
-    "versionName":  "5.4.8",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.8+421/ezwallet-5.4.8+421.apk",
-    "sha256":  "37f8e493e7a8c29cc37c85bf72fc2e7bc4ae77e236bd3484fc7ebd92aa60fecd",
-    "changelog":  "Sửa triệt để lỗi khựng đoạn cuối hiệu ứng intro mở app (bỏ blur GPU toàn màn hình, cố định cây widget, hoãn tác vụ nền sau intro và chuyển mờ mượt vào màn hình chính)",
+    "versionCode":  422,
+    "versionName":  "5.4.9",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.4.9+422/ezwallet-5.4.9+422.apk",
+    "sha256":  "37453b2e895e5a98e92e4646b9dd5b0e55c778abd7ee576c9a85e1d26aaa2ef8",
+    "changelog":  "- Dải danh mục khi bấm nút + có hiệu ứng mờ 2 bên và uốn cong focus vào giữa\n- Sửa lỗi chữ số tiền đè lên đường kẻ ngang trong thẻ tổng Khoản vay\n- Loại bỏ tab Khoản vay khỏi menu bar, cân đối 4 tab: Trang chủ, Giao dịch, (+), Tổng kết, Thêm",
     "forceUpdate":  false,
-    "publishedAt":  "2026-12-18T08:52:27.5585025Z"
+    "publishedAt":  "2026-12-18T09:02:10.8958954Z"
 }

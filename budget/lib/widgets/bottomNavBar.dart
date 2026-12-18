@@ -9,6 +9,7 @@ import 'package:budget/pages/transactionsListPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -120,10 +121,6 @@ class BottomNavBarState extends State<BottomNavBar>
     } else if (barIndex == 2) {
       return navBarIconsData[appStateSettings["customNavBarShortcut2"]]
               ?.navigationIndexedStackIndex ??
-          17;
-    } else if (barIndex == 3) {
-      return navBarIconsData[appStateSettings["customNavBarShortcut3"]]
-              ?.navigationIndexedStackIndex ??
           7;
     } else {
       return 3;
@@ -144,27 +141,21 @@ class BottomNavBarState extends State<BottomNavBar>
     else if (stackedIndex ==
         (navBarIconsData[appStateSettings["customNavBarShortcut2"]]
                 ?.navigationIndexedStackIndex ??
-            17))
-      return 2;
-    else if (stackedIndex ==
-        (navBarIconsData[appStateSettings["customNavBarShortcut3"]]
-                ?.navigationIndexedStackIndex ??
             7))
-      return 3;
+      return 2;
     else
-      return 4;
+      return 3;
   }
 
   NavBarIconData _getIconDataForSlot(int slotIndex) {
-    if (slotIndex == 4) {
+    if (slotIndex == 3) {
       return navBarIconsData["more"]!;
     }
     final key = appStateSettings["customNavBarShortcut$slotIndex"];
     final String fallbackKey = switch (slotIndex) {
       0 => "home",
       1 => "transactions",
-      2 => "loans",
-      3 => "allSpending",
+      2 => "allSpending",
       _ => "home",
     };
     return navBarIconsData[key] ?? navBarIconsData[fallbackKey]!;
@@ -183,7 +174,7 @@ class BottomNavBarState extends State<BottomNavBar>
 
     final double rightWingStart = centerX + notchHalfOpening;
     final double rightWingEnd = totalWidth - wingHorizontalInset;
-    final double rightSlotWidth = (rightWingEnd - rightWingStart) / 3;
+    final double rightSlotWidth = (rightWingEnd - rightWingStart) / 2;
 
     if (slotIndex < 2) {
       final double left = leftWingStart + slotIndex * leftSlotWidth;
@@ -348,8 +339,8 @@ class BottomNavBarState extends State<BottomNavBar>
                             },
                           ),
 
-                          // 5 Tab Items: [Trang chủ, Giao dịch] | (+) | [Khoản vay, Tổng quan chi tiêu, Thêm]
-                          ...List.generate(5, (slotIndex) {
+                          // 4 Symmetrical Tab Items: [Trang chủ, Giao dịch] | (+) | [Tổng kết, Thêm]
+                          ...List.generate(4, (slotIndex) {
                             final Rect rect = _slotRect(
                               slotIndex,
                               totalWidth: totalWidth,
@@ -401,7 +392,7 @@ class BottomNavBarState extends State<BottomNavBar>
                             );
 
                             Widget itemWidget = baseItemWidget;
-                            if (slotIndex < 4) {
+                            if (slotIndex < 3) {
                               itemWidget = CustomizableNavigationBarIcon(
                                 shortcutAppSettingKey:
                                     "customNavBarShortcut$slotIndex",
@@ -451,7 +442,7 @@ class BottomNavBarState extends State<BottomNavBar>
                   ),
                 ),
 
-                // 3. Center Liquid Glass '+' Button nestled inside the curved U-notch
+                // 3. Center '+' Button nestled inside the curved U-notch (Notion Blue #0075de Primary CTA)
                 Positioned(
                   left: centerX - fabRadius,
                   top: 0,
@@ -476,83 +467,27 @@ class BottomNavBarState extends State<BottomNavBar>
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
+                            color: NotionColors.notionBlue,
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.28)
+                                  : NotionColors.pureWhite,
+                              width: 1.5,
+                            ),
                             boxShadow: [
                               BoxShadow(
-                                color: figmaAccentBlue
-                                    .withOpacity(isDark ? 0.42 : 0.30),
-                                blurRadius: 18,
-                                spreadRadius: 0.5,
-                                offset: const Offset(0, 6),
-                              ),
-                              BoxShadow(
-                                color: Colors.black
-                                    .withOpacity(isDark ? 0.36 : 0.10),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
+                                color: NotionColors.notionBlue
+                                    .withOpacity(isDark ? 0.36 : 0.24),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
                               ),
                             ],
                           ),
-                          child: ClipOval(
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                    colors: isDark
-                                        ? const [
-                                            Color(0xE03FA6FF),
-                                            Color(0xCC0088FF),
-                                            Color(0xD90066CC),
-                                          ]
-                                        : const [
-                                            Color(0xEB38A3FF),
-                                            Color(0xDE0088FF),
-                                            Color(0xEB006CE0),
-                                          ],
-                                  ),
-                                  border: Border.all(
-                                    color: Colors.white
-                                        .withOpacity(isDark ? 0.65 : 0.85),
-                                    width: 1.35,
-                                  ),
-                                ),
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    // Subtle top-left liquid glass specular sheen
-                                    Positioned(
-                                      top: 3,
-                                      left: 6,
-                                      right: 6,
-                                      height: fabDiameter * 0.42,
-                                      child: IgnorePointer(
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(100),
-                                            gradient: LinearGradient(
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                              colors: [
-                                                Colors.white.withOpacity(0.42),
-                                                Colors.white.withOpacity(0.0),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const Icon(
-                                      Icons.add_rounded,
-                                      size: 28,
-                                      color: Colors.white,
-                                    ),
-                                  ],
-                                ),
-                              ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.add_rounded,
+                              size: 28,
+                              color: NotionColors.pureWhite,
                             ),
                           ),
                         ),

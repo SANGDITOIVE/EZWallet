@@ -7,6 +7,7 @@ import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
@@ -94,59 +95,317 @@ class _QuickAddBottomOverlay extends StatelessWidget {
             ),
           ),
           Positioned(
-            left: 12,
-            right: 12,
+            left: 0,
+            right: 0,
             bottom: bottomOffset,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Top horizontal category suggestion bubbles
+                // Top curved, edge-faded horizontal category suggestion strip
                 FutureBuilder<List<TransactionCategory>>(
                   future: database.getAllCategories(includeSubCategories: false),
                   builder: (ctx, snap) {
                     final cats = (snap.data ?? const <TransactionCategory>[])
-                        .take(8)
+                        .take(10)
                         .toList();
                     if (cats.isEmpty) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: SizedBox(
-                        height: 40,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: cats.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 8),
-                          itemBuilder: (_, i) {
-                            final cat = cats[i];
-                            return GestureDetector(
+                      child: _CurvedFocusCategoryStrip(
+                        categories: cats,
+                        isDark: isDark,
+                        onSelect: (cat) {
+                          HapticFeedback.selectionClick();
+                          Navigator.of(context).pop();
+                          showCategoryFirstTransactionForm(
+                            parentContext,
+                            initialCategory: cat,
+                            initialIsIncome: cat.income,
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
+
+                // Horizontal rectangular cluster: Spend | Income | Transfer | Camera (no title)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: NotionMetrics.screenPadding),
+                  child: Container(
+                    height: 64,
+                    decoration: BoxDecoration(
+                      borderRadius:
+                          BorderRadius.circular(NotionMetrics.radiusCard),
+                      color: isDark
+                          ? const Color(0xFF161616)
+                          : NotionColors.pureWhite,
+                      border: Border.all(
+                        width: 1,
+                        color: isDark
+                            ? Colors.white.withOpacity(0.14)
+                            : NotionColors.hairlineBorder,
+                      ),
+                      boxShadow: isDark
+                          ? [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.42),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
+                              ),
+                            ]
+                          : const [
+                              BoxShadow(
+                                color: Color(0x14000000),
+                                blurRadius: 12,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius:
+                          BorderRadius.circular(NotionMetrics.radiusCard),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _QuickClusterButton(
+                              icon: Icons.trending_down_rounded,
+                              label: 'expense'.tr(),
+                              accent: NotionColors.coral,
                               onTap: () {
-                                HapticFeedback.selectionClick();
+                                HapticFeedback.lightImpact();
                                 Navigator.of(context).pop();
-                                showCategoryFirstTransactionForm(
+                                showCategoryFirstPickerAndForm(
                                   parentContext,
-                                  initialCategory: cat,
-                                  initialIsIncome: cat.income,
+                                  isIncome: false,
                                 );
                               },
+                            ),
+                          ),
+                          _ClusterDivider(isDark: isDark),
+                          Expanded(
+                            child: _QuickClusterButton(
+                              icon: Icons.trending_up_rounded,
+                              label: 'income'.tr(),
+                              accent: NotionColors.incomeGreen,
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                Navigator.of(context).pop();
+                                showCategoryFirstPickerAndForm(
+                                  parentContext,
+                                  isIncome: true,
+                                );
+                              },
+                            ),
+                          ),
+                          _ClusterDivider(isDark: isDark),
+                          Expanded(
+                            child: _QuickClusterButton(
+                              icon: Icons.swap_horiz_rounded,
+                              label: 'transfer'.tr(),
+                              accent: NotionColors.notionBlue,
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                Navigator.of(context).pop();
+                                _openTransferSheet(parentContext);
+                              },
+                            ),
+                          ),
+                          _ClusterDivider(isDark: isDark),
+                          // Square Camera icon cell (no title)
+                          SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: InkWell(
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                Navigator.of(context).pop();
+                                _runReceiptScan(
+                                  parentContext,
+                                  onScanCompleted: onScanCompleted,
+                                );
+                              },
+                              child: Center(
+                                child: Container(
+                                  width: NotionMetrics.minTapTarget,
+                                  height: NotionMetrics.minTapTarget,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                        NotionMetrics.radiusButton),
+                                    color: isDark
+                                        ? primary.withOpacity(0.18)
+                                        : NotionColors.skyTint,
+                                    border: Border.all(
+                                      color: isDark
+                                          ? primary.withOpacity(0.32)
+                                          : NotionColors.hairlineBorder,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 22,
+                                    color: isDark
+                                        ? primary
+                                        : NotionColors.notionBlue,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CurvedFocusCategoryStrip extends StatefulWidget {
+  final List<TransactionCategory> categories;
+  final bool isDark;
+  final ValueChanged<TransactionCategory> onSelect;
+
+  const _CurvedFocusCategoryStrip({
+    required this.categories,
+    required this.isDark,
+    required this.onSelect,
+  });
+
+  @override
+  State<_CurvedFocusCategoryStrip> createState() =>
+      _CurvedFocusCategoryStripState();
+}
+
+class _CurvedFocusCategoryStripState extends State<_CurvedFocusCategoryStrip> {
+  final ScrollController _scrollController = ScrollController();
+  late final List<GlobalKey> _itemKeys;
+
+  @override
+  void initState() {
+    super.initState();
+    _itemKeys = List<GlobalKey>.generate(
+      widget.categories.length,
+      (_) => GlobalKey(),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 54,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final double viewportWidth = constraints.maxWidth;
+          final double halfViewport = viewportWidth / 2;
+          final double edgePad = max(24.0, viewportWidth * 0.14);
+
+          return ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (Rect bounds) {
+              return const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Colors.transparent,
+                  Colors.white,
+                  Colors.white,
+                  Colors.transparent,
+                ],
+                stops: [0.0, 0.16, 0.84, 1.0],
+              ).createShader(bounds);
+            },
+            child: AnimatedBuilder(
+              animation: _scrollController,
+              builder: (context, _) {
+                final RenderBox? listBox =
+                    context.findRenderObject() as RenderBox?;
+                return ListView.separated(
+                  controller: _scrollController,
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.symmetric(horizontal: edgePad),
+                  itemCount: widget.categories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final cat = widget.categories[i];
+
+                    // Compute normalized horizontal offset from viewport center (-1..1)
+                    double normOffset = 0.0;
+                    final itemContext = _itemKeys[i].currentContext;
+                    if (itemContext != null &&
+                        listBox != null &&
+                        listBox.hasSize) {
+                      final RenderBox? itemBox =
+                          itemContext.findRenderObject() as RenderBox?;
+                      if (itemBox != null && itemBox.hasSize) {
+                        final Offset itemGlobalCenter = itemBox.localToGlobal(
+                          Offset(itemBox.size.width / 2, 0),
+                        );
+                        final Offset itemLocalCenter =
+                            listBox.globalToLocal(itemGlobalCenter);
+                        normOffset = ((itemLocalCenter.dx - halfViewport) /
+                                max(1.0, halfViewport))
+                            .clamp(-1.15, 1.15);
+                      }
+                    }
+
+                    final double absOffset = normOffset.abs();
+                    // Gentle downward arc + subtle wheel tilt + center focus scale
+                    final double arcDropY = absOffset * absOffset * 9.0;
+                    final double tiltRad = normOffset * 0.055;
+                    final double scale =
+                        (1.0 - absOffset * 0.13).clamp(0.85, 1.0);
+                    final double pillOpacity =
+                        (1.0 - absOffset * 0.42).clamp(0.45, 1.0);
+
+                    return Center(
+                      child: KeyedSubtree(
+                        key: _itemKeys[i],
+                        child: Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()
+                            ..translate(0.0, arcDropY)
+                            ..rotateZ(tiltRad)
+                            ..scale(scale, scale),
+                          child: Opacity(
+                            opacity: pillOpacity,
+                            child: GestureDetector(
+                              onTap: () => widget.onSelect(cat),
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(20),
                                 child: BackdropFilter(
                                   filter:
                                       ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                                   child: Container(
+                                    height: 40,
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
+                                      horizontal: 13,
                                       vertical: 6,
                                     ),
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(20),
-                                      color: isDark
+                                      color: widget.isDark
                                           ? const Color(0xCC1E212B)
-                                          : Colors.white.withOpacity(0.9),
+                                          : Colors.white.withOpacity(0.92),
                                       border: Border.all(
-                                        color: isDark
-                                            ? Colors.white.withOpacity(0.18)
+                                        color: widget.isDark
+                                            ? Colors.white.withOpacity(0.20)
                                             : Colors.black.withOpacity(0.08),
                                       ),
                                     ),
@@ -167,7 +426,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                                           style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
-                                            color: isDark
+                                            color: widget.isDark
                                                 ? Colors.white
                                                 : const Color(0xFF1A1D26),
                                           ),
@@ -177,144 +436,17 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                            );
-                          },
+                            ),
+                          ),
                         ),
                       ),
                     );
                   },
-                ),
-
-                // Horizontal rectangular cluster: Spend | Income | Transfer | Camera (no title)
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(22),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(isDark ? 0.45 : 0.16),
-                        blurRadius: 22,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                      child: Container(
-                        height: 64,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: isDark
-                                ? [
-                                    const Color(0xD9232734),
-                                    const Color(0xCC171A23),
-                                  ]
-                                : [
-                                    const Color(0xEBFFFFFF),
-                                    const Color(0xDCF3F6FB),
-                                  ],
-                          ),
-                          border: Border.all(
-                            width: 1.15,
-                            color: isDark
-                                ? Colors.white.withOpacity(0.22)
-                                : Colors.white.withOpacity(0.85),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _QuickClusterButton(
-                                icon: Icons.trending_down_rounded,
-                                label: 'expense'.tr(),
-                                accent: const Color(0xFFEF5350),
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  Navigator.of(context).pop();
-                                  showCategoryFirstPickerAndForm(
-                                    parentContext,
-                                    isIncome: false,
-                                  );
-                                },
-                              ),
-                            ),
-                            _ClusterDivider(isDark: isDark),
-                            Expanded(
-                              child: _QuickClusterButton(
-                                icon: Icons.trending_up_rounded,
-                                label: 'income'.tr(),
-                                accent: const Color(0xFF26A69A),
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  Navigator.of(context).pop();
-                                  showCategoryFirstPickerAndForm(
-                                    parentContext,
-                                    isIncome: true,
-                                  );
-                                },
-                              ),
-                            ),
-                            _ClusterDivider(isDark: isDark),
-                            Expanded(
-                              child: _QuickClusterButton(
-                                icon: Icons.swap_horiz_rounded,
-                                label: 'transfer'.tr(),
-                                accent: primary,
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  Navigator.of(context).pop();
-                                  _openTransferSheet(parentContext);
-                                },
-                              ),
-                            ),
-                            _ClusterDivider(isDark: isDark),
-                            // Square Camera icon cell (no title)
-                            SizedBox(
-                              width: 64,
-                              height: 64,
-                              child: InkWell(
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  Navigator.of(context).pop();
-                                  _runReceiptScan(
-                                    parentContext,
-                                    onScanCompleted: onScanCompleted,
-                                  );
-                                },
-                                child: Center(
-                                  child: Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      color: primary.withOpacity(0.14),
-                                      border: Border.all(
-                                        color: primary.withOpacity(0.32),
-                                      ),
-                                    ),
-                                    child: Icon(
-                                      Icons.camera_alt_rounded,
-                                      size: 22,
-                                      color: primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+                );
+              },
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

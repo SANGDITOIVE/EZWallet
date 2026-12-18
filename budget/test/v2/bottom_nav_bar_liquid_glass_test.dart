@@ -10,8 +10,7 @@ void main() {
       'outlinedIcons': false,
       'customNavBarShortcut0': 'home',
       'customNavBarShortcut1': 'transactions',
-      'customNavBarShortcut2': 'loans',
-      'customNavBarShortcut3': 'allSpending',
+      'customNavBarShortcut2': 'allSpending',
       'iOSEmulate': false,
       'increaseTextContrast': false,
       'materialYou': false,
@@ -22,12 +21,11 @@ void main() {
     navBarIconsData = getNavBarIconsData();
   });
 
-  test('inboxReview is completely removed and 5-tab keys exist', () {
+  test('inboxReview is completely removed and 4-tab symmetrical keys exist', () {
     final icons = getNavBarIconsData();
     expect(icons.containsKey('inboxReview'), isFalse);
     expect(icons['home']?.navigationIndexedStackIndex, 0);
     expect(icons['transactions']?.navigationIndexedStackIndex, 1);
-    expect(icons['loans']?.navigationIndexedStackIndex, 17);
     expect(icons['allSpending']?.navigationIndexedStackIndex, 7);
     expect(icons['more']?.labelShort, 'more-short');
   });
@@ -35,7 +33,7 @@ void main() {
   for (final size in const [Size(320, 700), Size(360, 780), Size(390, 844)]) {
     for (final brightness in const [Brightness.light, Brightness.dark]) {
       testWidgets(
-        'Liquid Glass BottomNavBar renders cleanly at ${size.width.toInt()}x${size.height.toInt()} ($brightness) and dispatches 5 tabs + center +',
+        'Liquid Glass BottomNavBar renders cleanly at ${size.width.toInt()}x${size.height.toInt()} ($brightness) and dispatches 4 tabs + center + (no Loans tab)',
         (tester) async {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1.0;
@@ -69,17 +67,18 @@ void main() {
           await tester.pumpAndSettle();
           expect(quickAddCount, 1);
 
-          // Tap the other 4 tabs in order: transactions (1), loans (17), allSpending (7), more (3)
+          // Loans tab is NOT on the bottom bar
+          expect(find.byIcon(navBarIconsData['loans']!.iconData), findsNothing);
+
+          // Tap the other 3 tabs in order: transactions (1), allSpending (7), more (3)
           await tester.tap(find.byIcon(navBarIconsData['transactions']!.iconData));
-          await tester.pumpAndSettle();
-          await tester.tap(find.byIcon(navBarIconsData['loans']!.iconData));
           await tester.pumpAndSettle();
           await tester.tap(find.byIcon(navBarIconsData['allSpending']!.iconData));
           await tester.pumpAndSettle();
           await tester.tap(find.byIcon(navBarIconsData['more']!.iconData));
           await tester.pumpAndSettle();
 
-          expect(tappedPages, [1, 17, 7, 3]);
+          expect(tappedPages, [1, 7, 3]);
           expect(tester.takeException(), isNull);
         },
       );

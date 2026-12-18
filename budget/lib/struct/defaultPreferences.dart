@@ -30,8 +30,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showExtraInfoText": true,
     "selectedWalletPk": "0",
     "selectedSubscriptionType": 0,
-    "accentColor": toHexString(Color(0xFF1B447A)),
-    "accentSystemColor": await systemColorByDefault(),
+    "accentColor": toHexString(Color(0xFF0075DE)),
+    "accentSystemColor": false,
     "widgetOpacity": 1,
     "widgetTheme": "system", //system, light, dark
     "nonCompactTransactions":
@@ -108,10 +108,11 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // Values for customNavBarShortcuts are the keys of navBarIconsData
     "customNavBarShortcut0": "home",
     "customNavBarShortcut1": "transactions",
-    "customNavBarShortcut2": "loans",
-    "customNavBarShortcut3": "allSpending",
+    "customNavBarShortcut2": "allSpending",
     "ezwalletNavMigratedV1": true,
     "ezwalletNavMigratedV2": true,
+    "ezwalletNavMigratedV3": true,
+    "ezwalletNavMigratedV4": true,
     "showTotalSpentForBudget": false,
     "showTotalSpentForObjective": true,
     "showCumulativeSpending": true,
@@ -156,7 +157,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "notificationsReminderType": ReminderNotificationType.IfAppNotOpened.index,
     "appOpenedHour": DateTime.now().hour,
     "appOpenedMinute": DateTime.now().minute,
-    "materialYou": supportsSystemColor(),
+    "materialYou": false,
     "colorTintCategoryIcon": false,
     "sendTransactionsToServerQueue": {},
     "currentUserEmail": "",
