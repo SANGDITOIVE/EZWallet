@@ -1,7 +1,7 @@
 {
     "versionCode": 425,
     "versionName": "5.5.1",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.1+425/ezwallet-5.5.1+425.apk",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.5.1%2B425/ezwallet-5.5.1%2B425.apk",
     "sha256": "5526fcf1a47b03589e57d984a77b7d1cbe16dd7d7ddb80b2faca6713d2d82c97",
     "changelog": "Đổi mã định danh ứng dụng sang com.sangditoive.ezwallet để CH Play không còn nhận diện nhầm thành Cashew; làm mới hoàn toàn trang Giới thiệu (About) và README theo thương hiệu EZwallet của SANGDITOIVE; loại bỏ toàn bộ thông tin, liên kết và tên tệp xuất liên quan đến Cashew; cập nhật giao diện Duyệt giao dịch theo phong cách Notion.",
     "forceUpdate": false,
