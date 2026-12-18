@@ -1,0 +1,1189 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'package:budget/database/tables.dart';
+import 'package:budget/functions.dart';
+import 'package:budget/pages/addWalletPage.dart';
+import 'package:budget/pages/editCategoriesPage.dart';
+import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_data/sync/delta_sync_engine.dart';
+import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
+import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
+import 'package:budget/widgets/categoryIcon.dart';
+import 'package:budget/widgets/globalSnackbar.dart';
+import 'package:budget/widgets/navigationFramework.dart';
+import 'package:budget/widgets/openBottomSheet.dart';
+import 'package:budget/widgets/openSnackbar.dart';
+import 'package:budget/widgets/tappable.dart';
+import 'package:budget/widgets/textWidgets.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
+import 'package:image_picker/image_picker.dart';
+import 'package:math_expressions/math_expressions.dart';
+import 'package:provider/provider.dart';
+
+/// Shows the horizontal quick-add bar sliding up from the bottom menu bar:
+/// - Optional horizontal category suggestion bubbles on top
+/// - Full-width horizontal rectangular cluster: [ Spend | Income | Transfer | Camera (icon only) ]
+Future<void> showQuickAddFromBottomBar(
+  BuildContext context, {
+  VoidCallback? onScanCompleted,
+}) async {
+  final double bottomOffset =
+      max(10.0, MediaQuery.paddingOf(context).bottom + 6.0) + 96.0;
+
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'QuickAdd',
+    barrierColor: Colors.black.withOpacity(0.45),
+    transitionDuration: const Duration(milliseconds: 240),
+    pageBuilder: (dialogCtx, _, __) {
+      return _QuickAddBottomOverlay(
+        bottomOffset: bottomOffset,
+        parentContext: context,
+        onScanCompleted: onScanCompleted,
+      );
+    },
+    transitionBuilder: (ctx, anim, secondaryAnim, child) {
+      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.18),
+            end: Offset.zero,
+          ).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _QuickAddBottomOverlay extends StatelessWidget {
+  final double bottomOffset;
+  final BuildContext parentContext;
+  final VoidCallback? onScanCompleted;
+
+  const _QuickAddBottomOverlay({
+    required this.bottomOffset,
+    required this.parentContext,
+    this.onScanCompleted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          // Tap outside to dismiss
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(),
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: bottomOffset,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Top horizontal category suggestion bubbles
+                FutureBuilder<List<TransactionCategory>>(
+                  future: database.getAllCategories(includeSubCategories: false),
+                  builder: (ctx, snap) {
+                    final cats = (snap.data ?? const <TransactionCategory>[])
+                        .take(8)
+                        .toList();
+                    if (cats.isEmpty) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: SizedBox(
+                        height: 40,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: cats.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          itemBuilder: (_, i) {
+                            final cat = cats[i];
+                            return GestureDetector(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                Navigator.of(context).pop();
+                                showCategoryFirstTransactionForm(
+                                  parentContext,
+                                  initialCategory: cat,
+                                  initialIsIncome: cat.income,
+                                );
+                              },
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(20),
+                                child: BackdropFilter(
+                                  filter:
+                                      ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(20),
+                                      color: isDark
+                                          ? const Color(0xCC1E212B)
+                                          : Colors.white.withOpacity(0.9),
+                                      border: Border.all(
+                                        color: isDark
+                                            ? Colors.white.withOpacity(0.18)
+                                            : Colors.black.withOpacity(0.08),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        CategoryIcon(
+                                          categoryPk: cat.categoryPk,
+                                          category: cat,
+                                          size: 20,
+                                          sizePadding: 4,
+                                          noBackground: true,
+                                          canEditByLongPress: false,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          cat.name,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: isDark
+                                                ? Colors.white
+                                                : const Color(0xFF1A1D26),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+
+                // Horizontal rectangular cluster: Spend | Income | Transfer | Camera (no title)
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(isDark ? 0.45 : 0.16),
+                        blurRadius: 22,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(22),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                      child: Container(
+                        height: 64,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(22),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: isDark
+                                ? [
+                                    const Color(0xD9232734),
+                                    const Color(0xCC171A23),
+                                  ]
+                                : [
+                                    const Color(0xEBFFFFFF),
+                                    const Color(0xDCF3F6FB),
+                                  ],
+                          ),
+                          border: Border.all(
+                            width: 1.15,
+                            color: isDark
+                                ? Colors.white.withOpacity(0.22)
+                                : Colors.white.withOpacity(0.85),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _QuickClusterButton(
+                                icon: Icons.trending_down_rounded,
+                                label: 'expense'.tr(),
+                                accent: const Color(0xFFEF5350),
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  Navigator.of(context).pop();
+                                  showCategoryFirstPickerAndForm(
+                                    parentContext,
+                                    isIncome: false,
+                                  );
+                                },
+                              ),
+                            ),
+                            _ClusterDivider(isDark: isDark),
+                            Expanded(
+                              child: _QuickClusterButton(
+                                icon: Icons.trending_up_rounded,
+                                label: 'income'.tr(),
+                                accent: const Color(0xFF26A69A),
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  Navigator.of(context).pop();
+                                  showCategoryFirstPickerAndForm(
+                                    parentContext,
+                                    isIncome: true,
+                                  );
+                                },
+                              ),
+                            ),
+                            _ClusterDivider(isDark: isDark),
+                            Expanded(
+                              child: _QuickClusterButton(
+                                icon: Icons.swap_horiz_rounded,
+                                label: 'transfer'.tr(),
+                                accent: primary,
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  Navigator.of(context).pop();
+                                  _openTransferSheet(parentContext);
+                                },
+                              ),
+                            ),
+                            _ClusterDivider(isDark: isDark),
+                            // Square Camera icon cell (no title)
+                            SizedBox(
+                              width: 64,
+                              height: 64,
+                              child: InkWell(
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  Navigator.of(context).pop();
+                                  _runReceiptScan(
+                                    parentContext,
+                                    onScanCompleted: onScanCompleted,
+                                  );
+                                },
+                                child: Center(
+                                  child: Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      color: primary.withOpacity(0.14),
+                                      border: Border.all(
+                                        color: primary.withOpacity(0.32),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.camera_alt_rounded,
+                                      size: 22,
+                                      color: primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ClusterDivider extends StatelessWidget {
+  final bool isDark;
+  const _ClusterDivider({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 34,
+      color: isDark
+          ? Colors.white.withOpacity(0.12)
+          : Colors.black.withOpacity(0.08),
+    );
+  }
+}
+
+class _QuickClusterButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _QuickClusterButton({
+    required this.icon,
+    required this.label,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 21, color: accent),
+          const SizedBox(height: 3),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white : const Color(0xFF1F2430),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void _openTransferSheet(BuildContext context) {
+  final allWallets = Provider.of<AllWallets>(context, listen: false);
+  final selectedWallet =
+      allWallets.indexedByPk[appStateSettings["selectedWalletPk"]] ??
+          (allWallets.list.isNotEmpty ? allWallets.list.first : null);
+  if (selectedWallet == null) return;
+  openBottomSheet(
+    context,
+    fullSnap: true,
+    TransferBalancePopup(
+      allowEditWallet: true,
+      wallet: selectedWallet,
+    ),
+  );
+}
+
+Future<void> _runReceiptScan(
+  BuildContext context, {
+  VoidCallback? onScanCompleted,
+}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final db = container.read(v2DatabaseProvider);
+  final ocrProvider = container.read(receiptOcrProvider);
+  if (db == null) return;
+
+  if (!ocrProvider.supportsOfflineOcr) {
+    openSnackbar(
+      SnackbarMessage(
+        icon: Icons.document_scanner_outlined,
+        title: 'v2.tabs.ocr_mobile_only_title'.tr(),
+        description: 'v2.tabs.ocr_mobile_only_desc'.tr(),
+      ),
+    );
+    return;
+  }
+
+  final picker = ImagePicker();
+  final source = (!kIsWeb && defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS)
+      ? ImageSource.camera
+      : ImageSource.gallery;
+  final picked = await picker.pickImage(source: source, imageQuality: 85);
+  if (picked == null || !context.mounted) return;
+
+  loadingIndeterminateKey.currentState?.setVisibility(true);
+  try {
+    final pipeline = ReceiptOcrPipeline(
+      db: db,
+      provider: ocrProvider,
+      onLocalMutation: () =>
+          container.read(syncControllerProvider.notifier).notifyLocalMutation(),
+    );
+    final res = await pipeline.processImageToPending(picked.path);
+    await container.read(inboxSwipeControllerProvider.notifier).refresh();
+    if (!context.mounted) return;
+    if (res != null) {
+      container.read(v2LastOcrResultProvider.notifier).state = res;
+      openSnackbar(
+        SnackbarMessage(
+          icon: Icons.document_scanner_rounded,
+          title: 'v2.tabs.receipt_added_title'.tr(),
+          description: res.parsed.merchantOrTitle,
+        ),
+      );
+    }
+    onScanCompleted?.call();
+  } finally {
+    loadingIndeterminateKey.currentState?.setVisibility(false);
+  }
+}
+
+/// Step 1 of category-first transaction entry: pick Category first.
+Future<void> showCategoryFirstPickerAndForm(
+  BuildContext context, {
+  required bool isIncome,
+}) async {
+  final categories =
+      await database.getAllCategories(includeSubCategories: false);
+  if (!context.mounted) return;
+
+  final filtered =
+      categories.where((c) => c.income == isIncome).toList(growable: false);
+  final displayCats = filtered.isNotEmpty ? filtered : categories;
+
+  final selectedCategory = await showModalBottomSheet<TransactionCategory>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetCtx) {
+      final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+      final bg = isDark ? const Color(0xFF1A1C24) : Colors.white;
+      final cardBg =
+          isDark ? const Color(0xFF232632) : const Color(0xFFF3F5F9);
+      return DraggableScrollableSheet(
+        initialChildSize: 0.72,
+        minChildSize: 0.45,
+        maxChildSize: 0.92,
+        expand: false,
+        builder: (_, scrollCtrl) {
+          return Container(
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withOpacity(0.35),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
+                  child: Row(
+                    children: [
+                      const Spacer(),
+                      Text(
+                        'category'.tr(),
+                        style: Theme.of(sheetCtx).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(sheetCtx).pop();
+                          pushRoute(context, EditCategoriesPage());
+                        },
+                        style: TextButton.styleFrom(
+                          backgroundColor: cardBg,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                        ),
+                        child: Text('edit'.tr()),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    controller: scrollCtrl,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    itemCount: displayCats.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) {
+                      final cat = displayCats[i];
+                      return Tappable(
+                        color: cardBg,
+                        borderRadius: 16,
+                        onTap: () => Navigator.of(sheetCtx).pop(cat),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 14),
+                          child: Row(
+                            children: [
+                              CategoryIcon(
+                                categoryPk: cat.categoryPk,
+                                category: cat,
+                                size: 28,
+                                sizePadding: 8,
+                                noBackground: true,
+                                canEditByLongPress: false,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: TextFont(
+                                  text: cat.name,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+
+  if (selectedCategory == null || !context.mounted) return;
+  await showCategoryFirstTransactionForm(
+    context,
+    initialCategory: selectedCategory,
+    initialIsIncome: isIncome,
+  );
+}
+
+/// Step 2 of category-first transaction entry: full detail form
+/// (Category, Amount + Calculator + Currency + Paid, Account, Date + Today, Time, Name, MORE ^).
+Future<void> showCategoryFirstTransactionForm(
+  BuildContext context, {
+  required TransactionCategory initialCategory,
+  required bool initialIsIncome,
+}) async {
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _CategoryFirstTransactionFormPage(
+        initialCategory: initialCategory,
+        initialIsIncome: initialIsIncome,
+      ),
+    ),
+  );
+}
+
+class _CategoryFirstTransactionFormPage extends StatefulWidget {
+  final TransactionCategory initialCategory;
+  final bool initialIsIncome;
+
+  const _CategoryFirstTransactionFormPage({
+    required this.initialCategory,
+    required this.initialIsIncome,
+  });
+
+  @override
+  State<_CategoryFirstTransactionFormPage> createState() =>
+      _CategoryFirstTransactionFormPageState();
+}
+
+class _CategoryFirstTransactionFormPageState
+    extends State<_CategoryFirstTransactionFormPage> {
+  late TransactionCategory _selectedCategory;
+  late bool _isIncome;
+  bool _isPaid = true;
+  bool _showMore = false;
+  late String _selectedWalletPk;
+  DateTime _selectedDate = DateTime.now();
+  TimeOfDay _selectedTime = TimeOfDay.now();
+
+  final TextEditingController _amountCtrl = TextEditingController();
+  final TextEditingController _nameCtrl = TextEditingController();
+  final TextEditingController _notesCtrl = TextEditingController();
+
+  BudgetReoccurence _reoccurrence = BudgetReoccurence.monthly;
+  bool _doesRepeat = false;
+  String _remindLabel = 'Don\'t remind';
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategory = widget.initialCategory;
+    _isIncome = widget.initialIsIncome;
+    _selectedWalletPk = appStateSettings["selectedWalletPk"] ?? "0";
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _nameCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  double? _evaluateAmount(String raw) {
+    final cleaned = raw.replaceAll(',', '').trim();
+    if (cleaned.isEmpty) return null;
+    final direct = double.tryParse(cleaned);
+    if (direct != null) return direct;
+    try {
+      final p = Parser();
+      final exp = p.parse(cleaned);
+      final val = exp.evaluate(EvaluationType.REAL, ContextModel());
+      if (val is num && val.isFinite) return val.toDouble();
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _pickCategory() async {
+    final cats = await database.getAllCategories(includeSubCategories: false);
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<TransactionCategory>(
+      context: context,
+      builder: (ctx) => ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: cats.length,
+        itemBuilder: (_, i) {
+          final c = cats[i];
+          return ListTile(
+            leading: CategoryIcon(
+              categoryPk: c.categoryPk,
+              category: c,
+              size: 26,
+              noBackground: true,
+              canEditByLongPress: false,
+            ),
+            title: Text(c.name),
+            onTap: () => Navigator.of(ctx).pop(c),
+          );
+        },
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedCategory = picked);
+    }
+  }
+
+  Future<void> _pickWallet(AllWallets allWallets) async {
+    final picked = await showModalBottomSheet<TransactionWallet>(
+      context: context,
+      builder: (ctx) => ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: allWallets.list.length,
+        itemBuilder: (_, i) {
+          final w = allWallets.list[i];
+          return ListTile(
+            leading: const Icon(Icons.account_balance_wallet_rounded),
+            title: Text(w.name),
+            subtitle: Text((w.currency ?? 'vnd').toUpperCase()),
+            onTap: () => Navigator.of(ctx).pop(w),
+          );
+        },
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedWalletPk = picked.walletPk);
+    }
+  }
+
+  Future<void> _saveTransaction() async {
+    if (_saving) return;
+    final parsedAmount = _evaluateAmount(_amountCtrl.text);
+    if (parsedAmount == null || parsedAmount <= 0) {
+      openSnackbar(
+        SnackbarMessage(
+          icon: Icons.warning_amber_rounded,
+          title: 'please-enter-amount'.tr(),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+    try {
+      final combinedDateTime = DateTime(
+        _selectedDate.year,
+        _selectedDate.month,
+        _selectedDate.day,
+        _selectedTime.hour,
+        _selectedTime.minute,
+      );
+
+      final tx = Transaction(
+        transactionPk: "-1",
+        pairedTransactionFk: null,
+        name: _nameCtrl.text.trim().isEmpty
+            ? _selectedCategory.name
+            : _nameCtrl.text.trim(),
+        amount: _isIncome ? parsedAmount.abs() : -parsedAmount.abs(),
+        note: _notesCtrl.text.trim(),
+        categoryFk: _selectedCategory.categoryPk,
+        subCategoryFk: null,
+        dateCreated: combinedDateTime,
+        endDate: null,
+        dateTimeModified: null,
+        income: _isIncome,
+        walletFk: _selectedWalletPk,
+        paid: _isPaid,
+        skipPaid: false,
+        type: _doesRepeat ? TransactionSpecialType.subscription : null,
+        reoccurrence: _doesRepeat ? _reoccurrence : null,
+        periodLength: _doesRepeat ? 1 : null,
+        methodAdded: null,
+        createdAnotherFutureTransaction: false,
+        sharedKey: null,
+        sharedOldKey: null,
+        transactionOwnerEmail: null,
+        transactionOriginalOwnerEmail: null,
+        sharedStatus: null,
+        sharedDateUpdated: null,
+        sharedReferenceBudgetPk: null,
+        upcomingTransactionNotification: null,
+        originalDateDue: null,
+        objectiveFk: null,
+        objectiveLoanFk: null,
+        budgetFksExclude: null,
+      );
+
+      await database.createOrUpdateTransaction(tx, insert: true);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      openSnackbar(
+        SnackbarMessage(
+          icon: Icons.check_circle_rounded,
+          title: 'created-transaction'.tr(),
+          description: tx.name,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final allWallets = Provider.of<AllWallets>(context);
+    final wallet = allWallets.indexedByPk[_selectedWalletPk] ??
+        (allWallets.list.isNotEmpty ? allWallets.list.first : null);
+    final currencyCode =
+        (wallet?.currency ?? 'vnd').toUpperCase();
+    final primary = Theme.of(context).colorScheme.primary;
+    final borderColor = isDark
+        ? Colors.white.withOpacity(0.14)
+        : Colors.black.withOpacity(0.12);
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          _isIncome ? 'add-income'.tr() : 'add-expense'.tr(),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+              children: [
+                // 1. Category selector
+                _LabeledBox(
+                  label: 'category'.tr(),
+                  borderColor: borderColor,
+                  onTap: _pickCategory,
+                  child: Row(
+                    children: [
+                      CategoryIcon(
+                        categoryPk: _selectedCategory.categoryPk,
+                        category: _selectedCategory,
+                        size: 24,
+                        noBackground: true,
+                        canEditByLongPress: false,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _selectedCategory.name,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down_rounded),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // 2. Amount + Currency + Paid toggle
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'amount'.tr(),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          suffixIcon: IconButton(
+                            icon: const Icon(Icons.calculate_outlined),
+                            onPressed: () {
+                              final evaluated =
+                                  _evaluateAmount(_amountCtrl.text);
+                              if (evaluated != null) {
+                                _amountCtrl.text =
+                                    evaluated.toStringAsFixed(0);
+                              }
+                            },
+                          ),
+                        ),
+                        child: TextField(
+                          controller: _amountCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          autofocus: true,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 16),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Text(
+                        currencyCode,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      children: [
+                        Text(
+                          'paid'.tr(),
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        Switch(
+                          value: _isPaid,
+                          onChanged: (v) => setState(() => _isPaid = v),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // 3. Account / Wallet selector
+                _LabeledBox(
+                  label: 'account'.tr(),
+                  borderColor: borderColor,
+                  onTap: () => _pickWallet(allWallets),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.credit_card_rounded, size: 22),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          wallet?.name ?? 'account'.tr(),
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ),
+                      const Icon(Icons.arrow_drop_down_rounded),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // 4. Date + Today pill
+                Row(
+                  children: [
+                    Expanded(
+                      child: _LabeledBox(
+                        label: 'date'.tr(),
+                        borderColor: borderColor,
+                        onTap: () async {
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: _selectedDate,
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          );
+                          if (picked != null) {
+                            setState(() => _selectedDate = picked);
+                          }
+                        },
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                DateFormat.yMMMMd(
+                                        context.locale.toLanguageTag())
+                                    .format(_selectedDate),
+                                style: const TextStyle(fontSize: 15),
+                              ),
+                            ),
+                            const Icon(Icons.calendar_today_rounded, size: 18),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    FilledButton.tonal(
+                      onPressed: () {
+                        setState(() => _selectedDate = DateTime.now());
+                      },
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 18),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text('today'.tr()),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // 5. Time
+                _LabeledBox(
+                  label: 'time'.tr(),
+                  borderColor: borderColor,
+                  onTap: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime: _selectedTime,
+                    );
+                    if (picked != null) {
+                      setState(() => _selectedTime = picked);
+                    }
+                  },
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _selectedTime.format(context),
+                          style: const TextStyle(fontSize: 15),
+                        ),
+                      ),
+                      const Icon(Icons.access_time_rounded, size: 20),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // 6. Name
+                TextField(
+                  controller: _nameCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'name'.tr(),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // 7. MORE ^ expandable toggle
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => _showMore = !_showMore),
+                    icon: Icon(
+                      _showMore
+                          ? Icons.arrow_drop_up_rounded
+                          : Icons.arrow_drop_down_rounded,
+                    ),
+                    label: Text(
+                      'MORE',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.8,
+                        color: primary,
+                      ),
+                    ),
+                  ),
+                ),
+
+                if (_showMore) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _notesCtrl,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      labelText: 'notes'.tr(),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _LabeledBox(
+                    label: 'repeat'.tr(),
+                    borderColor: borderColor,
+                    onTap: () {
+                      setState(() => _doesRepeat = !_doesRepeat);
+                    },
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _doesRepeat
+                                ? _reoccurrence.name.capitalizeFirst
+                                : 'Does not repeat',
+                          ),
+                        ),
+                        const Icon(Icons.arrow_drop_down_rounded),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _LabeledBox(
+                    label: 'remind'.tr(),
+                    borderColor: borderColor,
+                    onTap: () {
+                      setState(() {
+                        _remindLabel = _remindLabel == "Don't remind"
+                            ? "At time"
+                            : "Don't remind";
+                      });
+                    },
+                    child: Text(_remindLabel),
+                  ),
+                  const SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _isIncome,
+                    onChanged: (v) => setState(() => _isIncome = v ?? false),
+                    title: Text('income'.tr()),
+                    controlAffinity: ListTileControlAffinity.leading,
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          // Sticky Create / Cancel buttons
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  FilledButton(
+                    onPressed: _saving ? null : _saveTransaction,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    ),
+                    child: _saving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(
+                            'create'.tr(),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text('cancel'.tr()),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LabeledBox extends StatelessWidget {
+  final String label;
+  final Color borderColor;
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _LabeledBox({
+    required this.label,
+    required this.borderColor,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: borderColor),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: borderColor),
+          ),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        ),
+        child: child,
+      ),
+    );
+  }
+}

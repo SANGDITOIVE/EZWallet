@@ -1,43 +1,55 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:video_player/video_player.dart';
 
-/// Matches frame 0 background of `assets/videos/splash.mp4`.
-const Color kSplashStartBg = Color(0xFF2F66BE);
+import 'splash_config.dart';
+import 'splash_painters.dart';
 
-/// Matches `APP_BG` final frame of `assets/videos/splash.mp4`.
-const Color kSplashAppBg = Color(0xFFF4F7FD);
-
-const String kSplashVideoAsset = 'assets/videos/splash.mp4';
-const Duration kSplashFadeOutDuration = Duration(milliseconds: 150);
-
-/// Plays the bundled splash motion video (`2160x2160`) edge-to-edge with
-/// `BoxFit.cover`, preserves playback continuously across device rotations,
-/// and fades out over 150ms into the app after the final `APP_BG` frame.
+/// Pure GPU vector splash overlay synchronized 1:1 with `splash.config.json`.
 class SplashIntroOverlay extends StatefulWidget {
+  final SplashConfig config;
   final VoidCallback? onCompleted;
+  final Future<void>? appReadyFuture;
   final bool? enabledOverride;
-  final VideoPlayerController Function(String assetPath)? controllerBuilder;
+  final bool? reducedMotionOverride;
+
+  /// Test-only hook to freeze timeline at an exact millisecond (`e.g. 400`, `900`).
+  final double? debugElapsedMsOverride;
 
   const SplashIntroOverlay({
     super.key,
+    required this.config,
     this.onCompleted,
+    this.appReadyFuture,
     this.enabledOverride,
-    this.controllerBuilder,
+    this.reducedMotionOverride,
+    this.debugElapsedMsOverride,
   });
+
+  static void resetColdStartFlagForTest() {
+    _SplashIntroOverlayState._playedInColdStart = false;
+  }
 
   @override
   State<SplashIntroOverlay> createState() => _SplashIntroOverlayState();
 }
 
-class _SplashIntroOverlayState extends State<SplashIntroOverlay> {
-  VideoPlayerController? _controller;
-  Timer? _safetyTimeout;
-  bool _initialized = false;
-  bool _fadingOut = false;
+class _SplashIntroOverlayState extends State<SplashIntroOverlay>
+    with TickerProviderStateMixin {
+  static bool _playedInColdStart = false;
+
+  late final WalletVectorGeometry _geometry;
+  AnimationController? _mainController;
+  AnimationController? _skipController;
+
+  bool _started = false;
+  bool _reducedMotion = false;
+  bool _appReady = false;
+  bool _timelineDone = false;
   bool _dismissed = false;
   bool _completionNotified = false;
 
@@ -51,73 +63,92 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay> {
   @override
   void initState() {
     super.initState();
-    if (!_shouldPlay) {
+    _geometry = WalletVectorGeometry.fromConfig(widget.config);
+
+    if (widget.debugElapsedMsOverride != null) {
+      _timelineDone = false;
+      _appReady = false;
+      return;
+    }
+
+    if (!_shouldPlay || _playedInColdStart) {
       _dismissed = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _notifyCompleted());
       return;
     }
 
+    _playedInColdStart = true;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    _safetyTimeout = Timer(const Duration(seconds: 5), _beginFadeOut);
-    _initVideo();
-  }
 
-  Future<void> _initVideo() async {
-    final controller = widget.controllerBuilder != null
-        ? widget.controllerBuilder!(kSplashVideoAsset)
-        : VideoPlayerController.asset(
-            kSplashVideoAsset,
-            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-          );
-    _controller = controller;
-    controller.addListener(_onVideoTick);
-
-    try {
-      await controller.initialize();
-      if (!mounted || _dismissed) {
-        await controller.dispose();
-        return;
-      }
-      setState(() {
-        _initialized = true;
+    final readyFuture = widget.appReadyFuture;
+    if (readyFuture == null) {
+      _appReady = true;
+    } else {
+      readyFuture.whenComplete(() {
+        if (!mounted) return;
+        _appReady = true;
+        _maybeDismiss();
       });
-      await controller.setLooping(false);
-      await controller.setVolume(0.0);
-      await controller.play();
-    } catch (_) {
-      _beginFadeOut();
     }
   }
 
-  void _onVideoTick() {
-    final controller = _controller;
-    if (controller == null || _fadingOut || _dismissed) return;
-    final val = controller.value;
-    if (!val.isInitialized) return;
-    if (val.hasError) {
-      _beginFadeOut();
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.debugElapsedMsOverride != null) {
+      _reducedMotion = widget.reducedMotionOverride ??
+          MediaQuery.disableAnimationsOf(context);
       return;
     }
-    final duration = val.duration;
-    final completed = val.isCompleted ||
-        (duration > Duration.zero &&
-            val.position >= duration - const Duration(milliseconds: 16));
-    if (completed) {
-      _beginFadeOut();
-    }
-  }
+    if (_dismissed || _started) return;
+    _started = true;
 
-  void _beginFadeOut() {
-    if (!mounted || _fadingOut || _dismissed) return;
-    _safetyTimeout?.cancel();
-    setState(() {
-      _fadingOut = true;
+    _reducedMotion = widget.reducedMotionOverride ??
+        MediaQuery.disableAnimationsOf(context);
+
+    final durationMs = _reducedMotion
+        ? widget.config.reducedMotionDurationMs
+        : widget.config.durationMs;
+
+    final ctrl = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: durationMs),
+    );
+    _mainController = ctrl;
+    ctrl.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _timelineDone = true;
+        _maybeDismiss();
+      }
     });
+    ctrl.forward();
   }
 
-  void _onFadeCompleted() {
-    if (!mounted || _dismissed) return;
-    _disposeVideoController();
+  void _handleTapToSkip() {
+    if (widget.debugElapsedMsOverride != null ||
+        _dismissed ||
+        _skipController != null ||
+        _timelineDone) {
+      return;
+    }
+
+    _mainController?.stop();
+    final skipCtrl = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: widget.config.skipFadeMs),
+    );
+    _skipController = skipCtrl;
+    skipCtrl.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _timelineDone = true;
+        _maybeDismiss();
+      }
+    });
+    skipCtrl.forward();
+  }
+
+  void _maybeDismiss() {
+    if (!mounted || _dismissed || !_timelineDone || !_appReady) return;
     setState(() {
       _dismissed = true;
     });
@@ -130,19 +161,10 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay> {
     widget.onCompleted?.call();
   }
 
-  void _disposeVideoController() {
-    final controller = _controller;
-    _controller = null;
-    if (controller != null) {
-      controller.removeListener(_onVideoTick);
-      controller.dispose();
-    }
-  }
-
   @override
   void dispose() {
-    _safetyTimeout?.cancel();
-    _disposeVideoController();
+    _mainController?.dispose();
+    _skipController?.dispose();
     super.dispose();
   }
 
@@ -152,57 +174,128 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay> {
       return const SizedBox.shrink();
     }
 
-    final controller = _controller;
-    final videoSize = (controller != null &&
-            controller.value.isInitialized &&
-            controller.value.size.width > 0 &&
-            controller.value.size.height > 0)
-        ? controller.value.size
-        : const Size(2160, 2160);
+    final mediaQuery = MediaQuery.of(context);
+    final size = mediaQuery.size;
+    final padding = mediaQuery.padding;
+    final viewInsets = mediaQuery.viewInsets;
+
+    final safeLeft = padding.left + viewInsets.left;
+    final safeTop = padding.top + viewInsets.top;
+    final safeRight = math.max(safeLeft, size.width - padding.right - viewInsets.right);
+    final safeBottom =
+        math.max(safeTop, size.height - padding.bottom - viewInsets.bottom);
+    final safeRect = Rect.fromLTRB(safeLeft, safeTop, safeRight, safeBottom);
+
+    final iconPx = (math.min(safeRect.width, safeRect.height) *
+            widget.config.iconSizeRatio)
+        .clamp(widget.config.iconMinPx, widget.config.iconMaxPx);
+    final safeCenter = safeRect.center;
+
+    final listenable = Listenable.merge([
+      if (_mainController != null) _mainController!,
+      if (_skipController != null) _skipController!,
+    ]);
 
     return Positioned.fill(
-      child: IgnorePointer(
-        ignoring: _fadingOut,
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: Colors.transparent,
-            systemNavigationBarDividerColor: Colors.transparent,
-            statusBarIconBrightness:
-                _fadingOut ? Brightness.dark : Brightness.light,
-            systemNavigationBarIconBrightness:
-                _fadingOut ? Brightness.dark : Brightness.light,
-            statusBarBrightness:
-                _fadingOut ? Brightness.light : Brightness.dark,
-          ),
-          child: AnimatedOpacity(
-            opacity: _fadingOut ? 0.0 : 1.0,
-            duration: kSplashFadeOutDuration,
-            curve: Curves.easeOut,
-            onEnd: () {
-              if (_fadingOut) {
-                _onFadeCompleted();
-              }
-            },
-            child: ColoredBox(
-              color: _fadingOut ? kSplashAppBg : kSplashStartBg,
-              child: _initialized && controller != null
-                  ? ClipRect(
-                      child: SizedBox.expand(
-                        child: FittedBox(
-                          fit: BoxFit.cover,
-                          alignment: Alignment.center,
-                          child: SizedBox(
-                            width: videoSize.width,
-                            height: videoSize.height,
-                            child: VideoPlayer(controller),
-                          ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _handleTapToSkip,
+        child: AnimatedBuilder(
+          animation: listenable,
+          builder: (context, _) {
+            final double elapsedMs;
+            if (widget.debugElapsedMsOverride != null) {
+              elapsedMs = widget.debugElapsedMsOverride!;
+            } else if (_reducedMotion) {
+              elapsedMs = (_mainController?.value ?? 0.0) *
+                  widget.config.reducedMotionDurationMs;
+            } else {
+              elapsedMs =
+                  (_mainController?.value ?? 0.0) * widget.config.durationMs;
+            }
+
+            final snapshot = SplashFrameSnapshot.evaluate(
+              config: widget.config,
+              elapsedMs: elapsedMs,
+              reducedMotion: _reducedMotion,
+              skipFadeProgress: _skipController?.value,
+            );
+
+            final iconDarkOnBg =
+                elapsedMs >= widget.config.timings.bgTransition.startMs ||
+                    _skipController != null;
+
+            Widget iconLayer = CustomPaint(
+              size: size,
+              painter: WalletIconPainter(
+                config: widget.config,
+                geometry: _geometry,
+                snapshot: snapshot,
+                safeCenter: safeCenter,
+                iconPx: iconPx,
+              ),
+            );
+
+            if (snapshot.blurSigma > 0.05) {
+              iconLayer = ImageFiltered(
+                imageFilter: ui.ImageFilter.blur(
+                  sigmaX: snapshot.blurSigma,
+                  sigmaY: snapshot.blurSigma,
+                  tileMode: TileMode.decal,
+                ),
+                child: iconLayer,
+              );
+            }
+
+            if (snapshot.totalIconOpacity < 0.999) {
+              iconLayer = Opacity(
+                opacity: snapshot.totalIconOpacity,
+                child: iconLayer,
+              );
+            }
+
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: SystemUiOverlayStyle(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Colors.transparent,
+                systemNavigationBarDividerColor: Colors.transparent,
+                statusBarIconBrightness:
+                    iconDarkOnBg ? Brightness.dark : Brightness.light,
+                systemNavigationBarIconBrightness:
+                    iconDarkOnBg ? Brightness.dark : Brightness.light,
+                statusBarBrightness:
+                    iconDarkOnBg ? Brightness.light : Brightness.dark,
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  RepaintBoundary(
+                    child: CustomPaint(
+                      size: size,
+                      painter: SplashBackgroundPainter(
+                        config: widget.config,
+                        snapshot: snapshot,
+                        safeCenter: safeCenter,
+                        iconPx: iconPx,
+                      ),
+                    ),
+                  ),
+                  if (snapshot.rainbowActive)
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        size: size,
+                        painter: RainbowBeamPainter(
+                          config: widget.config,
+                          snapshot: snapshot,
                         ),
                       ),
-                    )
-                  : const SizedBox.expand(),
-            ),
-          ),
+                    ),
+                  if (snapshot.totalIconOpacity > 0.001)
+                    RepaintBoundary(child: iconLayer),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );

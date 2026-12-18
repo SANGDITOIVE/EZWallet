@@ -5,6 +5,7 @@ import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
+import 'package:budget/v2_core/widgets/splash_config.dart';
 import 'package:budget/v2_core/widgets/splash_intro_overlay.dart';
 import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
@@ -59,6 +60,7 @@ bool allowDangerousDebugFlags = kDebugMode;
 void main() async {
   captureLogs(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    _splashConfigGlobal = await SplashConfig.load();
     if (kEnableLegacyFirebaseSync) {
       try {
         await Firebase.initializeApp(
@@ -103,7 +105,9 @@ void main() async {
 GlobalKey<_InitializeAppState> appStateKey = GlobalKey();
 GlobalKey<PageNavigationFrameworkState> pageNavigationFrameworkKey =
     GlobalKey();
-Completer<void> _splashCompletedCompleter = Completer<void>();
+SplashConfig? _splashConfigGlobal;
+final Completer<void> _appReadyCompleter = Completer<void>();
+final Completer<void> _splashCompletedCompleter = Completer<void>();
 
 class InitializeApp extends StatefulWidget {
   InitializeApp({Key? key}) : super(key: key);
@@ -163,14 +167,17 @@ class App extends StatelessWidget {
             EnableSignInWithGoogleFlyIn(),
             GlobalLoadingIndeterminate(key: loadingIndeterminateKey),
             GlobalLoadingProgress(key: loadingProgressKey),
-            SplashIntroOverlay(
-              key: const ValueKey('SplashIntroOverlay'),
-              onCompleted: () {
-                if (!_splashCompletedCompleter.isCompleted) {
-                  _splashCompletedCompleter.complete();
-                }
-              },
-            ),
+            if (_splashConfigGlobal != null)
+              SplashIntroOverlay(
+                key: const ValueKey('SplashIntroOverlay'),
+                config: _splashConfigGlobal!,
+                appReadyFuture: _appReadyCompleter.future,
+                onCompleted: () {
+                  if (!_splashCompletedCompleter.isCompleted) {
+                    _splashCompletedCompleter.complete();
+                  }
+                },
+              ),
           ],
         ),
       ),
@@ -242,22 +249,28 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   }
 
   Future<void> _bootstrapV2() async {
-    if (!mounted) return;
-    await ref.read(authControllerProvider.notifier).initialize();
-    if (!kIsWeb) {
-      await ref.read(androidPermissionStatusesProvider.notifier).refresh();
-      final inserted =
-          await NativeQueueBridge(database).drainNativeQueueIntoPending();
-      if (inserted > 0 && mounted) {
-        await ref.read(inboxSwipeControllerProvider.notifier).refresh();
+    try {
+      if (!mounted) return;
+      await ref.read(authControllerProvider.notifier).initialize();
+      if (!kIsWeb) {
+        await ref.read(androidPermissionStatusesProvider.notifier).refresh();
+        final inserted =
+            await NativeQueueBridge(database).drainNativeQueueIntoPending();
+        if (inserted > 0 && mounted) {
+          await ref.read(inboxSwipeControllerProvider.notifier).refresh();
+        }
+        await _drainSharedReceipts();
       }
-      await _drainSharedReceipts();
-    }
-    if (kEnableV2DeltaSync && mounted) {
-      await ref.read(syncControllerProvider.notifier).onAppResumed();
+      if (kEnableV2DeltaSync && mounted) {
+        await ref.read(syncControllerProvider.notifier).onAppResumed();
+      }
+    } finally {
+      if (!_appReadyCompleter.isCompleted) {
+        _appReadyCompleter.complete();
+      }
     }
     if (!kIsWeb && mounted) {
-      await _checkForInAppUpdateOnLaunch();
+      unawaited(_checkForInAppUpdateOnLaunch());
     }
   }
 

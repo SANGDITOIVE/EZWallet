@@ -1,10 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import 'category_drilldown_sheet.dart';
+import 'pie_chart_3d.dart';
 import 'v2_accounting_engine.dart';
 
 class CategoryDonutCard extends StatefulWidget {
@@ -60,92 +60,66 @@ class _CategoryDonutCardState extends State<CategoryDonutCard> {
             )
           else ...[
             SizedBox(
-              height: 205,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  PieChart(
-                    PieChartData(
-                      centerSpaceRadius: 54,
-                      sectionsSpace: 2,
-                      pieTouchData: PieTouchData(
-                        touchCallback: (event, response) {
-                          if (!event.isInterestedForInteractions ||
-                              response == null ||
-                              response.touchedSection == null) {
-                            return;
-                          }
-                          final idx =
-                              response.touchedSection!.touchedSectionIndex;
-                          if (idx < 0 || idx >= slices.length) return;
-                          if (event is FlTapUpEvent) {
-                            if (_touchedIndex == idx) {
-                              final s = slices[idx];
-                              showCategoryDrilldownSheet(
-                                context,
-                                title: s.categoryName,
-                                totalMinor: s.netExpenseMinor,
-                                transactions: s.transactions,
-                                subtitle: 'v2.charts.donut_share_subtitle'.tr(
-                                    args: [s.sharePct.toStringAsFixed(1)]),
-                              );
-                            } else {
-                              setState(() => _touchedIndex = idx);
-                            }
-                          }
-                        },
-                      ),
-                      sections: [
-                        for (var i = 0; i < slices.length; i++)
-                          PieChartSectionData(
-                            value: slices[i].netExpenseMinor.toDouble(),
-                            color: v2CategoryColor(i),
-                            radius: i == _touchedIndex ? 46 : 38,
-                            title: slices[i].sharePct >= 9
-                                ? '${slices[i].sharePct.round()}%'
-                                : '',
-                            titleStyle: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                      ],
+              height: 185,
+              child: Interactive3DPieChart(
+                depth: 20,
+                tilt: 0.58,
+                selectedIndex: _touchedIndex >= 0 ? _touchedIndex : null,
+                onSelectSlice: (idx) {
+                  if (idx == null) {
+                    if (_touchedIndex >= 0 && _touchedIndex < slices.length) {
+                      final s = slices[_touchedIndex];
+                      showCategoryDrilldownSheet(
+                        context,
+                        title: s.categoryName,
+                        totalMinor: s.netExpenseMinor,
+                        transactions: s.transactions,
+                        subtitle: 'v2.charts.donut_share_subtitle'.tr(
+                            args: [s.sharePct.toStringAsFixed(1)]),
+                      );
+                    }
+                    setState(() => _touchedIndex = -1);
+                  } else {
+                    setState(() => _touchedIndex = idx);
+                  }
+                },
+                slices: [
+                  for (var i = 0; i < slices.length; i++)
+                    Pie3DSlice(
+                      id: slices[i].categoryId,
+                      label: slices[i].categoryName,
+                      value: slices[i].netExpenseMinor.toDouble(),
+                      color: v2CategoryColor(i),
                     ),
-                  ),
-                  SizedBox(
-                    width: 100,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          selected?.categoryName ?? 'v2.charts.total_spend'.tr(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            VndAmountMapper.formatVnd(
-                              selected?.netExpenseMinor ?? totalCategoriesMinor,
-                            ),
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            style: V2Theme.tabularAmountStyle(
-                              context,
-                              fontSize: 13,
-                              color: c.textPrimary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    selected?.categoryName ?? 'v2.charts.total_spend'.tr(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  VndAmountMapper.formatVnd(
+                    selected?.netExpenseMinor ?? totalCategoriesMinor,
+                  ),
+                  style: V2Theme.tabularAmountStyle(
+                    context,
+                    fontSize: 14,
+                    color: c.textPrimary,
+                  ),
+                ),
+              ],
             ),
             if (widget.unattributedRefundMinor > 0) ...[
               const SizedBox(height: 6),

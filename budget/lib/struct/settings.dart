@@ -162,13 +162,14 @@ Future<bool> initializeSettings() async {
   fixHomePageOrder(defaultPreferences, "homePageOrder");
   fixHomePageOrder(defaultPreferences, "homePageOrderFullScreen");
 
-  // One-time migration for EZwallet unified 5-tab bar (Home, Transactions, Review, Analytics, More)
-  if (appStateSettings["ezwalletNavMigratedV1"] != true) {
+  // One-time migration for EZwallet 5-tab bar (Home, Transactions, Loans, All Spending, More)
+  if (appStateSettings["ezwalletNavMigratedV2"] != true) {
     appStateSettings["customNavBarShortcut0"] = "home";
     appStateSettings["customNavBarShortcut1"] = "transactions";
-    appStateSettings["customNavBarShortcut2"] = "inboxReview";
-    appStateSettings["customNavBarShortcut3"] = "analytics";
+    appStateSettings["customNavBarShortcut2"] = "loans";
+    appStateSettings["customNavBarShortcut3"] = "allSpending";
     appStateSettings["ezwalletNavMigratedV1"] = true;
+    appStateSettings["ezwalletNavMigratedV2"] = true;
   }
 
   // save settings

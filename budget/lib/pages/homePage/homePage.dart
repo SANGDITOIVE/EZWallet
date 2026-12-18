@@ -41,7 +41,9 @@ import 'package:budget/widgets/util/rightSideClipper.dart';
 import 'package:flutter/services.dart';
 import 'package:budget/widgets/util/checkWidgetLaunch.dart';
 import 'package:budget/main.dart';
+import 'package:budget/v2_features/charts/charts_dashboard_page.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
+import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -278,17 +280,23 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                                 ),
                               )
                             : SizedBox.shrink(),
-                        Tooltip(
-                          message: "edit-home".tr(),
-                          child: IconButton(
-                            padding: EdgeInsetsDirectional.all(15),
-                            onPressed: () {
-                              pushRoute(context, EditHomePage());
-                            },
-                            icon: Icon(appStateSettings["outlinedIcons"]
-                                ? Icons.more_vert_outlined
-                                : Icons.more_vert_rounded),
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const TopRightReviewSquareButton(),
+                            Tooltip(
+                              message: "edit-home".tr(),
+                              child: IconButton(
+                                padding: EdgeInsetsDirectional.all(15),
+                                onPressed: () {
+                                  pushRoute(context, EditHomePage());
+                                },
+                                icon: Icon(appStateSettings["outlinedIcons"]
+                                    ? Icons.more_vert_outlined
+                                    : Icons.more_vert_rounded),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -398,13 +406,17 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                           ],
                         );
                       }),
+                    // Merged Analytics / Charts Dashboard in Home
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                          13, 4, 13, 13),
+                      child: ChartsDashboardPage(
+                        showHeaderTitle: true,
+                        embeddedInCashew: true,
+                      ),
+                    ),
                     SizedBox(
-                      height: enableDoubleColumn(context) == true
-                          ? 40
-                          : areAllDisabledAfterTransactionsList(
-                                  homePageSections)
-                              ? 25
-                              : 73,
+                      height: enableDoubleColumn(context) == true ? 40 : 115,
                     ),
                     // Wipe all remaining pixels off - sometimes graphics artifacts are left behind
                     Container(
@@ -580,7 +592,7 @@ class HomePagePendingBanner extends ConsumerWidget {
         color: Theme.of(context).brightness == Brightness.light
             ? Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.75)
             : Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.45),
-        onTap: () => pageNavigationFrameworkKey.currentState?.changePage(18),
+        onTap: () => showPendingReviewPopup(context, showRemindLater: true),
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(
               horizontal: 16, vertical: 13),

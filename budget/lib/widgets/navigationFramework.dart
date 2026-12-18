@@ -2,6 +2,8 @@ import 'package:animations/animations.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/v2_features/home/ezwallet_tabs.dart';
+import 'package:budget/v2_features/home/quick_add_bar.dart';
+import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -463,6 +465,10 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
 
       print("Entire app loaded");
 
+      if (mounted) {
+        maybeShowAutoReviewPopupOnLaunch(context);
+      }
+
       if (kEnableLegacyCashewSync) {
         database.watchAllForAutoSync().listen((event) {
           // Must be logged in to perform an automatic sync - googleUser != null
@@ -509,31 +515,18 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
                   ? Duration.zero
                   : Duration(milliseconds: 300),
         ),
-        extendBody: false,
+        extendBody: true,
         bottomNavigationBar: BottomNavBar(
           currentNavigationStackedIndex: currentPage,
           onChanged: (index) {
             changePage(index);
           },
-        ),
-      ),
-      Align(
-        alignment: AlignmentDirectional.bottomEnd,
-        child: Padding(
-          padding: EdgeInsetsDirectional.only(
-            bottom: getHeightNavigationSidebar(context) + 15,
-            end: 15,
-          ),
-          child: AnimateFAB(
-            key: ValueKey(1),
-            fab: AddFAB(
-              tooltip: "add-transaction".tr(),
-              openPage: AddTransactionPage(
-                routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-              ),
-            ),
-            condition: [0, 1, 2, 14, 18, 19].contains(currentPage),
-          ),
+          onQuickAddPressed: () {
+            showQuickAddFromBottomBar(
+              context,
+              onScanCompleted: () => showPendingReviewPopup(context),
+            );
+          },
         ),
       ),
     ]);

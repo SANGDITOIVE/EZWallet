@@ -43,7 +43,7 @@ class AboutPageState extends State<AboutPage> {
             amountLight: 0.2, amountDark: 0.6)
         : getColor(context, "lightDarkAccent");
 
-    Widget cashewInformation = Wrap(
+    Widget ezwalletInformation = Wrap(
       alignment: WrapAlignment.center,
       runAlignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -543,7 +543,7 @@ class AboutPageState extends State<AboutPage> {
                       Flexible(
                         child: Column(
                           children: [
-                            cashewInformation,
+                            ezwalletInformation,
                             SizedBox(height: 15),
                             AboutLinks(containerColor: containerColor),
                             HorizontalBreak(
@@ -588,7 +588,7 @@ class AboutPageState extends State<AboutPage> {
               Padding(
                 padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: 15, vertical: 7),
-                child: cashewInformation,
+                child: ezwalletInformation,
               ),
               SizedBox(height: 5),
               AboutLinks(containerColor: containerColor),
@@ -855,7 +855,7 @@ class AboutLinks extends StatelessWidget {
             _buildTappable(
               context: context,
               isExternalLink: true,
-              onTap: () => openUrl("https://github.com/jameskokoska/Cashew"),
+              onTap: () => openUrl("https://github.com/SANGDITOIVE/EZWallet"),
               icon: MoreIcons.github,
               text: "app-is-open-source".tr(namedArgs: {"app": globalAppName}),
             ),
@@ -863,7 +863,7 @@ class AboutLinks extends StatelessWidget {
             _buildTappable(
               context: context,
               isExternalLink: true,
-              onTap: () => openUrl("https://cashewapp.web.app/faq.html"),
+              onTap: () => _openEZwalletFaqSheet(context),
               icon: appStateSettings["outlinedIcons"]
                   ? Icons.live_help_outlined
                   : Icons.live_help_rounded,
@@ -904,7 +904,7 @@ class AboutLinks extends StatelessWidget {
             _buildTappable(
               context: context,
               isExternalLink: true,
-              onTap: () => openUrl("http://cashewapp.web.app/policy.html"),
+              onTap: () => openUrl("https://github.com/SANGDITOIVE/EZWallet#privacy"),
               icon: appStateSettings["outlinedIcons"]
                   ? Icons.policy_outlined
                   : Icons.policy_rounded,
@@ -993,7 +993,7 @@ class AboutDeepLinking extends StatelessWidget {
       title: "deep-linking".tr(),
       showLink: false,
       link:
-          "https://github.com/jameskokoska/Cashew?tab=readme-ov-file#app-links",
+          "https://github.com/SANGDITOIVE/EZWallet#readme",
       list: [
         "deep-linking-description".tr(),
       ],
@@ -1102,6 +1102,81 @@ class AboutInfoBox extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+void _openEZwalletFaqSheet(BuildContext context) {
+  final bool isVi = context.locale.languageCode == 'vi';
+  openBottomSheet(
+    context,
+    PopupFramework(
+      title: "guide-and-faq".tr(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _FaqTile(
+            q: isVi
+                ? "1. Cách thêm chi tiêu / thu nhập / chuyển khoản nhanh?"
+                : "1. How do I quickly add expense, income, or transfer?",
+            a: isVi
+                ? "Chạm nút dấu + nằm ngay bên dưới biểu tượng tab đang chọn trên thanh menu đáy để mở cụm Chi tiêu / Thu nhập / Chuyển khoản / Quét hóa đơn."
+                : "Tap the + button directly underneath the active tab icon in the bottom bar to open Spend / Income / Transfer / Scan.",
+          ),
+          _FaqTile(
+            q: isVi
+                ? "2. Giao dịch tự động từ ngân hàng hoạt động thế nào?"
+                : "2. How does automatic bank notification parsing work?",
+            a: isVi
+                ? "Bật quyền Đọc thông báo trong Cài đặt → Tự động & Đồng bộ. Khi có giao dịch mới, biểu tượng ô vuông góc trên bên phải màn hình sẽ hiện thông báo để bạn duyệt."
+                : "Enable Notification Listener in Settings → Auto & Sync. Incoming transactions appear in the top-right square review icon for quick approval.",
+          ),
+          _FaqTile(
+            q: isVi
+                ? "3. Dữ liệu có được đồng bộ lên Google Drive không?"
+                : "3. Is my data synced to Google Drive?",
+            a: isVi
+                ? "Có. EZwallet hỗ trợ đồng bộ hóa Delta Sync an toàn qua tài khoản Google Drive cá nhân của bạn trong phần Cài đặt."
+                : "Yes. EZwallet supports secure Delta Sync with your personal Google Drive account in Settings.",
+          ),
+          const SizedBox(height: 10),
+          Button(
+            label: isVi ? "Xem tài liệu trên GitHub" : "Open GitHub Docs",
+            onTap: () => openUrl("https://github.com/SANGDITOIVE/EZWallet#readme"),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _FaqTile extends StatelessWidget {
+  final String q;
+  final String a;
+  const _FaqTile({required this.q, required this.a});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFont(
+            text: q,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            maxLines: 3,
+          ),
+          const SizedBox(height: 4),
+          TextFont(
+            text: a,
+            fontSize: 13.5,
+            textColor: getColor(context, "textLight"),
+            maxLines: 6,
+          ),
+        ],
       ),
     );
   }

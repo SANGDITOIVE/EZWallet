@@ -7,108 +7,326 @@ import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/charts/pie_chart_3d.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
+import 'package:budget/widgets/tappable.dart';
+import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/util/keepAliveClientMixin.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/periodCyclePicker.dart';
-import 'package:budget/widgets/transactionsAmountBox.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class HomePageNetWorth extends StatelessWidget {
+class HomePageNetWorth extends StatefulWidget {
   const HomePageNetWorth({super.key});
 
   @override
+  State<HomePageNetWorth> createState() => _HomePageNetWorthState();
+}
+
+Color _walletFallbackColor(int index) {
+  const palette = <Color>[
+    Color(0xFF4F46E5),
+    Color(0xFF06B6D4),
+    Color(0xFF10B981),
+    Color(0xFFF59E0B),
+    Color(0xFFEC4899),
+    Color(0xFF8B5CF6),
+    Color(0xFFEF4444),
+  ];
+  return palette[index % palette.length];
+}
+
+class _HomePageNetWorthState extends State<HomePageNetWorth> {
+  int? _selectedSliceIndex;
+
+  @override
   Widget build(BuildContext context) {
+    final allWallets = Provider.of<AllWallets>(context);
+    final bool useAllWallets = appStateSettings["netWorthAllWallets"] == true;
+
     return KeepAliveClientMixin(
       child: StreamBuilder<List<TransactionWallet>>(
-          stream:
-              database.getAllPinnedWallets(HomePageWidgetDisplay.NetWorth).$1,
-          builder: (context, snapshot) {
-            if (snapshot.hasData ||
-                appStateSettings["netWorthAllWallets"] == true) {
-              List<String>? walletPks =
-                  (snapshot.data ?? []).map((item) => item.walletPk).toList();
-              if (walletPks.length <= 0 ||
-                  appStateSettings["netWorthAllWallets"] == true)
-                walletPks = null;
+        stream: database.getAllPinnedWallets(HomePageWidgetDisplay.NetWorth).$1,
+        builder: (context, pinnedSnapshot) {
+          final List<String>? walletPks =
+              useAllWallets || (pinnedSnapshot.data ?? []).isEmpty
+                  ? null
+                  : pinnedSnapshot.data!.map((w) => w.walletPk).toList();
+
+          return StreamBuilder<List<WalletWithDetails>>(
+            stream: database.watchAllWalletsWithDetails(
+              homePageWidgetDisplay:
+                  useAllWallets ? null : HomePageWidgetDisplay.NetWorth,
+            ),
+            builder: (context, walletsDetailSnap) {
+              final allDetails = walletsDetailSnap.data ?? const <WalletWithDetails>[];
+              final filteredDetails = walletPks == null
+                  ? allDetails
+                  : allDetails
+                      .where((d) => walletPks.contains(d.wallet.walletPk))
+                      .toList();
+
+              final positiveWallets = filteredDetails
+                  .where((d) => (d.totalSpent ?? 0) > 0)
+                  .toList();
+
+              final double totalPositive = positiveWallets.fold<double>(
+                0,
+                (acc, d) => acc + (d.totalSpent ?? 0),
+              );
+
+              final List<Pie3DSlice> pieSlices = [
+                for (int i = 0; i < positiveWallets.length; i++)
+                  Pie3DSlice(
+                    id: positiveWallets[i].wallet.walletPk,
+                    label: positiveWallets[i].wallet.name,
+                    value: (positiveWallets[i].totalSpent ?? 0),
+                    color: positiveWallets[i].wallet.colour != null
+                        ? HexColor(positiveWallets[i].wallet.colour!)
+                        : _walletFallbackColor(i),
+                  ),
+              ];
+
+              final int? safeSelectedIndex = (_selectedSliceIndex != null &&
+                      _selectedSliceIndex! >= 0 &&
+                      _selectedSliceIndex! < positiveWallets.length)
+                  ? _selectedSliceIndex
+                  : null;
+              final WalletWithDetails? selectedWalletDetail =
+                  safeSelectedIndex != null
+                      ? positiveWallets[safeSelectedIndex]
+                      : null;
+
               return Padding(
                 padding: const EdgeInsetsDirectional.only(
                     bottom: 13, start: 13, end: 13),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: TransactionsAmountBox(
-                        onLongPress: () async {
-                          await openNetWorthSettings(context);
-                          homePageStateKey.currentState?.refreshState();
-                        },
-                        label: "net-worth".tr(),
-                        getTextColor: appStateSettings["netTotalsColorful"] !=
-                                true
-                            ? null
-                            : (double amount) {
-                                double? roundedWalletWithTotal =
-                                    (double.tryParse(absoluteZero(amount)
-                                        .toStringAsFixed(
-                                            Provider.of<AllWallets>(context)
-                                                    .indexedByPk[
-                                                        appStateSettings[
-                                                            "selectedWalletPk"]]
-                                                    ?.decimals ??
-                                                2)));
-                                return appStateSettings["netTotalsColorful"] ==
-                                        true
-                                    ? (roundedWalletWithTotal == 0
-                                        ? getColor(context, "black")
-                                        : amount > 0
-                                            ? getColor(context, "incomeAmount")
-                                            : getColor(
-                                                context, "expenseAmount"))
-                                    : getColor(context, "black");
-                              },
-                        absolute: false,
-                        currencyKey: Provider.of<AllWallets>(context)
-                            .indexedByPk[appStateSettings["selectedWalletPk"]]
-                            ?.currency,
-                        totalWithCountStream:
-                            database.watchTotalWithCountOfWallet(
-                          isIncome: null,
-                          allWallets: Provider.of<AllWallets>(context),
-                          followCustomPeriodCycle: true,
-                          cycleSettingsExtension: "NetWorth",
-                          searchFilters:
-                              SearchFilters(walletPks: walletPks ?? []),
-                        ),
-                        // getTextColor: (amount) => amount == 0
-                        //     ? getColor(context, "black")
-                        //     : amount > 0
-                        //         ? getColor(context, "incomeAmount")
-                        //         : getColor(context, "expenseAmount"),
-                        textColor: getColor(context, "black"),
-                        openPage: WalletDetailsPage(
-                          wallet: null,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 174),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    color: getColor(context, "lightDarkAccentHeavyLight"),
+                    boxShadow: boxShadowCheck(boxShadowGeneral(context)),
+                  ),
+                  child: Tappable(
+                    borderRadius: 18,
+                    color: Colors.transparent,
+                    onLongPress: () async {
+                      await openNetWorthSettings(context);
+                      homePageStateKey.currentState?.refreshState();
+                    },
+                    onTap: () {
+                      pushRoute(
+                        context,
+                        WalletDetailsPage(
+                          wallet: selectedWalletDetail?.wallet,
                           initialSearchFilters: SearchFilters(
-                            dateTimeRange:
-                                getDateTimeRangeForPassedSearchFilters(
+                            dateTimeRange: getDateTimeRangeForPassedSearchFilters(
                               cycleSettingsExtension: "NetWorth",
                             ),
                           ),
                         ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                          12, 16, 16, 16),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // Left: Interactive 3D Pie Chart of Wallet Allocation
+                          Expanded(
+                            flex: 5,
+                            child: SizedBox(
+                              height: 142,
+                              child: Interactive3DPieChart(
+                                depth: 16,
+                                tilt: 0.60,
+                                slices: pieSlices,
+                                selectedIndex: safeSelectedIndex,
+                                onSelectSlice: (idx) {
+                                  setState(() => _selectedSliceIndex = idx);
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          // Right: Total Net Worth or Selected Wallet Details
+                          Expanded(
+                            flex: 6,
+                            child: StreamBuilder<TotalWithCount?>(
+                              stream: database.watchTotalWithCountOfWallet(
+                                isIncome: null,
+                                allWallets: allWallets,
+                                followCustomPeriodCycle: true,
+                                cycleSettingsExtension: "NetWorth",
+                                searchFilters:
+                                    SearchFilters(walletPks: walletPks ?? []),
+                              ),
+                              builder: (context, totalSnap) {
+                                final double netWorthAmount =
+                                    totalSnap.data?.total ?? 0;
+                                final int txCount =
+                                    totalSnap.data?.count ?? 0;
+                                final String? currencyKey = allWallets
+                                    .indexedByPk[
+                                        appStateSettings["selectedWalletPk"]]
+                                    ?.currency;
+
+                                final bool isWalletSelected =
+                                    selectedWalletDetail != null;
+                                final double displayAmount = isWalletSelected
+                                    ? (selectedWalletDetail.totalSpent ?? 0)
+                                    : netWorthAmount;
+                                final String title = isWalletSelected
+                                    ? selectedWalletDetail.wallet.name
+                                    : "net-worth".tr();
+
+                                final double sharePct =
+                                    isWalletSelected && totalPositive > 0
+                                        ? ((selectedWalletDetail.totalSpent ??
+                                                    0) /
+                                                totalPositive) *
+                                            100
+                                        : 100;
+
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        if (isWalletSelected)
+                                          Container(
+                                            width: 10,
+                                            height: 10,
+                                            margin: const EdgeInsetsDirectional.only(
+                                                end: 6),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: pieSlices[safeSelectedIndex!]
+                                                  .color,
+                                            ),
+                                          ),
+                                        Expanded(
+                                          child: TextFont(
+                                            text: title,
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            textColor:
+                                                getColor(context, "textLight"),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: AlignmentDirectional.centerStart,
+                                      child: TextFont(
+                                        text: convertToMoney(
+                                          allWallets,
+                                          displayAmount,
+                                          currencyKey: isWalletSelected
+                                              ? selectedWalletDetail
+                                                  .wallet.currency
+                                              : currencyKey,
+                                        ),
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        textColor:
+                                            appStateSettings["netTotalsColorful"] ==
+                                                    true
+                                                ? (displayAmount >= 0
+                                                    ? getColor(
+                                                        context, "incomeAmount")
+                                                    : getColor(context,
+                                                        "expenseAmount"))
+                                                : getColor(context, "black"),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    if (isWalletSelected) ...[
+                                      TextFont(
+                                        text:
+                                            "${sharePct.toStringAsFixed(1)}% • ${(selectedWalletDetail.wallet.currency ?? 'vnd').toUpperCase()}",
+                                        fontSize: 12.5,
+                                        textColor:
+                                            getColor(context, "textLight"),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      GestureDetector(
+                                        onTap: () => setState(
+                                            () => _selectedSliceIndex = null),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withOpacity(0.14),
+                                          ),
+                                          child: TextFont(
+                                            text: context.locale.languageCode ==
+                                                    'vi'
+                                                ? "Xem tổng tài sản"
+                                                : "Show total",
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w600,
+                                            textColor: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ] else ...[
+                                      TextFont(
+                                        text:
+                                            "$txCount ${"transactions".tr().toLowerCase()}",
+                                        fontSize: 12.5,
+                                        textColor:
+                                            getColor(context, "textLight"),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      TextFont(
+                                        text: context.locale.languageCode ==
+                                                'vi'
+                                            ? "Chạm biểu đồ để xem ví"
+                                            : "Tap chart to inspect wallet",
+                                        fontSize: 11.5,
+                                        textColor: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withOpacity(0.85),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               );
-            }
-            return SizedBox.shrink();
-          }),
+            },
+          );
+        },
+      ),
     );
   }
 }

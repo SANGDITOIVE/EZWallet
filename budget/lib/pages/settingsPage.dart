@@ -113,7 +113,7 @@ class MoreActionsPageState extends State<MoreActionsPage> {
                       ? Icons.live_help_outlined
                       : Icons.live_help_rounded,
                   action: () {
-                    openUrl("https://cashewapp.web.app/faq.html");
+                    openUrl("https://github.com/SANGDITOIVE/EZWallet#readme");
                   },
                 ),
             ],
@@ -152,19 +152,6 @@ class MorePages extends StatelessWidget {
                     description: appStateSettings["showExtraInfoText"] == false
                         ? null
                         : "settings-and-customization-description".tr(),
-                    isOutlined: true,
-                    // description: "Theme, Language, CSV Import",
-                    isWideOutlined: true,
-                  ),
-                ),
-              ],
-            ),
-          if (hasSideNavigation == false &&
-              (kZeroTokenLocalOnly || kEnableV2DeltaSync))
-            const Row(
-              children: [
-                Expanded(
-                  child: _EZwalletAutoSyncEntry(
                     isOutlined: true,
                     isWideOutlined: true,
                   ),
@@ -455,6 +442,11 @@ class SettingsPageContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.start,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        SettingsHeader(title: "hc.auto-and-sync".tr()),
+        const Padding(
+          padding: EdgeInsetsDirectional.only(bottom: 12),
+          child: AndroidPermissionsAndSyncPage(embeddedInCashew: true),
+        ),
         SettingsHeader(title: "theme".tr()),
         Builder(
           builder: (context) {

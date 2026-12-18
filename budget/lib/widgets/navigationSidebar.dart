@@ -271,14 +271,6 @@ class NavigationSidebarState extends State<NavigationSidebar> {
                                 currentPageIndex: selectedIndex,
                               ),
                               NavigationSidebarButtonWithNavBarIconData(
-                                navBarIconDataKey: "inboxReview",
-                                currentPageIndex: selectedIndex,
-                              ),
-                              NavigationSidebarButtonWithNavBarIconData(
-                                navBarIconDataKey: "analytics",
-                                currentPageIndex: selectedIndex,
-                              ),
-                              NavigationSidebarButtonWithNavBarIconData(
                                 navBarIconDataKey: "budgets",
                                 currentPageIndex: selectedIndex,
                               ),

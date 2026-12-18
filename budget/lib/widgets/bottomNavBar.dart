@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editHomePage.dart';
@@ -8,27 +9,23 @@ import 'package:budget/pages/transactionsListPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
-import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
-import 'package:budget/widgets/framework/navigation_bar/navigation_bar.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart'
-    hide NavigationDestination, NavigationBar;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:budget/colors.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class BottomNavBar extends StatefulWidget {
-  const BottomNavBar(
-      {required this.onChanged,
-      required this.currentNavigationStackedIndex,
-      Key? key})
-      : super(key: key);
+  const BottomNavBar({
+    required this.onChanged,
+    required this.currentNavigationStackedIndex,
+    this.onQuickAddPressed,
+    Key? key,
+  }) : super(key: key);
   final Function(int) onChanged;
+  final VoidCallback? onQuickAddPressed;
 
   // current
   final int currentNavigationStackedIndex;
@@ -37,7 +34,49 @@ class BottomNavBar extends StatefulWidget {
   State<BottomNavBar> createState() => BottomNavBarState();
 }
 
-class BottomNavBarState extends State<BottomNavBar> {
+class BottomNavBarState extends State<BottomNavBar>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _hopController;
+  late Animation<double> _hopAnimation;
+  int _fromBarIndex = 0;
+  int _toBarIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialBarIndex = getNavigationBarIndexFromStackedIndex(
+        widget.currentNavigationStackedIndex);
+    _fromBarIndex = initialBarIndex;
+    _toBarIndex = initialBarIndex;
+    _hopController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+      value: 1.0,
+    );
+    _hopAnimation = CurvedAnimation(
+      parent: _hopController,
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant BottomNavBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final newBarIndex = getNavigationBarIndexFromStackedIndex(
+        widget.currentNavigationStackedIndex);
+    if (newBarIndex != _toBarIndex) {
+      _fromBarIndex = _toBarIndex;
+      _toBarIndex = newBarIndex;
+      _hopController.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _hopController.dispose();
+    super.dispose();
+  }
+
   void onItemTapped(int indexOfNavigationBar, {bool allowReApply = false}) {
     int navigationStackedIndex =
         getNavigationStackedIndexFromBarIndex(indexOfNavigationBar);
@@ -63,10 +102,9 @@ class BottomNavBarState extends State<BottomNavBar> {
       if (navigationStackedIndex == 17)
         creditDebtTransactionsKey.currentState?.scrollToTop();
     } else {
-      // We need to change to the navigation index
       widget.onChanged(navigationStackedIndex);
     }
-    FocusScope.of(context).unfocus(); //remove keyboard focus on any input boxes
+    FocusScope.of(context).unfocus();
   }
 
   int getNavigationStackedIndexFromBarIndex(int barIndex) {
@@ -81,11 +119,11 @@ class BottomNavBarState extends State<BottomNavBar> {
     } else if (barIndex == 2) {
       return navBarIconsData[appStateSettings["customNavBarShortcut2"]]
               ?.navigationIndexedStackIndex ??
-          18;
+          17;
     } else if (barIndex == 3) {
       return navBarIconsData[appStateSettings["customNavBarShortcut3"]]
               ?.navigationIndexedStackIndex ??
-          19;
+          7;
     } else {
       return 3;
     }
@@ -105,262 +143,291 @@ class BottomNavBarState extends State<BottomNavBar> {
     else if (stackedIndex ==
         (navBarIconsData[appStateSettings["customNavBarShortcut2"]]
                 ?.navigationIndexedStackIndex ??
-            18))
+            17))
       return 2;
     else if (stackedIndex ==
         (navBarIconsData[appStateSettings["customNavBarShortcut3"]]
                 ?.navigationIndexedStackIndex ??
-            19))
+            7))
       return 3;
     else
       return 4;
   }
 
+  NavBarIconData _getIconDataForSlot(int slotIndex) {
+    if (slotIndex == 4) {
+      return navBarIconsData["more"]!;
+    }
+    final key = appStateSettings["customNavBarShortcut$slotIndex"];
+    return navBarIconsData[key] ?? navBarIconsData["home"]!;
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Subscribe to EasyLocalization locale changes so bottom nav labels update immediately
     context.locale.toString();
-    // The index of the actual navigation bar, this is not the navigation stack index
-    int navigationBarIndex = getNavigationBarIndexFromStackedIndex(
-        widget.currentNavigationStackedIndex);
+    if (getIsFullScreen(context)) return const SizedBox.shrink();
 
-    if (getIsFullScreen(context)) return SizedBox.shrink();
-    if (getPlatform() == PlatformOS.isIOS) {
-      return IntrinsicHeight(
-        child: Container(
-          decoration: BoxDecoration(
-            color: getBottomNavbarBackgroundColor(
-              colorScheme: Theme.of(context).colorScheme,
-              brightness: Theme.of(context).brightness,
-              lightDarkAccent: getColor(context, "lightDarkAccent"),
-            ),
-            boxShadow: boxShadowSharp(context),
-          ),
-          padding: EdgeInsetsDirectional.only(
-              top: 2,
-              bottom: max(2, MediaQuery.paddingOf(context).bottom - 5.5)),
-          child: Row(
-            children: [
-              NavBarSpaceButton(
-                onPress: () => onItemTapped(0),
-                flex: 5,
-                child: Container(),
-              ),
-              NavBarSpaceButton(
-                onPress: () => onItemTapped(0),
-                flex: 18,
-                child: CustomizableNavigationBarIcon(
-                  shortcutAppSettingKey: "customNavBarShortcut0",
-                  afterSet: () {
-                    onItemTapped(0, allowReApply: true);
-                  },
-                  navigationBarIconBuilder: (NavBarIconData iconData) {
-                    return NavBarIcon(
-                      icon: iconData.iconData,
-                      customIconScale: iconData.iconScale,
-                      showPendingBadge: iconData.navigationIndexedStackIndex == 18,
-                      onItemTapped: onItemTapped,
-                      navigationBarIndex: 0,
-                      currentNavigationBarIndex: navigationBarIndex,
+    final int navigationBarIndex = getNavigationBarIndexFromStackedIndex(
+        widget.currentNavigationStackedIndex);
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color primaryColor = Theme.of(context).colorScheme.primary;
+
+    const double barHeight = 64.0;
+    const double orbSize = 48.0;
+    const double topProtrusion = 26.0;
+    const double totalStackHeight = barHeight + topProtrusion;
+    final double bottomSafePadding =
+        max(10.0, MediaQuery.paddingOf(context).bottom + 6.0);
+
+    // Luminous orb colors inspired by the hopping liquid-glass reference
+    final Color orbCore = Color.lerp(primaryColor, const Color(0xFFDCE83B), 0.35)!;
+    final Color orbHighlight = Color.lerp(orbCore, Colors.white, 0.45)!;
+    final Color orbShadow = Color.lerp(orbCore, Colors.black, 0.18)!;
+    final Color orbIconColor =
+        orbCore.computeLuminance() > 0.45 ? const Color(0xFF14161D) : Colors.white;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomSafePadding),
+      child: SizedBox(
+        height: totalStackHeight,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final double totalWidth = constraints.maxWidth;
+            final double slotWidth = totalWidth / 5;
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // 1. Liquid Glass Floating Pill Bar
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: barHeight,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(32),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(isDark ? 0.48 : 0.14),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(32),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(32),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: isDark
+                                  ? [
+                                      const Color(0xC2242731),
+                                      const Color(0xA816181F),
+                                    ]
+                                  : [
+                                      const Color(0xD9FFFFFF),
+                                      const Color(0xB8EEF2F7),
+                                    ],
+                            ),
+                            border: Border.all(
+                              width: 1.15,
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.22)
+                                  : Colors.white.withOpacity(0.78),
+                            ),
+                          ),
+                          child: Row(
+                            children: List.generate(5, (slotIndex) {
+                              final bool isSelected =
+                                  slotIndex == navigationBarIndex;
+                              final NavBarIconData iconData =
+                                  _getIconDataForSlot(slotIndex);
+
+                              Widget slotContent;
+                              if (isSelected) {
+                                // Empty space below the popped-up orb now shows '+' to quick-add
+                                slotContent = GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    widget.onQuickAddPressed?.call();
+                                  },
+                                  child: Center(
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 16),
+                                      child: TweenAnimationBuilder<double>(
+                                        key: ValueKey('plus_$slotIndex'),
+                                        tween: Tween(begin: 0.4, end: 1.0),
+                                        duration:
+                                            const Duration(milliseconds: 240),
+                                        curve: Curves.easeOutBack,
+                                        builder: (context, scale, child) =>
+                                            Transform.scale(
+                                          scale: scale,
+                                          child: child,
+                                        ),
+                                        child: Container(
+                                          width: 34,
+                                          height: 34,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: isDark
+                                                ? Colors.white.withOpacity(0.12)
+                                                : primaryColor.withOpacity(0.12),
+                                            border: Border.all(
+                                              color: isDark
+                                                  ? Colors.white.withOpacity(0.24)
+                                                  : primaryColor.withOpacity(0.28),
+                                              width: 1,
+                                            ),
+                                          ),
+                                          child: Icon(
+                                            Icons.add_rounded,
+                                            size: 21,
+                                            color: isDark
+                                                ? Colors.white
+                                                : primaryColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                final Widget iconWidget = Tooltip(
+                                  message: (iconData.labelShort ?? iconData.label)
+                                      .tr(),
+                                  child: Transform.scale(
+                                    scale: iconData.iconScale,
+                                    child: Icon(
+                                      iconData.iconData,
+                                      size: 24,
+                                      color: isDark
+                                          ? Colors.white.withOpacity(0.72)
+                                          : const Color(0xFF3A4050)
+                                              .withOpacity(0.78),
+                                    ),
+                                  ),
+                                );
+
+                                if (slotIndex < 4) {
+                                  slotContent = CustomizableNavigationBarIcon(
+                                    shortcutAppSettingKey:
+                                        "customNavBarShortcut$slotIndex",
+                                    afterSet: () {
+                                      onItemTapped(slotIndex,
+                                          allowReApply: true);
+                                    },
+                                    navigationBarIconBuilder: (_) => Center(
+                                      child: iconWidget,
+                                    ),
+                                  );
+                                } else {
+                                  slotContent = Center(child: iconWidget);
+                                }
+
+                                slotContent = GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () {
+                                    Feedback.forTap(context);
+                                    onItemTapped(slotIndex);
+                                  },
+                                  child: slotContent,
+                                );
+                              }
+
+                              return SizedBox(
+                                width: slotWidth,
+                                height: barHeight,
+                                child: slotContent,
+                              );
+                            }),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                // 2. Hopping Glowing Orb above the active tab
+                AnimatedBuilder(
+                  animation: _hopAnimation,
+                  builder: (context, _) {
+                    final double t = _hopAnimation.value;
+                    final double fromX = slotWidth * (_fromBarIndex + 0.5);
+                    final double toX = slotWidth * (_toBarIndex + 0.5);
+                    final double centerX = lerpDouble(fromX, toX, t)!;
+                    // Parabolic hop arc
+                    final double hopArc = sin(t * pi) * 18.0;
+                    final double orbTop = 2.0 - hopArc;
+                    final double scalePulse = 1.0 + sin(t * pi) * 0.10;
+
+                    final NavBarIconData activeIconData =
+                        _getIconDataForSlot(_toBarIndex);
+
+                    return Positioned(
+                      left: centerX - orbSize / 2,
+                      top: orbTop,
+                      width: orbSize,
+                      height: orbSize,
+                      child: GestureDetector(
+                        onTap: () => onItemTapped(_toBarIndex),
+                        child: Transform.scale(
+                          scale: scalePulse,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                center: const Alignment(-0.3, -0.35),
+                                radius: 0.9,
+                                colors: [
+                                  orbHighlight,
+                                  orbCore,
+                                  orbShadow,
+                                ],
+                                stops: const [0.0, 0.65, 1.0],
+                              ),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.65),
+                                width: 1.4,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: orbCore.withOpacity(0.45),
+                                  blurRadius: 16,
+                                  spreadRadius: 1,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Center(
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 180),
+                                child: Transform.scale(
+                                  key: ValueKey(_toBarIndex),
+                                  scale: activeIconData.iconScale,
+                                  child: Icon(
+                                    activeIconData.iconData,
+                                    size: 24,
+                                    color: orbIconColor,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     );
                   },
                 ),
-              ),
-              NavBarSpaceButton(
-                onPress: () => onItemTapped(1),
-                flex: 18,
-                child: CustomizableNavigationBarIcon(
-                  shortcutAppSettingKey: "customNavBarShortcut1",
-                  afterSet: () {
-                    onItemTapped(1, allowReApply: true);
-                  },
-                  navigationBarIconBuilder: (NavBarIconData iconData) {
-                    return NavBarIcon(
-                      icon: iconData.iconData,
-                      customIconScale: iconData.iconScale,
-                      showPendingBadge: iconData.navigationIndexedStackIndex == 18,
-                      onItemTapped: onItemTapped,
-                      navigationBarIndex: 1,
-                      currentNavigationBarIndex: navigationBarIndex,
-                    );
-                  },
-                ),
-              ),
-              NavBarSpaceButton(
-                onPress: () => onItemTapped(2),
-                flex: 18,
-                child: CustomizableNavigationBarIcon(
-                  shortcutAppSettingKey: "customNavBarShortcut2",
-                  afterSet: () {
-                    onItemTapped(2, allowReApply: true);
-                  },
-                  navigationBarIconBuilder: (NavBarIconData iconData) {
-                    return NavBarIcon(
-                      icon: iconData.iconData,
-                      customIconScale: iconData.iconScale,
-                      showPendingBadge: iconData.navigationIndexedStackIndex == 18,
-                      onItemTapped: onItemTapped,
-                      navigationBarIndex: 2,
-                      currentNavigationBarIndex: navigationBarIndex,
-                    );
-                  },
-                ),
-              ),
-              NavBarSpaceButton(
-                onPress: () => onItemTapped(3),
-                flex: 18,
-                child: CustomizableNavigationBarIcon(
-                  shortcutAppSettingKey: "customNavBarShortcut3",
-                  afterSet: () {
-                    onItemTapped(3, allowReApply: true);
-                  },
-                  navigationBarIconBuilder: (NavBarIconData iconData) {
-                    return NavBarIcon(
-                      icon: iconData.iconData,
-                      customIconScale: iconData.iconScale,
-                      showPendingBadge: iconData.navigationIndexedStackIndex == 18,
-                      onItemTapped: onItemTapped,
-                      navigationBarIndex: 3,
-                      currentNavigationBarIndex: navigationBarIndex,
-                    );
-                  },
-                ),
-              ),
-              NavBarSpaceButton(
-                onPress: () => onItemTapped(4),
-                flex: 18,
-                child: NavBarIcon(
-                  onItemTapped: onItemTapped,
-                  icon: navBarIconsData["more"]!.iconData,
-                  navigationBarIndex: 4,
-                  currentNavigationBarIndex: navigationBarIndex,
-                ),
-              ),
-              NavBarSpaceButton(
-                onPress: () => onItemTapped(4),
-                flex: 5,
-                child: Container(),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    // Android navbar
-    return Container(
-      decoration: BoxDecoration(
-        boxShadow: boxShadowSharp(context),
-      ),
-      child: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          backgroundColor: getBottomNavbarBackgroundColor(
-            colorScheme: Theme.of(context).colorScheme,
-            brightness: Theme.of(context).brightness,
-            lightDarkAccent: getColor(context, "lightDarkAccent"),
-          ),
-          surfaceTintColor: Colors.transparent,
-          indicatorColor: appStateSettings["materialYou"]
-              ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-                  amount: 0.6)
-              : null,
-          labelTextStyle: MaterialStateProperty.resolveWith((states) {
-            if (states.contains(MaterialState.selected)) {
-              return TextStyle(
-                fontFamily: getResolvedFontFamily(),
-                fontFamilyFallback: const ['Inter'],
-                fontSize: 11.5,
-                fontWeight: FontWeight.bold,
-                overflow: TextOverflow.ellipsis,
-              );
-            } else {
-              return TextStyle(
-                fontFamily: getResolvedFontFamily(),
-                fontFamilyFallback: const ['Inter'],
-                fontSize: 11.5,
-                overflow: TextOverflow.ellipsis,
-              );
-            }
-          }),
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        ),
-        child: NavigationBar(
-          animationDuration: Duration(milliseconds: 1000),
-          destinations: [
-            CustomizableNavigationBarIcon(
-              shortcutAppSettingKey: "customNavBarShortcut0",
-              afterSet: () {
-                onItemTapped(0, allowReApply: true);
-              },
-              navigationBarIconBuilder: (NavBarIconData iconData) {
-                return NavigationDestination(
-                  icon: _NavBarDestinationIcon(iconData: iconData),
-                  label: iconData.label.tr().length > 15 &&
-                          iconData.labelShort != null
-                      ? (iconData.labelShort ?? "").tr()
-                      : iconData.label.tr(),
-                  tooltip: "",
-                );
-              },
-            ),
-            CustomizableNavigationBarIcon(
-              shortcutAppSettingKey: "customNavBarShortcut1",
-              afterSet: () {
-                onItemTapped(1, allowReApply: true);
-              },
-              navigationBarIconBuilder: (NavBarIconData iconData) {
-                return NavigationDestination(
-                  icon: _NavBarDestinationIcon(iconData: iconData),
-                  label: iconData.label.tr().length > 15 &&
-                          iconData.labelShort != null
-                      ? (iconData.labelShort ?? "").tr()
-                      : iconData.label.tr(),
-                  tooltip: "",
-                );
-              },
-            ),
-            CustomizableNavigationBarIcon(
-              shortcutAppSettingKey: "customNavBarShortcut2",
-              afterSet: () {
-                onItemTapped(2, allowReApply: true);
-              },
-              navigationBarIconBuilder: (NavBarIconData iconData) {
-                return NavigationDestination(
-                  icon: _NavBarDestinationIcon(iconData: iconData),
-                  label: iconData.label.tr().length > 15 &&
-                          iconData.labelShort != null
-                      ? (iconData.labelShort ?? "").tr()
-                      : iconData.label.tr(),
-                  tooltip: "",
-                );
-              },
-            ),
-            CustomizableNavigationBarIcon(
-              shortcutAppSettingKey: "customNavBarShortcut3",
-              afterSet: () {
-                onItemTapped(3, allowReApply: true);
-              },
-              navigationBarIconBuilder: (NavBarIconData iconData) {
-                return NavigationDestination(
-                  icon: _NavBarDestinationIcon(iconData: iconData),
-                  label: iconData.label.tr().length > 15 &&
-                          iconData.labelShort != null
-                      ? (iconData.labelShort ?? "").tr()
-                      : iconData.label.tr(),
-                  tooltip: "",
-                );
-              },
-            ),
-            NavigationDestination(
-              icon: Icon(navBarIconsData["more"]!.iconData),
-              label: (navBarIconsData["more"]!.labelShort ??
-                      navBarIconsData["more"]!.label)
-                  .tr(),
-              tooltip: "",
-            ),
-          ],
-          selectedIndex: navigationBarIndex,
-          onDestinationSelected: (value) {
-            onItemTapped(value);
+              ],
+            );
           },
         ),
       ),
@@ -468,14 +535,6 @@ class SelectNavBarShortcutPopup extends StatelessWidget {
               ),
             );
           },
-        ),
-        NavBarShortcutSelection(
-          shortcutAppSettingKey: shortcutAppSettingKey,
-          navBarIconDataKey: "inboxReview",
-        ),
-        NavBarShortcutSelection(
-          shortcutAppSettingKey: shortcutAppSettingKey,
-          navBarIconDataKey: "analytics",
         ),
         NavBarShortcutSelection(
           shortcutAppSettingKey: shortcutAppSettingKey,
@@ -602,110 +661,6 @@ class NavBarShortcutSelection extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class NavBarIcon extends StatelessWidget {
-  const NavBarIcon({
-    required this.onItemTapped,
-    required this.icon,
-    required this.navigationBarIndex,
-    required this.currentNavigationBarIndex,
-    this.customIconScale = 1,
-    this.showPendingBadge = false,
-    super.key,
-  });
-  final Function(int index) onItemTapped;
-  final IconData icon;
-  final int navigationBarIndex;
-  final int currentNavigationBarIndex;
-  final double customIconScale;
-  final bool showPendingBadge;
-
-  @override
-  Widget build(BuildContext context) {
-    bool selected = navigationBarIndex == currentNavigationBarIndex;
-    Widget rawIcon = Transform.scale(
-      scale: customIconScale,
-      child: Icon(
-        icon,
-        size: 27,
-      ),
-    );
-    if (showPendingBadge) {
-      rawIcon = _PendingCountBadgeIcon(child: rawIcon);
-    }
-    return Stack(
-      alignment: AlignmentDirectional.center,
-      children: [
-        selected
-            ? ScaleIn(
-                duration: Duration(milliseconds: 200),
-                curve: Curves.fastOutSlowIn,
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? Theme.of(context).colorScheme.secondaryContainer
-                        : Theme.of(context)
-                            .colorScheme
-                            .secondary
-                            .withOpacity(0.3),
-                  ),
-                  height: 52,
-                  width: 52,
-                  margin: EdgeInsetsDirectional.all(5),
-                ),
-              )
-            : Container(
-                color: Colors.transparent,
-                height: 52,
-                width: 52,
-                margin: EdgeInsetsDirectional.all(5),
-              ),
-        IconButton(
-          padding: EdgeInsetsDirectional.all(15),
-          color: selected
-              ? Theme.of(context).colorScheme.onSecondaryContainer
-              : null,
-          icon: rawIcon,
-          onPressed: () {
-            onItemTapped(navigationBarIndex);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _NavBarDestinationIcon extends StatelessWidget {
-  final NavBarIconData iconData;
-  const _NavBarDestinationIcon({required this.iconData});
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = Icon(iconData.iconData, size: iconData.iconSize);
-    if (iconData.navigationIndexedStackIndex != 18) {
-      return icon;
-    }
-    return _PendingCountBadgeIcon(child: icon);
-  }
-}
-
-class _PendingCountBadgeIcon extends ConsumerWidget {
-  final Widget child;
-  const _PendingCountBadgeIcon({required this.child});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final pendingCount = ref.watch(
-      inboxSwipeControllerProvider.select((s) => s.pendingCount),
-    );
-    return Badge.count(
-      count: pendingCount,
-      isLabelVisible: pendingCount > 0,
-      child: child,
     );
   }
 }
