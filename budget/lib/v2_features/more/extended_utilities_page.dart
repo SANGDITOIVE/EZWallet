@@ -16,6 +16,8 @@ import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
+import 'package:budget/v2_features/widgets/widget_localization.dart';
+import 'package:budget/v2_features/widgets/widgets_gallery_page.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/ratingPopup.dart';
@@ -423,6 +425,44 @@ class ExtendedUtilitiesView extends StatelessWidget {
                       SettingsPageFramework(
                         key: settingsPageFrameworkStateKey,
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _SettingsSystemCard(
+                    title: WidgetLocalization.text(
+                      isVi ? 'vi' : 'en',
+                      'w_gallery_title',
+                    ),
+                    chips: isVi
+                        ? const ['14 mẫu', '4 chủ đề', 'Đồng bộ trực tiếp']
+                        : const ['14 styles', '4 themes', 'Live sync'],
+                    isDark: isDark,
+                    textColor: cardTitleColor,
+                    leadingIcon: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF17243A)
+                            : const Color(0xFFE3EFFD),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF284166)
+                              : const Color(0xFFB5D2FA),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.widgets_rounded,
+                        size: 20,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF0075DE),
+                      ),
+                    ),
+                    onTap: () => _openPage(
+                      context,
+                      const WidgetsGalleryPage(),
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -851,6 +891,7 @@ class _SettingsSystemCard extends StatelessWidget {
   final bool isDark;
   final Color textColor;
   final VoidCallback onTap;
+  final Widget? leadingIcon;
 
   const _SettingsSystemCard({
     required this.title,
@@ -858,6 +899,7 @@ class _SettingsSystemCard extends StatelessWidget {
     required this.isDark,
     required this.textColor,
     required this.onTap,
+    this.leadingIcon,
   });
 
   @override
@@ -886,11 +928,12 @@ class _SettingsSystemCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
             child: Row(
               children: [
-                const SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: CustomPaint(painter: _GearIconPainter()),
-                ),
+                leadingIcon ??
+                    const SizedBox(
+                      width: 36,
+                      height: 36,
+                      child: CustomPaint(painter: _GearIconPainter()),
+                    ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

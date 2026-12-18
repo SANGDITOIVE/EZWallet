@@ -1,0 +1,398 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../database/tables.dart';
+import '../../struct/databaseGlobal.dart';
+import '../../v2_core/config/feature_flags.dart';
+import '../db/vnd_amount_mapper.dart';
+import 'hlc_clock.dart';
+
+/// Safely resolves the persistent Cashew [clientID] as the V2 Delta Sync
+/// device identifier, falling back to `'local_device'` in isolated unit tests
+/// where `initializeSettings()` has not been called.
+String resolveV2DeviceId() {
+  try {
+    final id = clientID.trim();
+    if (id.isNotEmpty) return id;
+  } catch (_) {
+    // LateInitializationError in isolated unit tests without initializeSettings()
+  }
+  return 'local_device';
+}
+
+/// Centralized local mutation recorder for V2 Delta Sync (`sync_changelog`).
+///
+/// Hooked from Cashew core CRUD (`FinanceDatabase`), Quick Add, Smart Import,
+/// and `NativeQueueBridge` so every local create/update/delete emits an
+/// HLC-ordered op and notifies `SyncController` for debounced sync.
+class V2ChangelogRecorder {
+  static const _uuid = Uuid();
+  static HlcClock? _sharedClock;
+
+  /// Optional callback wired by `_V2LifecycleBridge` in `main.dart` to trigger
+  /// `syncControllerProvider.notifier.notifyLocalMutation()`.
+  static void Function()? onLocalMutation;
+
+  /// Optional callback invoked on ALL DB writes (even if Delta Sync is off)
+  /// so home-screen widgets stay synchronized in real time.
+  static void Function()? onDatabaseChangedForWidgets;
+
+  /// Allows tests or lifecycle bootstrap to share the exact [HlcClock] instance
+  /// used by `DeltaSyncEngine`.
+  static void attachClock(HlcClock clock) {
+    _sharedClock = clock;
+  }
+
+  static HlcClock get clock {
+    final resolvedId = resolveV2DeviceId();
+    if (_sharedClock == null ||
+        (_sharedClock!.deviceId == 'local_device' &&
+            resolvedId != 'local_device')) {
+      _sharedClock = HlcClock(deviceId: resolvedId);
+    }
+    return _sharedClock!;
+  }
+
+  static void notifyMutation() {
+    onDatabaseChangedForWidgets?.call();
+    onLocalMutation?.call();
+  }
+
+  static Future<void> _appendOp(
+    FinanceDatabase db, {
+    required String entityType,
+    required String entityId,
+    required String opType,
+    required Map<String, dynamic> payload,
+    bool notify = true,
+  }) async {
+    if (notify) {
+      onDatabaseChangedForWidgets?.call();
+    }
+    if (!kEnableV2DeltaSync) return;
+    if (entityId.trim().isEmpty) return;
+    final activeClock = clock;
+    try {
+      await db.into(db.syncChangelog).insert(
+            SyncChangelogCompanion.insert(
+              opId: _uuid.v4(),
+              deviceId: activeClock.deviceId,
+              entityType: entityType,
+              entityId: entityId,
+              opType: opType,
+              payloadJson: jsonEncode(payload),
+              hlcTimestamp: activeClock.tick().serialize(),
+            ),
+            mode: InsertMode.insertOrReplace,
+          );
+      if (notify) {
+        onLocalMutation?.call();
+      }
+    } catch (_) {
+      // Never break primary SQLite writes if changelog write fails in edge tests.
+    }
+  }
+
+  static Map<String, dynamic> transactionPayload(
+    Transaction tx, {
+    String? entityId,
+  }) {
+    final pk = entityId ?? tx.transactionPk;
+    return <String, dynamic>{
+      'transaction_pk': pk,
+      'name': tx.name,
+      'amount': tx.amount,
+      'amount_minor': VndAmountMapper.toMinorInt(tx.amount.abs()),
+      'direction': tx.income ? 'income' : 'expense',
+      'income': tx.income,
+      'note': tx.note,
+      'category_fk': tx.categoryFk,
+      'sub_category_fk': tx.subCategoryFk,
+      'wallet_fk': tx.walletFk,
+      'paired_transaction_fk': tx.pairedTransactionFk,
+      'occurred_at': tx.dateCreated.toUtc().toIso8601String(),
+      'date_time_modified':
+          (tx.dateTimeModified ?? DateTime.now()).toUtc().toIso8601String(),
+      'paid': tx.paid,
+      'objective_fk': tx.objectiveFk,
+      'objective_loan_fk': tx.objectiveLoanFk,
+      'budget_fks_exclude': tx.budgetFksExclude,
+    };
+  }
+
+  static Future<void> recordTransactionUpsert(
+    FinanceDatabase db,
+    Transaction tx, {
+    String? entityId,
+    bool notify = true,
+  }) {
+    final pk = entityId ?? tx.transactionPk;
+    return _appendOp(
+      db,
+      entityType: 'transaction',
+      entityId: pk,
+      opType: 'upsert',
+      payload: transactionPayload(tx, entityId: pk),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordBatchTransactionsUpsert(
+    FinanceDatabase db,
+    List<TransactionsCompanion> companions, {
+    bool notify = true,
+  }) async {
+    if (notify && companions.isNotEmpty) {
+      onDatabaseChangedForWidgets?.call();
+    }
+    if (!kEnableV2DeltaSync || companions.isEmpty) return;
+    final activeClock = clock;
+    final entries = <SyncChangelogCompanion>[];
+    for (final c in companions) {
+      final pk = c.transactionPk.present ? c.transactionPk.value : '';
+      if (pk.isEmpty) continue;
+      final amount = c.amount.present ? c.amount.value : 0.0;
+      final isIncome = c.income.present ? c.income.value : amount >= 0;
+      final occurredAt =
+          (c.dateCreated.present ? c.dateCreated.value : DateTime.now())
+              .toUtc();
+      final modifiedAt =
+          ((c.dateTimeModified.present ? c.dateTimeModified.value : null) ??
+                  DateTime.now())
+              .toUtc();
+      final payload = <String, dynamic>{
+        'transaction_pk': pk,
+        'name': c.name.present ? c.name.value : '',
+        'amount': amount,
+        'amount_minor': VndAmountMapper.toMinorInt(amount.abs()),
+        'direction': isIncome ? 'income' : 'expense',
+        'income': isIncome,
+        'note': c.note.present ? c.note.value : '',
+        'category_fk': c.categoryFk.present ? c.categoryFk.value : 'other',
+        'sub_category_fk':
+            c.subCategoryFk.present ? c.subCategoryFk.value : null,
+        'wallet_fk': c.walletFk.present ? c.walletFk.value : '0',
+        'paired_transaction_fk':
+            c.pairedTransactionFk.present ? c.pairedTransactionFk.value : null,
+        'occurred_at': occurredAt.toIso8601String(),
+        'date_time_modified': modifiedAt.toIso8601String(),
+        'paid': c.paid.present ? c.paid.value : true,
+        'objective_fk': c.objectiveFk.present ? c.objectiveFk.value : null,
+        'objective_loan_fk':
+            c.objectiveLoanFk.present ? c.objectiveLoanFk.value : null,
+        'budget_fks_exclude':
+            c.budgetFksExclude.present ? c.budgetFksExclude.value : null,
+      };
+      entries.add(
+        SyncChangelogCompanion.insert(
+          opId: _uuid.v4(),
+          deviceId: activeClock.deviceId,
+          entityType: 'transaction',
+          entityId: pk,
+          opType: 'upsert',
+          payloadJson: jsonEncode(payload),
+          hlcTimestamp: activeClock.tick().serialize(),
+        ),
+      );
+    }
+    if (entries.isEmpty) return;
+    try {
+      await db.batch((batch) {
+        batch.insertAll(
+          db.syncChangelog,
+          entries,
+          mode: InsertMode.insertOrReplace,
+        );
+      });
+      if (notify) {
+        onLocalMutation?.call();
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> recordWalletUpsert(
+    FinanceDatabase db,
+    TransactionWallet wallet, {
+    String? entityId,
+    bool notify = true,
+  }) {
+    final pk = entityId ?? wallet.walletPk;
+    return _appendOp(
+      db,
+      entityType: 'wallet',
+      entityId: pk,
+      opType: 'upsert',
+      payload: <String, dynamic>{
+        'wallet_pk': pk,
+        'name': wallet.name,
+        'currency': wallet.currency,
+        'decimals': wallet.decimals,
+      },
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordCategoryUpsert(
+    FinanceDatabase db,
+    TransactionCategory category, {
+    String? entityId,
+    bool notify = true,
+  }) {
+    final pk = entityId ?? category.categoryPk;
+    return _appendOp(
+      db,
+      entityType: 'category',
+      entityId: pk,
+      opType: 'upsert',
+      payload: <String, dynamic>{
+        'category_pk': pk,
+        'name': category.name,
+        'income': category.income,
+        'colour': category.colour,
+        'main_category_pk': category.mainCategoryPk,
+      },
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordBudgetUpsert(
+    FinanceDatabase db,
+    Budget budget, {
+    String? entityId,
+    bool notify = true,
+  }) {
+    final pk = entityId ?? budget.budgetPk;
+    return _appendOp(
+      db,
+      entityType: 'budget',
+      entityId: pk,
+      opType: 'upsert',
+      payload: <String, dynamic>{
+        'budget_pk': pk,
+        'name': budget.name,
+        'amount_minor': VndAmountMapper.toMinorInt(budget.amount),
+        'start_date': budget.startDate.toUtc().toIso8601String(),
+        'end_date': budget.endDate.toUtc().toIso8601String(),
+        'wallet_fks': budget.walletFks ?? const <String>[],
+        'category_fks': budget.categoryFks ?? const <String>[],
+        'category_fks_exclude': budget.categoryFksExclude ?? const <String>[],
+        'income': budget.income,
+        'archived': budget.archived,
+        'period_length': budget.periodLength,
+      },
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordObjectiveUpsert(
+    FinanceDatabase db,
+    Objective objective, {
+    String? entityId,
+    bool notify = true,
+  }) {
+    final pk = entityId ?? objective.objectivePk;
+    return _appendOp(
+      db,
+      entityType: 'objective',
+      entityId: pk,
+      opType: 'upsert',
+      payload: <String, dynamic>{
+        'objective_pk': pk,
+        'type': objective.type.index,
+        'name': objective.name,
+        'amount': objective.amount,
+        'order': objective.order,
+        'colour': objective.colour,
+        'date_created': objective.dateCreated.toUtc().toIso8601String(),
+        'end_date': objective.endDate?.toUtc().toIso8601String(),
+        'icon_name': objective.iconName,
+        'emoji_icon_name': objective.emojiIconName,
+        'income': objective.income,
+        'pinned': objective.pinned,
+        'archived': objective.archived,
+        'wallet_fk': objective.walletFk,
+      },
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordPendingTransactionUpsert(
+    FinanceDatabase db, {
+    required String id,
+    required String source,
+    String? rawAppPkg,
+    required String merchantOrTitle,
+    required int amountMinor,
+    required String direction,
+    String? pairedPendingId,
+    String? suggestedWalletId,
+    String? suggestedCategoryId,
+    double confidence = 0.8,
+    required String dedupeHash,
+    String status = 'pending',
+    required DateTime occurredAt,
+    required DateTime createdAt,
+    required String sanitizedSnippet,
+    bool notify = true,
+  }) {
+    return _appendOp(
+      db,
+      entityType: 'pending_transaction',
+      entityId: id,
+      opType: 'upsert',
+      payload: <String, dynamic>{
+        'id': id,
+        'source': source,
+        'raw_app_pkg': rawAppPkg,
+        'merchant_or_title': merchantOrTitle,
+        'amount_minor': amountMinor,
+        'direction': direction,
+        'paired_pending_id': pairedPendingId,
+        'suggested_wallet_id': suggestedWalletId,
+        'suggested_category_id': suggestedCategoryId,
+        'confidence': confidence,
+        'dedupe_hash': dedupeHash,
+        'status': status,
+        'occurred_at': occurredAt.toUtc().toIso8601String(),
+        'created_at': createdAt.toUtc().toIso8601String(),
+        'sanitized_snippet': sanitizedSnippet,
+      },
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordDelete(
+    FinanceDatabase db, {
+    required String entityType,
+    required String entityId,
+    bool notify = true,
+  }) {
+    return _appendOp(
+      db,
+      entityType: entityType,
+      entityId: entityId,
+      opType: 'delete',
+      payload: const <String, dynamic>{},
+      notify: notify,
+    );
+  }
+
+  static String? entityTypeForDeleteLog(DeleteLogType type) {
+    switch (type) {
+      case DeleteLogType.Transaction:
+        return 'transaction';
+      case DeleteLogType.TransactionWallet:
+        return 'wallet';
+      case DeleteLogType.TransactionCategory:
+        return 'category';
+      case DeleteLogType.Budget:
+        return 'budget';
+      case DeleteLogType.Objective:
+        return 'objective';
+      default:
+        return null;
+    }
+  }
+}

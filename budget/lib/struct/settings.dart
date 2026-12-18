@@ -24,6 +24,7 @@ import 'package:budget/widgets/radioItems.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/pages/activityPage.dart';
+import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 
 Map<String, dynamic> appStateSettings = {};
 bool isDatabaseCorrupted = false;
@@ -205,6 +206,27 @@ Future<bool> initializeSettings() async {
   return true;
 }
 
+const Set<String> _widgetRelevantSettingKeys = <String>{
+  'locale',
+  'selectedWalletPk',
+  'customNumberFormat',
+  'numberFormatDelimiter',
+  'numberFormatDecimal',
+  'numberFormatCurrencyFirst',
+  'shortNumberFormat',
+  'cachedCurrencyExchange',
+  'customCurrencyAmounts',
+  'netWorthAllWallets',
+  'transactionsListPageSetFiltersString',
+  'theme',
+  'widgetTheme',
+  'showTotalSpentForBudget',
+  'showTotalSpentForObjective',
+  'selectedPeriodCycleTypeNetWorth',
+  'cyclePeriodLengthNetWorth',
+  'cycleStartDateNetWorth',
+};
+
 Future attemptToMigrateMissingCategoryAndObjectiveIcons() async {
   try {
     if (appStateSettings["migratedMissingVectorIcons"] != true) {
@@ -281,6 +303,12 @@ Future<bool> updateSettings(
   appStateSettings[setting] = value;
   await sharedPreferences.setString(
       'userSettings', json.encode(appStateSettings));
+
+  if (_widgetRelevantSettingKeys.contains(setting)) {
+    WidgetSyncCoordinator.scheduleRefresh(
+      delay: const Duration(milliseconds: 120),
+    );
+  }
 
   if (updateGlobalState == true) {
     // Only refresh global state if the value is different
@@ -406,6 +434,9 @@ void openLanguagePicker(BuildContext context) {
                 value,
                 pagesNeedingRefresh: [3],
                 updateGlobalState: false,
+              );
+              WidgetSyncCoordinator.scheduleRefresh(
+                delay: const Duration(milliseconds: 80),
               );
               await Future.delayed(Duration(milliseconds: 50));
               initializeLocalizedMonthNames();

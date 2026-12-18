@@ -1,15 +1,19 @@
 import 'dart:async';
-import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
-import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/main.dart' show pageNavigationFrameworkKey;
+import 'package:budget/pages/budgetsListPage.dart';
+import 'package:budget/pages/creditDebtTransactionsPage.dart';
+import 'package:budget/pages/objectivesListPage.dart';
+import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
+import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/home/quick_add_bar.dart';
+import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
-import 'package:budget/widgets/openPopup.dart';
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:provider/provider.dart';
@@ -59,20 +63,19 @@ class _CheckWidgetLaunchState extends State<CheckWidgetLaunch> {
     if (!widgetActionThrottler.canProceed()) return;
 
     String widgetPayload = (uri ?? "").toString();
-    if (widgetPayload == "addTransactionWidget") {
-      // Add a delay so the keyboard can focus
-      Future.delayed(Duration(milliseconds: 50), () {
-        pushRoute(
-          context,
-          AddTransactionPage(
-            routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-          ),
-        );
+    final Uri? parsedUri = uri;
+    final String routeHost =
+        (parsedUri?.host.isNotEmpty == true ? parsedUri!.host : widgetPayload)
+            .toLowerCase();
+
+    if (widgetPayload == "addTransactionWidget" || routeHost == "addtransaction") {
+      Future.delayed(Duration(milliseconds: 60), () {
+        if (mounted) {
+          showQuickAddFromBottomBar(context);
+        }
       });
-    } else if (widgetPayload == "transferTransactionWidget") {
-      // This fixes an issue on older versions of Android where the route would popup twice
-      // We can detect when this is going to happen if the Provider is not yet loaded, so just pop
-      // the route when this is called so the first time routing does not persist (i.e. we end with one route)
+    } else if (widgetPayload == "transferTransactionWidget" ||
+        routeHost == "transfer") {
       if (Provider.of<AllWallets>(context, listen: false)
               .indexedByPk[appStateSettings["selectedWalletPk"]] ==
           null) popAllRoutes(context);
@@ -87,12 +90,39 @@ class _CheckWidgetLaunchState extends State<CheckWidgetLaunch> {
           showAllEditDetails: true,
         ),
       );
-    } else if (widgetPayload == "netWorthLaunchWidget") {
+    } else if (widgetPayload == "scanReceiptWidget" || routeHost == "scanreceipt") {
+      Future.delayed(Duration(milliseconds: 80), () {
+        if (mounted) {
+          triggerReceiptScanFromWidget(context);
+        }
+      });
+    } else if (widgetPayload == "netWorthLaunchWidget" ||
+        routeHost == "allspending" ||
+        routeHost == "categories") {
       pushRoute(
         context,
         WalletDetailsPage(
           wallet: null,
         ),
+      );
+    } else if (routeHost == "home") {
+      popAllRoutes(context);
+      pageNavigationFrameworkKey.currentState?.changePage(0);
+    } else if (routeHost == "transactions" || routeHost == "history") {
+      popAllRoutes(context);
+      pageNavigationFrameworkKey.currentState?.changePage(1);
+    } else if (routeHost == "budgets") {
+      pushRoute(context, BudgetsListPage(enableBackButton: true));
+    } else if (routeHost == "loans") {
+      pushRoute(context, CreditDebtTransactions(isCredit: null));
+    } else if (routeHost == "goals") {
+      pushRoute(context, ObjectivesListPage(backButton: true));
+    } else if (routeHost == "subscriptions") {
+      pushRoute(context, SubscriptionsPage());
+    } else if (routeHost == "scheduled") {
+      pushRoute(
+        context,
+        UpcomingOverdueTransactions(overdueTransactions: null),
       );
     }
   }
@@ -112,52 +142,9 @@ class RenderHomePageWidgets extends StatefulWidget {
 
 Future updateWidgetColorsAndText(BuildContext context) async {
   if (getPlatform(ignoreEmulation: true) != PlatformOS.isAndroid) return;
-  await Future.delayed(Duration(milliseconds: 500), () async {
-    double widgetBackgroundOpacity =
-        (double.tryParse((appStateSettings["widgetOpacity"] ?? 1).toString()) ??
-                1)
-            .clamp(0, 1);
-    ThemeData widgetTheme = appStateSettings["widgetTheme"] == "light"
-        ? getLightTheme()
-        : appStateSettings["widgetTheme"] == "dark"
-            ? getDarkTheme()
-            : Theme.of(context);
-
-    await HomeWidget.saveWidgetData<String>('netWorthTitle', "net-worth".tr());
-    await HomeWidget.saveWidgetData<String>(
-      'widgetColorBackground',
-      colorToHex(widgetTheme.colorScheme.secondaryContainer),
-    );
-    await HomeWidget.saveWidgetData<String>(
-      'widgetAlpha',
-      widgetTheme.colorScheme.secondaryContainer
-          .withOpacity(widgetBackgroundOpacity)
-          .alpha
-          .toString(),
-    );
-    await HomeWidget.saveWidgetData<String>(
-      'widgetColorPrimary',
-      colorToHex(widgetTheme.colorScheme.primary),
-    );
-    await HomeWidget.saveWidgetData<String>(
-      'widgetColorText',
-      colorToHex(widgetTheme.colorScheme.onSecondaryContainer),
-    );
-    await HomeWidget.updateWidget(
-      name: 'NetWorthWidgetProvider',
-    );
-    await HomeWidget.updateWidget(
-      name: 'NetWorthPlusWidgetProvider',
-    );
-    await HomeWidget.updateWidget(
-      name: 'PlusWidgetProvider',
-    );
-    await HomeWidget.updateWidget(
-      name: 'TransferWidgetProvider',
-    );
+  await Future.delayed(Duration(milliseconds: 250), () async {
+    await WidgetSyncCoordinator.refreshAndBroadcast();
   });
-
-  return;
 }
 
 class RenderHomePageWidgetsState extends State<RenderHomePageWidgets> {
@@ -193,31 +180,7 @@ class RenderHomePageWidgetsState extends State<RenderHomePageWidgets> {
             ),
             builder: (context, snapshot) {
               Future.delayed(Duration.zero, () async {
-                int totalCount = snapshot.data?.count ?? 0;
-                String netWorthTransactionsNumber = totalCount.toString() +
-                    " " +
-                    (totalCount == 1
-                        ? "transaction".tr().toLowerCase()
-                        : "transactions".tr().toLowerCase());
-                double totalSpent = snapshot.data?.total ?? 0;
-                String netWorthAmount = convertToMoney(
-                  Provider.of<AllWallets>(context, listen: false),
-                  totalSpent,
-                );
-                await HomeWidget.saveWidgetData<String>(
-                  'netWorthAmount',
-                  netWorthAmount,
-                );
-                await HomeWidget.saveWidgetData<String>(
-                  'netWorthTransactionsNumber',
-                  netWorthTransactionsNumber,
-                );
-                await HomeWidget.updateWidget(
-                  name: 'NetWorthWidgetProvider',
-                );
-                await HomeWidget.updateWidget(
-                  name: 'NetWorthPlusWidgetProvider',
-                );
+                WidgetSyncCoordinator.scheduleRefresh();
               });
 
               return const SizedBox.shrink();

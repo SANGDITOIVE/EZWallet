@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import com.sangditoive.ezwallet.widgets.*
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -18,6 +19,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL_NATIVE_QUEUE = "com.sangditoive.ezwallet/v2_native_queue"
         private const val CHANNEL_SHARE_INTENT = "com.sangditoive.ezwallet/v2_share_intent"
         private const val CHANNEL_IN_APP_UPDATE = "com.sangditoive.ezwallet/v2_in_app_update"
+        private const val CHANNEL_WIDGETS = "com.sangditoive.ezwallet/v2_widgets"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -169,6 +171,60 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "getInstalledVersion" -> {
                         result.success(ApkUpdater.getInstalledVersion(applicationContext))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        EzWidgetWorkScheduler.ensureScheduled(applicationContext)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_WIDGETS)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "refreshAllWidgets" -> {
+                        EzWidgetRemoteViewsHelper.updateAllPlacedWidgets(applicationContext)
+                        result.success(true)
+                    }
+                    "renderWidgetPreview" -> {
+                        val typeId = call.argument<String>("widgetType")
+                        val type = EzWidgetType.fromId(typeId) ?: EzWidgetType.NET_WORTH
+                        val theme = EzWidgetTheme.fromId(call.argument<String>("theme"))
+                        val widthDp = call.argument<Number>("widthDp")?.toInt() ?: 160
+                        val heightDp = call.argument<Number>("heightDp")?.toInt() ?: 160
+                        val hideAmounts = call.argument<Boolean>("hideAmounts") ?: false
+                        val goalPk = call.argument<String>("goalPk")
+                        val trendMonths = call.argument<Number>("trendMonths")?.toInt() ?: 6
+                        val cfg = EzWidgetConfig(theme, hideAmounts, goalPk, trendMonths)
+                        Thread {
+                            try {
+                                val snapshot = EzWidgetSnapshot.load(applicationContext)
+                                val bytes = EzWidgetCanvasRenderer.renderPngBytes(
+                                    applicationContext,
+                                    type,
+                                    cfg,
+                                    snapshot,
+                                    widthDp,
+                                    heightDp
+                                )
+                                runOnUiThread { result.success(bytes) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("RENDER_ERR", e.message, null) }
+                            }
+                        }.start()
+                    }
+                    "requestPinWidget" -> {
+                        val providerClass = call.argument<String>("providerClass") ?: ""
+                        val theme = EzWidgetTheme.fromId(call.argument<String>("theme"))
+                        val hideAmounts = call.argument<Boolean>("hideAmounts") ?: false
+                        val goalPk = call.argument<String>("goalPk")
+                        val trendMonths = call.argument<Number>("trendMonths")?.toInt() ?: 6
+                        val cfg = EzWidgetConfig(theme, hideAmounts, goalPk, trendMonths)
+                        val ok = EzWidgetRemoteViewsHelper.requestPinWidget(
+                            applicationContext,
+                            providerClass,
+                            cfg
+                        )
+                        result.success(ok)
                     }
                     else -> result.notImplemented()
                 }

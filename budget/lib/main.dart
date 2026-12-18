@@ -15,6 +15,7 @@ import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
 import 'package:budget/v2_features/settings_auto/android_permissions_page.dart';
+import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:budget/pages/accountsPage.dart';
@@ -251,6 +252,9 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
     // bootstrap (permissions, native queue drain, OCR, sync) so the UI thread
     // stays 100% free of Riverpod/MethodChannel contention during zoom-out.
     unawaited(_deferredBootstrapV2());
+    V2ChangelogRecorder.onDatabaseChangedForWidgets = () {
+      WidgetSyncCoordinator.scheduleRefresh();
+    };
     if (kEnableV2DeltaSync) {
       V2ChangelogRecorder.onLocalMutation = () {
         if (mounted) {
@@ -289,6 +293,9 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
       }
       if (kEnableV2DeltaSync && mounted) {
         await ref.read(syncControllerProvider.notifier).onAppResumed();
+      }
+      if (!kIsWeb) {
+        unawaited(WidgetSyncCoordinator.refreshAndBroadcast());
       }
     } finally {
       if (!_appReadyCompleter.isCompleted) {
@@ -344,6 +351,7 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   @override
   void dispose() {
     V2ChangelogRecorder.onLocalMutation = null;
+    V2ChangelogRecorder.onDatabaseChangedForWidgets = null;
     if (!kIsWeb) {
       ReceiptOcrPipeline.shareChannel.setMethodCallHandler(null);
     }
@@ -372,8 +380,16 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
         if (kEnableV2DeltaSync && mounted) {
           await ref.read(syncControllerProvider.notifier).onAppResumed();
         }
+        if (!kIsWeb) {
+          unawaited(WidgetSyncCoordinator.refreshAndBroadcast());
+        }
       },
       child: widget.child,
     );
   }
 }
+
+@pragma('vm:entry-point')
+Future<void> ezwalletWidgetBackgroundSync() =>
+    ezwalletWidgetBackgroundSyncImpl();
+

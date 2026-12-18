@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.sangditoive.ezwallet.widgets.EzWidgetWorkScheduler
 
 /**
  * Independent Android NotificationListenerService (`kehoach.md` Phase 3).
@@ -48,13 +49,16 @@ class FinanceNotificationListener : NotificationListenerService() {
 
         if (body.isBlank() && title.isBlank()) return
 
-        NativePendingQueueStore.enqueue(
+        val accepted = NativePendingQueueStore.enqueue(
             context = applicationContext,
             packageName = pkg,
             title = title,
             rawText = body,
             postedAtMs = sbn.postTime
         )
+        if (accepted) {
+            EzWidgetWorkScheduler.triggerImmediateBackgroundSync(applicationContext)
+        }
     }
 
     override fun onListenerDisconnected() {

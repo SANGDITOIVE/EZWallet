@@ -23,6 +23,7 @@ import 'schema_versions.dart';
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:budget/pages/activityPage.dart';
 import 'package:budget/v2_data/db/v2_tables.dart';
+import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
@@ -1306,12 +1307,13 @@ class FinanceDatabase extends _$FinanceDatabase {
   // Sat Aug 12 03:26:31 2023 -0400
   // commit 3b1e604950ec04eba0a545991ba743954156246e
 
-  Future<void> deleteEverything() {
-    return transaction(() async {
+  Future<void> deleteEverything() async {
+    await transaction(() async {
       for (final table in allTables) {
         await delete(table).go();
       }
     });
+    V2ChangelogRecorder.notifyMutation();
   }
 
   // Future<bool> updateDateCreatedColumn() async {
@@ -2694,6 +2696,14 @@ class FinanceDatabase extends _$FinanceDatabase {
         dateTimeModified: Value(DateTime.now()),
       ),
     );
+    final v2EntityType = V2ChangelogRecorder.entityTypeForDeleteLog(type);
+    if (v2EntityType != null) {
+      await V2ChangelogRecorder.recordDelete(
+        this,
+        entityType: v2EntityType,
+        entityId: deletedPk,
+      );
+    }
     // print((await getAllDeleteLogs()).length);
     return true;
   }
@@ -2728,6 +2738,19 @@ class FinanceDatabase extends _$FinanceDatabase {
       batch.insertAll(deleteLogs, deleteLogsToInsert, mode: InsertMode.replace);
     });
 
+    final v2EntityType = V2ChangelogRecorder.entityTypeForDeleteLog(type);
+    if (v2EntityType != null && deletedPks.isNotEmpty) {
+      for (final pk in deletedPks) {
+        await V2ChangelogRecorder.recordDelete(
+          this,
+          entityType: v2EntityType,
+          entityId: pk,
+          notify: false,
+        );
+      }
+      V2ChangelogRecorder.notifyMutation();
+    }
+
     return true;
   }
 
@@ -2743,22 +2766,28 @@ class FinanceDatabase extends _$FinanceDatabase {
 
   //create or update a new wallet
   Future<int> createOrUpdateWallet(TransactionWallet wallet,
-      {DateTime? customDateTimeModified, bool insert = false}) {
+      {DateTime? customDateTimeModified, bool insert = false}) async {
     wallet = wallet.copyWith(name: wallet.name.trim());
     wallet = wallet.copyWith(
         dateTimeModified: Value(customDateTimeModified ?? DateTime.now()));
+    final String resolvedPk = insert ? uuid.v4() : wallet.walletPk;
     WalletsCompanion companionToInsert = wallet.toCompanion(true);
 
     if (insert) {
-      // Use auto incremented ID when inserting
       companionToInsert = companionToInsert.copyWith(
-        walletPk: Value.absent(),
+        walletPk: Value(resolvedPk),
         homePageWidgetDisplay: Value(defaultWalletHomePageWidgetDisplay),
       );
     }
 
-    return into(wallets)
+    final result = await into(wallets)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+    await V2ChangelogRecorder.recordWalletUpsert(
+      this,
+      wallet,
+      entityId: resolvedPk,
+    );
+    return result;
   }
 
   //create or update a new objective
@@ -2769,10 +2798,10 @@ class FinanceDatabase extends _$FinanceDatabase {
         dateTimeModified: Value(customDateTimeModified ?? DateTime.now()));
     ObjectivesCompanion companionToInsert = objective.toCompanion(true);
 
+    final String resolvedPk = insert ? uuid.v4() : objective.objectivePk;
     if (insert) {
-      // Use auto incremented ID when inserting
       companionToInsert =
-          companionToInsert.copyWith(objectivePk: Value.absent());
+          companionToInsert.copyWith(objectivePk: Value(resolvedPk));
 
       // Objective loans should always have offset of 0 when inserted for the first time
       if (objective.type == ObjectiveType.loan &&
@@ -2809,8 +2838,14 @@ class FinanceDatabase extends _$FinanceDatabase {
       // }
     }
 
-    return into(objectives)
+    final result = await into(objectives)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+    await V2ChangelogRecorder.recordObjectiveUpsert(
+      this,
+      objective,
+      entityId: resolvedPk,
+    );
+    return result;
   }
 
   //create or update a new wallet
@@ -3589,18 +3624,24 @@ class FinanceDatabase extends _$FinanceDatabase {
     transaction = transaction.copyWith(dateTimeModified: Value(DateTime.now()));
     TransactionsCompanion companionToInsert = transaction.toCompanion(true);
 
+    final String resolvedPk = insert ? uuid.v4() : transaction.transactionPk;
     if (insert) {
-      // Use auto incremented ID when inserting
       companionToInsert =
-          companionToInsert.copyWith(transactionPk: Value.absent());
+          companionToInsert.copyWith(transactionPk: Value(resolvedPk));
     }
 
     if (insert == false && transaction.methodAdded == MethodAdded.preview) {
       companionToInsert = companionToInsert.copyWith(methodAdded: Value(null));
     }
 
-    return into(transactions)
+    final result = await into(transactions)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+    await V2ChangelogRecorder.recordTransactionUpsert(
+      this,
+      transaction,
+      entityId: resolvedPk,
+    );
+    return result;
   }
 
   // ************************************************************
@@ -3826,10 +3867,17 @@ class FinanceDatabase extends _$FinanceDatabase {
 
   Future<bool> createBatchTransactionsOnly(
       List<TransactionsCompanion> transactionsInserting) async {
+    final normalized = transactionsInserting
+        .map(
+          (c) => c.transactionPk.present
+              ? c
+              : c.copyWith(transactionPk: Value(uuid.v4())),
+        )
+        .toList();
     await batch((batch) {
-      batch.insertAll(transactions, transactionsInserting,
-          mode: InsertMode.insert);
+      batch.insertAll(transactions, normalized, mode: InsertMode.insert);
     });
+    await V2ChangelogRecorder.recordBatchTransactionsUpsert(this, normalized);
     return true;
   }
 
@@ -4032,15 +4080,21 @@ class FinanceDatabase extends _$FinanceDatabase {
         dateTimeModified: Value(customDateTimeModified ?? DateTime.now()));
     CategoriesCompanion companionToInsert = category.toCompanion(true);
 
+    final String resolvedPk = insert ? uuid.v4() : category.categoryPk;
     if (insert) {
-      // Use auto incremented ID when inserting
       companionToInsert =
-          companionToInsert.copyWith(categoryPk: Value.absent());
+          companionToInsert.copyWith(categoryPk: Value(resolvedPk));
     }
 
     // We need to ensure the value is set back to null, so insert/replace
     int result = await into(categories)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+
+    await V2ChangelogRecorder.recordCategoryUpsert(
+      this,
+      category,
+      entityId: resolvedPk,
+    );
 
     if (updateSharedEntry)
       updateTransactionOnServerAfterChangingCategoryInformation(category);
@@ -4266,9 +4320,10 @@ class FinanceDatabase extends _$FinanceDatabase {
     budget = budget.copyWith(dateTimeModified: Value(DateTime.now()));
     BudgetsCompanion companionToInsert = budget.toCompanion(true);
 
+    final String resolvedPk = insert ? uuid.v4() : budget.budgetPk;
     if (insert) {
-      // Use auto incremented ID when inserting
-      companionToInsert = companionToInsert.copyWith(budgetPk: Value.absent());
+      companionToInsert =
+          companionToInsert.copyWith(budgetPk: Value(resolvedPk));
 
       // If homepage section disabled and user added a budget, enable homepage section
       // if (appStateSettings["showPinnedBudgets"] == false &&
@@ -4283,8 +4338,14 @@ class FinanceDatabase extends _$FinanceDatabase {
       // }
     }
 
-    return into(budgets)
+    final result = await into(budgets)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+    await V2ChangelogRecorder.recordBudgetUpsert(
+      this,
+      budget,
+      entityId: resolvedPk,
+    );
+    return result;
   }
 
   // get category given key
@@ -4934,12 +4995,18 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   Future forceDeleteBudgets(List<String> budgetPks) async {
-    return (delete(budgets)..where((t) => t.budgetPk.isIn(budgetPks))).go();
+    final res =
+        await (delete(budgets)..where((t) => t.budgetPk.isIn(budgetPks))).go();
+    V2ChangelogRecorder.notifyMutation();
+    return res;
   }
 
   Future forceDeleteObjectives(List<String> objectivePks) async {
-    return (delete(objectives)..where((t) => t.objectivePk.isIn(objectivePks)))
+    final res = await (delete(objectives)
+          ..where((t) => t.objectivePk.isIn(objectivePks)))
         .go();
+    V2ChangelogRecorder.notifyMutation();
+    return res;
   }
 
   Future deleteCategoryBudgetLimit(String categoryLimitPk) async {

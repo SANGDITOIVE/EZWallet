@@ -6,6 +6,7 @@
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <queries>
     <!-- If your app opens https URLs -->
     <intent>
@@ -99,7 +100,7 @@
             </intent-filter>
         </service>
         <receiver android:name="PlusWidgetProvider"
-            android:exported="true" android:label="Transaction Shortcut">
+            android:exported="true" android:label="@string/widget_label_add_tx">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -107,15 +108,31 @@
                 android:resource="@xml/plus_widget" />
         </receiver>
         <receiver android:name="TransferWidgetProvider"
-            android:exported="true" android:label="Transfer Shortcut">
+            android:exported="true" android:label="@string/widget_label_transfer">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/transfer_widget" />
         </receiver>
+        <receiver android:name="TodaySpendingWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/today_spending_widget" />
+        </receiver>
+        <receiver android:name="ShortcutsWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_shortcuts">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/shortcuts_widget" />
+        </receiver>
         <receiver android:name="NetWorthPlusWidgetProvider"
-            android:exported="true" android:label="Net Total Wide">
+            android:exported="true" android:label="@string/widget_label_net_worth_wide">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -123,12 +140,108 @@
                 android:resource="@xml/net_worth_plus_widget" />
         </receiver>
         <receiver android:name="NetWorthWidgetProvider"
-            android:exported="true" android:label="Net Total">
+            android:exported="true" android:label="@string/widget_label_net_worth">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/net_worth_widget" />
+        </receiver>
+        <receiver android:name="IncomeExpenseWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_income_expense">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/income_expense_widget" />
+        </receiver>
+        <receiver android:name="BudgetWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_budget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/budget_widget" />
+        </receiver>
+        <receiver android:name="CategoriesWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_categories">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/categories_widget" />
+        </receiver>
+        <receiver android:name="LoansWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_loans">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/loans_widget" />
+        </receiver>
+        <receiver android:name="SavingsGoalWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_goal">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/savings_goal_widget" />
+        </receiver>
+        <receiver android:name="WeeklySpendingWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_weekly">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/weekly_spending_widget" />
+        </receiver>
+        <receiver android:name="MonthlyTrendWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_trend">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/monthly_trend_widget" />
+        </receiver>
+        <receiver android:name="SubscriptionsWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_subs">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/subscriptions_widget" />
+        </receiver>
+        <receiver android:name="DashboardWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_dashboard">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/dashboard_widget" />
+        </receiver>
+        <activity
+            android:name=".widgets.WidgetConfigActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <receiver
+            android:name=".widgets.EzWidgetPinReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".widgets.EzWidgetSystemReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+                <action android:name="com.sangditoive.ezwallet.ACTION_WIDGET_MIDNIGHT_ROLLOVER" />
+            </intent-filter>
         </receiver>
         <!-- <service android:name="im.zoe.labs.flutter_notification_listener.NotificationsHandlerService"
             android:label="Flutter Notifications Handler"

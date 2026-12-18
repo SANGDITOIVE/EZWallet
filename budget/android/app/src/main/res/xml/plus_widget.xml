@@ -4,9 +4,10 @@
     android:minHeight="40dp"
     android:targetCellWidth="1"
     android:targetCellHeight="1"
-    android:updatePeriodMillis="86400000"
-    android:initialLayout="@layout/plus_widget_layout"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/ez_widget_host_single"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:previewImage="@drawable/plus_widget">
-</appwidget-provider>
+    android:configure="com.sangditoive.ezwallet.widgets.WidgetConfigActivity"
+    android:widgetFeatures="reconfigurable"
+    android:previewImage="@drawable/plus_widget" />

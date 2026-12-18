@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EZwallet</string>
+    <string name="widget_label_add_tx">Thêm giao dịch</string>
+    <string name="widget_label_transfer">Chuyển khoản</string>
+    <string name="widget_label_today">Chi hôm nay</string>
+    <string name="widget_label_shortcuts">Phím tắt</string>
+    <string name="widget_label_net_worth">Tài sản ròng</string>
+    <string name="widget_label_net_worth_wide">Tài sản ròng (Rộng)</string>
+    <string name="widget_label_budget">Ngân sách</string>
+    <string name="widget_label_income_expense">Thu / Chi tháng này</string>
+    <string name="widget_label_categories">Danh mục chi tiêu</string>
+    <string name="widget_label_loans">Khoản vay</string>
+    <string name="widget_label_goal">Mục tiêu tiết kiệm</string>
+    <string name="widget_label_weekly">Chi tiêu tuần</string>
+    <string name="widget_label_trend">Xu hướng tháng</string>
+    <string name="widget_label_subs">Đăng ký &amp; Lịch hẹn</string>
+    <string name="widget_label_dashboard">Bảng điều khiển</string>
+</resources>

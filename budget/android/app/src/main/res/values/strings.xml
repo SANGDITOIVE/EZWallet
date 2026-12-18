@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EZwallet</string>
+    <string name="widget_label_add_tx">Add transaction</string>
+    <string name="widget_label_transfer">Transfer</string>
+    <string name="widget_label_today">Spent today</string>
+    <string name="widget_label_shortcuts">Shortcuts</string>
+    <string name="widget_label_net_worth">Net worth</string>
+    <string name="widget_label_net_worth_wide">Net worth (Wide)</string>
+    <string name="widget_label_budget">Budget</string>
+    <string name="widget_label_income_expense">Income / Expense</string>
+    <string name="widget_label_categories">Spending categories</string>
+    <string name="widget_label_loans">Loans</string>
+    <string name="widget_label_goal">Savings goal</string>
+    <string name="widget_label_weekly">Weekly spending</string>
+    <string name="widget_label_trend">Monthly trend</string>
+    <string name="widget_label_subs">Subscriptions &amp; scheduled</string>
+    <string name="widget_label_dashboard">Dashboard</string>
+</resources>

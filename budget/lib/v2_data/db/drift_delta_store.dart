@@ -8,6 +8,7 @@ import '../../database/tables.dart';
 import '../sync/delta_sync_engine.dart';
 import '../sync/hlc_clock.dart';
 import '../sync/ledger_snapshot.dart';
+import '../sync/v2_changelog_recorder.dart';
 import 'vnd_amount_mapper.dart';
 
 /// SQLite Drift-backed `LocalDeltaStore` reading/writing `sync_changelog`,
@@ -24,8 +25,9 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
   DriftLocalDeltaStore(
     this.db, {
     HlcClock? clock,
-    this.deviceId = 'local_device',
-  }) : _clock = clock ?? HlcClock(deviceId: deviceId);
+    String? deviceId,
+  })  : _clock = clock ?? HlcClock(deviceId: deviceId ?? resolveV2DeviceId()),
+        deviceId = deviceId ?? clock?.deviceId ?? resolveV2DeviceId();
 
   @override
   Future<void> appendLocalOp(DeltaOp op) async {
@@ -131,6 +133,33 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         payload: payload,
       );
     }
+
+    final objectives = await db.select(db.objectives).get();
+    for (final o in objectives) {
+      final payload = <String, dynamic>{
+        'objective_pk': o.objectivePk,
+        'type': o.type.index,
+        'name': o.name,
+        'amount': o.amount,
+        'order': o.order,
+        'colour': o.colour,
+        'date_created': o.dateCreated.toUtc().toIso8601String(),
+        'end_date': o.endDate?.toUtc().toIso8601String(),
+        'icon_name': o.iconName,
+        'emoji_icon_name': o.emojiIconName,
+        'income': o.income,
+        'pinned': o.pinned,
+        'archived': o.archived,
+        'wallet_fk': o.walletFk,
+      };
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'objective',
+        entityId: o.objectivePk,
+        payload: payload,
+      );
+    }
   }
 
   Future<void> _appendIfCatalogChanged({
@@ -166,6 +195,7 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       final walletRecords = <SyncEntityRecord>[];
       final categoryRecords = <SyncEntityRecord>[];
       final budgetRecords = <SyncEntityRecord>[];
+      final objectiveRecords = <SyncEntityRecord>[];
       final nonDeletedTransactions = <SyncEntityRecord>[];
       final deletedTransactionIds = <String>[];
       final pendingRecords = <SyncEntityRecord>[];
@@ -182,6 +212,9 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             break;
           case 'budget':
             budgetRecords.add(rec);
+            break;
+          case 'objective':
+            objectiveRecords.add(rec);
             break;
           case 'transaction':
             if (rec.deleted) {
@@ -218,6 +251,9 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       for (final rec in budgetRecords) {
         await _applyBudgetRecord(rec);
       }
+      for (final rec in objectiveRecords) {
+        await _applyObjectiveRecord(rec);
+      }
 
       // 2. Apply pending & rule records
       for (final rec in pendingRecords) {
@@ -252,6 +288,7 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
 
       await _writePersistedBaseSnapshot(snapshot);
     });
+    V2ChangelogRecorder.onDatabaseChangedForWidgets?.call();
   }
 
   @override
@@ -341,6 +378,7 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
           hlcTimestamp: _clock.tick().serialize(),
         ),
       );
+      V2ChangelogRecorder.onDatabaseChangedForWidgets?.call();
       return;
     }
 
@@ -598,6 +636,54 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         );
   }
 
+  Future<void> _applyObjectiveRecord(SyncEntityRecord rec) async {
+    if (rec.deleted) {
+      await (db.delete(db.objectives)
+            ..where((o) => o.objectivePk.equals(rec.entityId)))
+          .go();
+      return;
+    }
+    final name = rec.data['name']?.toString();
+    final amount = (rec.data['amount'] as num?)?.toDouble();
+    if (name == null || name.isEmpty || amount == null) return;
+
+    final typeIndex = (rec.data['type'] as num?)?.toInt() ?? 0;
+    final safeType = ObjectiveType.values[
+        typeIndex.clamp(0, ObjectiveType.values.length - 1)];
+    final walletFk = (rec.data['wallet_fk'] ?? '0').toString();
+    await _ensureWalletExists(walletFk);
+
+    final dateCreated =
+        DateTime.tryParse((rec.data['date_created'] ?? '').toString())
+                ?.toUtc() ??
+            DateTime.now().toUtc();
+    final endDateStr = rec.data['end_date']?.toString();
+    final endDate = endDateStr != null && endDateStr.isNotEmpty
+        ? DateTime.tryParse(endDateStr)?.toUtc()
+        : null;
+
+    await db.into(db.objectives).insert(
+          ObjectivesCompanion.insert(
+            objectivePk: Value(rec.entityId),
+            type: Value(safeType),
+            name: name,
+            amount: amount,
+            order: (rec.data['order'] as num?)?.toInt() ?? 0,
+            colour: Value(rec.data['colour']?.toString()),
+            dateCreated: Value(dateCreated),
+            endDate: Value(endDate),
+            iconName: Value(rec.data['icon_name']?.toString()),
+            emojiIconName: Value(rec.data['emoji_icon_name']?.toString()),
+            income: Value(rec.data['income'] == true),
+            pinned: Value(
+                rec.data['pinned'] is bool ? rec.data['pinned'] as bool : true),
+            archived: Value(rec.data['archived'] == true),
+            walletFk: Value(walletFk),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+  }
+
   Future<void> _upsertTransactionRecord(
     SyncEntityRecord rec, {
     required bool linkPairedFk,
@@ -642,11 +728,14 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             amount: rawAmount,
             note: (data['note'] ?? '').toString(),
             categoryFk: categoryFk,
+            subCategoryFk: Value(data['sub_category_fk']?.toString()),
             walletFk: Value(walletFk),
             dateCreated: Value(occurredAt),
             dateTimeModified: Value(modifiedAt),
             income: Value(isIncome),
             paid: Value(data['paid'] is bool ? data['paid'] as bool : true),
+            objectiveFk: Value(data['objective_fk']?.toString()),
+            objectiveLoanFk: Value(data['objective_loan_fk']?.toString()),
             budgetFksExclude: Value(excludeList),
           ),
           mode: InsertMode.insertOrReplace,

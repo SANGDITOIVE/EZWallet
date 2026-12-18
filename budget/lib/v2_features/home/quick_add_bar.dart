@@ -533,6 +533,10 @@ void _openTransferSheet(BuildContext context) {
   );
 }
 
+/// Opens receipt OCR scan flow directly from a home-screen widget shortcut.
+Future<void> triggerReceiptScanFromWidget(BuildContext context) =>
+    _runReceiptScan(context);
+
 Future<void> _runReceiptScan(
   BuildContext context, {
   VoidCallback? onScanCompleted,
