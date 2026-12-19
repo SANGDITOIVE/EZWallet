@@ -1,9 +1,9 @@
 {
-    "versionCode": 445,
+    "versionCode": 2445,
     "versionName": "5.9.3",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.3+445/ezwallet-5.9.3.445.apk",
-    "sha256": "82f6edd5d7ccc654a747aea5e23818bc9d2e6a2e9bc7b1bdc48bcd651b08ad77",
-    "changelog": "Loại bỏ dòng mô tả ở banner duyệt giao dịch trên Trang chủ; căn chỉnh nút Until Forever thẳng hàng phải với chu kỳ lặp; cố định 3 tag ở màn hình nhận diện bill trên 1 hàng; sửa lỗi nền header tab Transactions bị trong suốt khi cuộn (giữ AppFrostedHeaderSurface cố định ngoài FlexibleSpaceBar).",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.3+2445/ezwallet-5.9.3.2445.apk",
+    "sha256": "57a92430247113001d770196906ae5057d7a4037dae9323802a073dc1f272eb5",
+    "changelog": "Nâng versionCode lên 2445 để vượt bản arm64 split cũ (2444) và nhận cập nhật trực tiếp giữ nguyên dữ liệu. Bao gồm 4 sửa giao diện: gỡ dòng mô tả banner duyệt giao dịch, căn chỉnh nút Until Forever, cố định 3 tag OCR trên 1 hàng, sửa nền header tab Transactions bị trong suốt khi cuộn.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-19T13:27:04.2093842Z"
+    "publishedAt": "2026-12-19T13:34:46.2440378Z"
 }
