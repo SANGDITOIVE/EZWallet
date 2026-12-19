@@ -1,7 +1,7 @@
 {
     "versionCode": 2446,
     "versionName": "5.9.4",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.4+2446/ezwallet-5.9.4.2446.apk",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.4%2B2446/ezwallet-5.9.4%2B2446.apk",
     "sha256": "d3da60e41d989c3d67952edef3f218cb715be95f984d78142d98c44bc8b22794",
     "changelog": "Sửa lỗi API AI (Groq, Gemini, OpenAI, OpenRouter, Anthropic, Custom): cập nhật model mặc định 2026, tự động dò model hoạt động qua /models khi gặp lỗi 404/deprecated, bỏ lỗi lặp Bad state:, dùng header x-goog-api-key và bỏ qua thought parts cho Gemini, tự thử lại khi không hỗ trợ response_format/temperature. Đồng thời gỡ bỏ hoàn toàn block trạng thái đang xử lý đè lên hiệu ứng quét camera OCR.",
     "forceUpdate": false,
