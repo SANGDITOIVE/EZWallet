@@ -1,9 +1,9 @@
 {
-    "versionCode":  442,
-    "versionName":  "5.9.0",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.0%2B442/ezwallet-5.9.0.442.apk",
-    "sha256":  "a5301c9fad7e1e9374083c64d99923582be8fb6df6c5a0f19eedd482e8787510",
-    "changelog":  "Ho tro toi da 3 API AI da nha cung cap (Groq, Gemini, OpenAI, OpenRouter, Claude, Custom); AI xu ly 80% quet OCR ca bill chuyen khoan va hoa don mua sam; AI kiem duyet 15% khau cuoi thong bao ngan hang; giao dien camera quet rieng (flash, zoom, lay net); hieu ung shader ImageGeneration dao nguoc (anh chup -\u003e mosaic generating -\u003e ket qua giao dich).",
+    "versionCode":  443,
+    "versionName":  "5.9.1",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.1+443/ezwallet-5.9.1+443.apk",
+    "sha256":  "4f981706a9da12918559e8a4f8dd4002f5c34c477946021ef038c535338bfe12",
+    "changelog":  "Port y nguyên shader GLSL, physics, OKLab 7 màu, 5-sample spectral chromatic aberration, progressive blur, rim glow, hairline shimmer và hạt sáng từ Libraries.dev distortion-waves; sửa showDistortionWaveOverlay để bẻ cong trực tiếp màn hình thực.",
     "forceUpdate":  false,
-    "publishedAt":  "2026-12-19T06:03:03.5538594Z"
+    "publishedAt":  "2026-12-19T06:04:50.7453263Z"
 }
