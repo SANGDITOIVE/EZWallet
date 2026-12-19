@@ -23,6 +23,13 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "devicesHaveBeenSynced": 1,
     "numBackups": 1,
     "theme": "system", //system, light, dark
+    "appStyle": "classic", //classic, pro
+    "appBrightness": "system", //system, light, dark (used by Pro Theme)
+    "proMotionEnabled": true,
+    "proHapticsEnabled": false,
+    "proHapticIntensity": "normal", //light, normal (switch controls off)
+    "proHapticsPromptDismissed": false,
+    "proHapticsMigratedV1": false,
     "use24HourFormat": "system", //system, 12-hour, 24-hour
     "numberCountUpAnimation": true,
     "appAnimations": AppAnimations.all.index,

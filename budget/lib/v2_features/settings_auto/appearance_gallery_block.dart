@@ -1,4 +1,8 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/motion/motion_tokens.dart';
+import 'package:budget/core/theme/app_style.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
@@ -10,7 +14,6 @@ import 'package:budget/widgets/selectColor.dart';
 import 'package:budget/widgets/util/checkWidgetLaunch.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// Unified appearance customization block in Settings.
 /// Combines the 5-theme SenUI Background Gallery and Solid Color (no background)
@@ -52,9 +55,136 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
     }
   }
 
+  void _selectAppStyle(AppStyle style) {
+    final AppStyle current =
+        AppStyle.parse(appStateSettings[ProSettingKeys.appStyle]);
+    if (current == style) return;
+    ProExperienceScope.hapticsOf(context).play(Haptic.select);
+    updateSettings(
+      ProSettingKeys.appStyle,
+      style.storageKey,
+      updateGlobalState: true,
+      forceGlobalStateUpdate: true,
+    );
+    updateWidgetColorsAndText(context);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _selectProBrightness(AppBrightness brightness) {
+    ProExperienceScope.hapticsOf(context).play(Haptic.select);
+    updateSettings(
+      ProSettingKeys.appBrightness,
+      brightness.storageKey,
+      updateGlobalState: true,
+      forceGlobalStateUpdate: true,
+    );
+    updateWidgetColorsAndText(context);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _toggleMotion(bool enabled) {
+    ProExperienceScope.hapticsOf(context).play(Haptic.toggle);
+    updateSettings(
+      ProSettingKeys.motionEnabled,
+      enabled,
+      updateGlobalState: true,
+      forceGlobalStateUpdate: true,
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _toggleHaptics(bool enabled) {
+    updateSettings(
+      ProSettingKeys.hapticsEnabled,
+      enabled,
+      updateGlobalState: true,
+      forceGlobalStateUpdate: true,
+    );
+    if (enabled) {
+      final HapticIntensity intensity = ProSettingKeys.parseIntensity(
+        appStateSettings[ProSettingKeys.hapticIntensity],
+      );
+      if (intensity == HapticIntensity.off) {
+        updateSettings(
+          ProSettingKeys.hapticIntensity,
+          'light',
+          updateGlobalState: false,
+        );
+      }
+      final HapticService service = ProExperienceScope.hapticsOf(context);
+      service.updateSettings(
+        HapticSettings(
+          enabled: true,
+          intensity: intensity == HapticIntensity.off
+              ? HapticIntensity.light
+              : intensity,
+        ),
+      );
+      service.play(Haptic.toggle);
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _selectHapticIntensity(HapticIntensity intensity) {
+    final bool enabled = intensity != HapticIntensity.off;
+    updateSettings(
+      ProSettingKeys.hapticsEnabled,
+      enabled,
+      updateGlobalState: false,
+    );
+    if (enabled) {
+      updateSettings(
+        ProSettingKeys.hapticIntensity,
+        ProSettingKeys.intensityStorageKey(intensity),
+        updateGlobalState: true,
+        forceGlobalStateUpdate: true,
+      );
+      final HapticService service = ProExperienceScope.hapticsOf(context);
+      service.updateSettings(HapticSettings(enabled: true, intensity: intensity));
+      service.play(Haptic.select);
+    } else {
+      updateSettings(
+        ProSettingKeys.hapticsEnabled,
+        false,
+        updateGlobalState: true,
+        forceGlobalStateUpdate: true,
+      );
+    }
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _dismissProHapticsPrompt({required bool enableHaptics}) {
+    updateSettings(
+      ProSettingKeys.hapticsPromptDismissed,
+      true,
+      updateGlobalState: !enableHaptics,
+      forceGlobalStateUpdate: !enableHaptics,
+    );
+    if (enableHaptics) {
+      updateSettings(
+        ProSettingKeys.hapticIntensity,
+        'light',
+        updateGlobalState: false,
+      );
+      _toggleHaptics(true);
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
+
   void _selectBackgroundTheme(AppBackgroundThemeSpec spec,
       {Offset? waveOrigin}) {
-    HapticFeedback.selectionClick();
+    ProExperienceScope.hapticsOf(context).play(Haptic.select);
     _lastSelectedTheme = spec.id;
     updateSettings(
       AppBackgroundThemes.settingKey,
@@ -69,7 +199,7 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
   }
 
   void _selectSolidMode([Color? specificColor, Offset? waveOrigin]) {
-    HapticFeedback.selectionClick();
+    ProExperienceScope.hapticsOf(context).play(Haptic.select);
     // Do NOT mutate appStateSettings before updateSettings() — otherwise
     // updateSettings checks `isChanged == false` and skips refreshAppState().
     updateSettings(
@@ -132,6 +262,22 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
     ).withOpacity(1);
 
     final AppThemeTokens tokens = context.appTokens;
+    final bool isPro = isProStyleActive();
+    final AppBrightness proBrightness =
+        AppBrightness.parse(appStateSettings[ProSettingKeys.appBrightness]);
+    final bool motionEnabled =
+        appStateSettings[ProSettingKeys.motionEnabled] != false;
+    final bool hapticsEnabled =
+        appStateSettings[ProSettingKeys.hapticsEnabled] == true;
+    final HapticIntensity rawIntensity = ProSettingKeys.parseIntensity(
+      appStateSettings[ProSettingKeys.hapticIntensity],
+    );
+    final HapticIntensity effectiveIntensity =
+        hapticsEnabled ? rawIntensity : HapticIntensity.off;
+    final bool showProHapticsPrompt = isPro &&
+        !hapticsEnabled &&
+        appStateSettings[ProSettingKeys.hapticsPromptDismissed] != true;
+
     final Color cardBg = tokens.surface;
     final Color cardBorder = tokens.cardBorder;
     final Color segBg = isDark
@@ -147,80 +293,347 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
           color: cardBg,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: cardBorder, width: 1),
+          boxShadow: isPro
+              ? <BoxShadow>[context.pro.shadowAmbient, context.pro.shadowKey]
+              : null,
         ),
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header row
+            // Style selector: Classic (5 themes) vs Pro (OKX Dark/Light)
             Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withOpacity(isDark ? 0.20 : 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    isThemeMode
-                        ? Icons.auto_awesome_rounded
-                        : Icons.palette_rounded,
-                    size: 18,
-                    color: scheme.primary,
+                Expanded(
+                  child: _StylePreviewCard(
+                    label: 'Classic',
+                    subtitle: isVi ? '5 nền cũ' : '5 themes',
+                    selected: !isPro,
+                    isDark: isDark,
+                    accentColor: scheme.primary,
+                    isProPreview: false,
+                    onTap: () => _selectAppStyle(AppStyle.classic),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isVi ? 'Chủ đề nền & Màu sắc' : 'Background & Color',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: titleColor,
-                          height: 1.25,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        isThemeMode && activeSpec != null
-                            ? (isVi
-                                ? 'Đang dùng nền: ${activeSpec.displayName(isVi: true)}'
-                                : 'Active theme: ${activeSpec.displayName(isVi: false)}')
-                            : (isVi
-                                ? 'Màu tĩnh (không nền)'
-                                : 'Solid color (no background)'),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: subtitleColor,
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Live accent color indicator dot
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDark ? Colors.white24 : Colors.black12,
-                      width: 1.5,
-                    ),
+                  child: _StylePreviewCard(
+                    label: 'Pro',
+                    subtitle: isVi ? 'OKX tối giản' : 'OKX minimal',
+                    selected: isPro,
+                    isDark: isDark,
+                    accentColor: scheme.primary,
+                    isProPreview: true,
+                    onTap: () => _selectAppStyle(AppStyle.pro),
                   ),
                 ),
               ],
             ),
 
-            const SizedBox(height: 12),
+            if (showProHapticsPrompt) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: segBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: tokens.divider, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.vibration_rounded,
+                      size: 16,
+                      color: titleColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isVi
+                            ? 'Bật rung phản hồi (Nhẹ) cùng Pro?'
+                            : 'Enable light haptics with Pro?',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: titleColor,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          _dismissProHapticsPrompt(enableHaptics: false),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        isVi ? 'Để sau' : 'Later',
+                        style: TextStyle(fontSize: 12, color: subtitleColor),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    FilledButton(
+                      onPressed: () =>
+                          _dismissProHapticsPrompt(enableHaptics: true),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 32),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(
+                        isVi ? 'Bật' : 'Turn on',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
-            // Mutually exclusive mode switcher: Background Themes vs Solid Color
+            const SizedBox(height: 14),
+
+            if (isPro) ...[
+              Text(
+                isVi ? 'Chế độ hiển thị Pro' : 'Pro brightness',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: segBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ModeTabButton(
+                        label: isVi ? 'Hệ thống' : 'System',
+                        icon: Icons.brightness_auto_rounded,
+                        selected: proBrightness == AppBrightness.system,
+                        accentColor: scheme.primary,
+                        isDark: isDark,
+                        onTap: () => _selectProBrightness(AppBrightness.system),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _ModeTabButton(
+                        label: isVi ? 'Sáng' : 'Light',
+                        icon: Icons.light_mode_rounded,
+                        selected: proBrightness == AppBrightness.light,
+                        accentColor: scheme.primary,
+                        isDark: isDark,
+                        onTap: () => _selectProBrightness(AppBrightness.light),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _ModeTabButton(
+                        label: isVi ? 'Tối' : 'Dark',
+                        icon: Icons.dark_mode_rounded,
+                        selected: proBrightness == AppBrightness.dark,
+                        accentColor: scheme.primary,
+                        isDark: isDark,
+                        onTap: () => _selectProBrightness(AppBrightness.dark),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                isVi
+                    ? 'Pro dùng nền đơn sắc độc lập (tắt khi quay lại Classic sẽ khôi phục nền & màu cũ).'
+                    : 'Pro uses a clean monochrome canvas (switching back to Classic restores your saved theme).',
+                style: TextStyle(fontSize: 11.5, color: subtitleColor),
+              ),
+            ] else ...[
+              // Header row
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withOpacity(isDark ? 0.20 : 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      isThemeMode
+                          ? Icons.auto_awesome_rounded
+                          : Icons.palette_rounded,
+                      size: 18,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isVi ? 'Chủ đề nền & Màu sắc' : 'Background & Color',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: titleColor,
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          isThemeMode && activeSpec != null
+                              ? (isVi
+                                  ? 'Đang dùng nền: ${activeSpec.displayName(isVi: true)}'
+                                  : 'Active theme: ${activeSpec.displayName(isVi: false)}')
+                              : (isVi
+                                  ? 'Màu tĩnh (không nền)'
+                                  : 'Solid color (no background)'),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: subtitleColor,
+                            height: 1.25,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Live accent color indicator dot
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 12),
+
+              // Mutually exclusive mode switcher: Background Themes vs Solid Color
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: segBg,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ModeTabButton(
+                        label: isVi ? 'Chủ đề nền (5)' : 'Themes (5)',
+                        icon: Icons.wallpaper_rounded,
+                        selected: isThemeMode,
+                        accentColor: scheme.primary,
+                        isDark: isDark,
+                        onTap: () {
+                          if (!isThemeMode) {
+                            final spec = AppBackgroundThemes.specForId(
+                                  _lastSelectedTheme,
+                                ) ??
+                                AppBackgroundThemes.aurora;
+                            _selectBackgroundTheme(spec);
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _ModeTabButton(
+                        label: isVi ? 'Màu tĩnh' : 'Solid Color',
+                        icon: Icons.color_lens_rounded,
+                        selected: !isThemeMode,
+                        accentColor: scheme.primary,
+                        isDark: isDark,
+                        onTap: () {
+                          if (isThemeMode) {
+                            _selectSolidMode();
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 14),
+
+              // Body: either 5-theme gallery OR solid color picker (mutually exclusive)
+              AnimatedSwitcher(
+                duration: motionEnabled
+                    ? const Duration(milliseconds: 220)
+                    : Duration.zero,
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: isThemeMode
+                    ? _buildThemeGallery(
+                        context,
+                        isVi: isVi,
+                        isDark: isDark,
+                        activeId: activeThemeId,
+                        subtitleColor: subtitleColor,
+                      )
+                    : _buildSolidColorSection(
+                        context,
+                        isVi: isVi,
+                        isDark: isDark,
+                        currentSolidColor: currentSolidColor,
+                        subtitleColor: subtitleColor,
+                      ),
+              ),
+            ],
+
+            const SizedBox(height: 14),
+            Divider(color: tokens.divider, height: 1),
+            const SizedBox(height: 10),
+
+            // Motion & Haptics controls (independent layers for Classic & Pro)
+            _ExperienceToggleRow(
+              icon: Icons.animation_rounded,
+              title: isVi ? 'Hiệu ứng chuyển động' : 'Motion effects',
+              subtitle: isVi
+                  ? 'Tôn trọng Reduce Motion của hệ thống'
+                  : 'Respects system Reduce Motion',
+              value: motionEnabled,
+              titleColor: titleColor,
+              subtitleColor: subtitleColor,
+              onChanged: _toggleMotion,
+            ),
+            const SizedBox(height: 8),
+            _ExperienceToggleRow(
+              icon: Icons.vibration_rounded,
+              title: isVi ? 'Rung phản hồi' : 'Haptic feedback',
+              subtitle: isVi
+                  ? 'Độc lập với Reduce Motion'
+                  : 'Independent from Reduce Motion',
+              value: hapticsEnabled,
+              titleColor: titleColor,
+              subtitleColor: subtitleColor,
+              onChanged: _toggleHaptics,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isVi ? 'Cường độ rung' : 'Haptic intensity',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: subtitleColor,
+              ),
+            ),
+            const SizedBox(height: 6),
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
@@ -231,63 +644,40 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                 children: [
                   Expanded(
                     child: _ModeTabButton(
-                      label: isVi ? 'Chủ đề nền (5)' : 'Themes (5)',
-                      icon: Icons.wallpaper_rounded,
-                      selected: isThemeMode,
+                      label: isVi ? 'Tắt' : 'Off',
+                      icon: Icons.do_not_disturb_on_outlined,
+                      selected: effectiveIntensity == HapticIntensity.off,
                       accentColor: scheme.primary,
                       isDark: isDark,
-                      onTap: () {
-                        if (!isThemeMode) {
-                          final spec = AppBackgroundThemes.specForId(
-                                _lastSelectedTheme,
-                              ) ??
-                              AppBackgroundThemes.aurora;
-                          _selectBackgroundTheme(spec);
-                        }
-                      },
+                      onTap: () => _selectHapticIntensity(HapticIntensity.off),
                     ),
                   ),
                   const SizedBox(width: 4),
                   Expanded(
                     child: _ModeTabButton(
-                      label: isVi ? 'Màu tĩnh' : 'Solid Color',
-                      icon: Icons.color_lens_rounded,
-                      selected: !isThemeMode,
+                      label: isVi ? 'Nhẹ' : 'Light',
+                      icon: Icons.radio_button_checked_rounded,
+                      selected: effectiveIntensity == HapticIntensity.light,
                       accentColor: scheme.primary,
                       isDark: isDark,
-                      onTap: () {
-                        if (isThemeMode) {
-                          _selectSolidMode();
-                        }
-                      },
+                      onTap: () =>
+                          _selectHapticIntensity(HapticIntensity.light),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: _ModeTabButton(
+                      label: isVi ? 'Chuẩn' : 'Normal',
+                      icon: Icons.vibration_rounded,
+                      selected: effectiveIntensity == HapticIntensity.normal,
+                      accentColor: scheme.primary,
+                      isDark: isDark,
+                      onTap: () =>
+                          _selectHapticIntensity(HapticIntensity.normal),
                     ),
                   ),
                 ],
               ),
-            ),
-
-            const SizedBox(height: 14),
-
-            // Body: either 5-theme gallery OR solid color picker (mutually exclusive)
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              child: isThemeMode
-                  ? _buildThemeGallery(
-                      context,
-                      isVi: isVi,
-                      isDark: isDark,
-                      activeId: activeThemeId,
-                      subtitleColor: subtitleColor,
-                    )
-                  : _buildSolidColorSection(
-                      context,
-                      isVi: isVi,
-                      isDark: isDark,
-                      currentSolidColor: currentSolidColor,
-                      subtitleColor: subtitleColor,
-                    ),
             ),
           ],
         ),
@@ -719,6 +1109,268 @@ class _SolidColorSwatch extends StatelessWidget {
               )
             : null,
       ),
+    );
+  }
+}
+
+class _StylePreviewCard extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final bool isDark;
+  final Color accentColor;
+  final bool isProPreview;
+  final VoidCallback onTap;
+
+  const _StylePreviewCard({
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.isDark,
+    required this.accentColor,
+    required this.isProPreview,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color borderColor = selected
+        ? accentColor
+        : (isDark ? Colors.white12 : Colors.black12);
+    final Color bg = isDark
+        ? Colors.white.withOpacity(selected ? 0.08 : 0.03)
+        : Colors.black.withOpacity(selected ? 0.04 : 0.02);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: borderColor,
+            width: selected ? 1.8 : 1.0,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 44,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: isProPreview
+                    ? Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              color: ProTokens.dark.bgBase,
+                              padding: const EdgeInsets.all(6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    height: 6,
+                                    width: 24,
+                                    decoration: BoxDecoration(
+                                      color: ProTokens.dark.textPrimary,
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Container(
+                                    height: 12,
+                                    decoration: BoxDecoration(
+                                      color: ProTokens.dark.surface,
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(
+                                        color: ProTokens.dark.borderSubtle,
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Container(
+                              color: ProTokens.light.bgBase,
+                              padding: const EdgeInsets.all(6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Container(
+                                    height: 6,
+                                    width: 24,
+                                    decoration: BoxDecoration(
+                                      color: ProTokens.light.textPrimary,
+                                      borderRadius: BorderRadius.circular(3),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Container(
+                                    height: 12,
+                                    decoration: BoxDecoration(
+                                      color: ProTokens.light.surface,
+                                      borderRadius: BorderRadius.circular(4),
+                                      border: Border.all(
+                                        color: ProTokens.light.borderSubtle,
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: <Color>[
+                              Color(0xFF0E1424),
+                              Color(0xFF1D4E89),
+                              Color(0xFFF7EEE8),
+                            ],
+                          ),
+                        ),
+                        padding: const EdgeInsets.all(6),
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF3CE3B4),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFF0075DE),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFD97706),
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : const Color(0xFF0B0B0F),
+                        ),
+                      ),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: isDark ? Colors.white60 : Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (selected)
+                  Icon(
+                    Icons.check_circle_rounded,
+                    size: 18,
+                    color: accentColor,
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExperienceToggleRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final Color titleColor;
+  final Color subtitleColor;
+  final ValueChanged<bool> onChanged;
+
+  const _ExperienceToggleRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.titleColor,
+    required this.subtitleColor,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 19, color: titleColor.withOpacity(0.85)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: titleColor,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: subtitleColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Switch.adaptive(
+          value: value,
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }

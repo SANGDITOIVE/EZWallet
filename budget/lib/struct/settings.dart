@@ -16,6 +16,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/app_style.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:budget/struct/languageMap.dart';
@@ -108,6 +109,7 @@ Future<bool> initializeSettings() async {
   await attemptToMigrateSetLongTermLoansAmountTo0();
   await attemptToMigrateMissingCategoryAndObjectiveIcons();
   attemptToMigrateCustomNumberFormattingSettings();
+  attemptToMigrateProExperienceSettings();
 
   // Avenir, DM Sans and Metropolis lack Vietnamese glyphs (ệ, ặ, ư, ơ, ₫ ...),
   // which caused mixed/broken fonts. Move users to Inter, which has full coverage.
@@ -219,6 +221,8 @@ const Set<String> _widgetRelevantSettingKeys = <String>{
   'netWorthAllWallets',
   'transactionsListPageSetFiltersString',
   'theme',
+  'appStyle',
+  'appBrightness',
   'widgetTheme',
   'showTotalSpentForBudget',
   'showTotalSpentForObjective',
@@ -226,6 +230,29 @@ const Set<String> _widgetRelevantSettingKeys = <String>{
   'cyclePeriodLengthNetWorth',
   'cycleStartDateNetWorth',
 };
+
+/// One-time migration for Pro Experience settings (pure SharedPreferences).
+/// Preserves Classic as default and enables Haptics at `light` intensity if the
+/// user had explicitly enabled any of the 4 legacy haptic toggles.
+void attemptToMigrateProExperienceSettings() {
+  if (appStateSettings[ProSettingKeys.hapticsMigratedV1] == true) return;
+  appStateSettings[ProSettingKeys.appStyle] ??= AppStyle.classic.storageKey;
+  appStateSettings[ProSettingKeys.appBrightness] ??=
+      AppBrightness.system.storageKey;
+  appStateSettings[ProSettingKeys.motionEnabled] ??= true;
+  appStateSettings[ProSettingKeys.hapticsPromptDismissed] ??= false;
+
+  final bool hadLegacyHaptic = ProSettingKeys.legacyHapticKeys
+      .any((String key) => appStateSettings[key] == true);
+  if (hadLegacyHaptic) {
+    appStateSettings[ProSettingKeys.hapticsEnabled] = true;
+    appStateSettings[ProSettingKeys.hapticIntensity] = 'light';
+  } else {
+    appStateSettings[ProSettingKeys.hapticsEnabled] ??= false;
+    appStateSettings[ProSettingKeys.hapticIntensity] ??= 'normal';
+  }
+  appStateSettings[ProSettingKeys.hapticsMigratedV1] = true;
+}
 
 Future attemptToMigrateMissingCategoryAndObjectiveIcons() async {
   try {

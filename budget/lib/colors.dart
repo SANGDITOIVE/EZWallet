@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/app_style.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
@@ -28,6 +30,8 @@ AppColors getAppColors({
         brightness,
         accentOverride: accentColor,
       );
+  final ProTokens? pro =
+      isProStyleActive() ? getActiveProTokens(brightness) : null;
 
   return brightness == Brightness.light
       ? AppColors(
@@ -37,43 +41,47 @@ AppColors getAppColors({
             "textLight": resolvedTokens.textSecondary,
             "lightDarkAccent": resolvedTokens.surfaceAlt,
             "lightDarkAccentHeavyLight": resolvedTokens.surface,
-            "canvasContainer": resolvedTokens.surfaceAlt,
-            "lightDarkAccentHeavy": Color.alphaBlend(
-              Colors.black.withOpacity(0.05),
-              resolvedTokens.surfaceAlt,
-            ),
-            "shadowColor": Colors.black.withOpacity(0.045),
-            "shadowColorLight": Colors.black.withOpacity(0.035),
-            "unPaidUpcoming": NotionColors.signalBlue,
+            "canvasContainer": pro?.bgElevated ?? resolvedTokens.surfaceAlt,
+            "lightDarkAccentHeavy": pro?.surfacePressed ??
+                Color.alphaBlend(
+                  Colors.black.withOpacity(0.05),
+                  resolvedTokens.surfaceAlt,
+                ),
+            "shadowColor": pro?.shadowAmbient.color ??
+                Colors.black.withOpacity(0.045),
+            "shadowColorLight": pro?.shadowAmbient.color ??
+                Colors.black.withOpacity(0.035),
+            "unPaidUpcoming": pro?.info ?? NotionColors.signalBlue,
             "unPaidOverdue": resolvedTokens.expense,
             "incomeAmount": resolvedTokens.income,
             "expenseAmount": resolvedTokens.expense,
-            "warningOrange": NotionColors.marigold,
-            "starYellow": NotionColors.marigold,
+            "warningOrange": pro?.warning ?? NotionColors.marigold,
+            "starYellow": pro?.warning ?? NotionColors.marigold,
             "dividerColor": resolvedTokens.divider,
             "standardContainerColor": resolvedTokens.surface,
           },
         )
       : AppColors(
           colors: {
-            "white": Colors.black,
+            "white": pro?.bgBase ?? Colors.black,
             "black": resolvedTokens.textPrimary,
             "textLight": resolvedTokens.textSecondary,
             "lightDarkAccent": resolvedTokens.surfaceAlt,
             "lightDarkAccentHeavyLight": resolvedTokens.surface,
-            "canvasContainer": resolvedTokens.surfaceAlt,
-            "lightDarkAccentHeavy": Color.alphaBlend(
-              Colors.white.withOpacity(0.08),
-              resolvedTokens.surfaceAlt,
-            ),
-            "shadowColor": Colors.transparent,
-            "shadowColorLight": Colors.transparent,
-            "unPaidUpcoming": const Color(0xFF7DB6CC),
+            "canvasContainer": pro?.bgElevated ?? resolvedTokens.surfaceAlt,
+            "lightDarkAccentHeavy": pro?.surfacePressed ??
+                Color.alphaBlend(
+                  Colors.white.withOpacity(0.08),
+                  resolvedTokens.surfaceAlt,
+                ),
+            "shadowColor": pro?.shadowAmbient.color ?? Colors.transparent,
+            "shadowColorLight": pro?.shadowAmbient.color ?? Colors.transparent,
+            "unPaidUpcoming": pro?.info ?? const Color(0xFF7DB6CC),
             "unPaidOverdue": resolvedTokens.expense,
             "incomeAmount": resolvedTokens.income,
             "expenseAmount": resolvedTokens.expense,
-            "warningOrange": const Color(0xFFDA9C72),
-            "starYellow": Colors.yellow,
+            "warningOrange": pro?.warning ?? const Color(0xFFDA9C72),
+            "starYellow": pro?.warning ?? Colors.yellow,
             "dividerColor": resolvedTokens.divider,
             "standardContainerColor": resolvedTokens.surface,
           },
@@ -342,7 +350,46 @@ bool isGrayScale(Color color, {int threshold = 10}) {
       (green - blue).abs() <= threshold;
 }
 
+/// Trả về true khi người dùng chọn Pro Theme (tách biệt hoàn toàn khỏi Classic).
+bool isProStyleActive() {
+  return AppStyle.parse(appStateSettings[ProSettingKeys.appStyle]) ==
+      AppStyle.pro;
+}
+
+/// Kiểm tra có được phép bật BackdropFilter blur nhẹ (sigma 8–12) hay không:
+/// chỉ bật cho Pro Bottom Nav & Bottom Sheet, tự động tắt khi Battery Saver bật.
+bool allowProBackdropBlur() {
+  return isProStyleActive() && appStateSettings['batterySaver'] != true;
+}
+
+ProTokens getActiveProTokens(Brightness brightness) {
+  return brightness == Brightness.dark ? ProTokens.dark : ProTokens.light;
+}
+
+/// Cầu nối một chiều từ [ProTokens] sang [AppThemeTokens] để mọi widget cũ
+/// và [AppBackground] render nền OKX đơn sắc đồng bộ mà không cần sửa Classic.
+AppThemeTokens proTokensToAppThemeTokens(ProTokens t) {
+  return AppThemeTokens(
+    bgBase: t.bgBase,
+    bgGradientStops: <Color>[t.bgBase, t.bgBase],
+    blobColors: const <Color>[],
+    surface: t.surface,
+    surfaceAlt: t.surfaceHigh,
+    textPrimary: t.textPrimary,
+    textSecondary: t.textSecondary,
+    accent: t.accent,
+    income: t.income,
+    expense: t.expense,
+    divider: t.borderSubtle,
+    statusBarBrightness: t.brightness,
+  );
+}
+
 ThemeMode getEffectiveThemeMode() {
+  if (isProStyleActive()) {
+    return AppBrightness.parse(appStateSettings[ProSettingKeys.appBrightness])
+        .toThemeMode();
+  }
   final spec = AppBackgroundThemes.activeSpec;
   if (spec != null) {
     return spec.brightness == Brightness.dark
@@ -357,6 +404,9 @@ AppThemeTokens getActiveThemeTokens(
   Brightness brightness, {
   Color? accentOverride,
 }) {
+  if (isProStyleActive()) {
+    return proTokensToAppThemeTokens(getActiveProTokens(brightness));
+  }
   final Color solid = accentOverride ??
       (getSettingConstants(appStateSettings)["accentColor"] as Color? ??
           NotionColors.notionBlue);
@@ -368,6 +418,9 @@ AppThemeTokens getActiveThemeTokens(
 }
 
 Color getEffectiveAccentColor(Brightness brightness) {
+  if (isProStyleActive()) {
+    return getActiveProTokens(brightness).accent;
+  }
   final Color solid =
       getSettingConstants(appStateSettings)["accentColor"] as Color? ??
           NotionColors.notionBlue;
@@ -378,6 +431,76 @@ Color getEffectiveAccentColor(Brightness brightness) {
 }
 
 ColorScheme getColorScheme(Brightness brightness) {
+  if (isProStyleActive()) {
+    final ProTokens t = getActiveProTokens(brightness);
+    final Color secondaryContainer = Color.alphaBlend(t.accentSoft, t.surface);
+    if (brightness == Brightness.light) {
+      return ColorScheme.light(
+        primary: t.accent,
+        onPrimary: t.textOnAccent,
+        primaryContainer: secondaryContainer,
+        onPrimaryContainer: t.textPrimary,
+        secondary: t.accent,
+        onSecondary: t.textOnAccent,
+        secondaryContainer: secondaryContainer,
+        onSecondaryContainer: t.textPrimary,
+        tertiary: t.warning,
+        onTertiary: Colors.white,
+        tertiaryContainer: Color.alphaBlend(t.warningSoft, t.surface),
+        onTertiaryContainer: t.warning,
+        error: t.expense,
+        onError: Colors.white,
+        errorContainer: Color.alphaBlend(t.expenseSoft, t.surface),
+        onErrorContainer: t.expense,
+        surface: t.surface,
+        onSurface: t.textPrimary,
+        background: t.bgBase,
+        onBackground: t.textPrimary,
+        surfaceVariant: t.bgElevated,
+        onSurfaceVariant: t.textSecondary,
+        outline: t.borderSubtle,
+        outlineVariant: t.borderStrong,
+        shadow: Colors.transparent,
+        scrim: const Color(0x66000000),
+        inverseSurface: ProTokens.dark.surface,
+        onInverseSurface: ProTokens.dark.textPrimary,
+        inversePrimary: ProTokens.dark.accent,
+        surfaceTint: Colors.transparent,
+      );
+    }
+    return ColorScheme.dark(
+      primary: t.accent,
+      onPrimary: t.textOnAccent,
+      primaryContainer: secondaryContainer,
+      onPrimaryContainer: t.textPrimary,
+      secondary: t.accent,
+      onSecondary: t.textOnAccent,
+      secondaryContainer: secondaryContainer,
+      onSecondaryContainer: t.textPrimary,
+      tertiary: t.warning,
+      onTertiary: const Color(0xFF000000),
+      tertiaryContainer: Color.alphaBlend(t.warningSoft, t.surface),
+      onTertiaryContainer: t.warning,
+      error: t.expense,
+      onError: const Color(0xFF000000),
+      errorContainer: Color.alphaBlend(t.expenseSoft, t.surface),
+      onErrorContainer: t.expense,
+      surface: t.surface,
+      onSurface: t.textPrimary,
+      background: t.bgBase,
+      onBackground: t.textPrimary,
+      surfaceVariant: t.bgElevated,
+      onSurfaceVariant: t.textSecondary,
+      outline: t.borderSubtle,
+      outlineVariant: t.borderStrong,
+      shadow: Colors.transparent,
+      scrim: const Color(0x99000000),
+      inverseSurface: ProTokens.light.surface,
+      onInverseSurface: ProTokens.light.textPrimary,
+      inversePrimary: ProTokens.light.accent,
+      surfaceTint: Colors.transparent,
+    );
+  }
   final AppThemeTokens tokens = getActiveThemeTokens(brightness);
   final Color effectiveAccent = tokens.accent;
   if (brightness == Brightness.light) {
@@ -548,6 +671,9 @@ ColorScheme getGrayScaleColorScheme(Brightness brightness) {
 
 SystemUiOverlayStyle getSystemUiOverlayStyle(
     AppColors? colors, Brightness brightness) {
+  if (isProStyleActive()) {
+    return getActiveThemeTokens(brightness).systemUiOverlayStyle;
+  }
   if (brightness == Brightness.light) {
     return SystemUiOverlayStyle(
       statusBarBrightness: Brightness.light,
@@ -619,18 +745,27 @@ class CustomColorTheme extends StatelessWidget {
   final Color? accentColor;
   @override
   Widget build(BuildContext context) {
-    if (accentColor == null) return child;
+    if (accentColor == null || isProStyleActive()) return child;
 
     final Brightness b = determineBrightnessTheme(context);
-    final AppThemeTokens baseTokens = Theme.of(context).extension<AppThemeTokens>() ??
-        getActiveThemeTokens(b);
+    final AppThemeTokens baseTokens =
+        Theme.of(context).extension<AppThemeTokens>() ??
+            getActiveThemeTokens(b);
     final AppThemeTokens customTokens = baseTokens.copyWith(accent: accentColor!);
 
-    ColorScheme colorScheme = ColorScheme.fromSeed(
+    final ColorScheme baseScheme = ColorScheme.fromSeed(
       seedColor: accentColor!,
       brightness: b,
-      background: baseTokens.bgBase,
-      surface: baseTokens.surface,
+      background: customTokens.bgBase,
+      surface: customTokens.surface,
+    );
+    final ColorScheme colorScheme = baseScheme.copyWith(
+      surfaceVariant: customTokens.surfaceAlt,
+      onSurface: customTokens.textPrimary,
+      onSurfaceVariant: customTokens.textSecondary,
+      outline: customTokens.divider,
+      outlineVariant: customTokens.cardBorder,
+      surfaceTint: Colors.transparent,
     );
     return Theme(
       data: generateThemeDataWithExtension(
@@ -666,7 +801,11 @@ ThemeData generateThemeDataWithExtension({
   );
 
   return themeData.copyWith(
-    extensions: <ThemeExtension<dynamic>>[colors, resolvedTokens],
+    extensions: <ThemeExtension<dynamic>>[
+      colors,
+      resolvedTokens,
+      if (isProStyleActive()) getActiveProTokens(brightness),
+    ],
     appBarTheme: themeData.appBarTheme.copyWith(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -827,6 +966,63 @@ ThemeData getDarkTheme() {
       scrolledUnderElevation: 0,
       foregroundColor: tokens.textPrimary,
       systemOverlayStyle: tokens.systemUiOverlayStyle,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: isProStyleActive() ? ProTokens.dark.bgElevated : tokens.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
+        borderSide: BorderSide(color: tokens.divider),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
+        borderSide: BorderSide(color: tokens.divider),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
+        borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) {
+            return colorScheme.secondaryContainer;
+          }
+          return tokens.surface;
+        }),
+        foregroundColor: MaterialStateProperty.resolveWith((states) {
+          if (states.contains(MaterialState.selected)) {
+            return colorScheme.primary;
+          }
+          return tokens.textSecondary;
+        }),
+        side: MaterialStateProperty.all(
+          BorderSide(color: tokens.divider, width: 1),
+        ),
+        shape: MaterialStateProperty.all(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
+          ),
+        ),
+        minimumSize: MaterialStateProperty.all(
+          const Size(0, NotionMetrics.minTapTarget),
+        ),
+        elevation: MaterialStateProperty.all(0),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: colorScheme.primary,
+        foregroundColor: colorScheme.onPrimary,
+        elevation: 0,
+        minimumSize: const Size(0, NotionMetrics.minTapTarget),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
+        ),
+      ),
     ),
     splashColor: getPlatform() == PlatformOS.isIOS
         ? Colors.transparent

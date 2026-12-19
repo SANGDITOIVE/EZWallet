@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/motion/motion_tokens.dart';
+import 'package:budget/core/theme/app_style.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
@@ -130,13 +133,38 @@ class InitializeApp extends StatefulWidget {
 }
 
 class _InitializeAppState extends State<InitializeApp> {
+  final HapticService _hapticService = HapticService();
+
+  HapticSettings _resolveHapticSettings() {
+    return HapticSettings(
+      enabled: appStateSettings[ProSettingKeys.hapticsEnabled] == true,
+      intensity: ProSettingKeys.parseIntensity(
+        appStateSettings[ProSettingKeys.hapticIntensity],
+      ),
+    );
+  }
+
+  MotionSettings _resolveMotionSettings() {
+    return MotionSettings(
+      enabled: appStateSettings[ProSettingKeys.motionEnabled] != false,
+      respectSystemReduceMotion: true,
+    );
+  }
+
   void refreshAppState() {
+    _hapticService.updateSettings(_resolveHapticSettings());
     setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    return App(key: ValueKey("Main App"));
+    final HapticSettings hapticSettings = _resolveHapticSettings();
+    _hapticService.updateSettings(hapticSettings);
+    return ProExperienceScope(
+      haptics: _hapticService,
+      motion: _resolveMotionSettings(),
+      child: App(key: const ValueKey("Main App")),
+    );
   }
 }
 
@@ -154,7 +182,10 @@ class App extends StatelessWidget {
           enableDevicePreview ? DevicePreview.locale(context) : context.locale,
       shortcuts: shortcuts,
       actions: keyboardIntents,
-      themeAnimationDuration: const Duration(milliseconds: 300),
+      themeAnimationDuration:
+          appStateSettings[ProSettingKeys.motionEnabled] == false
+              ? Duration.zero
+              : const Duration(milliseconds: 280),
       themeAnimationCurve: Curves.easeInOut,
       key: ValueKey('CashewAppMain'),
       title: 'EZwallet',

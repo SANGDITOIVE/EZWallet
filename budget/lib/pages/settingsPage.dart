@@ -437,20 +437,23 @@ class SettingsPageContent extends StatelessWidget {
         ),
         SettingsHeader(title: "theme".tr()),
         const AppearanceGalleryBlock(),
-        getPlatform() == PlatformOS.isIOS
-            ? SizedBox.shrink()
-            : SettingsContainerSwitch(
-                title: "material-you".tr(),
-                description: "material-you-description".tr(),
-                onSwitched: (value) {
-                  updateSettings("materialYou", value, updateGlobalState: true);
-                },
-                initialValue: appStateSettings["materialYou"],
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.brush_outlined
-                    : Icons.brush_rounded,
-              ),
-        ThemeSettingsDropdown(),
+        if (!isProStyleActive()) ...[
+          getPlatform() == PlatformOS.isIOS
+              ? SizedBox.shrink()
+              : SettingsContainerSwitch(
+                  title: "material-you".tr(),
+                  description: "material-you-description".tr(),
+                  onSwitched: (value) {
+                    updateSettings("materialYou", value,
+                        updateGlobalState: true);
+                  },
+                  initialValue: appStateSettings["materialYou"],
+                  icon: appStateSettings["outlinedIcons"]
+                      ? Icons.brush_outlined
+                      : Icons.brush_rounded,
+                ),
+          ThemeSettingsDropdown(),
+        ],
 
         // EnterName(),
         SettingsHeader(title: "preferences".tr()),
@@ -700,7 +703,7 @@ class _ThemeSettingsDropdownState extends State<ThemeSettingsDropdown> {
           appStateSettings["forceFullDarkBackground"] == true ? "dark" : "black"
       ],
       onChanged: (value) async {
-        if (AppBackgroundThemes.hasActiveBackground) {
+        if (!isProStyleActive() && AppBackgroundThemes.hasActiveBackground) {
           await updateSettings(
             AppBackgroundThemes.settingKey,
             'none',

@@ -107,9 +107,9 @@ class V2ThemeHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(v2ThemeModeProvider);
+    final Brightness brightness = Theme.of(context).brightness;
     return Theme(
-      data: themeMode == ThemeMode.dark
+      data: brightness == Brightness.dark
           ? V2Theme.amoledDark()
           : V2Theme.light(),
       child: const V2ShellScreen(),
