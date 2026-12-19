@@ -3,7 +3,6 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../v2_core/theme/v2_theme.dart';
-import '../../v2_core/widgets/distortion_wave.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import 'v2_accounting_engine.dart';
 
@@ -45,12 +44,6 @@ Future<void> showCategoryDrilldownSheet(
   required List<LedgerEntryView> transactions,
   String? subtitle,
 }) {
-  showDistortionWaveOverlay(
-    context,
-    type: DistortionWaveType.vertical,
-    palette: DistortionWavePalette.ocean,
-    waveStyle: DistortionWaveStyle.subtle,
-  );
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

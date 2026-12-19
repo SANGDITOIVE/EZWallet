@@ -4,7 +4,6 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/widgets/app_background.dart';
-import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/selectColor.dart';
@@ -29,9 +28,6 @@ class AppearanceGalleryBlock extends StatefulWidget {
 
 class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
   AppBackgroundThemeId _lastSelectedTheme = AppBackgroundThemeId.aurora;
-  final DistortionWaveController _waveController = DistortionWaveController();
-  Color? _waveColor;
-  Offset _waveOrigin = const Offset(0.5, 0.5);
 
   static const List<Color> _solidSwatches = [
     Color(0xFF0075DE), // EZwallet / Notion Blue (default)
@@ -60,8 +56,6 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
       {Offset? waveOrigin}) {
     HapticFeedback.selectionClick();
     _lastSelectedTheme = spec.id;
-    _waveColor = spec.tokens.accent;
-    if (waveOrigin != null) _waveOrigin = waveOrigin;
     updateSettings(
       AppBackgroundThemes.settingKey,
       spec.storageKey,
@@ -71,14 +65,11 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
     updateWidgetColorsAndText(context);
     if (mounted) {
       setState(() {});
-      _waveController.play(originNormalized: _waveOrigin);
     }
   }
 
   void _selectSolidMode([Color? specificColor, Offset? waveOrigin]) {
     HapticFeedback.selectionClick();
-    _waveColor = specificColor ?? Theme.of(context).colorScheme.primary;
-    if (waveOrigin != null) _waveOrigin = waveOrigin;
     // Do NOT mutate appStateSettings before updateSettings() — otherwise
     // updateSettings checks `isChanged == false` and skips refreshAppState().
     updateSettings(
@@ -103,7 +94,6 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
     updateWidgetColorsAndText(context);
     if (mounted) {
       setState(() {});
-      _waveController.play(originNormalized: _waveOrigin);
     }
   }
 
@@ -279,34 +269,25 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
             const SizedBox(height: 14),
 
             // Body: either 5-theme gallery OR solid color picker (mutually exclusive)
-            DistortionWave(
-              controller: _waveController,
-              type: DistortionWaveType.center,
-              palette: DistortionWavePalette.colorful,
-              customColor: _waveColor ?? scheme.primary,
-              sourceNormalized: _waveOrigin,
-              waveStyle: DistortionWaveStyle.subtle,
-              cornerRadius: 14,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                child: isThemeMode
-                    ? _buildThemeGallery(
-                        context,
-                        isVi: isVi,
-                        isDark: isDark,
-                        activeId: activeThemeId,
-                        subtitleColor: subtitleColor,
-                      )
-                    : _buildSolidColorSection(
-                        context,
-                        isVi: isVi,
-                        isDark: isDark,
-                        currentSolidColor: currentSolidColor,
-                        subtitleColor: subtitleColor,
-                      ),
-              ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: isThemeMode
+                  ? _buildThemeGallery(
+                      context,
+                      isVi: isVi,
+                      isDark: isDark,
+                      activeId: activeThemeId,
+                      subtitleColor: subtitleColor,
+                    )
+                  : _buildSolidColorSection(
+                      context,
+                      isVi: isVi,
+                      isDark: isDark,
+                      currentSolidColor: currentSolidColor,
+                      subtitleColor: subtitleColor,
+                    ),
             ),
           ],
         ),

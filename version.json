@@ -1,9 +1,9 @@
 {
-    "versionCode":  443,
-    "versionName":  "5.9.1",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.1%2B443/ezwallet-5.9.1.443.apk",
-    "sha256":  "4f981706a9da12918559e8a4f8dd4002f5c34c477946021ef038c535338bfe12",
-    "changelog":  "Port y nguyên shader GLSL, physics, OKLab 7 màu, 5-sample spectral chromatic aberration, progressive blur, rim glow, hairline shimmer và hạt sáng từ Libraries.dev distortion-waves; sửa showDistortionWaveOverlay để bẻ cong trực tiếp màn hình thực.",
+    "versionCode":  444,
+    "versionName":  "5.9.2",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.2+444/ezwallet-5.9.2+444.apk",
+    "sha256":  "df32ae776b3b9d1f2b345df858ac58ff2a0636c165c9c06f9a189aae7c3bd16b",
+    "changelog":  "Gỡ DistortionWave khỏi chi tiết danh mục biểu đồ \u0026 đổi chủ đề nền; tối ưu hiệu ứng còn lại nhanh/mượt không đóng băng ảnh cũ (overlay GLSL trong suốt); sửa đồng bộ danh mục khi bấm + với Edit Categories (thêm bộ lọc Expense/Income/All và StreamBuilder trực tiếp).",
     "forceUpdate":  false,
-    "publishedAt":  "2026-12-19T06:04:50.7453263Z"
+    "publishedAt":  "2026-12-19T06:26:34.7257260Z"
 }

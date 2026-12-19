@@ -565,18 +565,15 @@ Future<void> _runReceiptScan(
 }
 
 /// Step 1 of category-first transaction entry: pick Category first.
+/// Stays live-synced with [EditCategoriesPage] via `database.watchAllCategories`
+/// and lets the user toggle between Expense / Income / All directly.
 Future<void> showCategoryFirstPickerAndForm(
   BuildContext context, {
   required bool isIncome,
   String? initialWalletPk,
 }) async {
-  final categories =
-      await database.getAllCategories(includeSubCategories: false);
-  if (!context.mounted) return;
-
-  final filtered =
-      categories.where((c) => c.income == isIncome).toList(growable: false);
-  final displayCats = filtered.isNotEmpty ? filtered : categories;
+  // 0 = Expense, 1 = Income, 2 = All
+  int filterMode = isIncome ? 1 : 0;
 
   final selectedCategory = await showModalBottomSheet<TransactionCategory>(
     context: context,
@@ -587,101 +584,215 @@ Future<void> showCategoryFirstPickerAndForm(
       final bg = isDark ? const Color(0xFF1A1C24) : Colors.white;
       final cardBg =
           isDark ? const Color(0xFF232632) : const Color(0xFFF3F5F9);
-      return DraggableScrollableSheet(
-        initialChildSize: 0.72,
-        minChildSize: 0.45,
-        maxChildSize: 0.92,
-        expand: false,
-        builder: (_, scrollCtrl) {
-          return Container(
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-            ),
-            child: Column(
-              children: [
-                const SizedBox(height: 10),
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withOpacity(0.35),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+      final accent = Theme.of(sheetCtx).colorScheme.primary;
+      return StatefulBuilder(
+        builder: (modalCtx, setModalState) {
+          final bool? selectedIncome =
+              filterMode == 2 ? null : (filterMode == 1);
+          return DraggableScrollableSheet(
+            initialChildSize: 0.72,
+            minChildSize: 0.45,
+            maxChildSize: 0.92,
+            expand: false,
+            builder: (_, scrollCtrl) {
+              return Container(
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(28)),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
-                  child: Row(
-                    children: [
-                      const Spacer(),
-                      Text(
-                        'category'.tr(),
-                        style: Theme.of(sheetCtx).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                child: Column(
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.withOpacity(0.35),
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(sheetCtx).pop();
-                          pushRoute(context, EditCategoriesPage());
-                        },
-                        style: TextButton.styleFrom(
-                          backgroundColor: cardBg,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 16, 8),
+                      child: Row(
+                        children: [
+                          const Spacer(),
+                          Text(
+                            'category'.tr(),
+                            style: Theme.of(sheetCtx)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                        ),
-                        child: Text('edit'.tr()),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView.separated(
-                    controller: scrollCtrl,
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    itemCount: displayCats.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) {
-                      final cat = displayCats[i];
-                      return Tappable(
-                        color: cardBg,
-                        borderRadius: 16,
-                        onTap: () => Navigator.of(sheetCtx).pop(cat),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 14),
-                          child: Row(
-                            children: [
-                              CategoryIcon(
-                                categoryPk: cat.categoryPk,
-                                category: cat,
-                                size: 28,
-                                sizePadding: 8,
-                                noBackground: true,
-                                canEditByLongPress: false,
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () {
+                              pushRoute(sheetCtx, EditCategoriesPage());
+                            },
+                            style: TextButton.styleFrom(
+                              backgroundColor: cardBg,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              const SizedBox(width: 14),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 8),
+                            ),
+                            child: Text('edit'.tr()),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: [
+                            for (final entry in [
+                              (0, 'expense'.tr()),
+                              (1, 'income'.tr()),
+                              (2, 'all'.tr()),
+                            ])
                               Expanded(
-                                child: TextFont(
-                                  text: cat.name,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
+                                child: GestureDetector(
+                                  onTap: () => setModalState(
+                                    () => filterMode = entry.$1,
+                                  ),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    padding:
+                                        const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: filterMode == entry.$1
+                                          ? accent.withOpacity(
+                                              isDark ? 0.24 : 0.14)
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      entry.$2,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: filterMode == entry.$1
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: filterMode == entry.$1
+                                            ? accent
+                                            : (isDark
+                                                ? Colors.white70
+                                                : Colors.black54),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ],
-                          ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                    Expanded(
+                      child: StreamBuilder<List<TransactionCategory>>(
+                        stream: database.watchAllCategories(
+                          selectedIncome: selectedIncome,
+                        ),
+                        builder: (_, snapshot) {
+                          final displayCats =
+                              snapshot.data ?? const <TransactionCategory>[];
+                          if (snapshot.connectionState ==
+                                  ConnectionState.waiting &&
+                              displayCats.isEmpty) {
+                            return const Center(
+                              child: CircularProgressIndicator(),
+                            );
+                          }
+                          if (displayCats.isEmpty) {
+                            return Center(
+                              child: TextFont(
+                                text: 'no-categories'.tr(),
+                                fontSize: 14,
+                                textColor:
+                                    isDark ? Colors.white54 : Colors.black45,
+                              ),
+                            );
+                          }
+                          return ListView.separated(
+                            controller: scrollCtrl,
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                            itemCount: displayCats.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (_, i) {
+                              final cat = displayCats[i];
+                              return Tappable(
+                                color: cardBg,
+                                borderRadius: 16,
+                                onTap: () => Navigator.of(sheetCtx).pop(cat),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 14),
+                                  child: Row(
+                                    children: [
+                                      CategoryIcon(
+                                        categoryPk: cat.categoryPk,
+                                        category: cat,
+                                        size: 28,
+                                        sizePadding: 8,
+                                        noBackground: true,
+                                        canEditByLongPress: false,
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: TextFont(
+                                          text: cat.name,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (filterMode == 2)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: (cat.income
+                                                    ? Colors.green
+                                                    : Colors.redAccent)
+                                                .withOpacity(0.14),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            cat.income
+                                                ? 'income'.tr()
+                                                : 'expense'.tr(),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: cat.income
+                                                  ? Colors.green
+                                                  : Colors.redAccent,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           );
         },
       );
@@ -692,7 +803,7 @@ Future<void> showCategoryFirstPickerAndForm(
   await showCategoryFirstTransactionForm(
     context,
     initialCategory: selectedCategory,
-    initialIsIncome: isIncome,
+    initialIsIncome: selectedCategory.income,
     initialWalletPk: initialWalletPk,
   );
 }

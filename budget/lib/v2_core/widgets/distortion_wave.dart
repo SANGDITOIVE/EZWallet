@@ -85,111 +85,115 @@ class DistortionWaveStyle {
   final double particleSpread;
 
   const DistortionWaveStyle({
-    this.duration = const Duration(milliseconds: 2200),
-    this.anticipation = 0.5,
-    this.travel = 2.28,
+    this.duration = const Duration(milliseconds: 850),
+    this.anticipation = 0.10,
+    this.travel = 1.35,
     this.launchGap = 0,
-    this.linger = -0.35,
-    this.rimFade = 3.03,
+    this.linger = -0.25,
+    this.rimFade = 1.45,
     this.returnSpeed = 1.45,
-    this.pull = 24,
-    this.inhale = 56,
-    this.gatherGlow = 0.33,
-    this.gatherDots = 1,
-    this.amplitude = 34,
-    this.lensWidth = 150,
-    this.aberration = 0.78,
-    this.swell = 22,
-    this.blur = 18,
-    this.blurAhead = 90,
-    this.blurBehind = 240,
-    this.lead = 130,
-    this.tail = 300,
-    this.strength = 0.92,
-    this.rimWidth = 14,
-    this.rimUnevenness = 1,
-    this.rimStrength = 0.82,
-    this.rimSoftness = 343,
-    this.cornerRadius = 48,
-    this.rimPulse = 0.6,
-    this.hairlineWidth = 1.5,
-    this.hairlineOpacity = 0.9,
-    this.hairlineWhite = 0.95,
-    this.hairlineLinger = 0.47,
-    this.hairlineFade = 3,
+    this.pull = 16,
+    this.inhale = 28,
+    this.gatherGlow = 0.28,
+    this.gatherDots = 0.85,
+    this.amplitude = 26,
+    this.lensWidth = 135,
+    this.aberration = 0.65,
+    this.swell = 18,
+    this.blur = 14,
+    this.blurAhead = 80,
+    this.blurBehind = 190,
+    this.lead = 110,
+    this.tail = 240,
+    this.strength = 0.62,
+    this.rimWidth = 11,
+    this.rimUnevenness = 0.9,
+    this.rimStrength = 0.60,
+    this.rimSoftness = 260,
+    this.cornerRadius = 42,
+    this.rimPulse = 0.5,
+    this.hairlineWidth = 1.4,
+    this.hairlineOpacity = 0.82,
+    this.hairlineWhite = 0.92,
+    this.hairlineLinger = 0.18,
+    this.hairlineFade = 1.30,
     this.orientation = 0.5,
-    this.particleCount = 64,
-    this.particleSize = 1.8,
-    this.particleReach = 150,
-    this.particleFlight = 30,
-    this.particleGap = 24,
-    this.particleLife = 2.19,
-    this.particleSpread = 1,
+    this.particleCount = 42,
+    this.particleSize = 1.7,
+    this.particleReach = 120,
+    this.particleFlight = 24,
+    this.particleGap = 18,
+    this.particleLife = 1.25,
+    this.particleSpread = 0.92,
   });
 
-  /// Snappier preset with full authentic Libraries.dev lens/blur/OKLab look.
+  /// Snappy, natural, non-blocking preset with refined glass-wave glow.
   static const DistortionWaveStyle subtle = DistortionWaveStyle(
-    duration: Duration(milliseconds: 1650),
-    anticipation: 0.28,
-    travel: 1.95,
-    rimFade: 2.35,
-    hairlineLinger: 0.32,
-    hairlineFade: 2.1,
-    particleLife: 1.85,
-    particleCount: 56,
-    strength: 0.84,
-    rimStrength: 0.78,
-    amplitude: 30,
-    aberration: 0.75,
+    duration: Duration(milliseconds: 720),
+    anticipation: 0.08,
+    travel: 1.25,
+    rimFade: 1.25,
+    hairlineLinger: 0.14,
+    hairlineFade: 1.15,
+    particleLife: 1.10,
+    particleCount: 36,
+    strength: 0.56,
+    rimStrength: 0.54,
+    rimWidth: 9.5,
+    amplitude: 22,
+    aberration: 0.6,
+    lead: 95,
+    tail: 210,
   );
 
-  /// Full dramatic Libraries.dev preset for celebrations, onboarding & themes.
+  /// Celebratory preset for onboarding & savings goals — still fast & clean.
   static const DistortionWaveStyle vibrant = DistortionWaveStyle(
-    duration: Duration(milliseconds: 2400),
-    anticipation: 0.45,
-    travel: 2.28,
-    rimFade: 2.9,
-    hairlineLinger: 0.47,
-    hairlineFade: 2.8,
-    particleLife: 2.2,
-    particleCount: 72,
-    strength: 0.95,
-    rimStrength: 0.88,
-    amplitude: 36,
-    aberration: 0.85,
+    duration: Duration(milliseconds: 1050),
+    anticipation: 0.14,
+    travel: 1.65,
+    rimFade: 1.75,
+    hairlineLinger: 0.24,
+    hairlineFade: 1.60,
+    particleLife: 1.45,
+    particleCount: 54,
+    strength: 0.72,
+    rimStrength: 0.70,
+    rimWidth: 12,
+    amplitude: 28,
+    aberration: 0.72,
   );
 
-  /// Center-ring preset matching `Ct("center")` from Libraries.dev.
+  /// Center-ring preset matching `Ct("center")` tuned for crisp 60/120fps mobile.
   static const DistortionWaveStyle centerRing = DistortionWaveStyle(
-    duration: Duration(milliseconds: 2200),
-    anticipation: 0.25,
-    travel: 3.43,
-    rimFade: 2.51,
-    hairlineLinger: 0.96,
-    hairlineFade: 3.0,
-    strength: 0.6,
-    rimStrength: 0.6,
+    duration: Duration(milliseconds: 900),
+    anticipation: 0.08,
+    travel: 1.65,
+    rimFade: 1.45,
+    hairlineLinger: 0.22,
+    hairlineFade: 1.35,
+    strength: 0.55,
+    rimStrength: 0.52,
     aberration: 0.0,
     gatherGlow: 0.0,
     gatherDots: 0.0,
-    particleCount: 89,
-    particleLife: 3.93,
+    particleCount: 48,
+    particleLife: 1.35,
     particleSpread: 0.64,
-    cornerRadius: 48,
-    pull: 14.4,
-    inhale: 33.6,
-    amplitude: 20.4,
-    lensWidth: 90,
-    swell: 13.2,
-    blur: 10.8,
-    blurAhead: 54,
-    blurBehind: 144,
-    lead: 78,
-    tail: 180,
-    rimSoftness: 205.8,
-    particleReach: 90,
-    particleFlight: 18,
-    particleGap: 11,
+    cornerRadius: 42,
+    pull: 12,
+    inhale: 22,
+    amplitude: 16,
+    lensWidth: 85,
+    swell: 12,
+    blur: 10,
+    blurAhead: 50,
+    blurBehind: 120,
+    lead: 76,
+    tail: 165,
+    rimSoftness: 180,
+    particleReach: 80,
+    particleFlight: 16,
+    particleGap: 10,
   );
 
   double get totalLogicalTime {
@@ -624,11 +628,28 @@ double _rtHash(int s, int t, double e) {
 /// Shared lazy loader for the compiled GLSL fragment program.
 class _DistortionWaveShaderLoader {
   static ui.FragmentProgram? _program;
+  static ui.Image? _dummyImage;
   static bool _failed = false;
   static Future<ui.FragmentProgram?>? _loading;
 
+  static Future<void> _ensureDummyImage() async {
+    if (_dummyImage != null) return;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 1, 1),
+      Paint()..color = const Color(0x00000000),
+    );
+    final pic = recorder.endRecording();
+    _dummyImage = await pic.toImage(1, 1);
+    pic.dispose();
+  }
+
   static Future<ui.FragmentProgram?> load() async {
-    if (_program != null) return _program;
+    if (_program != null) {
+      await _ensureDummyImage();
+      return _program;
+    }
     if (_failed) return null;
     if (_loading != null) return _loading;
 
@@ -637,6 +658,7 @@ class _DistortionWaveShaderLoader {
         final program = await ui.FragmentProgram.fromAsset(
           'shaders/distortion_wave.frag',
         );
+        await _ensureDummyImage();
         _program = program;
         return program;
       } catch (e) {
@@ -653,6 +675,7 @@ class _DistortionWaveShaderLoader {
   }
 
   static ui.FragmentProgram? get cached => _program;
+  static ui.Image? get dummyImage => _dummyImage;
 }
 
 /// Bakes a downsampled Gaussian-blurred copy of [source] once per transition.
@@ -757,11 +780,12 @@ void _bindShaderUniforms({
   shader.setFloat(idx++, palette.behind.b);
   shader.setFloat(idx++, overlayOnly ? 1.0 : 0.0);
 
-  if (fromSharp != null) {
-    shader.setImageSampler(0, fromSharp);
-    shader.setImageSampler(1, fromBlur ?? fromSharp);
-    shader.setImageSampler(2, toSharp ?? fromSharp);
-    shader.setImageSampler(3, toBlur ?? fromBlur ?? fromSharp);
+  final fallback = fromSharp ?? _DistortionWaveShaderLoader.dummyImage;
+  if (fallback != null) {
+    shader.setImageSampler(0, fallback);
+    shader.setImageSampler(1, fromBlur ?? fallback);
+    shader.setImageSampler(2, toSharp ?? fallback);
+    shader.setImageSampler(3, toBlur ?? fromBlur ?? fallback);
   }
 }
 
@@ -1424,42 +1448,7 @@ class _WaveParticlesPainter extends CustomPainter {
       oldDelegate.frame.time != frame.time;
 }
 
-/// Captures the largest/root ancestor [RenderRepaintBoundary] so
-/// [showDistortionWaveOverlay] bends the ACTUAL live screen with the GLSL shader.
-Future<ui.Image?> _captureScreenSnapshot(BuildContext context) async {
-  try {
-    RenderRepaintBoundary? best;
-    final hostRo = DistortionWaveHost.rootKey.currentContext?.findRenderObject();
-    if (hostRo is RenderRepaintBoundary && hostRo.hasSize) {
-      best = hostRo;
-    } else {
-      context.visitAncestorElements((element) {
-        final ro = element.renderObject;
-        if (ro is RenderRepaintBoundary && ro.hasSize) {
-          if (best == null ||
-              (ro.size.width * ro.size.height) >=
-                  (best!.size.width * best!.size.height)) {
-            best = ro;
-          }
-        }
-        return true;
-      });
-    }
-    if (best == null || best!.size.width < 2 || best!.size.height < 2) {
-      return null;
-    }
-    final dpr = (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0)
-        .clamp(1.0, 2.0);
-    return await best!.toImage(pixelRatio: dpr);
-  } catch (_) {
-    return null;
-  }
-}
-
-/// Fires the full authentic Libraries.dev DistortionWave over the screen,
-/// capturing the live screen snapshot and bending it with the GLSL shader
-/// (liquid swell, 5-sample spectral chromatic aberration, progressive blur,
-/// OKLab iridescent band, uneven squircle rim, shimmering hairline, crisp dots).
+/// Fires the authentic Libraries.dev DistortionWave over the live screen
 void showDistortionWaveOverlay(
   BuildContext context, {
   DistortionWaveType type = DistortionWaveType.vertical,
@@ -1542,29 +1531,18 @@ Rect _defaultOverlaySourceRect(
 
 class _OverlayCaptureData {
   final ui.FragmentProgram? program;
-  final ui.Image? screenSharp;
-  final ui.Image? screenBlur;
-  const _OverlayCaptureData({this.program, this.screenSharp, this.screenBlur});
+  const _OverlayCaptureData({this.program});
 }
 
 Future<_OverlayCaptureData> _prepareOverlayData(
   BuildContext context,
   double blurSigma,
 ) async {
+  // Never freeze/capture a stale screenshot over the live app UI.
+  // Run the authentic Libraries.dev GLSL shader in transparent premultiplied
+  // overlay mode directly over live 60/120fps frames for zero lag & zero ghosting.
   final program = await _DistortionWaveShaderLoader.load();
-  if (program == null) {
-    return const _OverlayCaptureData();
-  }
-  if (!context.mounted) {
-    return _OverlayCaptureData(program: program);
-  }
-  final sharp = await _captureScreenSnapshot(context);
-  final blur = sharp != null ? await _bakeBlurredImage(sharp, blurSigma) : null;
-  return _OverlayCaptureData(
-    program: program,
-    screenSharp: sharp,
-    screenBlur: blur,
-  );
+  return _OverlayCaptureData(program: program);
 }
 
 class _TransientDistortionWaveOverlay extends StatefulWidget {
@@ -1597,8 +1575,6 @@ class _TransientDistortionWaveOverlayState
   late final AnimationController _anim;
   late final List<_WaveParticle> _particles;
   ui.FragmentProgram? _program;
-  ui.Image? _screenSharp;
-  ui.Image? _screenBlur;
   bool _ready = false;
 
   @override
@@ -1615,25 +1591,25 @@ class _TransientDistortionWaveOverlayState
         }
       });
 
-    widget.futureData.then((data) {
-      if (!mounted) {
-        data.screenSharp?.dispose();
-        data.screenBlur?.dispose();
-        return;
-      }
-      _program = data.program;
-      _screenSharp = data.screenSharp;
-      _screenBlur = data.screenBlur;
-      setState(() => _ready = true);
+    final cached = _DistortionWaveShaderLoader.cached;
+    final hasDummy = _DistortionWaveShaderLoader.dummyImage != null;
+    if (cached != null && hasDummy) {
+      _program = cached;
+      _ready = true;
       unawaited(_anim.forward());
-    });
+    } else {
+      widget.futureData.then((data) {
+        if (!mounted) return;
+        _program = data.program;
+        setState(() => _ready = true);
+        unawaited(_anim.forward());
+      });
+    }
   }
 
   @override
   void dispose() {
     _anim.dispose();
-    _screenSharp?.dispose();
-    _screenBlur?.dispose();
     super.dispose();
   }
 
@@ -1663,12 +1639,12 @@ class _TransientDistortionWaveOverlayState
               type: widget.type,
               style: widget.style,
             );
-            final hasTex = _program != null && _screenSharp != null;
+            final hasShader = _program != null;
 
             return Stack(
               fit: StackFit.expand,
               children: [
-                if (hasTex)
+                if (hasShader)
                   CustomPaint(
                     painter: _DistortionWaveShaderPainter(
                       program: _program!,
@@ -1677,11 +1653,11 @@ class _TransientDistortionWaveOverlayState
                       palette: palette,
                       cornerRadius: widget.style.cornerRadius,
                       sameScreen: true,
-                      overlayOnly: false,
-                      fromSharp: _screenSharp,
-                      fromBlur: _screenBlur,
-                      toSharp: _screenSharp,
-                      toBlur: _screenBlur,
+                      overlayOnly: true,
+                      fromSharp: null,
+                      fromBlur: null,
+                      toSharp: null,
+                      toBlur: null,
                     ),
                   )
                 else
