@@ -17,8 +17,8 @@
 | Phase 4 | Fix leak `CurvedAnimation`, `SpringPressFeedback`, `_NavTabBounce` | Xong (`7bf0926`) | Test tĩnh xác nhận 0 direct `HapticFeedback.*` ngoài `lib/core/haptics/` |
 | Phase 5 | Component Core đọc `ProTokens` (Classic giữ nguyên) | Xong (Batch 3) | Chi tiết mục 2 |
 | Phase 6 | Áp dụng từng màn hình theo thứ tự Master Prompt | Xong (Batch 3) | Chi tiết mục 3 |
-| Phase 7 | Tinh chỉnh biểu đồ (3D Pie, Line/Area, Cashflow, Heatmap) | Chờ "OK" | Batch 4 |
-| Phase 8 | QA & nghiệm thu (`CHANGELOG.md`, hướng dẫn mở rộng) | Chờ "OK" | Batch 4 |
+| Phase 7 | Tinh chỉnh biểu đồ (3D Pie, Line/Area, Cashflow, Heatmap) | Xong (Batch 4) | `RepaintBoundary`, `gradChartFill`, chấm sáng cuối, heatmap đơn sắc + viền hôm nay |
+| Phase 8 | QA & nghiệm thu (`CHANGELOG.md`, hướng dẫn mở rộng) | Xong phần code/test (Batch 4) | Còn chờ QA thủ công trên thiết bị Android thật |
 
 ---
 
