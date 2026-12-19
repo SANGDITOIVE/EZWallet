@@ -11,12 +11,14 @@ class AppFrostedHeaderSurface extends StatelessWidget {
   final bool isScrolled;
   final Widget? child;
   final double blurSigma;
+  final bool showBottomBorder;
 
   const AppFrostedHeaderSurface({
     super.key,
     required this.isScrolled,
     this.child,
     this.blurSigma = 16.0,
+    this.showBottomBorder = true,
   });
 
   @override
@@ -32,7 +34,9 @@ class AppFrostedHeaderSurface extends StatelessWidget {
             color: tokens.headerSurface,
             border: Border(
               bottom: BorderSide(
-                color: isScrolled ? tokens.divider : Colors.transparent,
+                color: (showBottomBorder && isScrolled)
+                    ? tokens.divider
+                    : Colors.transparent,
                 width: 1.0,
               ),
             ),

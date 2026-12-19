@@ -130,6 +130,7 @@ class TransactionsListPageState extends State<TransactionsListPage>
       scrollController: _scrollController,
       selectedTransactionsAppBar: SelectedTransactionsAppBar(pageID: pageId),
       scrollbar: false,
+      showHeaderBottomBorder: MediaQuery.sizeOf(context).height <= 800,
       actions: [
         IconButton(
           tooltip: "filters".tr(),

@@ -1,9 +1,9 @@
 {
-    "versionCode":  444,
-    "versionName":  "5.9.2",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.2+444/ezwallet-5.9.2.444-arm64.apk",
-    "sha256":  "370a539e8cee79bde70882e7a08220c59df9488077724d45648d35a6cccc1efd",
-    "changelog":  "Gỡ DistortionWave khỏi chi tiết danh mục biểu đồ \u0026 đổi chủ đề nền; tối ưu hiệu ứng còn lại nhanh/mượt không đóng băng ảnh cũ (overlay GLSL trong suốt); sửa đồng bộ danh mục khi bấm + với Edit Categories (thêm bộ lọc Expense/Income/All và StreamBuilder trực tiếp).",
-    "forceUpdate":  false,
-    "publishedAt":  "2026-12-19T06:26:34.7257260Z"
+    "versionCode": 445,
+    "versionName": "5.9.3",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.3+445/ezwallet-5.9.3.445.apk",
+    "sha256": "82f6edd5d7ccc654a747aea5e23818bc9d2e6a2e9bc7b1bdc48bcd651b08ad77",
+    "changelog": "Loại bỏ dòng mô tả ở banner duyệt giao dịch trên Trang chủ; căn chỉnh nút Until Forever thẳng hàng phải với chu kỳ lặp; cố định 3 tag ở màn hình nhận diện bill trên 1 hàng; sửa lỗi nền header tab Transactions bị trong suốt khi cuộn (giữ AppFrostedHeaderSurface cố định ngoài FlexibleSpaceBar).",
+    "forceUpdate": false,
+    "publishedAt": "2026-12-19T13:27:04.2093842Z"
 }

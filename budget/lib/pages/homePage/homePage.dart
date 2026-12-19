@@ -684,27 +684,14 @@ class HomePagePendingBanner extends ConsumerWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextFont(
-                        text: "hc.pending-transactions-review".tr(
-                          namedArgs: {"count": pendingCount.toString()},
-                        ),
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      TextFont(
-                        text: "hc.tap-to-swipe-review".tr(),
-                        fontSize: 12,
-                        textColor: getColor(context, "textLight"),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                  child: TextFont(
+                    text: "hc.pending-transactions-review".tr(
+                      namedArgs: {"count": pendingCount.toString()},
+                    ),
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 8),

@@ -2715,73 +2715,79 @@ class _AddTransactionPageState extends State<AddTransactionPage>
           const SizedBox(height: 10),
           Row(
             children: [
+              TextFont(
+                text: "addtx.end-date".tr(),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                textColor: _mutedTextColor(context),
+                maxLines: 1,
+              ),
+              const SizedBox(width: 12),
               Expanded(
-                child: TextFont(
-                  text: "addtx.end-date".tr(),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  textColor: _mutedTextColor(context),
-                  maxLines: 1,
-                ),
-              ),
-              Flexible(
-                child: Tappable(
-                  borderRadius: 10,
-                  color: pillBg,
-                  onTap: () => selectEndDate(context),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: TextFont(
-                      text: selectedEndDate == null
-                          ? (selectedObjectiveLoanPk != null
-                              ? "until-loan-reached".tr()
-                              : selectedObjectivePk != null
-                                  ? "until-goal-reached".tr()
-                                  : "until-forever".tr())
-                          : getWordedDateShort(
-                              selectedEndDate!,
-                              includeYear: selectedEndDate!.year !=
-                                  DateTime.now().year,
-                            ),
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      textColor: pillFg,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
-              if (numberRepeats != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 6),
-                  child: TextFont(
-                    text: "(×$numberRepeats)",
-                    fontSize: 12.5,
-                    textColor: _mutedTextColor(context),
-                    maxLines: 1,
-                  ),
-                ),
-              if (selectedEndDate != null)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 4),
-                  child: Tappable(
-                    borderRadius: 20,
-                    color: Colors.transparent,
-                    onTap: () => setSelectedEndDate(null),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 18,
-                        color: _mutedTextColor(context),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: Tappable(
+                        borderRadius: 10,
+                        color: pillBg,
+                        onTap: () => selectEndDate(context),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          child: TextFont(
+                            text: selectedEndDate == null
+                                ? (selectedObjectiveLoanPk != null
+                                    ? "until-loan-reached".tr()
+                                    : selectedObjectivePk != null
+                                        ? "until-goal-reached".tr()
+                                        : "until-forever".tr())
+                                : getWordedDateShort(
+                                    selectedEndDate!,
+                                    includeYear: selectedEndDate!.year !=
+                                        DateTime.now().year,
+                                  ),
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            textColor: pillFg,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    if (numberRepeats != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 6),
+                        child: TextFont(
+                          text: "(×$numberRepeats)",
+                          fontSize: 12.5,
+                          textColor: _mutedTextColor(context),
+                          maxLines: 1,
+                        ),
+                      ),
+                    if (selectedEndDate != null)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 4),
+                        child: Tappable(
+                          borderRadius: 20,
+                          color: Colors.transparent,
+                          onTap: () => setSelectedEndDate(null),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: _mutedTextColor(context),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
         ],

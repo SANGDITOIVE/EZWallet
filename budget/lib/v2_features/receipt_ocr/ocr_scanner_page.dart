@@ -1106,31 +1106,35 @@ class _RecognizedTransactionCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Badges row
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
+                  // Badges row (always single row)
+                  Row(
                     children: [
-                      _InfoChip(
-                        icon: isTransfer
-                            ? Icons.account_balance_rounded
-                            : Icons.receipt_long_rounded,
-                        label: isVi
-                            ? result.documentKind.displayLabelVi
-                            : result.documentKind.displayLabelEn,
-                        color: accent,
+                      Flexible(
+                        child: _InfoChip(
+                          icon: isTransfer
+                              ? Icons.account_balance_rounded
+                              : Icons.receipt_long_rounded,
+                          label: isVi
+                              ? result.documentKind.displayLabelVi
+                              : result.documentKind.displayLabelEn,
+                          color: accent,
+                        ),
                       ),
-                      _InfoChip(
-                        icon: result.usedAi
-                            ? Icons.auto_awesome_rounded
-                            : Icons.offline_bolt_rounded,
-                        label: result.usedAi
-                            ? 'AI ${result.providerLabel ?? ''}'.trim()
-                            : (isVi ? 'OCR cục bộ' : 'Local OCR'),
-                        color: result.usedAi
-                            ? const Color(0xFF818CF8)
-                            : Colors.white60,
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: _InfoChip(
+                          icon: result.usedAi
+                              ? Icons.auto_awesome_rounded
+                              : Icons.offline_bolt_rounded,
+                          label: result.usedAi
+                              ? 'AI ${result.providerLabel ?? ''}'.trim()
+                              : (isVi ? 'OCR cục bộ' : 'Local OCR'),
+                          color: result.usedAi
+                              ? const Color(0xFF818CF8)
+                              : Colors.white60,
+                        ),
                       ),
+                      const SizedBox(width: 6),
                       _InfoChip(
                         icon: Icons.verified_outlined,
                         label: '$confPct%',
@@ -1406,7 +1410,7 @@ class _InfoChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
         color: color.withOpacity(0.16),
         borderRadius: BorderRadius.circular(999),
@@ -1415,14 +1419,19 @@ class _InfoChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13.5, color: color),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              softWrap: false,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

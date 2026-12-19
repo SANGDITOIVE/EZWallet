@@ -76,6 +76,7 @@ class PageFramework extends StatefulWidget {
     this.backButtonOpacity,
     this.forceBackgroundColors = false,
     this.scrollbar = true,
+    this.showHeaderBottomBorder = true,
   }) : super(key: key);
 
   final String title;
@@ -130,6 +131,7 @@ class PageFramework extends StatefulWidget {
   final double? backButtonOpacity;
   final bool forceBackgroundColors;
   final bool scrollbar;
+  final bool showHeaderBottomBorder;
 
   @override
   State<PageFramework> createState() => PageFrameworkState();
@@ -447,6 +449,7 @@ class PageFrameworkState extends State<PageFramework>
           widget.belowAppBarPaddingWhenCenteredTitleSmall,
       forceBackgroundColors: widget.forceBackgroundColors,
       isScrolled: _isScrolled,
+      showHeaderBottomBorder: widget.showHeaderBottomBorder,
     );
 
     double horizontalPadding = (widget.getExtraHorizontalPadding != null
@@ -839,6 +842,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
     this.belowAppBarPaddingWhenCenteredTitleSmall,
     this.forceBackgroundColors = false,
     this.isScrolled = false,
+    this.showHeaderBottomBorder = true,
   }) : super(key: key);
 
   final String title;
@@ -867,6 +871,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
   final double? belowAppBarPaddingWhenCenteredTitleSmall;
   final bool forceBackgroundColors;
   final bool isScrolled;
+  final bool showHeaderBottomBorder;
   @override
   Widget build(BuildContext context) {
     final tokens = context.appTokens;
@@ -945,7 +950,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                 (expandedHeightCalculated - collapsedHeight);
         if (collapsedHeight == expandedHeightCalculated) percent = 1;
         String titleString = capitalizeTitle ? title.capitalizeFirst : title;
-        return FlexibleSpaceBar(
+        final Widget flexibleSpaceBar = FlexibleSpaceBar(
           centerTitle: centeredTitleWithDefault,
           titlePadding:
               EdgeInsetsDirectional.symmetric(vertical: 15, horizontal: 18),
@@ -990,11 +995,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
           ),
           background: Stack(
             children: [
-              if (useUnifiedFrostedHeader)
-                Positioned.fill(
-                  child: AppFrostedHeaderSurface(isScrolled: isScrolled),
-                )
-              else
+              if (!useUnifiedFrostedHeader)
                 ...getAppBarBackgroundColorLayers(
                   // If it is collapsed - there is no percent!
                   // we need to rely on the animation controller values
@@ -1048,6 +1049,21 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                   : SizedBox(),
             ],
           ),
+        );
+        if (!useUnifiedFrostedHeader) {
+          return flexibleSpaceBar;
+        }
+        // Keep the frosted backdrop outside FlexibleSpaceBar so Flutter does
+        // not fade it to opacity 0 when SliverAppBar collapses.
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            AppFrostedHeaderSurface(
+              isScrolled: isScrolled,
+              showBottomBorder: showHeaderBottomBorder,
+            ),
+            flexibleSpaceBar,
+          ],
         );
       }),
       // shape: RoundedRectangleBorder(
