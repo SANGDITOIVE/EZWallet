@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
@@ -159,65 +160,84 @@ class MonthSelectorState extends State<MonthSelector> {
                                 width: monthWidth,
                                 padding: EdgeInsetsDirectional.symmetric(
                                     horizontal: 5),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    AnimatedSwitcher(
-                                      duration: Duration(milliseconds: 300),
-                                      child: isSelected
-                                          ? TextFont(
-                                              key: ValueKey(1),
-                                              fontSize: 14,
-                                              text: getMonth(currentDateTime),
-                                              textColor:
-                                                  getColor(context, "black"),
-                                              fontWeight: isToday
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                              overflow: TextOverflow.clip,
-                                              maxLines: 1,
-                                              textAlign: TextAlign.center,
-                                            )
-                                          : TextFont(
-                                              key: ValueKey(2),
-                                              fontSize: 14,
-                                              text: getMonth(currentDateTime),
-                                              textColor: getColor(
-                                                  context, "textLight"),
-                                              fontWeight: isToday
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                              overflow: TextOverflow.clip,
-                                              maxLines: 1,
-                                              textAlign: TextAlign.center,
-                                            ),
-                                    ),
-                                    DateTime.now().year != currentDateTime.year
-                                        ? AnimatedSwitcher(
-                                            duration:
-                                                Duration(milliseconds: 300),
-                                            child: isSelected
-                                                ? TextFont(
-                                                    key: ValueKey(1),
-                                                    fontSize: 9,
-                                                    text: currentDateTime.year
-                                                        .toString(),
-                                                    textColor: getColor(
-                                                        context, "black"),
-                                                  )
-                                                : TextFont(
-                                                    key: ValueKey(2),
-                                                    fontSize: 9,
-                                                    text: currentDateTime.year
-                                                        .toString(),
-                                                    textColor: getColor(
-                                                        context, "textLight"),
-                                                  ),
-                                          )
-                                        : SizedBox(),
-                                  ],
-                                ),
+                                child: Builder(builder: (context) {
+                                  final ProTokens? pro = context.maybePro;
+                                  final bool showYear = DateTime.now().year !=
+                                      currentDateTime.year;
+                                  final String shortYear =
+                                      "'${currentDateTime.year.toString().substring(2)}";
+                                  final String monthLabel =
+                                      pro != null && showYear
+                                          ? "${getMonth(currentDateTime)} $shortYear"
+                                          : getMonth(currentDateTime);
+                                  final Color activeColor = pro != null
+                                      ? pro.textPrimary
+                                      : getColor(context, "black");
+                                  final Color inactiveColor = pro != null
+                                      ? pro.textTertiary
+                                      : getColor(context, "textLight");
+                                  return Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      AnimatedSwitcher(
+                                        duration: Duration(milliseconds: 300),
+                                        child: isSelected
+                                            ? TextFont(
+                                                key: ValueKey(1),
+                                                fontSize: pro != null && showYear
+                                                    ? 13
+                                                    : 14,
+                                                text: monthLabel,
+                                                textColor: activeColor,
+                                                fontWeight: isToday ||
+                                                        pro != null
+                                                    ? FontWeight.w600
+                                                    : FontWeight.normal,
+                                                overflow: TextOverflow.ellipsis,
+                                                maxLines: 1,
+                                                textAlign: TextAlign.center,
+                                              )
+                                            : TextFont(
+                                                key: ValueKey(2),
+                                                fontSize: pro != null && showYear
+                                                    ? 13
+                                                    : 14,
+                                                text: monthLabel,
+                                                textColor: inactiveColor,
+                                                fontWeight: isToday
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                                overflow: TextOverflow.ellipsis,
+                                                maxLines: 1,
+                                                textAlign: TextAlign.center,
+                                              ),
+                                      ),
+                                      if (pro == null && showYear)
+                                        AnimatedSwitcher(
+                                          duration: Duration(milliseconds: 300),
+                                          child: isSelected
+                                              ? TextFont(
+                                                  key: ValueKey(1),
+                                                  fontSize: 9,
+                                                  text: currentDateTime.year
+                                                      .toString(),
+                                                  textColor: getColor(
+                                                      context, "black"),
+                                                )
+                                              : TextFont(
+                                                  key: ValueKey(2),
+                                                  fontSize: 9,
+                                                  text: currentDateTime.year
+                                                      .toString(),
+                                                  textColor: getColor(
+                                                      context, "textLight"),
+                                                ),
+                                        ),
+                                    ],
+                                  );
+                                }),
                               ),
                             ),
                           ),
@@ -283,14 +303,17 @@ class MonthSelectorState extends State<MonthSelector> {
                                   : Curves.easeOutQuart,
                               child: Container(
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadiusDirectional.only(
-                                    topEnd: Radius.circular(40),
-                                    topStart: Radius.circular(40),
-                                  ),
-                                  color: getColor(context, "black"),
+                                  borderRadius: context.maybePro != null
+                                      ? BorderRadius.circular(999)
+                                      : const BorderRadiusDirectional.only(
+                                          topEnd: Radius.circular(40),
+                                          topStart: Radius.circular(40),
+                                        ),
+                                  color: context.maybePro?.brandLimeText ??
+                                      getColor(context, "black"),
                                 ),
-                                width: 100,
-                                height: 4,
+                                width: context.maybePro != null ? 44 : 100,
+                                height: context.maybePro != null ? 3 : 4,
                               ),
                             ),
                           ),

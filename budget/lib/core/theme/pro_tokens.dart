@@ -28,6 +28,11 @@ class ProTokens extends ThemeExtension<ProTokens> {
     required this.accent,
     required this.accentSoft,
     required this.accentGlow,
+    // Brand Electric Lime (OKX-inspired accent system)
+    required this.brandLime,
+    required this.brandLimeText,
+    required this.brandLimeSoft,
+    required this.ambientGlowColor,
     // Ngữ nghĩa tài chính & trạng thái
     required this.income,
     required this.incomeSoft,
@@ -78,6 +83,12 @@ class ProTokens extends ThemeExtension<ProTokens> {
   final Color accentSoft;
   final Color accentGlow;
 
+  // Brand Electric Lime (OKX-inspired accent system)
+  final Color brandLime;
+  final Color brandLimeText;
+  final Color brandLimeSoft;
+  final Color ambientGlowColor;
+
   // Ngữ nghĩa tài chính & trạng thái
   final Color income;
   final Color incomeSoft;
@@ -110,25 +121,29 @@ class ProTokens extends ThemeExtension<ProTokens> {
     return categoryPalette[index.abs() % categoryPalette.length];
   }
 
-  /// Pro Dark (OKX-inspired, nền đen sâu, tương phản >= 4.5:1 cho chữ thường).
+  /// Pro Dark (OKX-inspired: obsidian + Electric Lime #C3FF26 + ambient glow).
   static const ProTokens dark = ProTokens(
     brightness: Brightness.dark,
     bgBase: Color(0xFF000000),
-    bgElevated: Color(0xFF0A0A0B),
+    bgElevated: Color(0xFF0B0B0D),
     bgElevated2: Color(0xFF121215),
-    surface: Color(0xFF141416),
-    surfaceHigh: Color(0xFF1C1C20),
+    surface: Color(0xFF121215),
+    surfaceHigh: Color(0xFF1A1A1F),
     surfacePressed: Color(0xFF232329),
-    borderSubtle: Color(0xFF26262B),
-    borderStrong: Color(0xFF35353D),
-    borderGlow: Color(0x14FFFFFF), // white @ 8%
+    borderSubtle: Color(0xFF1F1F26),
+    borderStrong: Color(0xFF31313B),
+    borderGlow: Color(0x16FFFFFF), // white @ 8.6%
     textPrimary: Color(0xFFFFFFFF),
-    textSecondary: Color(0xFFB0B0BA),
-    textTertiary: Color(0xFF898994),
-    textOnAccent: Color(0xFF000000),
-    accent: Color(0xFFFFFFFF),
-    accentSoft: Color(0x1FFFFFFF), // white @ 12%
-    accentGlow: Color(0x26FFFFFF), // white @ 15%
+    textSecondary: Color(0xFFB4B4BE),
+    textTertiary: Color(0xFF8F8F9B),
+    textOnAccent: Color(0xFF0A0B0D),
+    accent: Color(0xFFC3FF26),
+    accentSoft: Color(0x1FC3FF26), // lime @ 12%
+    accentGlow: Color(0x33C3FF26), // lime @ 20%
+    brandLime: Color(0xFFC3FF26),
+    brandLimeText: Color(0xFFC3FF26),
+    brandLimeSoft: Color(0x1FC3FF26),
+    ambientGlowColor: Color(0x2EC3FF26),
     income: Color(0xFF2BD67B),
     incomeSoft: Color(0x1F2BD67B),
     expense: Color(0xFFFF5470),
@@ -138,6 +153,7 @@ class ProTokens extends ThemeExtension<ProTokens> {
     info: Color(0xFF38BDF8),
     infoSoft: Color(0x1F38BDF8),
     categoryPalette: <Color>[
+      Color(0xFFC3FF26), // Electric Lime
       Color(0xFF38BDF8), // Sky
       Color(0xFF2BD67B), // Emerald
       Color(0xFFF5A524), // Amber
@@ -147,7 +163,6 @@ class ProTokens extends ThemeExtension<ProTokens> {
       Color(0xFFFB923C), // Orange
       Color(0xFF60A5FA), // Blue
       Color(0xFFF472B6), // Pink
-      Color(0xFF94A3B8), // Slate
     ],
     shadowAmbient: BoxShadow(
       color: Color(0x66000000),
@@ -155,7 +170,7 @@ class ProTokens extends ThemeExtension<ProTokens> {
       blurRadius: 6,
     ),
     shadowKey: BoxShadow(
-      color: Color(0x99000000),
+      color: Color(0xA6000000),
       offset: Offset(0, 10),
       blurRadius: 24,
       spreadRadius: -4,
@@ -165,55 +180,59 @@ class ProTokens extends ThemeExtension<ProTokens> {
       begin: Alignment(-0.34, -1.0), // ~160 độ
       end: Alignment(0.34, 1.0),
       colors: <Color>[
-        Color(0xFF1C1C20),
-        Color(0xFF141416),
+        Color(0xFF1A1A1F),
+        Color(0xFF111114),
       ],
     ),
     gradHero: LinearGradient(
       begin: Alignment(-0.4, -1.0),
       end: Alignment(0.4, 1.0),
       colors: <Color>[
-        Color(0xFF222228),
-        Color(0xFF141416),
+        Color(0xFF1E2216), // faint warm obsidian-lime sheen
+        Color(0xFF111114),
       ],
     ),
     gradButton: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: <Color>[
-        Color(0xFFFFFFFF),
-        Color(0xFFE4E4E7),
+        Color(0xFFD0FF4D),
+        Color(0xFFB8F518),
       ],
     ),
     gradChartFill: LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: <Color>[
-        Color(0x472BD67B), // 28%
-        Color(0x002BD67B), // 0%
+        Color(0x45C3FF26), // 27%
+        Color(0x00C3FF26), // 0%
       ],
     ),
   );
 
-  /// Pro Light (sạch, nổi khối mềm, tương phản >= 4.5:1 cho chữ thường).
+  /// Pro Light (studio white #F6F7F9 + carbon primary #0D0E12 + deep lime-olive AA text).
   static const ProTokens light = ProTokens(
     brightness: Brightness.light,
-    bgBase: Color(0xFFF4F5F7),
+    bgBase: Color(0xFFF6F7F9),
     bgElevated: Color(0xFFECEEF2),
     bgElevated2: Color(0xFFFFFFFF),
     surface: Color(0xFFFFFFFF),
-    surfaceHigh: Color(0xFFFAFAFB),
-    surfacePressed: Color(0xFFF0F1F4),
-    borderSubtle: Color(0xFFE8E9ED),
-    borderStrong: Color(0xFFD4D6DE),
+    surfaceHigh: Color(0xFFFAFAFC),
+    surfacePressed: Color(0xFFEFF1F4),
+    borderSubtle: Color(0xFFE6E8EE),
+    borderStrong: Color(0xFFD2D5DF),
     borderGlow: Color(0xCCFFFFFF), // white @ 80%
-    textPrimary: Color(0xFF0B0B0F),
+    textPrimary: Color(0xFF0D0E12),
     textSecondary: Color(0xFF4E4E5A),
-    textTertiary: Color(0xFF676773),
+    textTertiary: Color(0xFF646470),
     textOnAccent: Color(0xFFFFFFFF),
-    accent: Color(0xFF0B0B0F),
-    accentSoft: Color(0x140B0B0F), // 8%
-    accentGlow: Color(0x1A0B0B0F), // 10%
+    accent: Color(0xFF0D0E12),
+    accentSoft: Color(0x140D0E12), // 8%
+    accentGlow: Color(0x1A0D0E12), // 10%
+    brandLime: Color(0xFFC3FF26),
+    brandLimeText: Color(0xFF3F6212),
+    brandLimeSoft: Color(0x26A3E635),
+    ambientGlowColor: Color(0x1AA3E635),
     income: Color(0xFF0A7848),
     incomeSoft: Color(0x1A0A7848),
     expense: Color(0xFFC81E45),
@@ -298,6 +317,10 @@ class ProTokens extends ThemeExtension<ProTokens> {
     Color? accent,
     Color? accentSoft,
     Color? accentGlow,
+    Color? brandLime,
+    Color? brandLimeText,
+    Color? brandLimeSoft,
+    Color? ambientGlowColor,
     Color? income,
     Color? incomeSoft,
     Color? expense,
@@ -333,6 +356,10 @@ class ProTokens extends ThemeExtension<ProTokens> {
       accent: accent ?? this.accent,
       accentSoft: accentSoft ?? this.accentSoft,
       accentGlow: accentGlow ?? this.accentGlow,
+      brandLime: brandLime ?? this.brandLime,
+      brandLimeText: brandLimeText ?? this.brandLimeText,
+      brandLimeSoft: brandLimeSoft ?? this.brandLimeSoft,
+      ambientGlowColor: ambientGlowColor ?? this.ambientGlowColor,
       income: income ?? this.income,
       incomeSoft: incomeSoft ?? this.incomeSoft,
       expense: expense ?? this.expense,
@@ -379,6 +406,14 @@ class ProTokens extends ThemeExtension<ProTokens> {
       accent: Color.lerp(accent, other.accent, t) ?? accent,
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t) ?? accentSoft,
       accentGlow: Color.lerp(accentGlow, other.accentGlow, t) ?? accentGlow,
+      brandLime: Color.lerp(brandLime, other.brandLime, t) ?? brandLime,
+      brandLimeText:
+          Color.lerp(brandLimeText, other.brandLimeText, t) ?? brandLimeText,
+      brandLimeSoft:
+          Color.lerp(brandLimeSoft, other.brandLimeSoft, t) ?? brandLimeSoft,
+      ambientGlowColor:
+          Color.lerp(ambientGlowColor, other.ambientGlowColor, t) ??
+              ambientGlowColor,
       income: Color.lerp(income, other.income, t) ?? income,
       incomeSoft: Color.lerp(incomeSoft, other.incomeSoft, t) ?? incomeSoft,
       expense: Color.lerp(expense, other.expense, t) ?? expense,

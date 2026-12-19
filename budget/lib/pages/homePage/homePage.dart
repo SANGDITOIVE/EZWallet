@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_assets.dart';
+import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -230,9 +232,10 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
       "spendingGraph": isHomeScreenSectionEnabled(context, "showSpendingGraph")
           ? HomePageLineGraph(selectedSlidingSelector: selectedSlidingSelector)
           : null,
-      "pieChart": isHomeScreenSectionEnabled(context, "showPieChart")
-          ? HomePagePieChart()
-          : null,
+      "pieChart":
+          context.maybePro == null && isHomeScreenSectionEnabled(context, "showPieChart")
+              ? HomePagePieChart()
+              : null,
       "heatMap": isHomeScreenSectionEnabled(context, "showHeatMap")
           ? HomePageHeatMap()
           : null,
@@ -281,6 +284,23 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
               resizeToAvoidBottomInset: false,
               body: Stack(
                 children: [
+                  if (context.maybePro != null)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: ProAmbientHeaderBackdrop(
+                        height: 250,
+                        artworkOpacity:
+                            context.maybePro!.isDark ? 0.56 : 0.44,
+                        artwork: ProAssets.image(
+                          ProAssets.of(context).headerDiscs,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topRight,
+                          cacheWidth: 720,
+                        ),
+                      ),
+                    ),
                   ScrollbarWrap(
                     scrollController: _scrollController,
                     child: ListView(

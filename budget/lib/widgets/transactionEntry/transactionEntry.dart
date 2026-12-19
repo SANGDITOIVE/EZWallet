@@ -718,12 +718,12 @@ class TransactionEntry extends StatelessWidget {
                                         selected &&
                                         isTransactionBeforeSelected == false
                                     ? 6
-                                    : 4,
+                                    : (context.maybePro != null ? 8 : 4),
                                 bottom: !enableSelectionCheckmark &&
                                         selected &&
                                         isTransactionAfterSelected == false
                                     ? 6
-                                    : 4,
+                                    : (context.maybePro != null ? 8 : 4),
                               ),
                               decoration: BoxDecoration(
                                 color: selected

@@ -50,39 +50,30 @@ Future<void> showQuickAddFromBottomBar(
     barrierLabel: 'QuickAdd',
     barrierColor: Colors.black.withOpacity(0.45),
     transitionDuration: const Duration(milliseconds: 240),
-    pageBuilder: (dialogCtx, _, __) {
+    pageBuilder: (dialogCtx, anim, secondaryAnim) {
       return _QuickAddBottomOverlay(
         bottomOffset: bottomOffset,
         parentContext: context,
+        animation: anim,
         onScanCompleted: onScanCompleted,
         initialWalletPk: initialWalletPk,
       );
     },
-    transitionBuilder: (ctx, anim, secondaryAnim, child) {
-      final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
-      return FadeTransition(
-        opacity: curved,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.18),
-            end: Offset.zero,
-          ).animate(curved),
-          child: child,
-        ),
-      );
-    },
+    transitionBuilder: (ctx, anim, secondaryAnim, child) => child,
   );
 }
 
 class _QuickAddBottomOverlay extends StatelessWidget {
   final double bottomOffset;
   final BuildContext parentContext;
+  final Animation<double> animation;
   final VoidCallback? onScanCompleted;
   final String? initialWalletPk;
 
   const _QuickAddBottomOverlay({
     required this.bottomOffset,
     required this.parentContext,
+    required this.animation,
     this.onScanCompleted,
     this.initialWalletPk,
   });
@@ -91,6 +82,11 @@ class _QuickAddBottomOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
 
     return Material(
       type: MaterialType.transparency,
@@ -105,13 +101,27 @@ class _QuickAddBottomOverlay extends StatelessWidget {
             ),
           ),
           Positioned(
+            top: 0,
             left: 0,
             right: 0,
             bottom: bottomOffset,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+            child: ClipRect(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: FadeTransition(
+                  opacity: curved,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+                    alignment: Alignment.bottomCenter,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.05),
+                        end: Offset.zero,
+                      ).animate(curved),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                 // Top curved, edge-faded horizontal category suggestion strip
                 FutureBuilder<List<TransactionCategory>>(
                   future: database.getAllCategories(includeSubCategories: false),
@@ -282,6 +292,11 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                 );
                 }),
               ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ],
@@ -541,6 +556,14 @@ class _QuickClusterButton extends StatelessWidget {
     );
   }
 }
+
+void openQuickTransferSheet(BuildContext context) => _openTransferSheet(context);
+
+Future<void> runQuickReceiptScan(
+  BuildContext context, {
+  VoidCallback? onScanCompleted,
+}) =>
+    _runReceiptScan(context, onScanCompleted: onScanCompleted);
 
 void _openTransferSheet(BuildContext context) {
   final allWallets = Provider.of<AllWallets>(context, listen: false);

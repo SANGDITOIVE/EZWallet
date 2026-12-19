@@ -2222,8 +2222,12 @@ class _AllSpendingPastSpendingGraphState
 
   @override
   void didUpdateWidget(covariant AllSpendingPastSpendingGraph oldWidget) {
-    loadLines(amountLoaded);
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.searchFilters != widget.searchFilters ||
+        oldWidget.appStateSettingsNetAllSpendingTotal !=
+            widget.appStateSettingsNetAllSpendingTotal) {
+      loadLines(amountLoaded);
+    }
   }
 
   void loadLines(amountLoaded) async {
@@ -2761,10 +2765,7 @@ class _AllSpendingPastSpendingGraphState
               child: Center(
                 child: Padding(
                   padding: EdgeInsetsDirectional.only(
-                    bottom: (!getIsFullScreen(context) &&
-                            !Navigator.of(context).canPop())
-                        ? MediaQuery.paddingOf(context).bottom + 124
-                        : 88,
+                    bottom: MediaQuery.paddingOf(context).bottom + 128,
                     top: getPlatform() == PlatformOS.isIOS ? 10 : 0,
                   ),
                   child: LowKeyButton(

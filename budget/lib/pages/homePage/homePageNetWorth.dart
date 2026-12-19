@@ -1,7 +1,9 @@
 import 'package:budget/colors.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_features/home/quick_add_bar.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -51,6 +53,62 @@ Color _walletFallbackColor(int index, {ProTokens? pro}) {
 class _HomePageNetWorthState extends State<HomePageNetWorth> {
   int? _selectedSliceIndex;
 
+  Stream<List<TransactionWallet>>? _pinnedWalletsStream;
+  Stream<List<WalletWithDetails>>? _walletsDetailStream;
+  bool? _cachedDetailUseAllWallets;
+  Stream<TotalWithCount?>? _totalNetWorthStream;
+  String? _cachedTotalWalletKey;
+  AllWallets? _cachedAllWallets;
+  bool? _cachedTotalUseAllWallets;
+
+  List<TransactionWallet>? _lastPinnedWallets;
+  List<WalletWithDetails>? _lastWalletDetails;
+  double? _lastKnownNetWorth;
+  int? _lastKnownTxCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _pinnedWalletsStream =
+        database.getAllPinnedWallets(HomePageWidgetDisplay.NetWorth).$1;
+  }
+
+  Stream<List<WalletWithDetails>> _getWalletsDetailStream(bool useAllWallets) {
+    if (_walletsDetailStream == null ||
+        _cachedDetailUseAllWallets != useAllWallets) {
+      _cachedDetailUseAllWallets = useAllWallets;
+      _walletsDetailStream = database.watchAllWalletsWithDetails(
+        homePageWidgetDisplay:
+            useAllWallets ? null : HomePageWidgetDisplay.NetWorth,
+      );
+    }
+    return _walletsDetailStream!;
+  }
+
+  Stream<TotalWithCount?> _getTotalStream({
+    required AllWallets allWallets,
+    required bool useAllWallets,
+    required List<String>? walletPks,
+  }) {
+    final String walletKey = (walletPks ?? const <String>[]).join(',');
+    if (_totalNetWorthStream == null ||
+        !identical(_cachedAllWallets, allWallets) ||
+        _cachedTotalUseAllWallets != useAllWallets ||
+        _cachedTotalWalletKey != walletKey) {
+      _cachedAllWallets = allWallets;
+      _cachedTotalUseAllWallets = useAllWallets;
+      _cachedTotalWalletKey = walletKey;
+      _totalNetWorthStream = database.watchTotalWithCountOfWallet(
+        isIncome: null,
+        allWallets: allWallets,
+        followCustomPeriodCycle: true,
+        cycleSettingsExtension: "NetWorth",
+        searchFilters: SearchFilters(walletPks: walletPks ?? []),
+      );
+    }
+    return _totalNetWorthStream!;
+  }
+
   @override
   Widget build(BuildContext context) {
     final allWallets = Provider.of<AllWallets>(context);
@@ -58,20 +116,27 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
 
     return KeepAliveClientMixin(
       child: StreamBuilder<List<TransactionWallet>>(
-        stream: database.getAllPinnedWallets(HomePageWidgetDisplay.NetWorth).$1,
+        stream: _pinnedWalletsStream,
         builder: (context, pinnedSnapshot) {
+          if (pinnedSnapshot.hasData) {
+            _lastPinnedWallets = pinnedSnapshot.data;
+          }
+          final List<TransactionWallet> pinnedWallets =
+              pinnedSnapshot.data ?? _lastPinnedWallets ?? const [];
           final List<String>? walletPks =
-              useAllWallets || (pinnedSnapshot.data ?? []).isEmpty
+              useAllWallets || pinnedWallets.isEmpty
                   ? null
-                  : pinnedSnapshot.data!.map((w) => w.walletPk).toList();
+                  : pinnedWallets.map((w) => w.walletPk).toList();
 
           return StreamBuilder<List<WalletWithDetails>>(
-            stream: database.watchAllWalletsWithDetails(
-              homePageWidgetDisplay:
-                  useAllWallets ? null : HomePageWidgetDisplay.NetWorth,
-            ),
+            stream: _getWalletsDetailStream(useAllWallets),
             builder: (context, walletsDetailSnap) {
-              final allDetails = walletsDetailSnap.data ?? const <WalletWithDetails>[];
+              if (walletsDetailSnap.hasData) {
+                _lastWalletDetails = walletsDetailSnap.data;
+              }
+              final allDetails = walletsDetailSnap.data ??
+                  _lastWalletDetails ??
+                  const <WalletWithDetails>[];
               final filteredDetails = walletPks == null
                   ? allDetails
                   : allDetails
@@ -112,6 +177,7 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
 
               final bool isLight =
                   Theme.of(context).brightness == Brightness.light;
+              final bool isVi = context.locale.languageCode == 'vi';
               final Widget cardContent = Tappable(
                     borderRadius: NotionMetrics.radiusCard,
                     color: Colors.transparent,
@@ -133,217 +199,494 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                       );
                     },
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                          12, 16, 16, 16),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        pro != null ? 18 : 12,
+                        pro != null ? 18 : 16,
+                        pro != null ? 16 : 16,
+                        pro != null ? 14 : 16,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Left: Interactive 3D Pie Chart of Wallet Allocation
-                          Expanded(
-                            flex: 5,
-                            child: SizedBox(
-                              height: 142,
-                              child: Interactive3DPieChart(
-                                depth: 16,
-                                tilt: 0.60,
-                                slices: pieSlices,
-                                selectedIndex: safeSelectedIndex,
-                                onSelectSlice: (idx) {
-                                  setState(() => _selectedSliceIndex = idx);
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          // Right: Total Net Worth or Selected Wallet Details
-                          Expanded(
-                            flex: 6,
-                            child: StreamBuilder<TotalWithCount?>(
-                              stream: database.watchTotalWithCountOfWallet(
-                                isIncome: null,
-                                allWallets: allWallets,
-                                followCustomPeriodCycle: true,
-                                cycleSettingsExtension: "NetWorth",
-                                searchFilters:
-                                    SearchFilters(walletPks: walletPks ?? []),
-                              ),
-                              builder: (context, totalSnap) {
-                                final double netWorthAmount =
-                                    totalSnap.data?.total ?? 0;
-                                final int txCount =
-                                    totalSnap.data?.count ?? 0;
-                                final String? currencyKey = allWallets
-                                    .indexedByPk[
-                                        appStateSettings["selectedWalletPk"]]
-                                    ?.currency;
-
-                                final bool isWalletSelected =
-                                    selectedWalletDetail != null;
-                                final double displayAmount = isWalletSelected
-                                    ? (selectedWalletDetail.totalSpent ?? 0)
-                                    : netWorthAmount;
-                                final String title = isWalletSelected
-                                    ? selectedWalletDetail.wallet.name
-                                    : "net-worth".tr();
-
-                                final double sharePct =
-                                    isWalletSelected && totalPositive > 0
-                                        ? ((selectedWalletDetail.totalSpent ??
-                                                    0) /
-                                                totalPositive) *
-                                            100
-                                        : 100;
-                                final Color amountColor =
-                                    appStateSettings["netTotalsColorful"] ==
-                                            true
-                                        ? (displayAmount >= 0
-                                            ? getColor(context, "incomeAmount")
-                                            : getColor(
-                                                context, "expenseAmount"))
-                                        : getColor(context, "black");
-
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        if (isWalletSelected)
-                                          Container(
-                                            width: 10,
-                                            height: 10,
-                                            margin: const EdgeInsetsDirectional.only(
-                                                end: 6),
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: pieSlices[safeSelectedIndex!]
-                                                  .color,
-                                            ),
-                                          ),
-                                        Expanded(
-                                          child: TextFont(
-                                            text: title,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            textColor:
-                                                getColor(context, "textLight"),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: pro != null
+                                ? [
+                                    // Pro OKX Portfolio Hero: big Net Worth left + compact 3D pie right
+                                    Expanded(
+                                      flex: 7,
+                                      child: StreamBuilder<TotalWithCount?>(
+                                        stream: _getTotalStream(
+                                          allWallets: allWallets,
+                                          useAllWallets: useAllWallets,
+                                          walletPks: walletPks,
                                         ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: AlignmentDirectional.centerStart,
-                                      child: pro != null
-                                          ? AnimatedAmountText(
-                                              amount: displayAmount,
-                                              formatter: (val) =>
-                                                  convertToMoney(
-                                                allWallets,
-                                                val,
-                                                currencyKey: isWalletSelected
-                                                    ? selectedWalletDetail
-                                                        .wallet.currency
-                                                    : currencyKey,
-                                                finalNumber: displayAmount,
-                                              ),
-                                              style: TextStyle(
-                                                fontSize: 22,
-                                                fontWeight: FontWeight.bold,
-                                                color: amountColor,
-                                                fontFamily:
-                                                    getResolvedFontFamily(),
-                                                fontFamilyFallback: const [
-                                                  'Inter'
+                                        builder: (context, totalSnap) {
+                                          if (totalSnap.hasData &&
+                                              totalSnap.data != null) {
+                                            _lastKnownNetWorth =
+                                                totalSnap.data!.total;
+                                            _lastKnownTxCount =
+                                                totalSnap.data!.count;
+                                          }
+                                          final bool waitingFirst =
+                                              !totalSnap.hasData &&
+                                                  _lastKnownNetWorth == null;
+                                          final double netWorthAmount =
+                                              totalSnap.data?.total ??
+                                                  _lastKnownNetWorth ??
+                                                  0;
+                                          final int txCount =
+                                              totalSnap.data?.count ??
+                                                  _lastKnownTxCount ??
+                                                  0;
+                                          final String? currencyKey = allWallets
+                                              .indexedByPk[appStateSettings[
+                                                  "selectedWalletPk"]]
+                                              ?.currency;
+                                          final bool isWalletSelected =
+                                              selectedWalletDetail != null;
+                                          final double displayAmount =
+                                              isWalletSelected
+                                                  ? (selectedWalletDetail
+                                                          .totalSpent ??
+                                                      0)
+                                                  : netWorthAmount;
+                                          final String title = isWalletSelected
+                                              ? selectedWalletDetail.wallet.name
+                                              : "net-worth".tr();
+                                          final double sharePct =
+                                              isWalletSelected &&
+                                                      totalPositive > 0
+                                                  ? ((selectedWalletDetail
+                                                                  .totalSpent ??
+                                                              0) /
+                                                          totalPositive) *
+                                                      100
+                                                  : 100;
+                                          final Color amountColor =
+                                              pro.textPrimary;
+
+                                          return Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  if (isWalletSelected)
+                                                    Container(
+                                                      width: 8,
+                                                      height: 8,
+                                                      margin:
+                                                          const EdgeInsetsDirectional
+                                                              .only(end: 6),
+                                                      decoration: BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: pieSlices[
+                                                                safeSelectedIndex!]
+                                                            .color,
+                                                      ),
+                                                    ),
+                                                  Flexible(
+                                                    child: TextFont(
+                                                      text: title,
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      textColor:
+                                                          pro.textSecondary,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Icon(
+                                                    Icons.chevron_right_rounded,
+                                                    size: 16,
+                                                    color: pro.textTertiary,
+                                                  ),
                                                 ],
                                               ),
-                                            )
-                                          : TextFont(
-                                              text: convertToMoney(
-                                                allWallets,
-                                                displayAmount,
-                                                currencyKey: isWalletSelected
-                                                    ? selectedWalletDetail
-                                                        .wallet.currency
-                                                    : currencyKey,
-                                              ),
-                                              fontSize: 22,
-                                              fontWeight: FontWeight.bold,
-                                              textColor: amountColor,
-                                            ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    if (isWalletSelected) ...[
-                                      TextFont(
-                                        text:
-                                            "${sharePct.toStringAsFixed(1)}% • ${(selectedWalletDetail.wallet.currency ?? 'vnd').toUpperCase()}",
-                                        fontSize: 12.5,
-                                        textColor:
-                                            getColor(context, "textLight"),
+                                              const SizedBox(height: 8),
+                                              if (waitingFirst)
+                                                const ProSkeletonShimmer(
+                                                  child: ProSkeletonBox(
+                                                    width: 170,
+                                                    height: 32,
+                                                    borderRadius: 8,
+                                                  ),
+                                                )
+                                              else
+                                                FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  alignment:
+                                                      AlignmentDirectional
+                                                          .centerStart,
+                                                  child: AnimatedAmountText(
+                                                    amount: displayAmount,
+                                                    animateOnFirstBuild: false,
+                                                    formatter: (val) =>
+                                                        convertToMoney(
+                                                      allWallets,
+                                                      val,
+                                                      currencyKey:
+                                                          isWalletSelected
+                                                              ? selectedWalletDetail
+                                                                  .wallet
+                                                                  .currency
+                                                              : currencyKey,
+                                                      finalNumber:
+                                                          displayAmount,
+                                                    ),
+                                                    style: TextStyle(
+                                                      fontSize: 32,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      letterSpacing: -0.9,
+                                                      color: amountColor,
+                                                      fontFeatures: const [
+                                                        FontFeature
+                                                            .tabularFigures(),
+                                                      ],
+                                                      fontFamily:
+                                                          getResolvedFontFamily(),
+                                                      fontFamilyFallback: const [
+                                                        'Inter'
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              const SizedBox(height: 8),
+                                              if (isWalletSelected)
+                                                GestureDetector(
+                                                  onTap: () => setState(() =>
+                                                      _selectedSliceIndex =
+                                                          null),
+                                                  child: Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              999),
+                                                      color: pro.brandLimeSoft,
+                                                    ),
+                                                    child: TextFont(
+                                                      text:
+                                                          "${sharePct.toStringAsFixed(1)}% • ${isVi ? "Xem tổng" : "Show total"}",
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      textColor:
+                                                          pro.brandLimeText,
+                                                    ),
+                                                  ),
+                                                )
+                                              else
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 9,
+                                                    vertical: 3.5,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                    color: pro.brandLimeSoft,
+                                                  ),
+                                                  child: TextFont(
+                                                    text:
+                                                        "$txCount ${"transactions".tr().toLowerCase()}",
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    textColor:
+                                                        pro.brandLimeText,
+                                                  ),
+                                                ),
+                                            ],
+                                          );
+                                        },
                                       ),
-                                      const SizedBox(height: 8),
-                                      GestureDetector(
-                                        onTap: () => setState(
-                                            () => _selectedSliceIndex = null),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            color: pro != null
-                                                ? pro.accentSoft
-                                                : Theme.of(context)
-                                                    .colorScheme
-                                                    .primary
-                                                    .withOpacity(0.14),
-                                          ),
-                                          child: TextFont(
-                                            text: context.locale.languageCode ==
-                                                    'vi'
-                                                ? "Xem tổng tài sản"
-                                                : "Show total",
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            textColor: pro?.textPrimary ??
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                          ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    SizedBox(
+                                      width: 104,
+                                      height: 104,
+                                      child: Interactive3DPieChart(
+                                        depth: 12,
+                                        tilt: 0.60,
+                                        slices: pieSlices,
+                                        selectedIndex: safeSelectedIndex,
+                                        onSelectSlice: (idx) {
+                                          setState(
+                                              () => _selectedSliceIndex = idx);
+                                        },
+                                      ),
+                                    ),
+                                  ]
+                                : [
+                                    // Classic layout preserved identically
+                                    Expanded(
+                                      flex: 5,
+                                      child: SizedBox(
+                                        height: 142,
+                                        child: Interactive3DPieChart(
+                                          depth: 16,
+                                          tilt: 0.60,
+                                          slices: pieSlices,
+                                          selectedIndex: safeSelectedIndex,
+                                          onSelectSlice: (idx) {
+                                            setState(() =>
+                                                _selectedSliceIndex = idx);
+                                          },
                                         ),
                                       ),
-                                    ] else ...[
-                                      TextFont(
-                                        text:
-                                            "$txCount ${"transactions".tr().toLowerCase()}",
-                                        fontSize: 12.5,
-                                        textColor:
-                                            getColor(context, "textLight"),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      flex: 6,
+                                      child: StreamBuilder<TotalWithCount?>(
+                                        stream: _getTotalStream(
+                                          allWallets: allWallets,
+                                          useAllWallets: useAllWallets,
+                                          walletPks: walletPks,
+                                        ),
+                                        builder: (context, totalSnap) {
+                                          if (totalSnap.hasData &&
+                                              totalSnap.data != null) {
+                                            _lastKnownNetWorth =
+                                                totalSnap.data!.total;
+                                            _lastKnownTxCount =
+                                                totalSnap.data!.count;
+                                          }
+                                          final double netWorthAmount =
+                                              totalSnap.data?.total ??
+                                                  _lastKnownNetWorth ??
+                                                  0;
+                                          final int txCount =
+                                              totalSnap.data?.count ??
+                                                  _lastKnownTxCount ??
+                                                  0;
+                                          final String? currencyKey = allWallets
+                                              .indexedByPk[appStateSettings[
+                                                  "selectedWalletPk"]]
+                                              ?.currency;
+                                          final bool isWalletSelected =
+                                              selectedWalletDetail != null;
+                                          final double displayAmount =
+                                              isWalletSelected
+                                                  ? (selectedWalletDetail
+                                                          .totalSpent ??
+                                                      0)
+                                                  : netWorthAmount;
+                                          final String title = isWalletSelected
+                                              ? selectedWalletDetail.wallet.name
+                                              : "net-worth".tr();
+                                          final double sharePct =
+                                              isWalletSelected &&
+                                                      totalPositive > 0
+                                                  ? ((selectedWalletDetail
+                                                                  .totalSpent ??
+                                                              0) /
+                                                          totalPositive) *
+                                                      100
+                                                  : 100;
+                                          final Color amountColor = appStateSettings[
+                                                      "netTotalsColorful"] ==
+                                                  true
+                                              ? (displayAmount >= 0
+                                                  ? getColor(
+                                                      context, "incomeAmount")
+                                                  : getColor(
+                                                      context, "expenseAmount"))
+                                              : getColor(context, "black");
+
+                                          return Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Row(
+                                                children: [
+                                                  if (isWalletSelected)
+                                                    Container(
+                                                      width: 10,
+                                                      height: 10,
+                                                      margin:
+                                                          const EdgeInsetsDirectional
+                                                              .only(end: 6),
+                                                      decoration: BoxDecoration(
+                                                        shape: BoxShape.circle,
+                                                        color: pieSlices[
+                                                                safeSelectedIndex!]
+                                                            .color,
+                                                      ),
+                                                    ),
+                                                  Expanded(
+                                                    child: TextFont(
+                                                      text: title,
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      textColor: getColor(
+                                                          context, "textLight"),
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              const SizedBox(height: 6),
+                                              FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                alignment: AlignmentDirectional
+                                                    .centerStart,
+                                                child: TextFont(
+                                                  text: convertToMoney(
+                                                    allWallets,
+                                                    displayAmount,
+                                                    currencyKey:
+                                                        isWalletSelected
+                                                            ? selectedWalletDetail
+                                                                .wallet.currency
+                                                            : currencyKey,
+                                                  ),
+                                                  fontSize: 22,
+                                                  fontWeight: FontWeight.bold,
+                                                  textColor: amountColor,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              if (isWalletSelected) ...[
+                                                TextFont(
+                                                  text:
+                                                      "${sharePct.toStringAsFixed(1)}% • ${(selectedWalletDetail.wallet.currency ?? 'vnd').toUpperCase()}",
+                                                  fontSize: 12.5,
+                                                  textColor: getColor(
+                                                      context, "textLight"),
+                                                ),
+                                                const SizedBox(height: 8),
+                                                GestureDetector(
+                                                  onTap: () => setState(() =>
+                                                      _selectedSliceIndex =
+                                                          null),
+                                                  child: Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 4,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              12),
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary
+                                                          .withOpacity(0.14),
+                                                    ),
+                                                    child: TextFont(
+                                                      text: isVi
+                                                          ? "Xem tổng tài sản"
+                                                          : "Show total",
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      textColor:
+                                                          Theme.of(context)
+                                                              .colorScheme
+                                                              .primary,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ] else ...[
+                                                TextFont(
+                                                  text:
+                                                      "$txCount ${"transactions".tr().toLowerCase()}",
+                                                  fontSize: 12.5,
+                                                  textColor: getColor(
+                                                      context, "textLight"),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                TextFont(
+                                                  text: isVi
+                                                      ? "Chạm biểu đồ để xem ví"
+                                                      : "Tap chart to inspect wallet",
+                                                  fontSize: 11.5,
+                                                  textColor: Theme.of(context)
+                                                      .colorScheme
+                                                      .primary
+                                                      .withOpacity(0.85),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ],
+                                            ],
+                                          );
+                                        },
                                       ),
-                                      const SizedBox(height: 4),
-                                      TextFont(
-                                        text: context.locale.languageCode ==
-                                                'vi'
-                                            ? "Chạm biểu đồ để xem ví"
-                                            : "Tap chart to inspect wallet",
-                                        fontSize: 11.5,
-                                        textColor: Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withOpacity(0.85),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
+                                    ),
                                   ],
-                                );
-                              },
-                            ),
                           ),
+                          if (pro != null) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                              height: 0.75,
+                              color: pro.borderSubtle,
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                _HeroQuickAction(
+                                  icon: Icons.arrow_upward_rounded,
+                                  label: isVi ? 'Chi' : 'Spend',
+                                  highlight: true,
+                                  pro: pro,
+                                  onTap: () => showCategoryFirstPickerAndForm(
+                                    context,
+                                    isIncome: false,
+                                    initialWalletPk:
+                                        selectedWalletDetail?.wallet.walletPk,
+                                  ),
+                                ),
+                                _HeroQuickAction(
+                                  icon: Icons.arrow_downward_rounded,
+                                  label: isVi ? 'Thu' : 'Income',
+                                  pro: pro,
+                                  onTap: () => showCategoryFirstPickerAndForm(
+                                    context,
+                                    isIncome: true,
+                                    initialWalletPk:
+                                        selectedWalletDetail?.wallet.walletPk,
+                                  ),
+                                ),
+                                _HeroQuickAction(
+                                  icon: Icons.swap_horiz_rounded,
+                                  label: isVi ? 'Chuyển' : 'Transfer',
+                                  pro: pro,
+                                  onTap: () => openQuickTransferSheet(context),
+                                ),
+                                _HeroQuickAction(
+                                  icon: Icons.document_scanner_rounded,
+                                  label: isVi ? 'Quét' : 'Scan',
+                                  pro: pro,
+                                  onTap: () => runQuickReceiptScan(context),
+                                ),
+                              ],
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -355,15 +698,19 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                   end: NotionMetrics.screenPadding,
                 ),
                 child: pro != null
-                    ? ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 174),
-                        child: ProElevatedSurface(
-                          isHero: true,
-                          enableFocalGlow: true,
-                          borderRadius:
-                              BorderRadius.circular(NotionMetrics.radiusCard),
-                          child: cardContent,
+                    ? ProElevatedSurface(
+                        isHero: true,
+                        enableFocalGlow: true,
+                        artworkOpacity: pro.isDark ? 0.65 : 0.55,
+                        backgroundArtwork: ProAssets.image(
+                          ProAssets.of(context).heroNetWorth,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.centerRight,
+                          cacheWidth: 720,
                         ),
+                        borderRadius:
+                            BorderRadius.circular(NotionMetrics.radiusCard),
+                        child: cardContent,
                       )
                     : Container(
                         constraints: const BoxConstraints(minHeight: 174),
@@ -385,6 +732,62 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+class _HeroQuickAction extends StatelessWidget {
+  const _HeroQuickAction({
+    required this.icon,
+    required this.label,
+    required this.pro,
+    required this.onTap,
+    this.highlight = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final ProTokens pro;
+  final VoidCallback onTap;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color bg = highlight
+        ? pro.brandLime
+        : (pro.isDark ? pro.surfaceHigh : pro.bgElevated);
+    final Color fg = highlight ? const Color(0xFF0A0B0D) : pro.textPrimary;
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tappable(
+            borderRadius: 999,
+            color: bg,
+            onTap: onTap,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: highlight
+                    ? null
+                    : Border.all(color: pro.borderSubtle, width: 0.9),
+              ),
+              child: Icon(icon, size: 20, color: fg),
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextFont(
+            text: label,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            textColor: pro.textSecondary,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
     );
   }

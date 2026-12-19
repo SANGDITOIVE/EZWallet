@@ -1,5 +1,6 @@
 import 'package:budget/colors.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/fadeIn.dart';
@@ -78,7 +79,17 @@ class NoResults extends StatelessWidget {
                           ),
                   );
                   if (context.maybePro != null) {
-                    return EmptyStateBreathing(child: illustration);
+                    return EmptyStateBreathing(
+                      child: ProAssets.image(
+                        noSearchResultsVariation
+                            ? ProAssets.of(context).emptySearch
+                            : ProAssets.of(context).emptyTx,
+                        width: 196,
+                        height: 196,
+                        cacheWidth: 480,
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                    );
                   }
                   return illustration;
                 }),

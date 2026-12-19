@@ -37,18 +37,20 @@ class AnimatedAmountText extends StatefulWidget {
 
 class _AnimatedAmountTextState extends State<AnimatedAmountText> {
   late double _previous;
+  late double _currentValue;
 
   @override
   void initState() {
     super.initState();
     _previous = widget.animateOnFirstBuild ? 0.0 : widget.amount;
+    _currentValue = _previous;
   }
 
   @override
   void didUpdateWidget(AnimatedAmountText oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.amount != widget.amount) {
-      _previous = oldWidget.amount;
+      _previous = _currentValue;
     }
   }
 
@@ -56,6 +58,8 @@ class _AnimatedAmountTextState extends State<AnimatedAmountText> {
   Widget build(BuildContext context) {
     final bool animate = ProExperienceScope.shouldAnimate(context);
     if (!animate) {
+      _previous = widget.amount;
+      _currentValue = widget.amount;
       return Text(
         widget.formatter(widget.amount),
         style: widget.style,
@@ -71,8 +75,10 @@ class _AnimatedAmountTextState extends State<AnimatedAmountText> {
       curve: Motion.easeOut,
       onEnd: () {
         _previous = widget.amount;
+        _currentValue = widget.amount;
       },
       builder: (BuildContext context, double value, Widget? _) {
+        _currentValue = value;
         return Text(
           widget.formatter(value),
           style: widget.style,

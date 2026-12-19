@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -41,13 +42,34 @@ class _CategoryDonutCardState extends State<CategoryDonutCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'v2.charts.donut_title'.tr(),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          Text(
-            'v2.charts.donut_subtitle'.tr(),
-            style: Theme.of(context).textTheme.labelSmall,
+          Row(
+            children: [
+              if (pro != null) ...[
+                ProAssets.image(
+                  ProAssets.of(context).bentoDonut,
+                  width: 30,
+                  height: 30,
+                  cacheWidth: 160,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                const SizedBox(width: 9),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'v2.charts.donut_title'.tr(),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      'v2.charts.donut_subtitle'.tr(),
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           if (slices.isEmpty)

@@ -1056,14 +1056,74 @@ Future<dynamic> pushRoute(BuildContext? context, Widget page,
     contextToPush,
     PageRouteBuilder(
       opaque: true,
-      transitionDuration: Duration(milliseconds: 300),
-      reverseTransitionDuration: Duration(milliseconds: 125),
+      transitionDuration: const Duration(milliseconds: 280),
+      reverseTransitionDuration: const Duration(milliseconds: 220),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final tween = Tween(begin: Offset(0, 0.05), end: Offset.zero)
-            .chain(CurveTween(curve: Curves.easeOut));
+        final ProTokens? pro = context.maybePro;
+        final bool reduceMotion = appStateSettings["reduceMotion"] == true ||
+            MediaQuery.disableAnimationsOf(context);
+        final Color backingColor =
+            pro?.bgBase ?? Theme.of(context).colorScheme.background;
+        final bool isDark =
+            pro?.isDark ?? Theme.of(context).brightness == Brightness.dark;
+        final Widget opaqueChild = ColoredBox(
+          color: backingColor,
+          child: child,
+        );
+        if (reduceMotion) return opaqueChild;
+
+        final Animation<double> primary = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        final Animation<double> secondary = CurvedAnimation(
+          parent: secondaryAnimation,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+
+        final Widget coveredChild = AnimatedBuilder(
+          animation: secondary,
+          child: opaqueChild,
+          builder: (context, c) {
+            final double s = secondary.value;
+            if (s <= 0.0) return c!;
+            return FractionalTranslation(
+              translation: Offset(-0.12 * s, 0),
+              child: Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  c!,
+                  IgnorePointer(
+                    child: ColoredBox(
+                      color:
+                          Colors.black.withOpacity((isDark ? 0.34 : 0.16) * s),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+
         return SlideTransition(
-          position: animation.drive(tween),
-          child: FadeTransition(opacity: animation, child: child),
+          position: Tween<Offset>(
+            begin: const Offset(1.0, 0),
+            end: Offset.zero,
+          ).animate(primary),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(isDark ? 96 : 28),
+                  blurRadius: 16,
+                  offset: const Offset(-4, 0),
+                ),
+              ],
+            ),
+            child: coveredChild,
+          ),
         );
       },
       pageBuilder: (context, animation, secondaryAnimation) {

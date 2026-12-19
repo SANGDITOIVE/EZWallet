@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/currencyFunctions.dart';
@@ -52,6 +53,7 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     Future.delayed(Duration(milliseconds: 0), () {
+      if (!mounted) return;
       setState(() {
         loaded = true;
       });
@@ -194,9 +196,10 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
                     textAlign: TextAlign.center,
                     fontSize: 13,
                     text: text,
-                    textColor: dynamicPastel(context, widget.color,
-                            amount: 0.8, inverse: true)
-                        .withOpacity(0.5),
+                    textColor: context.maybePro?.textSecondary ??
+                        dynamicPastel(context, widget.color,
+                                amount: 0.8, inverse: true)
+                            .withOpacity(0.5),
                   ),
                 ),
               );
@@ -243,10 +246,11 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
                     textAlign: TextAlign.end,
                     text: getWordedNumber(context,
                         Provider.of<AllWallets>(context, listen: false), value),
-                    textColor: dynamicPastel(context, widget.color,
-                            amount: 0.5, inverse: true)
-                        .withOpacity(0.3),
-                    fontSize: 13,
+                    textColor: context.maybePro?.textSecondary ??
+                        dynamicPastel(context, widget.color,
+                                amount: 0.5, inverse: true)
+                            .withOpacity(0.45),
+                    fontSize: 12,
                   ),
                 ),
               );
@@ -259,20 +263,13 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
                 : ((widget.maxPair.y - widget.minPair.y) /
                         (getIsFullScreen(context) ? 7 : 4))
                     .abs(),
-            reservedSize: 7 +
-                (widget.minPair.y <= -10000
-                    ? 55
-                    : widget.minPair.y <= -1000
-                        ? 45
-                        : widget.minPair.y <= -100
-                            ? 40 + widget.extraLeftPaddingIfSmall / 2
-                            : (widget.maxPair.y >= 100
-                                    ? (widget.maxPair.y >= 1000 ? 37 : 33)
-                                    : 25 + widget.extraLeftPaddingIfSmall) +
-                                extraHorizontalPadding) +
-                10 +
-                measureCurrencyStringExtraWidth(
-                    Provider.of<AllWallets>(context)),
+            reservedSize: computeYAxisReservedSize(
+              minY: widget.minPair.y,
+              maxY: widget.maxPair.y,
+              extraLeftPaddingIfSmall: widget.extraLeftPaddingIfSmall,
+              extraHorizontalPadding: extraHorizontalPadding,
+              allWallets: Provider.of<AllWallets>(context),
+            ),
             // This interval needs more work
             // interval: ((((widget.maxPair.y).abs() + (widget.minPair.y).abs()) /
             //                 (getIsFullScreen(context) ? 7 : 3.6)) /
@@ -714,9 +711,41 @@ class LineChartWrapper extends StatelessWidget {
 
 double measureCurrencyStringExtraWidth(AllWallets allWallets) {
   String currencyString = getCurrencyString(allWallets);
-  if (currencyString.length == "1") {
-    return 0;
+  if (currencyString.length <= 1) {
+    return 4;
   } else {
-    return currencyString.length * 5;
+    return currencyString.length * 6.5;
   }
+}
+
+double computeYAxisReservedSize({
+  required double minY,
+  required double maxY,
+  required AllWallets allWallets,
+  double extraLeftPaddingIfSmall = 0,
+  double extraHorizontalPadding = 0,
+}) {
+  final double absMax = maxY.abs() > minY.abs() ? maxY.abs() : minY.abs();
+  final bool hasNegative = minY < 0;
+  double base;
+  if (absMax >= 1000000000) {
+    base = 72;
+  } else if (absMax >= 1000000) {
+    base = 64;
+  } else if (absMax >= 100000) {
+    base = 56;
+  } else if (absMax >= 10000) {
+    base = 50;
+  } else if (absMax >= 1000) {
+    base = 44;
+  } else if (absMax >= 100) {
+    base = 36 + extraLeftPaddingIfSmall / 2;
+  } else {
+    base = 28 + extraLeftPaddingIfSmall;
+  }
+  return base +
+      (hasNegative ? 10 : 0) +
+      extraHorizontalPadding +
+      10 +
+      measureCurrencyStringExtraWidth(allWallets);
 }

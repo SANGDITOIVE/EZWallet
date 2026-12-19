@@ -149,7 +149,7 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
       );
       final HapticService service = ProExperienceScope.hapticsOf(context);
       service.updateSettings(HapticSettings(enabled: true, intensity: intensity));
-      service.play(Haptic.select);
+      service.play(Haptic.press);
     } else {
       updateSettings(
         ProSettingKeys.hapticsEnabled,
@@ -646,17 +646,19 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                     child: _ModeTabButton(
                       label: isVi ? 'Tắt' : 'Off',
                       icon: Icons.do_not_disturb_on_outlined,
+                      compact: true,
                       selected: effectiveIntensity == HapticIntensity.off,
                       accentColor: scheme.primary,
                       isDark: isDark,
                       onTap: () => _selectHapticIntensity(HapticIntensity.off),
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 2),
                   Expanded(
                     child: _ModeTabButton(
                       label: isVi ? 'Nhẹ' : 'Light',
                       icon: Icons.radio_button_checked_rounded,
+                      compact: true,
                       selected: effectiveIntensity == HapticIntensity.light,
                       accentColor: scheme.primary,
                       isDark: isDark,
@@ -664,16 +666,30 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                           _selectHapticIntensity(HapticIntensity.light),
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 2),
                   Expanded(
                     child: _ModeTabButton(
                       label: isVi ? 'Chuẩn' : 'Normal',
                       icon: Icons.vibration_rounded,
+                      compact: true,
                       selected: effectiveIntensity == HapticIntensity.normal,
                       accentColor: scheme.primary,
                       isDark: isDark,
                       onTap: () =>
                           _selectHapticIntensity(HapticIntensity.normal),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: _ModeTabButton(
+                      label: isVi ? 'Mạnh' : 'Strong',
+                      icon: Icons.bolt_rounded,
+                      compact: true,
+                      selected: effectiveIntensity == HapticIntensity.strong,
+                      accentColor: scheme.primary,
+                      isDark: isDark,
+                      onTap: () =>
+                          _selectHapticIntensity(HapticIntensity.strong),
                     ),
                   ),
                 ],
@@ -994,6 +1010,7 @@ class _ModeTabButton extends StatelessWidget {
   final Color accentColor;
   final bool isDark;
   final VoidCallback onTap;
+  final bool compact;
 
   const _ModeTabButton({
     required this.label,
@@ -1002,6 +1019,7 @@ class _ModeTabButton extends StatelessWidget {
     required this.accentColor,
     required this.isDark,
     required this.onTap,
+    this.compact = false,
   });
 
   @override
@@ -1011,7 +1029,10 @@ class _ModeTabButton extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+        padding: EdgeInsets.symmetric(
+          vertical: 9,
+          horizontal: compact ? 4 : 10,
+        ),
         decoration: BoxDecoration(
           color: selected
               ? (isDark ? const Color(0xFF232836) : Colors.white)
@@ -1032,19 +1053,19 @@ class _ModeTabButton extends StatelessWidget {
           children: [
             Icon(
               icon,
-              size: 16,
+              size: compact ? 13.5 : 16,
               color: selected
                   ? accentColor
                   : (isDark ? Colors.white60 : Colors.black54),
             ),
-            const SizedBox(width: 6),
+            SizedBox(width: compact ? 3 : 6),
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: compact ? 11.5 : 13,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected
                       ? (isDark ? Colors.white : const Color(0xFF111827))
@@ -1176,7 +1197,7 @@ class _StylePreviewCard extends StatelessWidget {
                                     height: 6,
                                     width: 24,
                                     decoration: BoxDecoration(
-                                      color: ProTokens.dark.textPrimary,
+                                      color: ProTokens.dark.brandLime,
                                       borderRadius: BorderRadius.circular(3),
                                     ),
                                   ),
@@ -1204,13 +1225,30 @@ class _StylePreviewCard extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Container(
-                                    height: 6,
-                                    width: 24,
-                                    decoration: BoxDecoration(
-                                      color: ProTokens.light.textPrimary,
-                                      borderRadius: BorderRadius.circular(3),
-                                    ),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        height: 6,
+                                        width: 20,
+                                        decoration: BoxDecoration(
+                                          color: ProTokens.light.textPrimary,
+                                          borderRadius: BorderRadius.circular(3),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: ProTokens.light.brandLime,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: ProTokens.light.brandLimeText,
+                                            width: 0.6,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   const SizedBox(height: 5),
                                   Container(

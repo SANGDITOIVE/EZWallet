@@ -19,6 +19,7 @@ class ProPageRoute<T> extends PageRouteBuilder<T> {
     this.type = ProRouteTransitionType.sharedAxisHorizontal,
     super.settings,
   }) : super(
+          opaque: true,
           transitionDuration: Motion.route,
           reverseTransitionDuration: Motion.base,
           pageBuilder: (
@@ -36,6 +37,7 @@ class ProPageRoute<T> extends PageRouteBuilder<T> {
             if (!ProExperienceScope.shouldAnimate(context)) return child;
             return _ProRouteTransition(
               animation: animation,
+              secondaryAnimation: secondaryAnimation,
               type: type,
               child: child,
             );
@@ -48,11 +50,13 @@ class ProPageRoute<T> extends PageRouteBuilder<T> {
 class _ProRouteTransition extends StatefulWidget {
   const _ProRouteTransition({
     required this.animation,
+    required this.secondaryAnimation,
     required this.type,
     required this.child,
   });
 
   final Animation<double> animation;
+  final Animation<double> secondaryAnimation;
   final ProRouteTransitionType type;
   final Widget child;
 
@@ -62,12 +66,18 @@ class _ProRouteTransition extends StatefulWidget {
 
 class _ProRouteTransitionState extends State<_ProRouteTransition> {
   late CurvedAnimation _curved;
+  late CurvedAnimation _secondaryCurved;
 
   @override
   void initState() {
     super.initState();
     _curved = CurvedAnimation(
       parent: widget.animation,
+      curve: Motion.easeOut,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _secondaryCurved = CurvedAnimation(
+      parent: widget.secondaryAnimation,
       curve: Motion.easeOut,
       reverseCurve: Curves.easeInCubic,
     );
@@ -84,48 +94,114 @@ class _ProRouteTransitionState extends State<_ProRouteTransition> {
         reverseCurve: Curves.easeInCubic,
       );
     }
+    if (oldWidget.secondaryAnimation != widget.secondaryAnimation) {
+      _secondaryCurved.dispose();
+      _secondaryCurved = CurvedAnimation(
+        parent: widget.secondaryAnimation,
+        curve: Motion.easeOut,
+        reverseCurve: Curves.easeInCubic,
+      );
+    }
   }
 
   @override
   void dispose() {
     _curved.dispose();
+    _secondaryCurved.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final Color backdropColor =
+        pro?.bgBase ?? Theme.of(context).colorScheme.background;
+    final bool isDark = pro?.isDark ??
+        Theme.of(context).brightness == Brightness.dark;
+
+    Widget content = ColoredBox(
+      color: backdropColor,
+      child: widget.child,
+    );
+
+    // Subtle parallax shift + dark scrim when another route covers this one.
+    if (widget.type == ProRouteTransitionType.sharedAxisHorizontal) {
+      content = AnimatedBuilder(
+        animation: _secondaryCurved,
+        child: content,
+        builder: (BuildContext context, Widget? child) {
+          final double sec = _secondaryCurved.value;
+          if (sec <= 0.0) return child!;
+          return FractionalTranslation(
+            translation: Offset(-0.12 * sec, 0),
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: <Widget>[
+                child!,
+                IgnorePointer(
+                  child: ColoredBox(
+                    color: Colors.black.withOpacity((isDark ? 0.36 : 0.16) * sec),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
+
     switch (widget.type) {
       case ProRouteTransitionType.fadeThrough:
-        return FadeTransition(
-          opacity: _curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.96, end: 1.0).animate(_curved),
-            child: widget.child,
-          ),
+        // Opaque backdrop fades in first [0..0.35], then content reveals [0.25..1.0]
+        // to eliminate 50/50 ghosting across pages.
+        return AnimatedBuilder(
+          animation: _curved,
+          child: widget.child,
+          builder: (BuildContext context, Widget? child) {
+            final double v = _curved.value;
+            final double bgAlpha = (v / 0.25).clamp(0.0, 1.0);
+            final double childAlpha = ((v - 0.25) / 0.75).clamp(0.0, 1.0);
+            final double scale = 0.96 + 0.04 * v;
+            return ColoredBox(
+              color: backdropColor.withOpacity(bgAlpha),
+              child: Opacity(
+                opacity: childAlpha,
+                child: Transform.scale(
+                  scale: scale,
+                  child: child,
+                ),
+              ),
+            );
+          },
         );
 
       case ProRouteTransitionType.sharedAxisHorizontal:
-        return FadeTransition(
-          opacity: _curved,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.08, 0),
-              end: Offset.zero,
-            ).animate(_curved),
-            child: widget.child,
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1.0, 0),
+            end: Offset.zero,
+          ).animate(_curved),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: Colors.black.withAlpha(isDark ? 100 : 32),
+                  blurRadius: 18,
+                  offset: const Offset(-4, 0),
+                ),
+              ],
+            ),
+            child: content,
           ),
         );
 
       case ProRouteTransitionType.sharedAxisVertical:
-        return FadeTransition(
-          opacity: _curved,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.06),
-              end: Offset.zero,
-            ).animate(_curved),
-            child: widget.child,
-          ),
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 1.0),
+            end: Offset.zero,
+          ).animate(_curved),
+          child: content,
         );
     }
   }

@@ -196,13 +196,12 @@ class BottomNavBarState extends State<BottomNavBar>
     final int safeToIndex = navigationBarIndex.clamp(0, totalSlots - 1);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final ProTokens? pro = context.maybePro;
-    final bool useProBlur = pro != null && allowProBackdropBlur();
 
     // Liquid Glass tokens (keeping exact Menu bar shape & proportions)
     final Color primaryAccent =
         pro?.accent ?? Theme.of(context).colorScheme.primary;
     final Color selectedAccentColor = pro?.textPrimary ?? primaryAccent;
-    final Color inactiveColor = pro?.textSecondary ??
+    final Color inactiveColor = pro?.textTertiary ??
         (isDark ? Colors.white.withOpacity(0.86) : const Color(0xFF1A1A1A));
 
     const double barHeight = 62.0; // Figma Sfondo height = 62
@@ -267,33 +266,31 @@ class BottomNavBarState extends State<BottomNavBar>
                     ),
                     child: pro != null
                         ? _ProNavBackdropWrapper(
-                            enableBlur: useProBlur,
+                            enableBlur: false,
                             child: Stack(
                               children: [
-                                // Pro OKX pill surface (no heavy lens refraction)
+                                // OKX solid dock surface (zero text bleed-through)
                                 Positioned.fill(
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: pro.surfaceHigh.withOpacity(
-                                        useProBlur
-                                            ? (isDark ? 0.84 : 0.88)
-                                            : 0.98,
-                                      ),
+                                      color: pro.isDark
+                                          ? const Color(0xFA09090B)
+                                          : const Color(0xFAFFFFFF),
                                     ),
                                   ),
                                 ),
-                                // Razor-thin top borderGlow highlight
+                                // Razor-thin top borderSubtle hairline
                                 Positioned(
                                   left: 0,
                                   right: 0,
                                   top: 0,
-                                  height: 1.5,
+                                  height: 0.75,
                                   child: IgnorePointer(
-                                    child: ColoredBox(color: pro.borderGlow),
+                                    child: ColoredBox(color: pro.borderSubtle),
                                   ),
                                 ),
 
-                                // Pro active pill indicator (accentSoft + hairline)
+                                // Pro active underline indicator (Electric Lime bar)
                                 AnimatedBuilder(
                                   animation: _pillAnimation,
                                   builder: (context, _) {
@@ -312,49 +309,23 @@ class BottomNavBarState extends State<BottomNavBar>
                                       notchHalfOpening: notchHalfOpening,
                                     );
                                     final double t = _pillAnimation.value;
-                                    const double extraExpand = 2.0;
                                     final double rawLeft =
-                                        lerpDouble(fromRect.left, toRect.left, t)! -
-                                            extraExpand;
+                                        lerpDouble(fromRect.left, toRect.left, t)!;
                                     final double rawWidth =
-                                        lerpDouble(fromRect.width, toRect.width, t)! +
-                                            (extraExpand * 2);
-                                    final double pillLeft = rawLeft.clamp(
-                                      4.0,
-                                      max(4.0, totalWidth - rawWidth - 4.0),
-                                    );
-                                    final double pillWidth = min(
-                                      rawWidth,
-                                      max(36.0, totalWidth - 8.0),
-                                    );
+                                        lerpDouble(fromRect.width, toRect.width, t)!;
+                                    final double barW = min(22.0, rawWidth * 0.42);
+                                    final double barLeft = rawLeft + (rawWidth - barW) / 2;
 
                                     return Positioned(
-                                      left: pillLeft,
-                                      top: selectionVerticalInset,
-                                      width: max(36.0, pillWidth),
-                                      height: selectionHeight,
+                                      left: barLeft,
+                                      bottom: 5.5,
+                                      width: barW,
+                                      height: 2.5,
                                       child: IgnorePointer(
                                         child: DecoratedBox(
                                           decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                                selectionCornerRadius),
-                                            color: pro.accentSoft,
-                                            border: Border.all(
-                                              color: pro.borderGlow,
-                                              width: 0.75,
-                                            ),
-                                          ),
-                                          child: Align(
-                                            alignment: Alignment.bottomCenter,
-                                            child: Container(
-                                              margin: const EdgeInsets.only(bottom: 2.5),
-                                              width: 4,
-                                              height: 4,
-                                              decoration: BoxDecoration(
-                                                color: pro.accent,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
+                                            borderRadius: BorderRadius.circular(999),
+                                            color: pro.brandLimeText,
                                           ),
                                         ),
                                       ),
@@ -739,23 +710,30 @@ class BottomNavBarState extends State<BottomNavBar>
                                 height: fabDiameter,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  gradient: pro.gradButton,
+                                  color: pro.brandLime,
+                                  border: pro.isDark
+                                      ? null
+                                      : Border.all(
+                                          color: const Color(0xFF0D0E12)
+                                              .withOpacity(0.10),
+                                          width: 1.0,
+                                        ),
                                   boxShadow: [
                                     pro.shadowAmbient,
                                     if (!_isPlusPressed) pro.shadowKey,
                                     if (pro.isDark)
                                       BoxShadow(
-                                        color: pro.accentGlow,
-                                        blurRadius: 16,
-                                        spreadRadius: -4,
+                                        color: pro.brandLime.withOpacity(0.32),
+                                        blurRadius: 18,
+                                        spreadRadius: -3,
                                       ),
                                   ],
                                 ),
-                                child: Center(
+                                child: const Center(
                                   child: Icon(
                                     Icons.add_rounded,
                                     size: 28,
-                                    color: pro.textOnAccent,
+                                    color: Color(0xFF0A0B0D),
                                   ),
                                 ),
                               )

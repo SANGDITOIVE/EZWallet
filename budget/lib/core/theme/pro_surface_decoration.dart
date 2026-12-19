@@ -1,5 +1,6 @@
 // Path: lib/core/theme/pro_surface_decoration.dart
 import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
 
 import 'pro_tokens.dart';
 
@@ -18,6 +19,9 @@ class ProElevatedSurface extends StatelessWidget {
     this.isHero = false,
     this.enableFocalGlow = false,
     this.pressed = false,
+    this.backgroundArtwork,
+    this.artworkAlignment = AlignmentDirectional.centerEnd,
+    this.artworkOpacity = 0.65,
   });
 
   final Widget child;
@@ -32,6 +36,12 @@ class ProElevatedSurface extends StatelessWidget {
   /// Khi đang nhấn (kết hợp với Pressable), bóng giảm nhẹ để tạo cảm giác lún.
   final bool pressed;
 
+  /// Hình họa 3D chìm phía sau card (được clip theo [borderRadius] và blend mờ
+  /// để giữ độ tương phản chữ >= 7:1).
+  final Widget? backgroundArtwork;
+  final AlignmentGeometry artworkAlignment;
+  final double artworkOpacity;
+
   @override
   Widget build(BuildContext context) {
     final ProTokens t = context.pro;
@@ -41,10 +51,55 @@ class ProElevatedSurface extends StatelessWidget {
       if (enableFocalGlow && t.isDark)
         BoxShadow(
           color: t.accentGlow,
-          blurRadius: 20,
-          spreadRadius: -6,
+          blurRadius: 22,
+          spreadRadius: -8,
         ),
     ];
+
+    Widget content = Padding(
+      padding: padding ?? EdgeInsets.zero,
+      child: child,
+    );
+
+    if (backgroundArtwork != null) {
+      content = ClipRRect(
+        borderRadius: borderRadius,
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Align(
+                  alignment: artworkAlignment,
+                  child: Opacity(
+                    opacity: artworkOpacity,
+                    child: backgroundArtwork,
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      stops: const <double>[0.0, 0.55, 1.0],
+                      colors: <Color>[
+                        t.surface.withOpacity(t.isDark ? 0.90 : 0.94),
+                        t.surface.withOpacity(t.isDark ? 0.52 : 0.65),
+                        t.surface.withOpacity(t.isDark ? 0.14 : 0.25),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            content,
+          ],
+        ),
+      );
+    }
 
     return Container(
       margin: margin,
@@ -61,10 +116,123 @@ class ProElevatedSurface extends StatelessWidget {
           baseColor: t.borderSubtle,
           strokeWidth: 1.0,
         ),
-        child: Padding(
-          padding: padding ?? EdgeInsets.zero,
-          child: child,
+        child: content,
+      ),
+    );
+  }
+}
+
+/// Nền ambient radial lime glow + ảnh đĩa kim loại 3D mờ góc trên phải
+/// (lấy cảm hứng từ header OKX Boost / Portfolio).
+class ProAmbientHeaderBackdrop extends StatelessWidget {
+  const ProAmbientHeaderBackdrop({
+    super.key,
+    this.artwork,
+    this.height = 240,
+    this.artworkOpacity = 0.52,
+    this.glowAlignment = const Alignment(0.85, -0.75),
+  });
+
+  final Widget? artwork;
+  final double height;
+  final double artworkOpacity;
+  final Alignment glowAlignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final ProTokens t = context.pro;
+    return IgnorePointer(
+      child: SizedBox(
+        width: double.infinity,
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: glowAlignment,
+                  radius: 1.15,
+                  colors: <Color>[
+                    t.ambientGlowColor,
+                    t.bgBase.withOpacity(0.0),
+                  ],
+                  stops: const <double>[0.0, 1.0],
+                ),
+              ),
+            ),
+            if (artwork != null)
+              Align(
+                alignment: Alignment.topRight,
+                child: ShaderMask(
+                  shaderCallback: (Rect bounds) => const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: <Color>[
+                      Colors.white,
+                      Colors.transparent,
+                    ],
+                    stops: <double>[0.35, 1.0],
+                  ).createShader(bounds),
+                  blendMode: BlendMode.dstIn,
+                  child: Opacity(
+                    opacity: t.isDark ? artworkOpacity : artworkOpacity * 0.78,
+                    child: artwork,
+                  ),
+                ),
+              ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// Skeleton shimmer đồng bộ bảng màu Pro (`surface -> surfaceHigh`).
+class ProSkeletonShimmer extends StatelessWidget {
+  const ProSkeletonShimmer({
+    super.key,
+    required this.child,
+    this.enabled = true,
+  });
+
+  final Widget child;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final ProTokens t = context.pro;
+    if (!enabled) return child;
+    return Shimmer.fromColors(
+      baseColor: t.surface,
+      highlightColor: t.isDark ? const Color(0xFF282830) : t.bgElevated,
+      period: const Duration(milliseconds: 1200),
+      child: child,
+    );
+  }
+}
+
+/// Khối chữ/card giả đơn giản đặt trong [ProSkeletonShimmer].
+class ProSkeletonBox extends StatelessWidget {
+  const ProSkeletonBox({
+    super.key,
+    this.width,
+    required this.height,
+    this.borderRadius = 8,
+  });
+
+  final double? width;
+  final double height;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(borderRadius),
       ),
     );
   }

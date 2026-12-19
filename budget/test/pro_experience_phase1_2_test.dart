@@ -40,6 +40,7 @@ void main() {
         MapEntry<String, Color>('textPrimary', t.textPrimary),
         MapEntry<String, Color>('textSecondary', t.textSecondary),
         MapEntry<String, Color>('textTertiary', t.textTertiary),
+        MapEntry<String, Color>('brandLimeText', t.brandLimeText),
         MapEntry<String, Color>('income', t.income),
         MapEntry<String, Color>('expense', t.expense),
         MapEntry<String, Color>('warning', t.warning),
@@ -60,6 +61,19 @@ void main() {
         _contrastRatio(t.textOnAccent, t.accent),
         greaterThanOrEqualTo(4.5),
         reason: '$label textOnAccent on accent',
+      );
+      expect(
+        _contrastRatio(const Color(0xFF0A0B0D), t.brandLime),
+        greaterThanOrEqualTo(4.5),
+        reason: '$label black text on brandLime',
+      );
+      expect(
+        _contrastRatio(
+          t.brandLimeText,
+          Color.alphaBlend(t.brandLimeSoft, t.surface),
+        ),
+        greaterThanOrEqualTo(4.5),
+        reason: '$label brandLimeText on brandLimeSoft badge',
       );
       expect(
         _contrastRatio(t.income, Color.alphaBlend(t.incomeSoft, t.surface)),

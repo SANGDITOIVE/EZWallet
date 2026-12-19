@@ -9,6 +9,7 @@ enum HapticIntensity {
   off,
   light,
   normal,
+  strong,
 }
 
 /// Danh mục khoảnh khắc rung chuẩn toàn app.
@@ -59,26 +60,56 @@ class HapticSettings {
   int get hashCode => Object.hash(enabled, intensity);
 }
 
-/// Cổng mở rộng tuỳ chọn (nếu sau này tích hợp gói `vibration` cho Android
-/// có custom waveform ở mẫu success/error). Mặc định fallback về HapticFeedback.
+/// Cổng mở rộng cho native Android `VibrationEffect` (hoặc fake trong test).
 abstract interface class CustomVibrationAdapter {
   Future<bool> playSuccess({required bool light});
   Future<bool> playError({required bool light});
 }
 
+/// Adapter bản địa Android dùng MethodChannel `com.sangditoive.ezwallet/haptics`
+/// với `VibrationEffect` + quyền `VIBRATE` (không cần package bên ngoài).
+class AndroidNativeHapticAdapter {
+  const AndroidNativeHapticAdapter({
+    this.channel = const MethodChannel('com.sangditoive.ezwallet/haptics'),
+  });
+
+  final MethodChannel channel;
+
+  Future<bool> play(Haptic haptic, HapticIntensity intensity) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return false;
+    }
+    try {
+      final bool? handled = await channel.invokeMethod<bool>(
+        'play',
+        <String, dynamic>{
+          'type': haptic.name,
+          'intensity': intensity.name,
+        },
+      );
+      return handled == true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
 /// Service rung duy nhất toàn app:
 /// - Chống spam rung (throttle >= 40ms).
-/// - Tự hạ 1 bậc khi chọn cường độ Nhẹ (light).
-/// - Chỉ phụ thuộc công tắc Haptics trong Settings (độc lập với Reduce Motion).
+/// - Trên Android, ưu tiên `VibrationEffect` bản địa phân tách rõ Nhẹ / Chuẩn / Mạnh.
+/// - Fallback `HapticFeedback.*` đầy đủ cường độ trên iOS / desktop / thiết bị thiếu vibrator.
+/// - Độc lập hoàn toàn với cờ Reduce Motion.
 class HapticService {
   HapticService({
     HapticSettings settings = const HapticSettings(),
     this.customVibrationAdapter,
+    this.nativeAdapter = const AndroidNativeHapticAdapter(),
     this.throttle = const Duration(milliseconds: 40),
   }) : _settings = settings;
 
   HapticSettings _settings;
   final CustomVibrationAdapter? customVibrationAdapter;
+  final AndroidNativeHapticAdapter? nativeAdapter;
   final Duration throttle;
 
   static HapticService instance = HapticService(
@@ -103,19 +134,36 @@ class HapticService {
     if (now.difference(_lastPlayed) < throttle) return;
     _lastPlayed = now;
 
-    final bool isLight = _settings.intensity == HapticIntensity.light;
+    final HapticIntensity intensity = _settings.intensity;
+    final bool isLight = intensity == HapticIntensity.light;
+    final bool isStrong = intensity == HapticIntensity.strong;
     final int token = ++_patternToken;
 
     try {
+      // 1) Try native Android VibrationEffect first so light/normal/strong feel distinct.
+      if (nativeAdapter != null &&
+          await nativeAdapter!.play(haptic, intensity)) {
+        return;
+      }
+
+      // 2) Fallback HapticFeedback / legacy custom adapter.
       switch (haptic) {
         case Haptic.select:
         case Haptic.drag:
-          await HapticFeedback.selectionClick();
+          if (isLight) {
+            await HapticFeedback.selectionClick();
+          } else if (isStrong) {
+            await HapticFeedback.mediumImpact();
+          } else {
+            await HapticFeedback.lightImpact();
+          }
 
         case Haptic.tap:
         case Haptic.toggle:
           if (isLight) {
             await HapticFeedback.selectionClick();
+          } else if (isStrong) {
+            await HapticFeedback.mediumImpact();
           } else {
             await HapticFeedback.lightImpact();
           }
@@ -125,6 +173,8 @@ class HapticService {
         case Haptic.warning:
           if (isLight) {
             await HapticFeedback.lightImpact();
+          } else if (isStrong) {
+            await HapticFeedback.heavyImpact();
           } else {
             await HapticFeedback.mediumImpact();
           }
@@ -134,22 +184,24 @@ class HapticService {
               await customVibrationAdapter!.playSuccess(light: isLight)) {
             return;
           }
-          // 2 nhịp: nhẹ -> vừa (hoặc click -> nhẹ ở chế độ light)
           await (isLight
               ? HapticFeedback.selectionClick()
-              : HapticFeedback.lightImpact());
+              : isStrong
+                  ? HapticFeedback.mediumImpact()
+                  : HapticFeedback.lightImpact());
           await Future<void>.delayed(const Duration(milliseconds: 70));
           if (token != _patternToken || !_settings.isActive) return;
           await (isLight
               ? HapticFeedback.lightImpact()
-              : HapticFeedback.mediumImpact());
+              : isStrong
+                  ? HapticFeedback.heavyImpact()
+                  : HapticFeedback.mediumImpact());
 
         case Haptic.error:
           if (customVibrationAdapter != null &&
               await customVibrationAdapter!.playError(light: isLight)) {
             return;
           }
-          // 2 nhịp nặng (hạ xuống 2 nhịp vừa ở chế độ light)
           await (isLight
               ? HapticFeedback.mediumImpact()
               : HapticFeedback.heavyImpact());

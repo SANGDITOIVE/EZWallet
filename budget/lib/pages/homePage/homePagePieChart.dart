@@ -36,6 +36,23 @@ class HomePagePieChart extends StatefulWidget {
 
 class _HomePagePieChartState extends State<HomePagePieChart>
     with SingleTickerProviderStateMixin {
+  late final PageController _pageController;
+  TransactionCategory? _selectedCategory;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(
+      initialPage: appStateSettings["pieChartTotal"] != "incoming" ? 0 : 1,
+    );
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   void openPieChartSettings() async {
     await openPieChartHomePageBottomSheetSettings(context);
     homePageStateKey.currentState?.refreshState();
@@ -43,10 +60,6 @@ class _HomePagePieChartState extends State<HomePagePieChart>
 
   @override
   Widget build(BuildContext context) {
-    final PageController _pageController = PageController(
-        initialPage: appStateSettings["pieChartTotal"] != "incoming" ? 0 : 1);
-    TransactionCategory? selectedCategory;
-
     const double borderRadius = 15;
     final ProTokens? pro = context.maybePro;
     final Widget innerTappable = RepaintBoundary(
@@ -56,9 +69,11 @@ class _HomePagePieChartState extends State<HomePagePieChart>
           borderRadius: borderRadius,
           onLongPress: openPieChartSettings,
           onTap: () {
-            setState(() {
-              selectedCategory = null;
-            });
+            if (_selectedCategory != null) {
+              setState(() {
+                _selectedCategory = null;
+              });
+            }
           },
           color: pro != null
               ? Colors.transparent
@@ -87,10 +102,10 @@ class _HomePagePieChartState extends State<HomePagePieChart>
                           children: [
                             PieChartHomeAndCategorySummary(
                                 isIncome: false,
-                                selectedCategory: selectedCategory),
+                                selectedCategory: _selectedCategory),
                             PieChartHomeAndCategorySummary(
                                 isIncome: true,
-                                selectedCategory: selectedCategory)
+                                selectedCategory: _selectedCategory)
                           ],
                         ),
                         PositionedDirectional(
@@ -129,14 +144,14 @@ class _HomePagePieChartState extends State<HomePagePieChart>
                         child: PieChartHomeAndCategorySummary(
                           isIncome: false,
                           animatedSizeCategoryContainer: true,
-                          selectedCategory: selectedCategory,
+                          selectedCategory: _selectedCategory,
                         ),
                       ),
                       Expanded(
                         child: PieChartHomeAndCategorySummary(
                           isIncome: true,
                           animatedSizeCategoryContainer: true,
-                          selectedCategory: selectedCategory,
+                          selectedCategory: _selectedCategory,
                         ),
                       )
                     ],
@@ -227,6 +242,64 @@ class _PieChartHomeAndCategorySummaryState
   bool expandCategorySelection = false;
   bool showAllSubcategories = appStateSettings["showAllSubcategories"];
 
+  late final Stream<List<TransactionWallet>> _pinnedWalletsStream;
+  List<TransactionWallet>? _lastPinnedWallets;
+  Stream<List<CategoryWithTotal>>? _categoryStream;
+  List<CategoryWithTotal>? _lastCategories;
+  String? _cachedWalletPksKey;
+  bool? _cachedIsIncome;
+  bool? _cachedIncomeExpenseOnly;
+  AllWallets? _cachedAllWallets;
+
+  @override
+  void initState() {
+    super.initState();
+    _pinnedWalletsStream =
+        database.getAllPinnedWallets(HomePageWidgetDisplay.PieChart).$1;
+  }
+
+  Stream<List<CategoryWithTotal>> _getCategoryStream({
+    required AllWallets allWallets,
+    required List<String>? walletPks,
+    required bool incomeExpenseOnly,
+  }) {
+    final String walletKey = (walletPks ?? const <String>[]).join(',');
+    if (_categoryStream == null ||
+        !identical(_cachedAllWallets, allWallets) ||
+        _cachedWalletPksKey != walletKey ||
+        _cachedIsIncome != widget.isIncome ||
+        _cachedIncomeExpenseOnly != incomeExpenseOnly) {
+      _cachedAllWallets = allWallets;
+      _cachedWalletPksKey = walletKey;
+      _cachedIsIncome = widget.isIncome;
+      _cachedIncomeExpenseOnly = incomeExpenseOnly;
+      _categoryStream =
+          database.watchTotalSpentInEachCategoryInTimeRangeFromCategories(
+        allWallets: allWallets,
+        start: DateTime.now(),
+        end: DateTime.now(),
+        categoryFks: null,
+        categoryFksExclude: null,
+        budgetTransactionFilters: null,
+        memberTransactionFilters: null,
+        allTime: true,
+        walletPks: walletPks,
+        isIncome: widget.isIncome,
+        followCustomPeriodCycle: true,
+        cycleSettingsExtension: "PieChart",
+        countUnassignedTransactions: true,
+        includeAllSubCategories: true,
+        searchFilters: SearchFilters(expenseIncome: [
+          if (incomeExpenseOnly)
+            (widget.isIncome == true
+                ? ExpenseIncome.income
+                : ExpenseIncome.expense)
+        ]),
+      );
+    }
+    return _categoryStream!;
+  }
+
   @override
   void didUpdateWidget(covariant oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -269,41 +342,40 @@ class _PieChartHomeAndCategorySummaryState
 
   @override
   Widget build(BuildContext context) {
+    final AllWallets allWallets = Provider.of<AllWallets>(context);
+    final bool allWalletsSetting = appStateSettings["pieChartAllWallets"] == true;
+    final bool incomeExpenseOnly =
+        appStateSettings["pieChartIncomeAndExpenseOnly"] == true;
     return StreamBuilder<List<TransactionWallet>>(
-      stream: database.getAllPinnedWallets(HomePageWidgetDisplay.PieChart).$1,
+      stream: _pinnedWalletsStream,
       builder: (context, snapshot) {
-        if (snapshot.hasData ||
-            appStateSettings["pieChartAllWallets"] == true) {
-          List<String>? walletPks =
-              (snapshot.data ?? []).map((item) => item.walletPk).toList();
-          if (walletPks.length <= 0 ||
-              appStateSettings["pieChartAllWallets"] == true) walletPks = null;
+        if (snapshot.hasData) {
+          _lastPinnedWallets = snapshot.data;
+        }
+        final bool hasPinnedData =
+            snapshot.hasData || _lastPinnedWallets != null || allWalletsSetting;
+        if (hasPinnedData) {
+          List<String>? walletPks = (snapshot.data ?? _lastPinnedWallets ?? [])
+              .map((item) => item.walletPk)
+              .toList();
+          if (walletPks.isEmpty || allWalletsSetting) walletPks = null;
           return StreamBuilder<List<CategoryWithTotal>>(
-            stream:
-                database.watchTotalSpentInEachCategoryInTimeRangeFromCategories(
-              allWallets: Provider.of<AllWallets>(context),
-              start: DateTime.now(),
-              end: DateTime.now(),
-              categoryFks: null,
-              categoryFksExclude: null,
-              budgetTransactionFilters: null,
-              memberTransactionFilters: null,
-              allTime: true,
+            stream: _getCategoryStream(
+              allWallets: allWallets,
               walletPks: walletPks,
-              isIncome: widget.isIncome,
-              followCustomPeriodCycle: true,
-              cycleSettingsExtension: "PieChart",
-              countUnassignedTransactions: true,
-              includeAllSubCategories: true,
-              searchFilters: SearchFilters(expenseIncome: [
-                if (appStateSettings["pieChartIncomeAndExpenseOnly"] == true)
-                  (widget.isIncome == true
-                      ? ExpenseIncome.income
-                      : ExpenseIncome.expense)
-              ]),
+              incomeExpenseOnly: incomeExpenseOnly,
             ),
-            builder: (context, snapshot) {
-              if (snapshot.hasData) {
+            builder: (context, catSnapshot) {
+              if (catSnapshot.hasData) {
+                _lastCategories = catSnapshot.data;
+              }
+              final List<CategoryWithTotal>? effectiveData =
+                  catSnapshot.data ?? _lastCategories;
+              if (effectiveData != null) {
+                final snapshot = AsyncSnapshot<List<CategoryWithTotal>>.withData(
+                  catSnapshot.connectionState,
+                  effectiveData,
+                );
                 TotalSpentCategoriesSummary s =
                     watchTotalSpentInTimeRangeHelper(
                   dataInput: snapshot.data ?? [],

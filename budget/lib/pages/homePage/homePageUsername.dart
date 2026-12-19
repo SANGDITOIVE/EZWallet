@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -137,7 +138,7 @@ class PartyHat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (enabled == false) return child;
+    if (enabled == false || context.maybePro != null) return child;
     String? hatIcon;
     if (DateTime.now().month == 12 && DateTime.now().day == 31) {
       hatIcon = "party-hat.png";

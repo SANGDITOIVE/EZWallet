@@ -7,6 +7,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import com.sangditoive.ezwallet.widgets.*
@@ -20,6 +23,114 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL_SHARE_INTENT = "com.sangditoive.ezwallet/v2_share_intent"
         private const val CHANNEL_IN_APP_UPDATE = "com.sangditoive.ezwallet/v2_in_app_update"
         private const val CHANNEL_WIDGETS = "com.sangditoive.ezwallet/v2_widgets"
+        private const val CHANNEL_HAPTICS = "com.sangditoive.ezwallet/haptics"
+    }
+
+    private fun getVibratorCompat(): Vibrator? {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val mgr = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                mgr?.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun playNativeHaptic(type: String, intensity: String): Boolean {
+        val vibrator = getVibratorCompat() ?: return false
+        if (!vibrator.hasVibrator()) return false
+
+        val level = when (intensity) {
+            "light" -> 0
+            "strong" -> 2
+            else -> 1
+        }
+
+        val timings: LongArray
+        val amplitudes: IntArray
+        when (type) {
+            "select", "drag" -> {
+                val ms = longArrayOf(12, 18, 28)[level]
+                val amp = intArrayOf(55, 125, 215)[level]
+                timings = longArrayOf(0, ms)
+                amplitudes = intArrayOf(0, amp)
+            }
+            "tap", "toggle" -> {
+                val ms = longArrayOf(16, 26, 40)[level]
+                val amp = intArrayOf(65, 145, 235)[level]
+                timings = longArrayOf(0, ms)
+                amplitudes = intArrayOf(0, amp)
+            }
+            "snap" -> {
+                val ms = longArrayOf(12, 16, 22)[level]
+                val amp = intArrayOf(85, 175, 255)[level]
+                timings = longArrayOf(0, ms)
+                amplitudes = intArrayOf(0, amp)
+            }
+            "press" -> {
+                val ms = longArrayOf(20, 34, 54)[level]
+                val amp = intArrayOf(85, 175, 255)[level]
+                timings = longArrayOf(0, ms)
+                amplitudes = intArrayOf(0, amp)
+            }
+            "warning" -> {
+                val ms = longArrayOf(26, 42, 60)[level]
+                val amp = intArrayOf(105, 185, 255)[level]
+                timings = longArrayOf(0, ms)
+                amplitudes = intArrayOf(0, amp)
+            }
+            "success" -> {
+                val d1 = longArrayOf(14, 20, 28)[level]
+                val d2 = longArrayOf(22, 32, 48)[level]
+                val a1 = intArrayOf(55, 125, 190)[level]
+                val a2 = intArrayOf(105, 200, 255)[level]
+                timings = longArrayOf(0, d1, 65, d2)
+                amplitudes = intArrayOf(0, a1, 0, a2)
+            }
+            "error" -> {
+                val d1 = longArrayOf(22, 32, 48)[level]
+                val d2 = longArrayOf(26, 38, 56)[level]
+                val a1 = intArrayOf(110, 190, 255)[level]
+                val a2 = intArrayOf(125, 215, 255)[level]
+                timings = longArrayOf(0, d1, 80, d2)
+                amplitudes = intArrayOf(0, a1, 0, a2)
+            }
+            else -> return false
+        }
+
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = if (timings.size == 2) {
+                    val amp = if (vibrator.hasAmplitudeControl()) {
+                        amplitudes[1]
+                    } else {
+                        VibrationEffect.DEFAULT_AMPLITUDE
+                    }
+                    VibrationEffect.createOneShot(timings[1], amp)
+                } else {
+                    if (vibrator.hasAmplitudeControl()) {
+                        VibrationEffect.createWaveform(timings, amplitudes, -1)
+                    } else {
+                        VibrationEffect.createWaveform(timings, -1)
+                    }
+                }
+                vibrator.vibrate(effect)
+            } else {
+                @Suppress("DEPRECATION")
+                if (timings.size == 2) {
+                    vibrator.vibrate(timings[1])
+                } else {
+                    vibrator.vibrate(timings, -1)
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -177,6 +288,18 @@ class MainActivity : FlutterFragmentActivity() {
             }
 
         EzWidgetWorkScheduler.ensureScheduled(applicationContext)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_HAPTICS)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "play" -> {
+                        val type = call.argument<String>("type") ?: "tap"
+                        val intensity = call.argument<String>("intensity") ?: "normal"
+                        result.success(playNativeHaptic(type, intensity))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_WIDGETS)
             .setMethodCallHandler { call, result ->

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
@@ -57,9 +58,10 @@ class ExtendedUtilitiesView extends StatelessWidget {
     final hasSideNavigation = getIsFullScreen(context);
 
     final tokens = context.appTokens;
+    final ProTokens? pro = context.maybePro;
     const bgColor = Colors.transparent;
     final sectionLabelColor = tokens.textSecondary;
-    final headingBlue = tokens.accent;
+    final headingBlue = pro?.textPrimary ?? tokens.accent;
     final subtitleColor = tokens.textSecondary;
     final cardTitleColor = tokens.textPrimary;
 
@@ -114,11 +116,17 @@ class ExtendedUtilitiesView extends StatelessWidget {
         bgColor: isDark ? const Color(0xFF17243A) : const Color(0xFFE8F1FD),
         borderColor: isDark ? const Color(0xFF284166) : const Color(0xFFC5DBFA),
         textColor: cardTitleColor,
-        icon: const SizedBox(
-          width: 34,
-          height: 30,
-          child: CustomPaint(painter: _WalletIconPainter()),
-        ),
+        icon: pro != null
+            ? _Pro3DIconTile(
+                icon: Icons.account_balance_wallet_rounded,
+                pro: pro,
+                highlightLime: true,
+              )
+            : const SizedBox(
+                width: 34,
+                height: 30,
+                child: CustomPaint(painter: _WalletIconPainter()),
+              ),
         onTap: () => _openPage(context, EditWalletsPage()),
       ),
       if (showBudgets)
@@ -128,11 +136,19 @@ class ExtendedUtilitiesView extends StatelessWidget {
           borderColor:
               isDark ? const Color(0xFF52421F) : const Color(0xFFF5DC93),
           textColor: cardTitleColor,
-          icon: const SizedBox(
-            width: 32,
-            height: 30,
-            child: CustomPaint(painter: _PieChartIconPainter()),
-          ),
+          icon: pro != null
+              ? ProAssets.image(
+                  ProAssets.of(context).bentoDonut,
+                  width: 34,
+                  height: 34,
+                  cacheWidth: 192,
+                  borderRadius: BorderRadius.circular(10),
+                )
+              : const SizedBox(
+                  width: 32,
+                  height: 30,
+                  child: CustomPaint(painter: _PieChartIconPainter()),
+                ),
           onTap: () => _openPage(
             context,
             BudgetsListPage(enableBackButton: true),
@@ -143,11 +159,16 @@ class ExtendedUtilitiesView extends StatelessWidget {
         bgColor: isDark ? const Color(0xFF261A36) : const Color(0xFFF3E8FD),
         borderColor: isDark ? const Color(0xFF452D63) : const Color(0xFFDEC4FA),
         textColor: cardTitleColor,
-        icon: const SizedBox(
-          width: 32,
-          height: 30,
-          child: CustomPaint(painter: _CategoriesIconPainter()),
-        ),
+        icon: pro != null
+            ? _Pro3DIconTile(
+                icon: Icons.grid_view_rounded,
+                pro: pro,
+              )
+            : const SizedBox(
+                width: 32,
+                height: 30,
+                child: CustomPaint(painter: _CategoriesIconPainter()),
+              ),
         onTap: () => _openPage(context, EditCategoriesPage()),
       ),
       _FinanceSquareCard(
@@ -155,11 +176,16 @@ class ExtendedUtilitiesView extends StatelessWidget {
         bgColor: isDark ? const Color(0xFF331D18) : const Color(0xFFFCE8E2),
         borderColor: isDark ? const Color(0xFF5C3128) : const Color(0xFFF5C7BA),
         textColor: cardTitleColor,
-        icon: const SizedBox(
-          width: 30,
-          height: 30,
-          child: CustomPaint(painter: _TagIconPainter()),
-        ),
+        icon: pro != null
+            ? _Pro3DIconTile(
+                icon: Icons.sell_rounded,
+                pro: pro,
+              )
+            : const SizedBox(
+                width: 30,
+                height: 30,
+                child: CustomPaint(painter: _TagIconPainter()),
+              ),
         onTap: () => _openPage(context, EditAssociatedTitlesPage()),
       ),
     ];
@@ -172,11 +198,18 @@ class ExtendedUtilitiesView extends StatelessWidget {
           borderColor:
               isDark ? const Color(0xFF5C2B31) : const Color(0xFFF6C1C1),
           textColor: cardTitleColor,
-          icon: const SizedBox(
-            width: 26,
-            height: 26,
-            child: CustomPaint(painter: _TargetIconPainter()),
-          ),
+          icon: pro != null
+              ? _Pro3DIconTile(
+                  icon: Icons.track_changes_rounded,
+                  pro: pro,
+                  size: 30,
+                  highlightLime: true,
+                )
+              : const SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CustomPaint(painter: _TargetIconPainter()),
+                ),
           onTap: () => _openPage(
             context,
             ObjectivesListPage(backButton: true),
@@ -189,11 +222,17 @@ class ExtendedUtilitiesView extends StatelessWidget {
           borderColor:
               isDark ? const Color(0xFF52421F) : const Color(0xFFF5DC93),
           textColor: cardTitleColor,
-          icon: const SizedBox(
-            width: 26,
-            height: 26,
-            child: CustomPaint(painter: _LoanCoinIconPainter()),
-          ),
+          icon: pro != null
+              ? _Pro3DIconTile(
+                  icon: Icons.currency_exchange_rounded,
+                  pro: pro,
+                  size: 30,
+                )
+              : const SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CustomPaint(painter: _LoanCoinIconPainter()),
+                ),
           onTap: () => _openPage(
             context,
             CreditDebtTransactions(isCredit: null),
@@ -206,13 +245,19 @@ class ExtendedUtilitiesView extends StatelessWidget {
           borderColor:
               isDark ? const Color(0xFF234D52) : const Color(0xFFB5E2E2),
           textColor: cardTitleColor,
-          icon: const SizedBox(
-            width: 26,
-            height: 26,
-            child: CustomPaint(
-              painter: _SubscriptionCalendarIconPainter(),
-            ),
-          ),
+          icon: pro != null
+              ? _Pro3DIconTile(
+                  icon: Icons.autorenew_rounded,
+                  pro: pro,
+                  size: 30,
+                )
+              : const SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CustomPaint(
+                    painter: _SubscriptionCalendarIconPainter(),
+                  ),
+                ),
           onTap: () => _openPage(context, SubscriptionsPage()),
         ),
       if (showScheduled)
@@ -222,13 +267,19 @@ class ExtendedUtilitiesView extends StatelessWidget {
           borderColor:
               isDark ? const Color(0xFF265234) : const Color(0xFFB9E4C5),
           textColor: cardTitleColor,
-          icon: const SizedBox(
-            width: 26,
-            height: 26,
-            child: CustomPaint(
-              painter: _ScheduledCalendarIconPainter(),
-            ),
-          ),
+          icon: pro != null
+              ? _Pro3DIconTile(
+                  icon: Icons.event_repeat_rounded,
+                  pro: pro,
+                  size: 30,
+                )
+              : const SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: CustomPaint(
+                    painter: _ScheduledCalendarIconPainter(),
+                  ),
+                ),
           onTap: () => _openPage(
             context,
             UpcomingOverdueTransactions(overdueTransactions: null),
@@ -238,9 +289,27 @@ class ExtendedUtilitiesView extends StatelessWidget {
 
     return ColoredBox(
       color: bgColor,
-      child: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
+      child: Stack(
+        children: [
+          if (pro != null)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: ProAmbientHeaderBackdrop(
+                height: 220,
+                artworkOpacity: pro.isDark ? 0.50 : 0.38,
+                artwork: ProAssets.image(
+                  ProAssets.of(context).headerDiscs,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topRight,
+                  cacheWidth: 720,
+                ),
+              ),
+            ),
+          SafeArea(
+            bottom: false,
+            child: SingleChildScrollView(
           controller: scrollController,
           physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
@@ -276,29 +345,39 @@ class ExtendedUtilitiesView extends StatelessWidget {
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF1C2738)
-                              : const Color(0xFFEAF1FB),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isDark
-                                ? const Color(0xFF2B3A52)
-                                : const Color(0xFFD9E6FA),
-                            width: 1,
-                          ),
-                        ),
-                        child: const Center(
-                          child: SizedBox(
-                            width: 34,
-                            height: 34,
-                            child: CustomPaint(painter: _PiggyBankPainter()),
-                          ),
-                        ),
-                      ),
+                      pro != null
+                          ? ProAssets.image(
+                              ProAssets.of(context).badgeEz,
+                              width: 48,
+                              height: 48,
+                              cacheWidth: 192,
+                              borderRadius: BorderRadius.circular(14),
+                            )
+                          : Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF1C2738)
+                                    : const Color(0xFFEAF1FB),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isDark
+                                      ? const Color(0xFF2B3A52)
+                                      : const Color(0xFFD9E6FA),
+                                  width: 1,
+                                ),
+                              ),
+                              child: const Center(
+                                child: SizedBox(
+                                  width: 34,
+                                  height: 34,
+                                  child: CustomPaint(
+                                    painter: _PiggyBankPainter(),
+                                  ),
+                                ),
+                              ),
+                            ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -482,13 +561,20 @@ class ExtendedUtilitiesView extends StatelessWidget {
                           label: isVi ? 'Thông báo' : 'Alerts',
                           isDark: isDark,
                           textColor: cardTitleColor,
-                          icon: const SizedBox(
-                            width: 19,
-                            height: 19,
-                            child: CustomPaint(
-                              painter: _NotificationBellIconPainter(),
-                            ),
-                          ),
+                          icon: pro != null
+                              ? _Pro3DIconTile(
+                                  icon: Icons.notifications_rounded,
+                                  pro: pro,
+                                  size: 24,
+                                  highlightLime: true,
+                                )
+                              : const SizedBox(
+                                  width: 19,
+                                  height: 19,
+                                  child: CustomPaint(
+                                    painter: _NotificationBellIconPainter(),
+                                  ),
+                                ),
                           onTap: () => _openPage(context, NotificationsPage()),
                         ),
                       ),
@@ -544,6 +630,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
             ),
           ),
         ),
+      ),
+        ],
       ),
     );
   }
@@ -781,11 +869,20 @@ class _SpendingSummaryHeroCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const SizedBox(
-                  width: 108,
-                  height: 84,
-                  child: CustomPaint(painter: _HeroStatsIllustrationPainter()),
-                ),
+                pro != null
+                    ? ProAssets.image(
+                        ProAssets.of(context).bannerOverview,
+                        width: 118,
+                        height: 88,
+                        cacheWidth: 512,
+                        borderRadius: BorderRadius.circular(14),
+                      )
+                    : const SizedBox(
+                        width: 108,
+                        height: 84,
+                        child: CustomPaint(
+                            painter: _HeroStatsIllustrationPainter()),
+                      ),
               ],
             ),
           ),
@@ -987,11 +1084,18 @@ class _SettingsSystemCard extends StatelessWidget {
             child: Row(
               children: [
                 leadingIcon ??
-                    const SizedBox(
-                      width: 36,
-                      height: 36,
-                      child: CustomPaint(painter: _GearIconPainter()),
-                    ),
+                    (pro != null
+                        ? _Pro3DIconTile(
+                            icon: Icons.tune_rounded,
+                            pro: pro,
+                            size: 38,
+                            highlightLime: true,
+                          )
+                        : const SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: CustomPaint(painter: _GearIconPainter()),
+                          )),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1133,6 +1237,66 @@ Paint _strokePaint([double width = 1.6, Color color = _kStrokeNavy]) => Paint()
 Paint _fillPaint(Color color) => Paint()
   ..color = color
   ..style = PaintingStyle.fill;
+
+class _Pro3DIconTile extends StatelessWidget {
+  const _Pro3DIconTile({
+    required this.icon,
+    required this.pro,
+    this.size = 36,
+    this.highlightLime = false,
+  });
+
+  final IconData icon;
+  final ProTokens pro;
+  final double size;
+  final bool highlightLime;
+
+  @override
+  Widget build(BuildContext context) {
+    final double radius = size * 0.30;
+    final Color iconColor = highlightLime ? pro.brandLimeText : pro.textPrimary;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: pro.isDark
+              ? (highlightLime
+                  ? const <Color>[Color(0xFF232A18), Color(0xFF141517)]
+                  : const <Color>[Color(0xFF27272E), Color(0xFF141418)])
+              : (highlightLime
+                  ? const <Color>[Color(0xFFF3FBE0), Color(0xFFE7F2D0)]
+                  : const <Color>[Color(0xFFFFFFFF), Color(0xFFEDEEF3)]),
+        ),
+        border: Border.all(
+          color: highlightLime
+              ? (pro.isDark
+                  ? pro.brandLime.withOpacity(0.35)
+                  : pro.brandLimeText.withOpacity(0.24))
+              : pro.borderStrong,
+          width: 0.9,
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: Colors.black.withOpacity(pro.isDark ? 0.35 : 0.08),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Icon(
+          icon,
+          size: size * 0.52,
+          color: iconColor,
+        ),
+      ),
+    );
+  }
+}
 
 class _PiggyBankPainter extends CustomPainter {
   const _PiggyBankPainter();

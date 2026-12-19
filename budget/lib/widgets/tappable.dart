@@ -61,7 +61,7 @@ class Tappable extends StatelessWidget {
         pressedOpacity: hasOpacity ? 0.5 : 1,
       );
       return interactive
-          ? SpringPressFeedback(pressedScale: 0.975, child: iosButton)
+          ? SpringPressFeedback(pressedScale: 0.985, child: iosButton)
           : iosButton;
     }
 
@@ -82,7 +82,7 @@ class Tappable extends StatelessWidget {
       ),
     );
     if (interactive) {
-      tappable = SpringPressFeedback(pressedScale: 0.975, child: tappable);
+      tappable = SpringPressFeedback(pressedScale: 0.985, child: tappable);
     }
     if (!kIsWeb && onLongPress != null) {
       return tappable;

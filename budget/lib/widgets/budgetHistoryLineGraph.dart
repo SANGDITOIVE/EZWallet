@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/widgets/lineGraph.dart';
@@ -642,9 +643,10 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                                           : DateFormat('MMM',
                                                   context.locale.toString())
                                               .format(startDate),
-                          textColor: dynamicPastel(context, widget.color,
-                                  amount: 0.8, inverse: true)
-                              .withOpacity(0.5),
+                          textColor: context.maybePro?.textSecondary ??
+                              dynamicPastel(context, widget.color,
+                                      amount: 0.8, inverse: true)
+                                  .withOpacity(0.55),
                         ),
                       ),
                     );
@@ -682,10 +684,11 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                         textAlign: TextAlign.end,
                         text: getWordedNumber(
                             context, Provider.of<AllWallets>(context), value),
-                        textColor: dynamicPastel(context, widget.color,
-                                amount: 0.5, inverse: true)
-                            .withOpacity(0.3),
-                        fontSize: 13,
+                        textColor: context.maybePro?.textSecondary ??
+                            dynamicPastel(context, widget.color,
+                                    amount: 0.5, inverse: true)
+                                .withOpacity(0.55),
+                        fontSize: 12,
                       ),
                     ),
                   );
@@ -697,18 +700,11 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                     : ((widget.maxY - widget.minY) /
                             (getIsFullScreen(context) ? 7 : 4))
                         .abs(),
-                reservedSize: (widget.minY <= -10000
-                        ? 55
-                        : widget.minY <= -1000
-                            ? 45
-                            : widget.minY <= -100
-                                ? 40
-                                : (widget.maxY >= 100
-                                    ? (widget.maxY >= 1000 ? 37 : 33)
-                                    : 25)) +
-                    10 +
-                    measureCurrencyStringExtraWidth(
-                        Provider.of<AllWallets>(context)),
+                reservedSize: computeYAxisReservedSize(
+                  minY: widget.minY,
+                  maxY: widget.maxY,
+                  allWallets: Provider.of<AllWallets>(context),
+                ),
               ),
             ),
           ),

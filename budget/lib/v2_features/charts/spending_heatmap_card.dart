@@ -129,6 +129,7 @@ class _SpendingHeatmapCardState extends State<SpendingHeatmapCard> {
           if (days.isNotEmpty)
             RepaintBoundary(
               child: GridView.builder(
+                padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: totalCells,

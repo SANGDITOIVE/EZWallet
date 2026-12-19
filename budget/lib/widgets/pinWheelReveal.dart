@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 
@@ -24,6 +25,7 @@ class _PinWheelRevealState extends State<PinWheelReveal>
   double? _fraction = 0.0;
   late Animation<double> _animation;
   late AnimationController _controller;
+  Timer? _delayTimer;
 
   @override
   void initState() {
@@ -34,14 +36,20 @@ class _PinWheelRevealState extends State<PinWheelReveal>
     _animation = Tween(begin: 0.0, end: 1.0)
         .animate(new CurvedAnimation(parent: _controller, curve: widget.curve))
       ..addListener(() {
+        if (!mounted) return;
         setState(() {
           _fraction = _animation.value;
         });
       });
 
-    Future.delayed(widget.delay, () {
+    if (widget.delay == Duration.zero) {
       _controller.forward();
-    });
+    } else {
+      _delayTimer = Timer(widget.delay, () {
+        if (!mounted) return;
+        _controller.forward();
+      });
+    }
   }
 
   @override
@@ -54,6 +62,7 @@ class _PinWheelRevealState extends State<PinWheelReveal>
 
   @override
   void dispose() {
+    _delayTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

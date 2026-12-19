@@ -77,18 +77,18 @@ class _SpringPressFeedbackState extends State<SpringPressFeedback>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _springTo(widget.pressedScale),
-      onPointerUp: (_) => _springTo(1.0),
-      onPointerCancel: (_) => _springTo(1.0),
+      onPointerDown:
+          widget.enabled ? (_) => _springTo(widget.pressedScale) : null,
+      onPointerUp: widget.enabled ? (_) => _springTo(1.0) : null,
+      onPointerCancel: widget.enabled ? (_) => _springTo(1.0) : null,
       child: AnimatedBuilder(
         animation: _controller,
         child: widget.child,
         builder: (BuildContext context, Widget? child) {
-          final double s = _controller.value.clamp(0.88, 1.04);
-          if ((s - 1.0).abs() < 0.0005) return child!;
+          final double s =
+              widget.enabled ? _controller.value.clamp(0.88, 1.04) : 1.0;
           return Transform.scale(
             scale: s,
             alignment: Alignment.center,

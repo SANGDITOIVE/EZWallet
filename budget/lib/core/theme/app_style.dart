@@ -76,6 +76,8 @@ abstract final class ProSettingKeys {
         return HapticIntensity.off;
       case 'light':
         return HapticIntensity.light;
+      case 'strong':
+        return HapticIntensity.strong;
       default:
         return HapticIntensity.normal;
     }
@@ -89,6 +91,8 @@ abstract final class ProSettingKeys {
         return 'light';
       case HapticIntensity.normal:
         return 'normal';
+      case HapticIntensity.strong:
+        return 'strong';
     }
   }
 }

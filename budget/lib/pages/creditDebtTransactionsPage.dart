@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addObjectivePage.dart';
@@ -454,9 +455,14 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
 
   Widget _buildModeSwitcher(BuildContext context) {
     final tokens = context.appTokens;
+    final ProTokens? pro = context.maybePro;
     final Color surfaceColor = tokens.surface;
-    final Color activeBg = tokens.accent;
-    final Color activeFg = Theme.of(context).colorScheme.onPrimary;
+    final Color activeBg = pro != null
+        ? (pro.isDark ? pro.brandLime : pro.accent)
+        : tokens.accent;
+    final Color activeFg = pro != null
+        ? (pro.isDark ? const Color(0xFF0A0B0D) : Colors.white)
+        : Theme.of(context).colorScheme.onPrimary;
     final Color inactiveFg = tokens.textSecondary;
 
     Widget buildTab({
