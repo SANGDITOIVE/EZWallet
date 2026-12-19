@@ -1,9 +1,9 @@
 {
-    "versionCode": 2446,
-    "versionName": "5.9.4",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.4%2B2446/ezwallet-5.9.4%2B2446.apk",
-    "sha256": "d3da60e41d989c3d67952edef3f218cb715be95f984d78142d98c44bc8b22794",
-    "changelog": "Sửa lỗi API AI (Groq, Gemini, OpenAI, OpenRouter, Anthropic, Custom): cập nhật model mặc định 2026, tự động dò model hoạt động qua /models khi gặp lỗi 404/deprecated, bỏ lỗi lặp Bad state:, dùng header x-goog-api-key và bỏ qua thought parts cho Gemini, tự thử lại khi không hỗ trợ response_format/temperature. Đồng thời gỡ bỏ hoàn toàn block trạng thái đang xử lý đè lên hiệu ứng quét camera OCR.",
+    "versionCode": 2447,
+    "versionName": "5.9.5",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.5%2B2447/ezwallet-5.9.5%2B2447.apk",
+    "sha256": "319b525cef578ddccafcd53d6062804147ac2ebb50d42d3f43e30ecc26be4342",
+    "changelog": "Ra mắt Pro Experience (tuỳ chọn, mặc định vẫn giữ Classic): giao diện OKX tối giản Dark/Light/System đạt tương phản WCAG AA, chuyển động spring micro-interactions, hệ thống rung phản hồi HapticService hợp nhất (độc lập với Reduce Motion), nâng cấp toàn bộ component cốt lõi và các màn hình chính (Home, Transactions, Quick Add, More, Charts 3D Pie / Line / Cashflow / Heatmap) có RepaintBoundary tối ưu hiệu năng. Blur nhẹ chỉ áp dụng ở Bottom Nav pill và Bottom Sheet khi không bật tiết kiệm pin. Không đổi database, sync, parser thông báo hay 5 theme Classic.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-19T13:45:44.387905Z"
+    "publishedAt": "2026-12-19T14:35:00.000000Z"
 }
