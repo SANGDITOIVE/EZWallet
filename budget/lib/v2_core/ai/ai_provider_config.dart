@@ -58,15 +58,15 @@ extension AiProviderTypeX on AiProviderType {
   String get defaultTextModel {
     switch (this) {
       case AiProviderType.groq:
-        return 'llama-3.3-70b-versatile';
+        return 'openai/gpt-oss-120b';
       case AiProviderType.gemini:
-        return 'gemini-2.0-flash';
+        return 'gemini-3.5-flash-lite';
       case AiProviderType.openai:
-        return 'gpt-4o-mini';
+        return 'gpt-6-luna';
       case AiProviderType.openrouter:
-        return 'google/gemini-2.0-flash-001';
+        return 'openrouter/free';
       case AiProviderType.anthropic:
-        return 'claude-3-5-haiku-latest';
+        return 'claude-haiku-4-5-20251001';
       case AiProviderType.custom:
         return 'gpt-4o-mini';
     }
@@ -75,19 +75,38 @@ extension AiProviderTypeX on AiProviderType {
   List<String> get fallbackTextModels {
     switch (this) {
       case AiProviderType.groq:
-        return const ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+        return const [
+          'openai/gpt-oss-120b',
+          'openai/gpt-oss-20b',
+          'qwen/qwen3.8-27b',
+        ];
       case AiProviderType.gemini:
-        return const ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
+        return const [
+          'gemini-3.5-flash-lite',
+          'gemini-3.5-flash',
+          'gemini-2.5-flash-lite',
+          'gemini-2.5-flash',
+        ];
       case AiProviderType.openai:
-        return const ['gpt-4o-mini', 'gpt-4o'];
+        return const [
+          'gpt-6-luna',
+          'gpt-6.1-terra',
+          'gpt-4o-mini',
+          'gpt-4o',
+        ];
       case AiProviderType.openrouter:
         return const [
-          'google/gemini-2.0-flash-001',
+          'openrouter/free',
+          'google/gemini-2.5-flash-lite',
+          'qwen/qwen3.8-flash',
           'openai/gpt-4o-mini',
-          'meta-llama/llama-3.3-70b-instruct:free',
         ];
       case AiProviderType.anthropic:
-        return const ['claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest'];
+        return const [
+          'claude-haiku-4-5-20251001',
+          'claude-haiku-5-5',
+          'claude-sonnet-4-5',
+        ];
       case AiProviderType.custom:
         return const ['gpt-4o-mini'];
     }
@@ -97,21 +116,37 @@ extension AiProviderTypeX on AiProviderType {
     switch (this) {
       case AiProviderType.groq:
         return const [
+          'qwen/qwen3.8-27b',
           'meta-llama/llama-4-scout-17b-16e-instruct',
-          'llama-3.2-11b-vision-preview',
-          'llama-3.2-90b-vision-preview',
+          'meta-llama/llama-4-maverick-17b-128e-instruct',
         ];
       case AiProviderType.gemini:
-        return const ['gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-1.5-flash'];
+        return const [
+          'gemini-3.5-flash-lite',
+          'gemini-3.5-flash',
+          'gemini-2.5-flash-lite',
+          'gemini-2.5-flash',
+        ];
       case AiProviderType.openai:
-        return const ['gpt-4o-mini', 'gpt-4o'];
+        return const [
+          'gpt-6-luna',
+          'gpt-6.1-terra',
+          'gpt-4o-mini',
+          'gpt-4o',
+        ];
       case AiProviderType.openrouter:
         return const [
-          'google/gemini-2.0-flash-001',
+          'openrouter/free',
+          'google/gemini-2.5-flash-lite',
+          'qwen/qwen3.8-flash',
           'openai/gpt-4o-mini',
         ];
       case AiProviderType.anthropic:
-        return const ['claude-3-5-sonnet-latest', 'claude-3-5-haiku-latest'];
+        return const [
+          'claude-haiku-4-5-20251001',
+          'claude-haiku-5-5',
+          'claude-sonnet-4-5',
+        ];
       case AiProviderType.custom:
         return const ['gpt-4o-mini'];
     }

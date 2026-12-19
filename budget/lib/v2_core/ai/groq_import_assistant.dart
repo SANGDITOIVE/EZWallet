@@ -107,8 +107,9 @@ class GroqImportAssistant {
     this.client,
     this.timeout = const Duration(seconds: 15),
     this.models = const [
-      'llama-3.3-70b-versatile',
-      'llama-3.1-8b-instant',
+      'openai/gpt-oss-120b',
+      'openai/gpt-oss-20b',
+      'qwen/qwen3.8-27b',
     ],
   });
 
@@ -206,15 +207,20 @@ class GroqImportAssistant {
           }
 
           // Retry next model on 429 rate-limit, 404 model deprecation, or 5xx
-          lastError = StateError(
-            'Groq HTTP ${response.statusCode}: ${GroqConfig.redactSecrets(response.body, apiKey)}',
+          lastError = AiProviderException.fromHttp(
+            providerName: 'Groq',
+            statusCode: response.statusCode,
+            rawBody: response.body,
+            secretKeys: [apiKey],
           );
         } on _GroqInvalidKeyError {
           rethrow;
         } on TimeoutException catch (e) {
           lastError = e;
         } catch (e) {
-          lastError = StateError(GroqConfig.redactSecrets(e.toString(), apiKey));
+          lastError = e is AiProviderException
+              ? e
+              : AiProviderException(GroqConfig.redactSecrets(e.toString(), apiKey));
         }
       }
       throw lastError ?? StateError('Groq request failed');

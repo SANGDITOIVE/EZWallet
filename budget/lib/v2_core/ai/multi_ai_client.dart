@@ -7,12 +7,99 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ai_provider_config.dart';
 
+/// Clean exception type for AI API errors (avoids `Bad state: Bad state:` prefixes).
+class AiProviderException implements Exception {
+  final String message;
+  final int? statusCode;
+  final bool isAuthError;
+  final bool isModelUnavailable;
+  final bool isBadParameter;
+
+  const AiProviderException(
+    this.message, {
+    this.statusCode,
+    this.isAuthError = false,
+    this.isModelUnavailable = false,
+    this.isBadParameter = false,
+  });
+
+  factory AiProviderException.fromHttp({
+    required String providerName,
+    required int statusCode,
+    required String rawBody,
+    required List<String> secretKeys,
+  }) {
+    final redacted = AiProviderConfig.redactSecrets(rawBody, secretKeys);
+    final compact = redacted.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final lower = compact.toLowerCase();
+
+    final isAuth = statusCode == 401 || statusCode == 403;
+    final isModelMissing = statusCode == 404 ||
+        lower.contains('model_not_found') ||
+        lower.contains('does not exist') ||
+        lower.contains('decommissioned') ||
+        lower.contains('deprecated') ||
+        lower.contains('not found for api version') ||
+        lower.contains('model is not available') ||
+        lower.contains('no longer available') ||
+        (lower.contains('model') && lower.contains('not supported'));
+    final isBadParam = !isModelMissing &&
+        statusCode == 400 &&
+        (lower.contains('response_format') ||
+            lower.contains('json_object') ||
+            lower.contains('responsemimetype') ||
+            lower.contains('response_mime_type') ||
+            lower.contains('temperature') ||
+            lower.contains('max_tokens') ||
+            lower.contains('max_completion_tokens') ||
+            lower.contains('system_instruction') ||
+            lower.contains('json'));
+
+    final friendlyDetail = _extractApiErrorMessage(compact);
+    return AiProviderException(
+      '$providerName HTTP $statusCode: $friendlyDetail',
+      statusCode: statusCode,
+      isAuthError: isAuth,
+      isModelUnavailable: isModelMissing,
+      isBadParameter: isBadParam,
+    );
+  }
+
+  static String _extractApiErrorMessage(String compactBody) {
+    try {
+      final decoded = jsonDecode(compactBody);
+      if (decoded is Map) {
+        final err = decoded['error'];
+        if (err is Map && err['message'] != null) {
+          final msg = err['message'].toString().trim();
+          if (msg.isNotEmpty) return msg;
+        }
+        if (err is String && err.trim().isNotEmpty) {
+          return err.trim();
+        }
+        if (decoded['message'] != null) {
+          final msg = decoded['message'].toString().trim();
+          if (msg.isNotEmpty) return msg;
+        }
+      }
+    } catch (_) {}
+    if (compactBody.length > 260) {
+      return '${compactBody.substring(0, 260)}...';
+    }
+    return compactBody;
+  }
+
+  @override
+  String toString() => message;
+}
+
 class MultiAiJsonResult {
   final Map<String, dynamic> json;
   final AiProviderType provider;
   final String providerLabel;
   final String model;
   final bool usedFallback;
+  final bool usedModelAutoDiscovery;
 
   const MultiAiJsonResult({
     required this.json,
@@ -20,6 +107,7 @@ class MultiAiJsonResult {
     required this.providerLabel,
     required this.model,
     required this.usedFallback,
+    this.usedModelAutoDiscovery = false,
   });
 }
 
@@ -27,18 +115,30 @@ class AiSlotTestResult {
   final bool ok;
   final String message;
   final String? model;
+  final bool usedAutoFallback;
 
   const AiSlotTestResult({
     required this.ok,
     required this.message,
     this.model,
+    this.usedAutoFallback = false,
   });
 }
 
 /// Unified multi-provider AI client supporting up to 3 API slots across
 /// Groq, Google Gemini, OpenAI, OpenRouter, Anthropic Claude, and Custom
-/// OpenAI-compatible endpoints, with automatic failover and JSON extraction.
+/// OpenAI-compatible endpoints, with live `/models` auto-discovery,
+/// parameter fallback, automatic failover, and JSON extraction.
 class MultiAiClient {
+  /// Maximum raw image bytes sent to Groq vision endpoints (Groq caps base64 data URLs at ~4 MB).
+  static const int _groqMaxRawImageBytes = 2900000;
+
+  /// In-memory cache mapping (provider, baseUrl, key fingerprint, modality) -> last working model.
+  static final Map<String, String> _workingModelCache = {};
+
+  /// Clears cached discovered model selections (useful for tests or account switches).
+  static void clearModelCache() => _workingModelCache.clear();
+
   final List<AiApiSlot> slots;
   final http.Client? client;
   final Duration timeout;
@@ -66,6 +166,14 @@ class MultiAiClient {
 
   bool get isConfigured => _usableSlots.isNotEmpty;
 
+  static String _cacheKey(AiApiSlot slot, {required bool isVision}) {
+    final k = slot.apiKey.trim();
+    final keySig = k.length <= 8
+        ? k
+        : '${k.substring(0, 4)}:${k.substring(k.length - 4)}';
+    return '${slot.provider.id}|${slot.baseUrl.trim()}|$keySig|${isVision ? 'v' : 't'}';
+  }
+
   /// Sends a text-only JSON completion request across enabled slots in order.
   Future<MultiAiJsonResult> postJsonCompletion({
     required String systemPrompt,
@@ -84,8 +192,6 @@ class MultiAiClient {
   }
 
   /// Sends a vision + text JSON completion request across enabled slots.
-  /// If a slot rejects vision payloads (e.g. model doesn't support images),
-  /// falls back to text-only if [userPrompt] still carries OCR text.
   Future<MultiAiJsonResult> postVisionJsonCompletion({
     required String systemPrompt,
     required String userPrompt,
@@ -104,7 +210,8 @@ class MultiAiClient {
     );
   }
 
-  /// Verifies a single API slot with a tiny JSON ping request.
+  /// Verifies a single API slot with a lightweight JSON ping request.
+  /// Automatically discovers live models if default/pinned models are deprecated.
   Future<AiSlotTestResult> testSlot(AiApiSlot slot) async {
     if (!slot.isConfigured) {
       return const AiSlotTestResult(
@@ -115,24 +222,41 @@ class MultiAiClient {
     final probe = MultiAiClient(
       slots: [slot.copyWith(enabled: true)],
       client: client,
-      timeout: const Duration(seconds: 12),
+      timeout: const Duration(seconds: 15),
     );
     try {
       final res = await probe.postJsonCompletion(
         systemPrompt: 'Reply strictly with JSON: {"ok":true}',
-        userPrompt: 'ping',
-        maxTokens: 64,
+        userPrompt: 'ping json',
+        // Generous budget so reasoning/thinking models (e.g. Gemini 2.5+/3.x) don't truncate before JSON output.
+        maxTokens: 512,
       );
+      final pinnedModel = slot.model.trim();
+      final autoSwitched = res.usedModelAutoDiscovery ||
+          (pinnedModel.isNotEmpty && res.model != pinnedModel);
+      final msg = autoSwitched
+          ? 'Kết nối ${slot.provider.displayName} OK (tự chuyển sang ${res.model})'
+          : 'Kết nối ${slot.provider.displayName} OK (${res.model})';
       return AiSlotTestResult(
         ok: true,
         model: res.model,
-        message: 'Kết nối ${slot.provider.displayName} OK (${res.model})',
+        usedAutoFallback: autoSwitched,
+        message: msg,
       );
     } catch (e) {
       final cleaned =
-          AiProviderConfig.redactSecrets(e.toString(), [slot.apiKey]);
+          AiProviderConfig.redactSecrets(_cleanErrorText(e), [slot.apiKey]);
       return AiSlotTestResult(ok: false, message: cleaned);
     }
+  }
+
+  static String _cleanErrorText(Object e) {
+    if (e is AiProviderException) return e.message;
+    var text = e.toString().trim();
+    while (text.startsWith('Bad state: ')) {
+      text = text.substring('Bad state: '.length).trim();
+    }
+    return text;
   }
 
   Future<MultiAiJsonResult> _executeAcrossSlots({
@@ -145,53 +269,425 @@ class MultiAiClient {
   }) async {
     final active = _usableSlots;
     if (active.isEmpty) {
-      throw StateError('No active AI API slot configured');
+      throw const AiProviderException('No active AI API slot configured');
     }
 
     final ownsClient = client == null;
     final activeClient = client ?? http.Client();
     final secretKeys = active.map((e) => e.apiKey).toList();
+    final isVision = imageBytes != null;
     Object? lastError;
 
     try {
       for (var slotIndex = 0; slotIndex < active.length; slotIndex++) {
         final slot = active[slotIndex];
-        final models = imageBytes != null ? slot.visionModels : slot.textModels;
 
-        for (final model in models) {
-          try {
-            final text = await _callSlotModel(
-              httpClient: activeClient,
-              slot: slot,
-              model: model,
-              systemPrompt: systemPrompt,
-              userPrompt: userPrompt,
-              imageBytes: imageBytes,
-              mimeType: mimeType,
-              temperature: temperature,
-              maxTokens: maxTokens,
-            );
-            final decoded = decodeJsonObject(text);
-            return MultiAiJsonResult(
-              json: decoded,
-              provider: slot.provider,
-              providerLabel: slot.effectiveLabel,
-              model: model,
-              usedFallback: slotIndex > 0,
-            );
-          } catch (e) {
-            lastError = StateError(
-              AiProviderConfig.redactSecrets(e.toString(), secretKeys),
-            );
-          }
+        if (isVision &&
+            slot.provider == AiProviderType.groq &&
+            imageBytes.length > _groqMaxRawImageBytes) {
+          lastError = AiProviderException(
+            'Groq Vision: ảnh quá lớn (${(imageBytes.length / 1024 / 1024).toStringAsFixed(1)} MB > giới hạn 2.9 MB).',
+          );
+          continue;
         }
+
+        final key = _cacheKey(slot, isVision: isVision);
+        final cachedModel = _workingModelCache[key];
+        final baseModels = isVision ? slot.visionModels : slot.textModels;
+        final orderedCandidates = <String>[
+          if (cachedModel != null && cachedModel.isNotEmpty) cachedModel,
+          ...baseModels,
+        ];
+        final triedModels = <String>{};
+        var discoveryAttempted = false;
+        var slotAuthFailed = false;
+
+        Future<MultiAiJsonResult?> tryModelList(
+          List<String> models, {
+          required bool fromDiscovery,
+        }) async {
+          for (final model in models) {
+            if (!triedModels.add(model)) continue;
+            try {
+              final text = await _callSlotModel(
+                httpClient: activeClient,
+                slot: slot,
+                model: model,
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt,
+                imageBytes: imageBytes,
+                mimeType: mimeType,
+                temperature: temperature,
+                maxTokens: maxTokens,
+                secretKeys: secretKeys,
+              );
+              final decoded = decodeJsonObject(text);
+              _workingModelCache[key] = model;
+              return MultiAiJsonResult(
+                json: decoded,
+                provider: slot.provider,
+                providerLabel: slot.effectiveLabel,
+                model: model,
+                usedFallback: slotIndex > 0,
+                usedModelAutoDiscovery: fromDiscovery,
+              );
+            } catch (e) {
+              if (e is AiProviderException) {
+                lastError = e;
+                if (cachedModel == model && e.isModelUnavailable) {
+                  _workingModelCache.remove(key);
+                }
+                if (e.isAuthError) {
+                  slotAuthFailed = true;
+                  return null;
+                }
+                // Trigger live `/models` discovery immediately when a model is deprecated/missing
+                // rather than wasting calls on more dead hardcoded names.
+                if (e.isModelUnavailable && !discoveryAttempted) {
+                  discoveryAttempted = true;
+                  final discovered = await _discoverLiveModels(
+                    httpClient: activeClient,
+                    slot: slot,
+                    isVision: isVision,
+                    secretKeys: secretKeys,
+                  );
+                  if (discovered.isNotEmpty) {
+                    final hit = await tryModelList(
+                      discovered,
+                      fromDiscovery: true,
+                    );
+                    if (hit != null) return hit;
+                    if (slotAuthFailed) return null;
+                  }
+                }
+              } else {
+                lastError = AiProviderException(
+                  AiProviderConfig.redactSecrets(_cleanErrorText(e), secretKeys),
+                );
+              }
+            }
+          }
+          return null;
+        }
+
+        final result = await tryModelList(
+          orderedCandidates,
+          fromDiscovery: false,
+        );
+        if (result != null) return result;
       }
-      throw lastError ?? StateError('All configured AI API slots failed');
+
+      throw lastError ??
+          const AiProviderException('All configured AI API slots failed');
     } finally {
       if (ownsClient) {
         activeClient.close();
       }
     }
+  }
+
+  Future<List<String>> _discoverLiveModels({
+    required http.Client httpClient,
+    required AiApiSlot slot,
+    required bool isVision,
+    required List<String> secretKeys,
+  }) async {
+    try {
+      switch (slot.provider) {
+        case AiProviderType.gemini:
+          return _discoverGeminiModels(httpClient, slot, isVision: isVision);
+        case AiProviderType.anthropic:
+          return _discoverAnthropicModels(httpClient, slot);
+        case AiProviderType.groq:
+        case AiProviderType.openai:
+        case AiProviderType.openrouter:
+        case AiProviderType.custom:
+          return _discoverOpenAiCompatibleModels(
+            httpClient,
+            slot,
+            isVision: isVision,
+          );
+      }
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Uri? _resolveModelsEndpoint(AiApiSlot slot) {
+    final chatUri = _resolveOpenAiEndpoint(slot);
+    final path = chatUri.path;
+    final String modelsPath;
+    if (path.endsWith('/chat/completions')) {
+      modelsPath =
+          '${path.substring(0, path.length - '/chat/completions'.length)}/models';
+    } else if (path.endsWith('/v1')) {
+      modelsPath = '$path/models';
+    } else {
+      modelsPath = '${path.replaceAll(RegExp(r'/+$'), '')}/models';
+    }
+    return chatUri.replace(path: modelsPath, queryParameters: const {});
+  }
+
+  Future<List<String>> _discoverOpenAiCompatibleModels(
+    http.Client httpClient,
+    AiApiSlot slot, {
+    required bool isVision,
+  }) async {
+    final uri = _resolveModelsEndpoint(slot);
+    if (uri == null) return const [];
+    final response = await httpClient
+        .get(
+          uri,
+          headers: <String, String>{
+            'Authorization': 'Bearer ${slot.apiKey.trim()}',
+            if (slot.provider == AiProviderType.openrouter)
+              'X-Title': 'EZWallet',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) return const [];
+    final decoded = _safeDecodeBody(response);
+    if (decoded is! Map) return const [];
+    final data = decoded['data'];
+    if (data is! List) return const [];
+
+    final candidates = <_ScoredModel>[];
+    for (final entry in data) {
+      if (entry is! Map) continue;
+      final id = (entry['id'] ?? '').toString().trim();
+      if (id.isEmpty || _isExcludedModelId(id)) continue;
+
+      if (slot.provider == AiProviderType.openrouter && isVision) {
+        final arch = entry['architecture'];
+        final modality =
+            arch is Map ? (arch['modality'] ?? '').toString().toLowerCase() : '';
+        if (modality.isNotEmpty && !modality.contains('image')) continue;
+      }
+
+      if (isVision &&
+          slot.provider != AiProviderType.openrouter &&
+          slot.provider != AiProviderType.custom &&
+          !_looksVisionCapable(id, slot.provider)) {
+        continue;
+      }
+
+      candidates.add(
+        _ScoredModel(
+          id: id,
+          score: _scoreModelId(id, slot.provider, isVision: isVision),
+        ),
+      );
+    }
+
+    candidates.sort((a, b) => b.score.compareTo(a.score));
+    return candidates.map((e) => e.id).take(6).toList();
+  }
+
+  Future<List<String>> _discoverGeminiModels(
+    http.Client httpClient,
+    AiApiSlot slot, {
+    required bool isVision,
+  }) async {
+    final uri = Uri.parse(slot.provider.defaultEndpoint);
+    final response = await httpClient
+        .get(
+          uri,
+          headers: <String, String>{
+            'x-goog-api-key': slot.apiKey.trim(),
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) return const [];
+    final decoded = _safeDecodeBody(response);
+    if (decoded is! Map) return const [];
+    final models = decoded['models'];
+    if (models is! List) return const [];
+
+    final candidates = <_ScoredModel>[];
+    for (final entry in models) {
+      if (entry is! Map) continue;
+      final methods = entry['supportedGenerationMethods'];
+      if (methods is List && !methods.contains('generateContent')) continue;
+      var id = (entry['name'] ?? '').toString().trim();
+      if (id.startsWith('models/')) {
+        id = id.substring('models/'.length);
+      }
+      if (id.isEmpty || _isExcludedModelId(id)) continue;
+      final lower = id.toLowerCase();
+      if (!lower.contains('gemini') && !lower.contains('gemma')) continue;
+      if (lower.contains('thinking-exp') || lower.contains('robotics')) {
+        continue;
+      }
+      candidates.add(
+        _ScoredModel(
+          id: id,
+          score: _scoreModelId(id, AiProviderType.gemini, isVision: isVision),
+        ),
+      );
+    }
+
+    candidates.sort((a, b) => b.score.compareTo(a.score));
+    return candidates.map((e) => e.id).take(6).toList();
+  }
+
+  Future<List<String>> _discoverAnthropicModels(
+    http.Client httpClient,
+    AiApiSlot slot,
+  ) async {
+    final uri = Uri.parse('https://api.anthropic.com/v1/models');
+    final response = await httpClient
+        .get(
+          uri,
+          headers: <String, String>{
+            'x-api-key': slot.apiKey.trim(),
+            'anthropic-version': '2023-06-01',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) return const [];
+    final decoded = _safeDecodeBody(response);
+    if (decoded is! Map) return const [];
+    final data = decoded['data'];
+    if (data is! List) return const [];
+
+    final candidates = <_ScoredModel>[];
+    for (final entry in data) {
+      if (entry is! Map) continue;
+      final id = (entry['id'] ?? '').toString().trim();
+      if (id.isEmpty || _isExcludedModelId(id)) continue;
+      candidates.add(
+        _ScoredModel(
+          id: id,
+          score: _scoreModelId(id, AiProviderType.anthropic, isVision: false),
+        ),
+      );
+    }
+    candidates.sort((a, b) => b.score.compareTo(a.score));
+    return candidates.map((e) => e.id).take(6).toList();
+  }
+
+  static bool _isExcludedModelId(String id) {
+    final l = id.toLowerCase();
+    const blockedFragments = [
+      'whisper',
+      'tts',
+      'orpheus',
+      'speech',
+      'audio',
+      'realtime',
+      'transcribe',
+      'embed',
+      'moderation',
+      'guard',
+      'safety',
+      'safeguard',
+      'rerank',
+      'imagen',
+      'veo',
+      'sora',
+      'dall-e',
+      'image-gen',
+      'gpt-image',
+      '-image',
+      'lyria',
+      'music',
+      'aqa',
+      'bison',
+      'gecko',
+      'search',
+      'codex',
+      'computer-use',
+      'deep-research',
+      'compound-mini',
+      'playai',
+      'distil-whisper',
+      'native-audio',
+      'live-',
+    ];
+    for (final frag in blockedFragments) {
+      if (l.contains(frag)) return true;
+    }
+    return false;
+  }
+
+  static bool _looksVisionCapable(String id, AiProviderType provider) {
+    final l = id.toLowerCase();
+    if (provider == AiProviderType.gemini) return l.contains('gemini');
+    if (provider == AiProviderType.anthropic) return l.contains('claude');
+    const hints = [
+      'vision',
+      '-vl',
+      'vl-',
+      'scout',
+      'maverick',
+      'qwen3.8',
+      'qwen3-vl',
+      'qwen2.5-vl',
+      'gpt-4o',
+      'gpt-4.1',
+      'gpt-5',
+      'gpt-6',
+      'pixtral',
+      'llava',
+      'gemma-4',
+      'gemma-3',
+      'gemini',
+      'claude',
+    ];
+    return hints.any(l.contains);
+  }
+
+  static int _scoreModelId(
+    String id,
+    AiProviderType provider, {
+    required bool isVision,
+  }) {
+    final l = id.toLowerCase();
+    var score = 0;
+
+    // Prefer fast/efficient/flash/mini tiers suitable for receipt OCR & notification QA.
+    if (l.contains('flash-lite')) score += 65;
+    if (l.contains('flash')) score += 55;
+    if (l.contains('luna')) score += 60;
+    if (l.contains('terra')) score += 50;
+    if (l.contains('haiku')) score += 55;
+    if (l.contains('mini')) score += 40;
+    if (l.contains('nano')) score += 38;
+    if (l.contains('instant')) score += 35;
+    if (l.contains('gpt-oss-120b')) score += 60;
+    if (l.contains('gpt-oss-20b')) score += 55;
+    if (l.contains('qwen3.8')) score += 58;
+    if (l.contains('sonnet')) score += 35;
+    if (l.contains(':free')) score += 45;
+    if (l == 'openrouter/free') score += 70;
+    if (isVision && (l.contains('vision') || l.contains('vl') || l.contains('scout') || l.contains('qwen3.8'))) {
+      score += 45;
+    }
+
+    // Prefer newer major/minor versions parsed from the model ID.
+    final verMatch = RegExp(r'(\d+)(?:\.(\d+))?').firstMatch(l);
+    if (verMatch != null) {
+      final major = int.tryParse(verMatch.group(1) ?? '') ?? 0;
+      final minor = int.tryParse(verMatch.group(2) ?? '') ?? 0;
+      if (major <= 10) {
+        score += major * 10 + minor;
+      }
+    }
+
+    // Penalize experimental/deprecated/expensive tiers when stable fast ones exist.
+    if (l.contains('preview')) score -= 12;
+    if (l.contains('-exp')) score -= 20;
+    if (l.contains('001')) score -= 15;
+    if (l.contains('opus')) score -= 20;
+    if (l.contains('1.5')) score -= 35;
+    if (l.contains('2.0')) score -= 25;
+    if (l.contains('llama-3.1-8b-instant') || l.contains('llama-3.3-70b-versatile')) {
+      score -= 10;
+    }
+    return score;
   }
 
   Future<String> _callSlotModel({
@@ -204,6 +700,7 @@ class MultiAiClient {
     required String? mimeType,
     required double temperature,
     required int maxTokens,
+    required List<String> secretKeys,
   }) async {
     switch (slot.provider) {
       case AiProviderType.gemini:
@@ -217,6 +714,7 @@ class MultiAiClient {
           mimeType: mimeType,
           temperature: temperature,
           maxTokens: maxTokens,
+          secretKeys: secretKeys,
         );
       case AiProviderType.anthropic:
         return _callAnthropic(
@@ -229,6 +727,7 @@ class MultiAiClient {
           mimeType: mimeType,
           temperature: temperature,
           maxTokens: maxTokens,
+          secretKeys: secretKeys,
         );
       case AiProviderType.groq:
       case AiProviderType.openai:
@@ -244,6 +743,7 @@ class MultiAiClient {
           mimeType: mimeType,
           temperature: temperature,
           maxTokens: maxTokens,
+          secretKeys: secretKeys,
         );
     }
   }
@@ -274,6 +774,7 @@ class MultiAiClient {
     required String? mimeType,
     required double temperature,
     required int maxTokens,
+    required List<String> secretKeys,
   }) async {
     final uri = _resolveOpenAiEndpoint(slot);
     final dynamic userContent;
@@ -291,31 +792,66 @@ class MultiAiClient {
       userContent = userPrompt;
     }
 
-    final body = <String, dynamic>{
-      'model': model,
-      'temperature': temperature,
-      'max_tokens': maxTokens,
-      'response_format': const {'type': 'json_object'},
-      'messages': <Map<String, dynamic>>[
-        {'role': 'system', 'content': systemPrompt},
-        {'role': 'user', 'content': userContent},
-      ],
-    };
-
     final headers = <String, String>{
       'Authorization': 'Bearer ${slot.apiKey.trim()}',
       'Content-Type': 'application/json',
-      if (slot.provider == AiProviderType.openrouter)
-        'X-Title': 'EZWallet',
+      if (slot.provider == AiProviderType.openrouter) 'X-Title': 'EZWallet',
     };
 
-    final response = await httpClient
-        .post(uri, headers: headers, body: jsonEncode(body))
-        .timeout(timeout);
+    Future<http.Response> send({
+      required bool includeResponseFormat,
+      required bool includeTemperature,
+      required bool useMaxCompletionTokens,
+    }) {
+      final body = <String, dynamic>{
+        'model': model,
+        if (includeTemperature) 'temperature': temperature,
+        useMaxCompletionTokens ? 'max_completion_tokens' : 'max_tokens':
+            maxTokens,
+        if (includeResponseFormat)
+          'response_format': const {'type': 'json_object'},
+        'messages': <Map<String, dynamic>>[
+          {'role': 'system', 'content': systemPrompt},
+          {'role': 'user', 'content': userContent},
+        ],
+      };
+      return httpClient
+          .post(uri, headers: headers, body: jsonEncode(body))
+          .timeout(timeout);
+    }
+
+    var response = await send(
+      includeResponseFormat: true,
+      includeTemperature: true,
+      useMaxCompletionTokens: false,
+    );
+
+    if (response.statusCode == 400) {
+      final firstErr = AiProviderException.fromHttp(
+        providerName: slot.provider.displayName,
+        statusCode: response.statusCode,
+        rawBody: response.body,
+        secretKeys: secretKeys,
+      );
+      if (firstErr.isBadParameter) {
+        final lower = firstErr.message.toLowerCase();
+        response = await send(
+          includeResponseFormat:
+              !(lower.contains('response_format') || lower.contains('json')),
+          includeTemperature: !lower.contains('temperature'),
+          useMaxCompletionTokens: lower.contains('max_completion_tokens'),
+        );
+      } else {
+        throw firstErr;
+      }
+    }
 
     if (response.statusCode != 200) {
-      throw StateError(
-        '${slot.provider.displayName} HTTP ${response.statusCode}: ${AiProviderConfig.redactSecrets(response.body, [slot.apiKey])}',
+      throw AiProviderException.fromHttp(
+        providerName: slot.provider.displayName,
+        statusCode: response.statusCode,
+        rawBody: response.body,
+        secretKeys: secretKeys,
       );
     }
 
@@ -326,12 +862,15 @@ class MultiAiClient {
         final first = choices.first;
         if (first is Map && first['message'] is Map) {
           final content = first['message']['content'];
-          if (content != null) return content.toString();
+          if (content != null && content.toString().trim().isNotEmpty) {
+            return content.toString();
+          }
         }
       }
     }
-    throw FormatException(
-        'Unexpected ${slot.provider.displayName} response shape');
+    throw AiProviderException(
+      'Unexpected ${slot.provider.displayName} response shape',
+    );
   }
 
   Future<String> _callGemini({
@@ -344,9 +883,10 @@ class MultiAiClient {
     required String? mimeType,
     required double temperature,
     required int maxTokens,
+    required List<String> secretKeys,
   }) async {
     final uri = Uri.parse(
-      '${slot.provider.defaultEndpoint}/$model:generateContent?key=${Uri.encodeQueryComponent(slot.apiKey.trim())}',
+      '${slot.provider.defaultEndpoint}/$model:generateContent',
     );
 
     final parts = <Map<String, dynamic>>[
@@ -360,33 +900,86 @@ class MultiAiClient {
         },
     ];
 
-    final body = <String, dynamic>{
-      'system_instruction': {
-        'parts': [
-          {'text': systemPrompt}
+    Future<http.Response> send({
+      required bool includeResponseMimeType,
+      required bool includeSystemInstruction,
+      required bool includeTemperature,
+    }) {
+      final body = <String, dynamic>{
+        if (includeSystemInstruction)
+          'system_instruction': {
+            'parts': [
+              {'text': systemPrompt}
+            ],
+          },
+        'contents': [
+          {
+            'role': 'user',
+            'parts': includeSystemInstruction
+                ? parts
+                : [
+                    {'text': '$systemPrompt\n\n$userPrompt'},
+                    if (imageBytes != null)
+                      {
+                        'inline_data': {
+                          'mime_type': mimeType ?? 'image/jpeg',
+                          'data': base64Encode(imageBytes),
+                        },
+                      },
+                  ],
+          },
         ],
-      },
-      'contents': [
-        {'role': 'user', 'parts': parts},
-      ],
-      'generationConfig': {
-        'temperature': temperature,
-        'maxOutputTokens': maxTokens,
-        'responseMimeType': 'application/json',
-      },
-    };
+        'generationConfig': {
+          if (includeTemperature) 'temperature': temperature,
+          'maxOutputTokens': maxTokens,
+          if (includeResponseMimeType) 'responseMimeType': 'application/json',
+        },
+      };
+      return httpClient
+          .post(
+            uri,
+            headers: <String, String>{
+              'Content-Type': 'application/json',
+              'x-goog-api-key': slot.apiKey.trim(),
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(timeout);
+    }
 
-    final response = await httpClient
-        .post(
-          uri,
-          headers: const {'Content-Type': 'application/json'},
-          body: jsonEncode(body),
-        )
-        .timeout(timeout);
+    var response = await send(
+      includeResponseMimeType: true,
+      includeSystemInstruction: true,
+      includeTemperature: true,
+    );
+
+    if (response.statusCode == 400) {
+      final firstErr = AiProviderException.fromHttp(
+        providerName: 'Gemini',
+        statusCode: response.statusCode,
+        rawBody: response.body,
+        secretKeys: secretKeys,
+      );
+      if (firstErr.isBadParameter) {
+        final lower = firstErr.message.toLowerCase();
+        response = await send(
+          includeResponseMimeType: !(lower.contains('responsemimetype') ||
+              lower.contains('response_mime_type') ||
+              lower.contains('json')),
+          includeSystemInstruction: !lower.contains('system_instruction'),
+          includeTemperature: !lower.contains('temperature'),
+        );
+      } else {
+        throw firstErr;
+      }
+    }
 
     if (response.statusCode != 200) {
-      throw StateError(
-        'Gemini HTTP ${response.statusCode}: ${AiProviderConfig.redactSecrets(response.body, [slot.apiKey])}',
+      throw AiProviderException.fromHttp(
+        providerName: 'Gemini',
+        statusCode: response.statusCode,
+        rawBody: response.body,
+        secretKeys: secretKeys,
       );
     }
 
@@ -394,18 +987,32 @@ class MultiAiClient {
     if (decoded is Map<String, dynamic>) {
       final candidates = decoded['candidates'];
       if (candidates is List && candidates.isNotEmpty) {
-        final content = candidates.first['content'];
+        final first = candidates.first;
+        final content = first is Map ? first['content'] : null;
         if (content is Map && content['parts'] is List) {
           final textParts = (content['parts'] as List)
               .whereType<Map>()
+              .where((p) => p['thought'] != true)
               .map((p) => p['text']?.toString() ?? '')
-              .where((t) => t.isNotEmpty)
+              .where((t) => t.trim().isNotEmpty)
               .join('\n');
           if (textParts.isNotEmpty) return textParts;
         }
+        final finishReason = first is Map ? first['finishReason']?.toString() : null;
+        if (finishReason != null && finishReason.isNotEmpty) {
+          throw AiProviderException(
+            'Gemini returned empty content (finishReason: $finishReason)',
+          );
+        }
+      }
+      final feedback = decoded['promptFeedback'];
+      if (feedback is Map && feedback['blockReason'] != null) {
+        throw AiProviderException(
+          'Gemini blocked prompt (${feedback['blockReason']})',
+        );
       }
     }
-    throw const FormatException('Unexpected Gemini response shape');
+    throw const AiProviderException('Unexpected Gemini response shape');
   }
 
   Future<String> _callAnthropic({
@@ -418,6 +1025,7 @@ class MultiAiClient {
     required String? mimeType,
     required double temperature,
     required int maxTokens,
+    required List<String> secretKeys,
   }) async {
     final uri = Uri.parse(slot.provider.defaultEndpoint);
 
@@ -434,31 +1042,52 @@ class MultiAiClient {
       {'type': 'text', 'text': userPrompt},
     ];
 
-    final body = <String, dynamic>{
-      'model': model,
-      'max_tokens': maxTokens,
-      'temperature': temperature,
-      'system': systemPrompt,
-      'messages': [
-        {'role': 'user', 'content': userContent},
-      ],
-    };
+    Future<http.Response> send({required bool includeTemperature}) {
+      final body = <String, dynamic>{
+        'model': model,
+        'max_tokens': maxTokens,
+        if (includeTemperature) 'temperature': temperature,
+        'system': systemPrompt,
+        'messages': [
+          {'role': 'user', 'content': userContent},
+        ],
+      };
 
-    final response = await httpClient
-        .post(
-          uri,
-          headers: <String, String>{
-            'x-api-key': slot.apiKey.trim(),
-            'anthropic-version': '2023-06-01',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(timeout);
+      return httpClient
+          .post(
+            uri,
+            headers: <String, String>{
+              'x-api-key': slot.apiKey.trim(),
+              'anthropic-version': '2023-06-01',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(timeout);
+    }
+
+    var response = await send(includeTemperature: true);
+    if (response.statusCode == 400) {
+      final firstErr = AiProviderException.fromHttp(
+        providerName: 'Anthropic',
+        statusCode: response.statusCode,
+        rawBody: response.body,
+        secretKeys: secretKeys,
+      );
+      if (firstErr.isBadParameter &&
+          firstErr.message.toLowerCase().contains('temperature')) {
+        response = await send(includeTemperature: false);
+      } else {
+        throw firstErr;
+      }
+    }
 
     if (response.statusCode != 200) {
-      throw StateError(
-        'Anthropic HTTP ${response.statusCode}: ${AiProviderConfig.redactSecrets(response.body, [slot.apiKey])}',
+      throw AiProviderException.fromHttp(
+        providerName: 'Anthropic',
+        statusCode: response.statusCode,
+        rawBody: response.body,
+        secretKeys: secretKeys,
       );
     }
 
@@ -475,7 +1104,7 @@ class MultiAiClient {
         if (text.isNotEmpty) return text;
       }
     }
-    throw const FormatException('Unexpected Anthropic response shape');
+    throw const AiProviderException('Unexpected Anthropic response shape');
   }
 
   static dynamic _safeDecodeBody(http.Response response) {
@@ -511,4 +1140,11 @@ class MultiAiClient {
     }
     throw const FormatException('AI JSON root is not an object');
   }
+}
+
+class _ScoredModel {
+  final String id;
+  final int score;
+
+  const _ScoredModel({required this.id, required this.score});
 }

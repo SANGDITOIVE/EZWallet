@@ -197,9 +197,24 @@ class _GroqAiSettingsSheetState extends State<GroqAiSettingsSheet> {
       _statusIsError = false;
     });
     final res = await MultiAiClient(slots: [slot]).testSlot(slot);
+    if (res.ok &&
+        res.usedAutoFallback &&
+        res.model != null &&
+        res.model!.isNotEmpty &&
+        slot.model.trim().isNotEmpty &&
+        res.model != slot.model.trim()) {
+      await AiProviderConfig.upsertSlot(
+        widget.prefs,
+        slot.copyWith(model: res.model!),
+      );
+      widget.onChanged?.call();
+    }
     if (!mounted) return;
     setState(() {
       _testingSlotIds.remove(slot.id);
+      if (res.ok && res.usedAutoFallback) {
+        _reloadSlots();
+      }
       _statusMessage = res.message;
       _statusIsError = !res.ok;
     });

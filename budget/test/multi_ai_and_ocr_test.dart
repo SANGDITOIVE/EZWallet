@@ -104,6 +104,10 @@ void main() {
   });
 
   group('MultiAiClient JSON decoding & failover', () {
+    setUp(() {
+      MultiAiClient.clearModelCache();
+    });
+
     test('decodeJsonObject extracts JSON from markdown fence & prose', () {
       final parsed = MultiAiClient.decodeJsonObject(
         'Here is the output:\n```json\n{"ok":true,"amount":55000}\n```\nDone.',
@@ -160,6 +164,205 @@ void main() {
       expect(res.usedFallback, isTrue);
       expect(res.provider, AiProviderType.gemini);
       expect(res.json['winner'], 'gemini');
+    });
+
+    test('auto-discovers live Groq model on deprecated 404 and skips audio/guard',
+        () async {
+      final requestedModels = <String>[];
+      final mockHttp = MockClient((req) async {
+        if (req.method == 'GET' && req.url.path.endsWith('/models')) {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {'id': 'whisper-large-v3-turbo'},
+                {'id': 'safety-gpt-oss-20b'},
+                {'id': 'openai/gpt-oss-120b'},
+              ]
+            }),
+            200,
+          );
+        }
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        final model = body['model'].toString();
+        requestedModels.add(model);
+        if (model == 'llama-3.1-8b-instant') {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'message': 'The model `llama-3.1-8b-instant` does not exist.',
+                'code': 'model_not_found',
+              }
+            }),
+            404,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': '{"ok":true}'}
+              }
+            ]
+          }),
+          200,
+        );
+      });
+
+      final client = MultiAiClient(
+        client: mockHttp,
+        slots: const [
+          AiApiSlot(
+            id: 'groq_old',
+            provider: AiProviderType.groq,
+            apiKey: 'gsk_test_12345678',
+            model: 'llama-3.1-8b-instant',
+          ),
+        ],
+      );
+
+      final result = await client.testSlot(client.slots.first);
+      expect(result.ok, isTrue);
+      expect(result.usedAutoFallback, isTrue);
+      expect(result.model, 'openai/gpt-oss-120b');
+      expect(requestedModels, ['llama-3.1-8b-instant', 'openai/gpt-oss-120b']);
+    });
+
+    test('Gemini uses x-goog-api-key header, skips thought parts, and discovers models',
+        () async {
+      String? capturedKeyHeader;
+      final mockHttp = MockClient((req) async {
+        capturedKeyHeader = req.headers['x-goog-api-key'];
+        expect(req.url.queryParameters.containsKey('key'), isFalse);
+        if (req.method == 'GET' && req.url.path.endsWith('/models')) {
+          return http.Response(
+            jsonEncode({
+              'models': [
+                {
+                  'name': 'models/gemini-3.8-flash-live',
+                  'supportedGenerationMethods': ['generateContent'],
+                },
+                {
+                  'name': 'models/text-embedding-004',
+                  'supportedGenerationMethods': ['embedContent'],
+                },
+              ]
+            }),
+            200,
+          );
+        }
+        if (req.url.path.contains('gemini-2.0-flash')) {
+          return http.Response(
+            jsonEncode({
+              'error': {'message': 'models/gemini-2.0-flash is not found'}
+            }),
+            404,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'candidates': [
+              {
+                'content': {
+                  'parts': [
+                    {'text': 'thinking...', 'thought': true},
+                    {'text': '{"ok":true}'},
+                  ]
+                }
+              }
+            ]
+          }),
+          200,
+        );
+      });
+
+      final client = MultiAiClient(
+        client: mockHttp,
+        slots: const [
+          AiApiSlot(
+            id: 'gem_old',
+            provider: AiProviderType.gemini,
+            apiKey: 'AIzaTestSecret9999',
+            model: 'gemini-2.0-flash',
+          ),
+        ],
+      );
+
+      final result = await client.testSlot(client.slots.first);
+      expect(capturedKeyHeader, 'AIzaTestSecret9999');
+      expect(result.ok, isTrue);
+      expect(result.model, 'gemini-3.8-flash-live');
+    });
+
+    test('short-circuits auth error without Bad state prefix and retries bad response_format',
+        () async {
+      var authCalls = 0;
+      final authHttp = MockClient((_) async {
+        authCalls++;
+        return http.Response(
+          jsonEncode({
+            'error': {'message': 'Invalid API Key'}
+          }),
+          401,
+        );
+      });
+      final authRes = await MultiAiClient(
+        client: authHttp,
+        slots: const [
+          AiApiSlot(
+            id: 'bad',
+            provider: AiProviderType.groq,
+            apiKey: 'gsk_invalid_1234',
+          ),
+        ],
+      ).testSlot(
+        const AiApiSlot(
+          id: 'bad',
+          provider: AiProviderType.groq,
+          apiKey: 'gsk_invalid_1234',
+        ),
+      );
+      expect(authCalls, 1);
+      expect(authRes.ok, isFalse);
+      expect(authRes.message.contains('Bad state:'), isFalse);
+      expect(authRes.message, contains('Groq HTTP 401: Invalid API Key'));
+
+      var paramCalls = 0;
+      final paramHttp = MockClient((req) async {
+        paramCalls++;
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        if (body.containsKey('response_format')) {
+          return http.Response(
+            jsonEncode({
+              'error': {'message': 'response_format json_object is not supported'}
+            }),
+            400,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': '{"ok":true}'}
+              }
+            ]
+          }),
+          200,
+        );
+      });
+      final paramRes = await MultiAiClient(
+        client: paramHttp,
+        slots: const [
+          AiApiSlot(
+            id: 'custom',
+            provider: AiProviderType.custom,
+            baseUrl: 'https://example.com/v1',
+            apiKey: 'sk-custom-key-1234',
+            model: 'my-model',
+          ),
+        ],
+      ).postJsonCompletion(systemPrompt: 'sys', userPrompt: 'usr');
+      expect(paramCalls, 2);
+      expect(paramRes.json['ok'], isTrue);
     });
   });
 
@@ -383,6 +586,25 @@ void main() {
       await tester.pump();
       expect(find.text('RESULT_CARD'), findsOneWidget);
       expect(find.text('AI đang phân tích bill...'), findsNothing);
+    });
+
+    testWidgets('hides processing overlay block completely when statusText is null',
+        (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ImageGenerationEffect(
+              phase: ImageGenerationPhase.generating,
+              preset: ImageGenerationPreset.pixelsOrganic,
+              reducedMotion: true,
+              revealedChild: Text('RESULT_CARD'),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(Text), findsNothing);
+      expect(find.text('RESULT_CARD'), findsNothing);
     });
   });
 }

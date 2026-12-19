@@ -124,8 +124,6 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
 
   String? _capturedPath;
   Uint8List? _capturedBytes;
-  String _processingStatus = 'Đang chuẩn bị ảnh...';
-  String _processingSubStatus = '';
   bool _isCapturing = false;
   bool _disposed = false;
 
@@ -359,8 +357,8 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     try {
       final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        imageQuality: 90,
-        maxWidth: 1920,
+        imageQuality: 88,
+        maxWidth: 1600,
       );
       if (picked == null || !mounted) return;
       final bytes = await _readSafeBytes(picked.path, xfile: picked);
@@ -394,11 +392,6 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
   }
 
   Future<void> _startProcessingImage(String path, {Uint8List? bytes}) async {
-    final activeSlots = AiProviderConfig.activeSlots(_prefs);
-    final aiHintText = activeSlots.isNotEmpty
-        ? 'AI ${activeSlots.first.effectiveLabel} (80%)'
-        : 'OCR cục bộ (chưa cấu hình AI)';
-
     // Step 1: Show crisp captured photo immediately.
     setState(() {
       _capturedPath = path;
@@ -407,8 +400,6 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       _fxPhase = ImageGenerationPhase.photo;
       _scanResult = null;
       _ingestionResult = null;
-      _processingStatus = 'Đang khởi tạo nhận diện...';
-      _processingSubStatus = aiHintText;
     });
 
     // Free camera hardware promptly during processing to minimize RAM & prevent lag.
@@ -421,7 +412,6 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
 
     setState(() {
       _fxPhase = ImageGenerationPhase.generating;
-      _processingStatus = 'Đang đọc văn bản trên hóa đơn...';
     });
 
     final minAnimStart = DateTime.now();
@@ -450,11 +440,6 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
           path,
           hint: _scanHint,
           preloadedImageBytes: bytes,
-          onStage: (msg) {
-            if (mounted) {
-              setState(() => _processingStatus = msg);
-            }
-          },
         );
         if (ingestion != null) {
           finalScan = AiReceiptScanResult(
@@ -499,11 +484,6 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
           categoryNames: catNames,
           walletNames: walletNames,
           preloadedImageBytes: bytes,
-          onStage: (msg) {
-            if (mounted) {
-              setState(() => _processingStatus = msg);
-            }
-          },
         );
       }
 
@@ -1031,8 +1011,6 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
               preset: widget.preset,
               imagePath: _capturedPath,
               imageBytes: _capturedBytes,
-              statusText: _processingStatus,
-              subStatusText: _processingSubStatus,
               borderRadius: BorderRadius.circular(24),
               onRevealComplete: () {
                 if (mounted && _stage != _ScannerStage.result) {
