@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_surface_decoration.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/budgetPage.dart';
@@ -46,68 +48,80 @@ class HomePageLineGraph extends StatelessWidget {
               : null,
     );
     final bool isLight = Theme.of(context).brightness == Brightness.light;
+    final ProTokens? pro = context.maybePro;
+    final Widget graphBody = RepaintBoundary(
+      child: appStateSettings["lineGraphDisplayType"] ==
+              LineGraphDisplay.Default30Days.index
+          ? PastSpendingGraph(
+              isIncome: null,
+              searchFilters: searchFilters,
+            )
+          : appStateSettings["lineGraphDisplayType"] ==
+                  LineGraphDisplay.AllTime.index
+              ? PastSpendingGraph(
+                  isIncome: null,
+                  searchFilters: searchFilters,
+                  allTimeUpToFirstTransaction: true,
+                )
+              : appStateSettings["lineGraphDisplayType"] ==
+                      LineGraphDisplay.CustomStartDate.index
+                  ? PastSpendingGraph(
+                      isIncome: null,
+                      searchFilters: searchFilters,
+                      customStartDate: DateTime.parse(
+                          appStateSettings["lineGraphStartDate"]),
+                    )
+                  : StreamBuilder<Budget>(
+                      stream: database.getBudget(
+                          appStateSettings["lineGraphReferenceBudgetPk"]
+                              .toString()),
+                      builder: (context, snapshot) {
+                        if (snapshot.hasData && snapshot.data != null) {
+                          Budget budget = snapshot.data!;
+                          return BudgetLineGraph(
+                            key: ValueKey(budget.budgetPk),
+                            budget: budget,
+                            dateForRange: DateTime.now(),
+                            budgetRange: getBudgetDate(budget, DateTime.now()),
+                            isPastBudget: false,
+                            selectedCategory: null,
+                            showPastSpending: false,
+                          );
+                        }
+                        return SizedBox.shrink();
+                      },
+                    ),
+    );
     return KeepAliveClientMixin(
       child: Padding(
         padding:
             const EdgeInsetsDirectional.only(bottom: NotionMetrics.cardGap),
-        child: Container(
-          margin: const EdgeInsetsDirectional.symmetric(
-              horizontal: NotionMetrics.screenPadding),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadiusDirectional.all(
-                Radius.circular(NotionMetrics.radiusCard)),
-            color: getColor(context, "lightDarkAccentHeavyLight"),
-            border: Border.all(
-              color: isLight
-                  ? NotionColors.hairlineBorder
-                  : Colors.white.withOpacity(0.08),
-              width: 1,
-            ),
-            boxShadow: boxShadowCheck(boxShadowGeneral(context)),
-          ),
-          child: appStateSettings["lineGraphDisplayType"] ==
-                  LineGraphDisplay.Default30Days.index
-              ? PastSpendingGraph(
-                  isIncome: null,
-                  searchFilters: searchFilters,
-                )
-              : appStateSettings["lineGraphDisplayType"] ==
-                      LineGraphDisplay.AllTime.index
-                  ? PastSpendingGraph(
-                      isIncome: null,
-                      searchFilters: searchFilters,
-                      allTimeUpToFirstTransaction: true,
-                    )
-                  : appStateSettings["lineGraphDisplayType"] ==
-                          LineGraphDisplay.CustomStartDate.index
-                      ? PastSpendingGraph(
-                          isIncome: null,
-                          searchFilters: searchFilters,
-                          customStartDate: DateTime.parse(
-                              appStateSettings["lineGraphStartDate"]),
-                        )
-                      : StreamBuilder<Budget>(
-                          stream: database.getBudget(
-                              appStateSettings["lineGraphReferenceBudgetPk"]
-                                  .toString()),
-                          builder: (context, snapshot) {
-                            if (snapshot.hasData && snapshot.data != null) {
-                              Budget budget = snapshot.data!;
-                              return BudgetLineGraph(
-                                key: ValueKey(budget.budgetPk),
-                                budget: budget,
-                                dateForRange: DateTime.now(),
-                                budgetRange:
-                                    getBudgetDate(budget, DateTime.now()),
-                                isPastBudget: false,
-                                selectedCategory: null,
-                                showPastSpending: false,
-                              );
-                            }
-                            return SizedBox.shrink();
-                          },
-                        ),
-        ),
+        child: pro != null
+            ? Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: NotionMetrics.screenPadding),
+                child: ProElevatedSurface(
+                  borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
+                  child: graphBody,
+                ),
+              )
+            : Container(
+                margin: const EdgeInsetsDirectional.symmetric(
+                    horizontal: NotionMetrics.screenPadding),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadiusDirectional.all(
+                      Radius.circular(NotionMetrics.radiusCard)),
+                  color: getColor(context, "lightDarkAccentHeavyLight"),
+                  border: Border.all(
+                    color: isLight
+                        ? NotionColors.hairlineBorder
+                        : Colors.white.withOpacity(0.08),
+                    width: 1,
+                  ),
+                  boxShadow: boxShadowCheck(boxShadowGeneral(context)),
+                ),
+                child: graphBody,
+              ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ class NetWorthTrendCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.v2Colors;
+    final ProTokens? pro = context.maybePro;
     final hasData = points.any((p) => p.balanceMinor != 0);
 
     var minY = 0.0;
@@ -71,7 +73,9 @@ class NetWorthTrendCard extends StatelessWidget {
                     style: V2Theme.tabularAmountStyle(
                       context,
                       fontSize: 16,
-                      color: latestBalance >= 0 ? c.accent : c.expense,
+                      color: pro != null
+                          ? (latestBalance >= 0 ? pro.income : pro.expense)
+                          : (latestBalance >= 0 ? c.accent : c.expense),
                     ),
                   ),
                 ),
@@ -88,125 +92,155 @@ class NetWorthTrendCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   )
-                : LineChart(
-                    LineChartData(
-                      minY: minY,
-                      maxY: maxY,
-                      gridData: FlGridData(
-                        show: true,
-                        drawVerticalLine: false,
-                        horizontalInterval: intervalY,
-                        getDrawingHorizontalLine: (_) => FlLine(
-                          color: c.borderSubtle,
-                          strokeWidth: 1,
-                        ),
-                      ),
-                      borderData: FlBorderData(show: false),
-                      titlesData: FlTitlesData(
-                        topTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false),
-                        ),
-                        rightTitles: const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false),
-                        ),
-                        leftTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            reservedSize: 48,
-                            interval: intervalY,
-                            getTitlesWidget: (val, meta) {
-                              final tooCloseTop =
-                                  (val - meta.max).abs() < intervalY * 0.35 &&
-                                      val != meta.min;
-                              final tooCloseBottom =
-                                  (val - meta.min).abs() < intervalY * 0.35 &&
-                                      val != meta.min;
-                              if (tooCloseTop || tooCloseBottom) {
-                                return const SizedBox.shrink();
-                              }
-                              return Text(
-                                formatCompactVndAxis(val),
-                                style: Theme.of(context).textTheme.labelSmall,
-                              );
-                            },
+                : RepaintBoundary(
+                    child: LineChart(
+                      LineChartData(
+                        minY: minY,
+                        maxY: maxY,
+                        gridData: FlGridData(
+                          show: true,
+                          drawVerticalLine: false,
+                          horizontalInterval: intervalY,
+                          getDrawingHorizontalLine: (_) => FlLine(
+                            color: pro != null
+                                ? pro.borderSubtle.withOpacity(0.55)
+                                : c.borderSubtle,
+                            strokeWidth: pro != null ? 0.75 : 1,
                           ),
                         ),
-                        bottomTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            interval: points.length > 8 ? 2 : 1,
-                            getTitlesWidget: (val, _) {
-                              final idx = val.toInt();
-                              if (idx < 0 || idx >= points.length) {
-                                return const SizedBox.shrink();
-                              }
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(
-                                  points[idx].label,
+                        borderData: FlBorderData(show: false),
+                        titlesData: FlTitlesData(
+                          topTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false),
+                          ),
+                          rightTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false),
+                          ),
+                          leftTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              reservedSize: 48,
+                              interval: intervalY,
+                              getTitlesWidget: (val, meta) {
+                                final tooCloseTop =
+                                    (val - meta.max).abs() < intervalY * 0.35 &&
+                                        val != meta.min;
+                                final tooCloseBottom =
+                                    (val - meta.min).abs() < intervalY * 0.35 &&
+                                        val != meta.min;
+                                if (tooCloseTop || tooCloseBottom) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Text(
+                                  formatCompactVndAxis(val),
                                   style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                              );
+                                );
+                              },
+                            ),
+                          ),
+                          bottomTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              interval: points.length > 8 ? 2 : 1,
+                              getTitlesWidget: (val, _) {
+                                final idx = val.toInt();
+                                if (idx < 0 || idx >= points.length) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    points[idx].label,
+                                    style:
+                                        Theme.of(context).textTheme.labelSmall,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        lineTouchData: LineTouchData(
+                          enabled: true,
+                          touchTooltipData: LineTouchTooltipData(
+                            fitInsideHorizontally: true,
+                            fitInsideVertically: true,
+                            getTooltipColor: (_) =>
+                                pro?.bgElevated2 ?? c.textPrimary,
+                            getTooltipItems: (spots) {
+                              return spots.map((s) {
+                                final idx = s.spotIndex;
+                                final pt = points[idx];
+                                return LineTooltipItem(
+                                  '${pt.label}: ${VndAmountMapper.formatVnd(pt.balanceMinor)}',
+                                  TextStyle(
+                                    color:
+                                        pro?.textPrimary ?? c.surfaceElevated,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                );
+                              }).toList();
                             },
                           ),
                         ),
-                      ),
-                      lineTouchData: LineTouchData(
-                        enabled: true,
-                        touchTooltipData: LineTouchTooltipData(
-                          fitInsideHorizontally: true,
-                          fitInsideVertically: true,
-                          getTooltipColor: (_) => c.textPrimary,
-                          getTooltipItems: (spots) {
-                            return spots.map((s) {
-                              final idx = s.spotIndex;
-                              final pt = points[idx];
-                              return LineTooltipItem(
-                                '${pt.label}: ${VndAmountMapper.formatVnd(pt.balanceMinor)}',
-                                TextStyle(
-                                  color: c.surfaceElevated,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              );
-                            }).toList();
-                          },
-                        ),
-                      ),
-                      lineBarsData: [
-                        LineChartBarData(
-                          spots: [
-                            for (var i = 0; i < points.length; i++)
-                              FlSpot(i.toDouble(),
-                                  points[i].balanceMinor.toDouble()),
-                          ],
-                          isCurved: true,
-                          preventCurveOverShooting: true,
-                          color: c.accent,
-                          barWidth: 3,
-                          dotData: FlDotData(
-                            show: true,
-                            getDotPainter: (spot, _, __, ___) =>
-                                FlDotCirclePainter(
-                              radius: 3.5,
-                              color: c.accent,
-                              strokeWidth: 1.5,
-                              strokeColor: c.surfaceElevated,
+                        lineBarsData: [
+                          LineChartBarData(
+                            spots: [
+                              for (var i = 0; i < points.length; i++)
+                                FlSpot(i.toDouble(),
+                                    points[i].balanceMinor.toDouble()),
+                            ],
+                            isCurved: true,
+                            preventCurveOverShooting: true,
+                            color: pro != null
+                                ? (latestBalance >= 0
+                                    ? pro.income
+                                    : pro.expense)
+                                : c.accent,
+                            barWidth: pro != null ? 2.0 : 3,
+                            dotData: FlDotData(
+                              show: true,
+                              checkToShowDot: (spot, barData) => pro == null
+                                  ? true
+                                  : spot.x == points.length - 1,
+                              getDotPainter: (spot, _, __, ___) {
+                                if (pro != null) {
+                                  final Color dotColor = latestBalance >= 0
+                                      ? pro.income
+                                      : pro.expense;
+                                  return FlDotCirclePainter(
+                                    radius: 4.5,
+                                    color: dotColor,
+                                    strokeWidth: 4.0,
+                                    strokeColor: dotColor.withOpacity(0.28),
+                                  );
+                                }
+                                return FlDotCirclePainter(
+                                  radius: 3.5,
+                                  color: c.accent,
+                                  strokeWidth: 1.5,
+                                  strokeColor: c.surfaceElevated,
+                                );
+                              },
+                            ),
+                            belowBarData: BarAreaData(
+                              show: true,
+                              gradient: pro != null && latestBalance >= 0
+                                  ? pro.gradChartFill
+                                  : LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        (pro?.expense ?? c.accent)
+                                            .withOpacity(0.22),
+                                        (pro?.expense ?? c.accent)
+                                            .withOpacity(0.0),
+                                      ],
+                                    ),
                             ),
                           ),
-                          belowBarData: BarAreaData(
-                            show: true,
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                c.accent.withOpacity(0.22),
-                                c.accent.withOpacity(0.0),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
           ),

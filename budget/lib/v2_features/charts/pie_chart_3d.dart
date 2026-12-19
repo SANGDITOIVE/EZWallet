@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:flutter/material.dart';
 
 class Pie3DSlice {
@@ -78,27 +79,33 @@ class _Interactive3DPieChartState extends State<Interactive3DPieChart> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 180.0;
-        final height =
-            constraints.maxHeight.isFinite ? constraints.maxHeight : 140.0;
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (details) =>
-              _handleTap(details.localPosition, Size(width, height)),
-          child: CustomPaint(
-            size: Size(width, height),
-            painter: _Pie3DPainter(
-              slices: widget.slices,
-              selectedIndex: widget.selectedIndex,
-              depth: widget.depth,
-              tilt: widget.tilt,
-              isDark: Theme.of(context).brightness == Brightness.dark,
+    final ProTokens? pro = context.maybePro;
+    return RepaintBoundary(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width =
+              constraints.maxWidth.isFinite ? constraints.maxWidth : 180.0;
+          final height =
+              constraints.maxHeight.isFinite ? constraints.maxHeight : 140.0;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) =>
+                _handleTap(details.localPosition, Size(width, height)),
+            child: CustomPaint(
+              size: Size(width, height),
+              painter: _Pie3DPainter(
+                slices: widget.slices,
+                selectedIndex: widget.selectedIndex,
+                depth: widget.depth,
+                tilt: widget.tilt,
+                isDark: Theme.of(context).brightness == Brightness.dark,
+                isPro: pro != null,
+                groundShadowColor: pro?.shadowKey.color,
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }
@@ -125,6 +132,8 @@ class _Pie3DPainter extends CustomPainter {
   final double depth;
   final double tilt;
   final bool isDark;
+  final bool isPro;
+  final Color? groundShadowColor;
 
   _Pie3DPainter({
     required this.slices,
@@ -132,6 +141,8 @@ class _Pie3DPainter extends CustomPainter {
     required this.depth,
     required this.tilt,
     required this.isDark,
+    this.isPro = false,
+    this.groundShadowColor,
   });
 
   @override
@@ -173,11 +184,13 @@ class _Pie3DPainter extends CustomPainter {
 
     // Draw soft ambient shadow under the 3D disc
     final shadowPaint = Paint()
-      ..color = Colors.black.withOpacity(isDark ? 0.42 : 0.18)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
+      ..color = isPro && groundShadowColor != null
+          ? groundShadowColor!.withOpacity(isDark ? 0.55 : 0.20)
+          : Colors.black.withOpacity(isDark ? 0.42 : 0.18)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, isPro ? 14 : 10);
     canvas.drawOval(
       Rect.fromCenter(
-        center: baseCenter.translate(0, depth + 4),
+        center: baseCenter.translate(isPro ? 1.5 : 0, depth + 4),
         width: rx * 2,
         height: ry * 2,
       ),
@@ -223,7 +236,10 @@ class _Pie3DPainter extends CustomPainter {
           ..lineTo(p1Bot.dx, p1Bot.dy)
           ..close();
 
-        final double lightFactor = (cos(mid) + 1) / 2; // 0..1 left to right
+        // In Pro mode, key light comes from top-left so left side wall is brighter.
+        final double lightFactor = isPro
+            ? (1.0 - (cos(mid) + 1) / 2)
+            : (cos(mid) + 1) / 2;
         final wallColor = Color.lerp(sideDark, sideMid, lightFactor)!;
         canvas.drawPath(
           path,
@@ -250,7 +266,8 @@ class _Pie3DPainter extends CustomPainter {
         ..arcTo(rect, arc.startAngle, arc.sweepAngle, false)
         ..close();
 
-      final Color topHighlight = Color.lerp(arc.color, Colors.white, 0.24)!;
+      final Color topHighlight =
+          Color.lerp(arc.color, Colors.white, isPro ? (isDark ? 0.18 : 0.28) : 0.24)!;
       final topPaint = Paint()
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
@@ -267,7 +284,7 @@ class _Pie3DPainter extends CustomPainter {
         Paint()
           ..color = isSelected
               ? Colors.white.withOpacity(0.88)
-              : Colors.white.withOpacity(0.22)
+              : Colors.white.withOpacity(isPro ? (isDark ? 0.16 : 0.45) : 0.22)
           ..style = PaintingStyle.stroke
           ..strokeWidth = isSelected ? 1.8 : 0.8,
       );
@@ -280,6 +297,8 @@ class _Pie3DPainter extends CustomPainter {
         oldDelegate.selectedIndex != selectedIndex ||
         oldDelegate.depth != depth ||
         oldDelegate.tilt != tilt ||
-        oldDelegate.isDark != isDark;
+        oldDelegate.isDark != isDark ||
+        oldDelegate.isPro != isPro ||
+        oldDelegate.groundShadowColor != groundShadowColor;
   }
 }

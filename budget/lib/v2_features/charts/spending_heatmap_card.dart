@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,8 @@ class _SpendingHeatmapCardState extends State<SpendingHeatmapCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.v2Colors;
+    final ProTokens? pro = context.maybePro;
+    final DateTime now = DateTime.now();
     final days = widget.days;
     final leadingBlanks =
         days.isEmpty ? 0 : (days.first.date.weekday - DateTime.monday);
@@ -41,6 +44,21 @@ class _SpendingHeatmapCardState extends State<SpendingHeatmapCard> {
     }
 
     Color cellColor(int level) {
+      if (pro != null) {
+        switch (level) {
+          case 1:
+            return pro.accent.withOpacity(0.18);
+          case 2:
+            return pro.accent.withOpacity(0.36);
+          case 3:
+            return pro.accent.withOpacity(0.62);
+          case 4:
+            return pro.accent.withOpacity(0.88);
+          case 0:
+          default:
+            return pro.bgElevated;
+        }
+      }
       switch (level) {
         case 1:
           return c.expense.withOpacity(0.18);
@@ -109,49 +127,62 @@ class _SpendingHeatmapCardState extends State<SpendingHeatmapCard> {
           ),
           const SizedBox(height: 6),
           if (days.isNotEmpty)
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: totalCells,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-                childAspectRatio: 1.25,
+            RepaintBoundary(
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: totalCells,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 7,
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  childAspectRatio: 1.25,
+                ),
+                itemBuilder: (context, index) {
+                  if (index < leadingBlanks) {
+                    return const SizedBox.shrink();
+                  }
+                  final cell = days[index - leadingBlanks];
+                  final isSelected = selectedCell?.date.day == cell.date.day;
+                  final isToday = cell.date.year == now.year &&
+                      cell.date.month == now.month &&
+                      cell.date.day == now.day;
+                  final Color borderColor = isToday && pro != null
+                      ? pro.accent
+                      : (isSelected
+                          ? (pro?.borderStrong ?? c.textPrimary)
+                          : (pro?.borderSubtle ?? c.borderSubtle));
+                  final double borderWidth =
+                      (isToday && pro != null) || isSelected ? 1.5 : 0.7;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => setState(() => _selectedDay = cell.date.day),
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: cellColor(cell.intensityLevel),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: borderColor,
+                          width: borderWidth,
+                        ),
+                      ),
+                      child: Text(
+                        '${cell.date.day}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: isSelected || isToday
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: cell.intensityLevel >= 3
+                              ? (pro?.textOnAccent ?? Colors.white)
+                              : (pro?.textPrimary ?? c.textPrimary),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
-              itemBuilder: (context, index) {
-                if (index < leadingBlanks) {
-                  return const SizedBox.shrink();
-                }
-                final cell = days[index - leadingBlanks];
-                final isSelected = selectedCell?.date.day == cell.date.day;
-                return InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => setState(() => _selectedDay = cell.date.day),
-                  child: Container(
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: cellColor(cell.intensityLevel),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: isSelected ? c.textPrimary : c.borderSubtle,
-                        width: isSelected ? 1.5 : 0.7,
-                      ),
-                    ),
-                    child: Text(
-                      '${cell.date.day}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight:
-                            isSelected ? FontWeight.w800 : FontWeight.w600,
-                        color: cell.intensityLevel >= 3
-                            ? Colors.white
-                            : c.textPrimary,
-                      ),
-                    ),
-                  ),
-                );
-              },
             ),
           if (selectedCell != null) ...[
             const SizedBox(height: 10),

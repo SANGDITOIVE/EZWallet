@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_surface_decoration.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addCategoryPage.dart';
@@ -46,27 +48,22 @@ class _HomePagePieChartState extends State<HomePagePieChart>
     TransactionCategory? selectedCategory;
 
     const double borderRadius = 15;
-    return KeepAliveClientMixin(
-      child: Padding(
-        padding:
-            const EdgeInsetsDirectional.only(bottom: 13, start: 13, end: 13),
-        child: Container(
-          decoration: BoxDecoration(
-            boxShadow: boxShadowCheck(boxShadowGeneral(context)),
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadiusDirectional.circular(borderRadius),
-            child: Tappable(
-              borderRadius: borderRadius,
-              onLongPress: openPieChartSettings,
-              onTap: () {
-                setState(() {
-                  selectedCategory = null;
-                });
-              },
-              color: getColor(context, "lightDarkAccentHeavyLight"),
-              child: LayoutBuilder(builder: (context, constraints) {
+    final ProTokens? pro = context.maybePro;
+    final Widget innerTappable = RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: BorderRadiusDirectional.circular(borderRadius),
+        child: Tappable(
+          borderRadius: borderRadius,
+          onLongPress: openPieChartSettings,
+          onTap: () {
+            setState(() {
+              selectedCategory = null;
+            });
+          },
+          color: pro != null
+              ? Colors.transparent
+              : getColor(context, "lightDarkAccentHeavyLight"),
+          child: LayoutBuilder(builder: (context, constraints) {
                 if (constraints.maxWidth < 320 * 2 + 50) {
                   return Padding(
                     padding: const EdgeInsetsDirectional.only(bottom: 25),
@@ -148,7 +145,23 @@ class _HomePagePieChartState extends State<HomePagePieChart>
               }),
             ),
           ),
-        ),
+        );
+    return KeepAliveClientMixin(
+      child: Padding(
+        padding:
+            const EdgeInsetsDirectional.only(bottom: 13, start: 13, end: 13),
+        child: pro != null
+            ? ProElevatedSurface(
+                borderRadius: BorderRadius.circular(borderRadius),
+                child: innerTappable,
+              )
+            : Container(
+                decoration: BoxDecoration(
+                  boxShadow: boxShadowCheck(boxShadowGeneral(context)),
+                  borderRadius: BorderRadiusDirectional.circular(borderRadius),
+                ),
+                child: innerTappable,
+              ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -27,6 +28,7 @@ class _CategoryDonutCardState extends State<CategoryDonutCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.v2Colors;
+    final ProTokens? pro = context.maybePro;
     final slices = widget.slices;
     final totalCategoriesMinor =
         slices.fold<int>(0, (acc, s) => acc + s.netExpenseMinor);
@@ -89,7 +91,7 @@ class _CategoryDonutCardState extends State<CategoryDonutCard> {
                       id: slices[i].categoryId,
                       label: slices[i].categoryName,
                       value: slices[i].netExpenseMinor.toDouble(),
-                      color: v2CategoryColor(i),
+                      color: pro?.categoryColor(i) ?? v2CategoryColor(i),
                     ),
                 ],
               ),
@@ -164,7 +166,7 @@ class _CategoryDonutCardState extends State<CategoryDonutCard> {
                         width: 10,
                         height: 10,
                         decoration: BoxDecoration(
-                          color: v2CategoryColor(i),
+                          color: pro?.categoryColor(i) ?? v2CategoryColor(i),
                           shape: BoxShape.circle,
                         ),
                       ),

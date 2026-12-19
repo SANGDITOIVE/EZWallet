@@ -6,6 +6,8 @@ import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_surface_decoration.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 
 /// Motion & physics tokens for Phase 1 & Phase 4 (60/120fps friendly).
 class V2Motion {
@@ -362,9 +364,17 @@ class V2GlassContainer extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final isCashewRuntime = theme.extension<AppColors>() != null;
     final disableAnimations = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final ProTokens? pro = context.maybePro;
     final effectiveRadius = isCashewRuntime
         ? const BorderRadius.all(Radius.circular(NotionMetrics.radiusCard))
         : borderRadius;
+    if (pro != null) {
+      return ProElevatedSurface(
+        borderRadius: effectiveRadius,
+        padding: padding,
+        child: child,
+      );
+    }
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(

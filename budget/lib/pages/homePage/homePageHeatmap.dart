@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
@@ -157,9 +158,12 @@ class HeatMap extends StatelessWidget {
     final int totalWeeks = (totalDays / 7).ceil();
     final Color backgroundColor =
         getColor(context, "lightDarkAccentHeavyLight");
+    final ProTokens? pro = context.maybePro;
+    final DateTime now = DateTime.now();
 
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: 13),
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(bottom: 13),
       child: Container(
         height:
             12 + 7 * dayWidth + 7 * 2 * dayPadding + bottomTitleSpacing + 15,
@@ -168,7 +172,11 @@ class HeatMap extends StatelessWidget {
             EdgeInsetsDirectional.only(start: 0, end: 0, bottom: 12, top: 15),
         decoration: BoxDecoration(
           borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
-          color: backgroundColor,
+          gradient: pro?.gradCard,
+          color: pro != null ? null : backgroundColor,
+          border: pro != null
+              ? Border.all(color: pro.borderSubtle, width: 1.0)
+              : null,
           boxShadow: boxShadowCheck(boxShadowGeneral(context)),
         ),
         child: LinearGradientFadedEdges(
@@ -264,14 +272,27 @@ class HeatMap extends StatelessWidget {
                                         width: dayWidth,
                                         decoration: BoxDecoration(
                                           border: Border.all(
-                                            color: amount == null
-                                                ? Theme.of(context)
-                                                            .brightness ==
-                                                        Brightness.light
-                                                    ? color.withOpacity(0.05)
-                                                    : color.withOpacity(0.2)
-                                                : color.withOpacity(0.3),
-                                            width: 1,
+                                            color: (pro != null &&
+                                                    day != null &&
+                                                    day.year == now.year &&
+                                                    day.month == now.month &&
+                                                    day.day == now.day)
+                                                ? pro.accent
+                                                : (amount == null
+                                                    ? Theme.of(context)
+                                                                .brightness ==
+                                                            Brightness.light
+                                                        ? color
+                                                            .withOpacity(0.05)
+                                                        : color.withOpacity(0.2)
+                                                    : color.withOpacity(0.3)),
+                                            width: (pro != null &&
+                                                    day != null &&
+                                                    day.year == now.year &&
+                                                    day.month == now.month &&
+                                                    day.day == now.day)
+                                                ? 1.5
+                                                : 1,
                                           ),
                                           borderRadius:
                                               BorderRadiusDirectional.circular(
@@ -316,6 +337,7 @@ class HeatMap extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

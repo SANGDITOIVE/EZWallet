@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -14,6 +15,7 @@ class BudgetBulletCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.v2Colors;
+    final ProTokens? pro = context.maybePro;
     return V2GlassContainer(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -78,10 +80,10 @@ class BudgetBulletCard extends StatelessWidget {
                                   context,
                                   fontSize: 13,
                                   color: b.progressRatio >= 1.0
-                                      ? c.expense
+                                      ? (pro?.expense ?? c.expense)
                                       : (b.progressRatio >= 0.8
-                                          ? c.warning
-                                          : c.income),
+                                          ? (pro?.warning ?? c.warning)
+                                          : (pro?.income ?? c.income)),
                                 ),
                               ),
                             ),
@@ -97,41 +99,54 @@ class BudgetBulletCard extends StatelessWidget {
                           final paceX = (width * b.expectedPaceRatio)
                               .clamp(2.0, width - 3.0);
                           final barColor = b.progressRatio >= 1.0
-                              ? c.expense
+                              ? (pro?.expense ?? c.expense)
                               : (b.progressRatio >= 0.8
-                                  ? c.warning
-                                  : c.income);
-                          return SizedBox(
-                            height: 14,
-                            child: Stack(
-                              alignment: Alignment.centerLeft,
-                              children: [
-                                Container(
-                                  height: 10,
-                                  width: width,
-                                  decoration: BoxDecoration(
-                                    color: c.surfaceBase,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: c.borderSubtle),
+                                  ? (pro?.warning ?? c.warning)
+                                  : (pro?.income ?? c.income));
+                          return RepaintBoundary(
+                            child: SizedBox(
+                              height: 14,
+                              child: Stack(
+                                alignment: Alignment.centerLeft,
+                                children: [
+                                  Container(
+                                    height: 10,
+                                    width: width,
+                                    decoration: BoxDecoration(
+                                      color: pro?.bgElevated ?? c.surfaceBase,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color:
+                                            pro?.borderSubtle ?? c.borderSubtle,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                Container(
-                                  height: 10,
-                                  width: fillW,
-                                  decoration: BoxDecoration(
-                                    color: barColor,
-                                    borderRadius: BorderRadius.circular(6),
+                                  Container(
+                                    height: 10,
+                                    width: fillW,
+                                    decoration: BoxDecoration(
+                                      color: pro != null ? null : barColor,
+                                      gradient: pro != null
+                                          ? LinearGradient(
+                                              colors: [
+                                                barColor.withAlpha(210),
+                                                barColor,
+                                              ],
+                                            )
+                                          : null,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
                                   ),
-                                ),
-                                Positioned(
-                                  left: paceX,
-                                  child: Container(
-                                    width: 2,
-                                    height: 14,
-                                    color: c.textPrimary,
+                                  Positioned(
+                                    left: paceX,
+                                    child: Container(
+                                      width: 2,
+                                      height: 14,
+                                      color: pro?.textPrimary ?? c.textPrimary,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           );
                         },
