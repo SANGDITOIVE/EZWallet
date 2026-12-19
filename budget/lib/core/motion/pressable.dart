@@ -25,6 +25,81 @@ typedef PressableBuilder = Widget Function(
 /// - Nhả ra: nảy về 1.0 bằng SpringSimulation (tối đa 1 lần vượt nhẹ).
 /// - Tự gọi HapticService đúng khoảnh khắc.
 /// - Đảm bảo Semantics và vùng chạm tối thiểu 48dp.
+/// Phản hồi nhún lò xo nhẹ bằng [Listener] — không chiếm gesture arena
+/// (giữ nguyên InkWell/GestureDetector/FadedButton bên trong) và không ép
+/// kích thước tối thiểu 48dp để tránh xô lệch bố cục sẵn có.
+class SpringPressFeedback extends StatefulWidget {
+  const SpringPressFeedback({
+    super.key,
+    required this.child,
+    this.enabled = true,
+    this.pressedScale = 0.97,
+  });
+
+  final Widget child;
+  final bool enabled;
+  final double pressedScale;
+
+  @override
+  State<SpringPressFeedback> createState() => _SpringPressFeedbackState();
+}
+
+class _SpringPressFeedbackState extends State<SpringPressFeedback>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController.unbounded(vsync: this, value: 1.0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _springTo(double target) {
+    if (!widget.enabled || !ProExperienceScope.shouldAnimate(context)) {
+      if (_controller.value != 1.0) _controller.value = 1.0;
+      return;
+    }
+    _controller.animateWith(
+      SpringSimulation(
+        Motion.spring,
+        _controller.value,
+        target,
+        _controller.velocity,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _springTo(widget.pressedScale),
+      onPointerUp: (_) => _springTo(1.0),
+      onPointerCancel: (_) => _springTo(1.0),
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (BuildContext context, Widget? child) {
+          final double s = _controller.value.clamp(0.88, 1.04);
+          if ((s - 1.0).abs() < 0.0005) return child!;
+          return Transform.scale(
+            scale: s,
+            alignment: Alignment.center,
+            child: child,
+          );
+        },
+      ),
+    );
+  }
+}
+
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,

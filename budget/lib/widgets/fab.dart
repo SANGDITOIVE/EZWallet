@@ -1,3 +1,5 @@
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/motion/pressable.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
@@ -66,7 +68,7 @@ class _AddFABState extends State<AddFAB> {
           onTapCancel: () => setState(() => _isPressed = false),
           onTapUp: (_) => setState(() => _isPressed = false),
           onTap: () {
-            HapticFeedback.mediumImpact();
+            HapticService.instance.play(Haptic.press);
             if (widget.onTap != null) {
               widget.onTap!();
             } else if (widget.openPage != null) {
@@ -75,7 +77,7 @@ class _AddFABState extends State<AddFAB> {
           },
           onLongPress: widget.enableLongPress
               ? () {
-                  HapticFeedback.heavyImpact();
+                  HapticService.instance.play(Haptic.press);
                   openBottomSheet(
                     context,
                     PopupFramework(
@@ -84,10 +86,8 @@ class _AddFABState extends State<AddFAB> {
                   );
                 }
               : null,
-          child: AnimatedScale(
-            scale: _isPressed ? 0.92 : 1.0,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOutCubic,
+          child: SpringPressFeedback(
+            pressedScale: 0.92,
             child: LiquidGlassCircle(
               diameter: diameter,
               tintColor: bgColor,

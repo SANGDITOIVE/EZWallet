@@ -1,5 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/motion/motion_tokens.dart';
+import 'package:budget/core/motion/pressable.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editHomePage.dart';
@@ -465,10 +468,15 @@ class BottomNavBarState extends State<BottomNavBar>
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.opaque,
                                   onTap: () {
-                                    HapticFeedback.selectionClick();
+                                    HapticService.instance.play(Haptic.select);
                                     onItemTapped(slotIndex);
                                   },
-                                  child: Center(child: itemWidget),
+                                  child: Center(
+                                    child: _NavTabBounce(
+                                      selected: isSelected,
+                                      child: itemWidget,
+                                    ),
+                                  ),
                                 ),
                               ),
                             );
@@ -508,13 +516,11 @@ class BottomNavBarState extends State<BottomNavBar>
                       onTapCancel: () => setState(() => _isPlusPressed = false),
                       onTapUp: (_) => setState(() => _isPlusPressed = false),
                       onTap: () {
-                        HapticFeedback.mediumImpact();
+                        HapticService.instance.play(Haptic.press);
                         widget.onQuickAddPressed?.call();
                       },
-                      child: AnimatedScale(
-                        scale: _isPlusPressed ? 0.92 : 1.0,
-                        duration: const Duration(milliseconds: 120),
-                        curve: Curves.easeOutCubic,
+                      child: SpringPressFeedback(
+                        pressedScale: 0.92,
                         child: LiquidGlassCircle(
                           diameter: fabDiameter,
                           tintColor: primaryAccent,
@@ -814,7 +820,7 @@ class CustomizableNavigationBarIcon extends StatelessWidget {
 
     return GestureDetector(
       onLongPress: () async {
-        HapticFeedback.heavyImpact();
+        HapticService.instance.play(Haptic.press);
         dynamic result = await openBottomSheet(
           context,
           PopupFramework(
@@ -991,6 +997,70 @@ class NavBarShortcutSelection extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _NavTabBounce extends StatefulWidget {
+  const _NavTabBounce({
+    required this.selected,
+    required this.child,
+  });
+
+  final bool selected;
+  final Widget child;
+
+  @override
+  State<_NavTabBounce> createState() => _NavTabBounceState();
+}
+
+class _NavTabBounceState extends State<_NavTabBounce>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _scale;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: Motion.base,
+    );
+    _scale = TweenSequence<double>(<TweenSequenceItem<double>>[
+      TweenSequenceItem<double>(
+        tween: Tween<double>(begin: 1.0, end: 1.1)
+            .chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 45,
+      ),
+      TweenSequenceItem<double>(
+        tween: Tween<double>(begin: 1.1, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOutCubic)),
+        weight: 55,
+      ),
+    ]).animate(_controller);
+  }
+
+  @override
+  void didUpdateWidget(covariant _NavTabBounce oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!oldWidget.selected &&
+        widget.selected &&
+        ProExperienceScope.shouldAnimate(context)) {
+      _controller.forward(from: 0.0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ScaleTransition(
+      scale: _scale,
+      child: widget.child,
     );
   }
 }

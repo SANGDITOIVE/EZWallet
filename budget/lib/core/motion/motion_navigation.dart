@@ -34,51 +34,101 @@ class ProPageRoute<T> extends PageRouteBuilder<T> {
             Widget child,
           ) {
             if (!ProExperienceScope.shouldAnimate(context)) return child;
-
-            final CurvedAnimation curved = CurvedAnimation(
-              parent: animation,
-              curve: Motion.easeOut,
-              reverseCurve: Curves.easeInCubic,
+            return _ProRouteTransition(
+              animation: animation,
+              type: type,
+              child: child,
             );
-
-            switch (type) {
-              case ProRouteTransitionType.fadeThrough:
-                return FadeTransition(
-                  opacity: curved,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
-                    child: child,
-                  ),
-                );
-
-              case ProRouteTransitionType.sharedAxisHorizontal:
-                return FadeTransition(
-                  opacity: curved,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0.08, 0),
-                      end: Offset.zero,
-                    ).animate(curved),
-                    child: child,
-                  ),
-                );
-
-              case ProRouteTransitionType.sharedAxisVertical:
-                return FadeTransition(
-                  opacity: curved,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.06),
-                      end: Offset.zero,
-                    ).animate(curved),
-                    child: child,
-                  ),
-                );
-            }
           },
         );
 
   final ProRouteTransitionType type;
+}
+
+class _ProRouteTransition extends StatefulWidget {
+  const _ProRouteTransition({
+    required this.animation,
+    required this.type,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final ProRouteTransitionType type;
+  final Widget child;
+
+  @override
+  State<_ProRouteTransition> createState() => _ProRouteTransitionState();
+}
+
+class _ProRouteTransitionState extends State<_ProRouteTransition> {
+  late CurvedAnimation _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    _curved = CurvedAnimation(
+      parent: widget.animation,
+      curve: Motion.easeOut,
+      reverseCurve: Curves.easeInCubic,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProRouteTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      _curved.dispose();
+      _curved = CurvedAnimation(
+        parent: widget.animation,
+        curve: Motion.easeOut,
+        reverseCurve: Curves.easeInCubic,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    switch (widget.type) {
+      case ProRouteTransitionType.fadeThrough:
+        return FadeTransition(
+          opacity: _curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.96, end: 1.0).animate(_curved),
+            child: widget.child,
+          ),
+        );
+
+      case ProRouteTransitionType.sharedAxisHorizontal:
+        return FadeTransition(
+          opacity: _curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.08, 0),
+              end: Offset.zero,
+            ).animate(_curved),
+            child: widget.child,
+          ),
+        );
+
+      case ProRouteTransitionType.sharedAxisVertical:
+        return FadeTransition(
+          opacity: _curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.06),
+              end: Offset.zero,
+            ).animate(_curved),
+            child: widget.child,
+          ),
+        );
+    }
+  }
 }
 
 /// 2) Bottom Sheet có điểm dừng (snap detents) kèm `Haptic.snap` khi chạm mốc,

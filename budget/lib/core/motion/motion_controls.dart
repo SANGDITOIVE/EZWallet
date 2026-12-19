@@ -720,7 +720,7 @@ class _ProSegmentedControlState<T> extends State<ProSegmentedControl<T>>
 
 /// 5) Transition riêng cho thao tác THÊM và XOÁ hàng giao dịch (AnimatedList).
 /// Hàng khi cuộn thông thường hoàn toàn tĩnh để đảm bảo 55–90+ FPS.
-class ProTransactionTransition extends StatelessWidget {
+class ProTransactionTransition extends StatefulWidget {
   const ProTransactionTransition({
     super.key,
     required this.animation,
@@ -733,34 +733,65 @@ class ProTransactionTransition extends StatelessWidget {
   final bool isRemoval;
 
   @override
-  Widget build(BuildContext context) {
-    if (!ProExperienceScope.shouldAnimate(context)) return child;
+  State<ProTransactionTransition> createState() =>
+      _ProTransactionTransitionState();
+}
 
-    final CurvedAnimation curved = CurvedAnimation(
-      parent: animation,
+class _ProTransactionTransitionState extends State<ProTransactionTransition> {
+  late CurvedAnimation _curved;
+
+  @override
+  void initState() {
+    super.initState();
+    _curved = CurvedAnimation(
+      parent: widget.animation,
       curve: Motion.easeOut,
       reverseCurve: Curves.easeInCubic,
     );
+  }
 
-    if (isRemoval) {
+  @override
+  void didUpdateWidget(covariant ProTransactionTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      _curved.dispose();
+      _curved = CurvedAnimation(
+        parent: widget.animation,
+        curve: Motion.easeOut,
+        reverseCurve: Curves.easeInCubic,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _curved.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!ProExperienceScope.shouldAnimate(context)) return widget.child;
+
+    if (widget.isRemoval) {
       return SizeTransition(
-        sizeFactor: curved,
+        sizeFactor: _curved,
         axisAlignment: -1.0,
         child: FadeTransition(
-          opacity: curved,
-          child: child,
+          opacity: _curved,
+          child: widget.child,
         ),
       );
     }
 
     return FadeTransition(
-      opacity: curved,
+      opacity: _curved,
       child: SlideTransition(
         position: Tween<Offset>(
           begin: const Offset(0, -0.15),
           end: Offset.zero,
-        ).animate(curved),
-        child: child,
+        ).animate(_curved),
+        child: widget.child,
       ),
     );
   }

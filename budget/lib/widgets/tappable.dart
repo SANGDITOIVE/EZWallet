@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/motion/pressable.dart';
 import 'package:budget/functions.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -35,21 +37,32 @@ class Tappable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (disable) return child;
+    final bool interactive = onTap != null || onLongPress != null;
+    final VoidCallback? wrappedOnTap = onTap == null
+        ? null
+        : () {
+            onTap!();
+            HapticService.instance.play(Haptic.tap);
+          };
+
     if (getPlatform() == PlatformOS.isIOS) {
-      return FadedButton(
+      final Widget iosButton = FadedButton(
         child: child,
-        onTap: onTap,
+        onTap: wrappedOnTap,
         borderRadius: customBorderRadius ?? BorderRadius.circular(borderRadius),
         color: color ?? Theme.of(context).colorScheme.background,
         onLongPress: onLongPress != null
             ? () {
                 if (getPlatform() == PlatformOS.isIOS)
-                  HapticFeedback.heavyImpact();
+                  HapticService.instance.play(Haptic.press);
                 onLongPress!();
               }
             : null,
         pressedOpacity: hasOpacity ? 0.5 : 1,
       );
+      return interactive
+          ? SpringPressFeedback(pressedScale: 0.975, child: iosButton)
+          : iosButton;
     }
 
     Widget tappable = Material(
@@ -62,12 +75,15 @@ class Tappable extends StatelessWidget {
             ? InkRipple.splashFactory
             : InkSparkle.constantTurbulenceSeedSplashFactory,
         borderRadius: customBorderRadius ?? BorderRadius.circular(borderRadius),
-        onTap: onTap,
+        onTap: wrappedOnTap,
         onHighlightChanged: onHighlightChanged,
         child: child,
         onLongPress: onLongPress,
       ),
     );
+    if (interactive) {
+      tappable = SpringPressFeedback(pressedScale: 0.975, child: tappable);
+    }
     if (!kIsWeb && onLongPress != null) {
       return tappable;
     }
