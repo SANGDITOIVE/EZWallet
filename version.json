@@ -1,9 +1,9 @@
 {
-    "versionCode": 439,
-    "versionName": "5.8.0",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.8.0%2B439/ezwallet-5.8.0%2B439.apk",
-    "sha256": "1fb4b36292d7d34bb9ebc5c8cebba10652071f1f3d81b97fad2381eb52407d14",
-    "changelog": "Làm lại toàn bộ hệ thống theme & nền AppBackground (5 chủ đề tối giản chuẩn WCAG AA, chuyển mượt 300ms), thêm frosted header + sticky date header đặc không xuyên/cắt thẻ, và sửa triệt để lỗi đồng bộ màu Solid Color.",
+    "versionCode": 440,
+    "versionName": "5.8.1",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.8.1%2B440/ezwallet-5.8.1%2B440.apk",
+    "sha256": "7b4ae1620294361e5272bc21f7e363409470cffb37164d83c31d23e7b4aa8680",
+    "changelog": "Đơn giản hóa đồng bộ Google Drive (Android tự nhận diện qua Play Services & tự làm mới phiên im lặng), bổ sung Desktop PKCE loopback và script 1 lệnh npm run auth + ~/.ezwallet-mcp.json cho MCP Server.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-18T17:29:27.8267356Z"
+    "publishedAt": "2026-12-19T04:01:05.2694230Z"
 }

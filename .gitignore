@@ -6,3 +6,5 @@ mcp_server/dist/
 **/*.jks
 **/key.properties
 **/.groq*.json
+**/oauth_defines.json
+**/.ezwallet-mcp.json

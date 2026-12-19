@@ -7,6 +7,7 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "auth": "tsc && node dist/src/auth.js",
     "start": "node dist/src/index.js",
     "test": "tsc && node --test dist/tests/*.test.js"
   },

@@ -6,6 +6,7 @@ import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift_dev/api/migrations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -77,6 +78,100 @@ void main() {
       expect(await controller.reauthenticateOneTap(), isTrue);
       expect(controller.state.status, AuthStatus.authenticated);
       expect(controller.state.session?.accessToken, 'tok_2');
+    });
+
+    test('Android OAuth works via Play Services config, initialize auto-refreshes silently, and expired headers auto-refresh', () async {
+      const emptyConfig = OAuthConfig(
+        webClientId: '',
+        androidClientId: '',
+        desktopClientId: '',
+      );
+      expect(
+        emptyConfig.isConfiguredForCurrentPlatform(
+          overridePlatform: TargetPlatform.android,
+          overrideIsWeb: false,
+        ),
+        isTrue,
+      );
+
+      final store = InMemoryAuthTokenStore();
+      await store.write(
+        AuthSession(
+          email: 'ez@example.com',
+          displayName: 'EZ',
+          accessToken: '',
+          expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 5)),
+        ),
+      );
+
+      var refreshCalls = 0;
+      final service = PlatformAuthService(
+        platformLabel: 'android',
+        config: emptyConfig,
+        tokenStore: store,
+        signInDelegate: (cfg, interactive) async {
+          refreshCalls++;
+          return AuthSession(
+            email: 'ez@example.com',
+            displayName: 'EZ',
+            accessToken: 'silent_tok_$refreshCalls',
+            expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+          );
+        },
+      );
+
+      final controller = AuthController(service);
+      await controller.initialize();
+      expect(controller.state.status, AuthStatus.authenticated);
+      expect(controller.state.session?.accessToken, 'silent_tok_1');
+
+      // Simulate cached session expiring and getAuthHeaders silently refreshing
+      await store.write(
+        AuthSession(
+          email: 'ez@example.com',
+          displayName: 'EZ',
+          accessToken: 'expired_tok',
+          expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 10)),
+        ),
+      );
+      final freshService = PlatformAuthService(
+        platformLabel: 'android',
+        config: emptyConfig,
+        tokenStore: store,
+        signInDelegate: (cfg, interactive) async {
+          refreshCalls++;
+          return AuthSession(
+            email: 'ez@example.com',
+            displayName: 'EZ',
+            accessToken: 'refreshed_header_tok',
+            expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+          );
+        },
+      );
+      final headers = await freshService.getAuthHeaders();
+      expect(headers['Authorization'], 'Bearer refreshed_header_tok');
+
+      // When silent sign-in fails on cold start (new service instance), fall back cleanly to needsReauth
+      final coldStore = InMemoryAuthTokenStore();
+      await coldStore.write(
+        AuthSession(
+          email: 'ez@example.com',
+          displayName: 'EZ',
+          accessToken: '',
+          expiresAt: DateTime.now().toUtc().subtract(const Duration(minutes: 5)),
+        ),
+      );
+      final failingService = PlatformAuthService(
+        platformLabel: 'android',
+        config: emptyConfig,
+        tokenStore: coldStore,
+        signInDelegate: (cfg, interactive) async {
+          throw const AuthReauthRequiredException('expired');
+        },
+      );
+      final coldController = AuthController(failingService);
+      await coldController.initialize();
+      expect(coldController.state.status, AuthStatus.needsReauth);
     });
 
     test('Drift migration from v46 to v47 preserves data and creates 4 v2 tables',

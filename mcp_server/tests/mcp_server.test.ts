@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 
+import {
+  resolveDriveConfigFromEnvOrFile,
+  saveMcpCredentials,
+} from '../src/config.js';
 import { InMemoryDriveStore, ReadThroughLedgerReader } from '../src/driveClient.js';
 import { createFinanceTools } from '../src/tools.js';
 
@@ -373,4 +380,47 @@ test('Zod validation rejects negative amount, fractional VND, and empty title', 
   await assert.rejects(() =>
     tools.add_expense({ title: '   ', amount_minor: 50000 })
   );
+});
+
+test('Credentials loader reads saved ~/.ezwallet-mcp.json fallback and prefers env vars', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ezwallet-mcp-'));
+  const cfgPath = path.join(tmpDir, 'creds.json');
+  try {
+    saveMcpCredentials(
+      {
+        clientId: 'file-client-id',
+        clientSecret: 'file-secret',
+        refreshToken: 'file-refresh',
+      },
+      cfgPath
+    );
+
+    const prevId = process.env.GOOGLE_CLIENT_ID;
+    const prevSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const prevRefresh = process.env.GOOGLE_REFRESH_TOKEN;
+    delete process.env.GOOGLE_CLIENT_ID;
+    delete process.env.GOOGLE_CLIENT_SECRET;
+    delete process.env.GOOGLE_REFRESH_TOKEN;
+
+    try {
+      const fromFile = resolveDriveConfigFromEnvOrFile(cfgPath);
+      assert.equal(fromFile.clientId, 'file-client-id');
+      assert.equal(fromFile.clientSecret, 'file-secret');
+      assert.equal(fromFile.refreshToken, 'file-refresh');
+
+      process.env.GOOGLE_REFRESH_TOKEN = 'env-refresh';
+      const mixed = resolveDriveConfigFromEnvOrFile(cfgPath);
+      assert.equal(mixed.clientId, 'file-client-id');
+      assert.equal(mixed.refreshToken, 'env-refresh');
+    } finally {
+      if (prevId !== undefined) process.env.GOOGLE_CLIENT_ID = prevId;
+      else delete process.env.GOOGLE_CLIENT_ID;
+      if (prevSecret !== undefined) process.env.GOOGLE_CLIENT_SECRET = prevSecret;
+      else delete process.env.GOOGLE_CLIENT_SECRET;
+      if (prevRefresh !== undefined) process.env.GOOGLE_REFRESH_TOKEN = prevRefresh;
+      else delete process.env.GOOGLE_REFRESH_TOKEN;
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

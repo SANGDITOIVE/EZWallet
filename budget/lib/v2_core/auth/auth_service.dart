@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'auth_service_desktop_stub.dart'
+    if (dart.library.io) 'auth_service_desktop_io.dart';
 import 'oauth_config.dart';
 
 enum AuthStatus {
@@ -219,7 +221,16 @@ abstract class AuthService {
   Future<void> signOut();
 
   Future<Map<String, String>> getAuthHeaders() async {
-    final session = await restoreSession();
+    var session = await restoreSession();
+    if (session != null &&
+        (session.accessToken.isEmpty || session.isExpired())) {
+      try {
+        session = await signIn(interactive: false);
+      } catch (e) {
+        if (e is AuthReauthRequiredException) rethrow;
+        throw AuthReauthRequiredException(e.toString());
+      }
+    }
     if (session == null || session.accessToken.isEmpty || session.isExpired()) {
       throw AuthReauthRequiredException(
         'v2.auth.session_missing_or_expired'.tr(),
@@ -338,12 +349,22 @@ class AuthController extends StateNotifier<AuthViewState> {
       return;
     }
     if (restored.accessToken.isEmpty || restored.isExpired()) {
-      state = state.copyWith(
-        status: AuthStatus.needsReauth,
-        session: restored,
-        errorMessage: 'v2.auth.drive_session_expired'.tr(),
-      );
-      return;
+      try {
+        final refreshed = await _authService.signIn(interactive: false);
+        state = state.copyWith(
+          status: AuthStatus.authenticated,
+          session: refreshed,
+          clearError: true,
+        );
+        return;
+      } catch (_) {
+        state = state.copyWith(
+          status: AuthStatus.needsReauth,
+          session: restored,
+          errorMessage: 'v2.auth.drive_session_expired'.tr(),
+        );
+        return;
+      }
     }
     state = state.copyWith(
       status: AuthStatus.authenticated,
@@ -469,19 +490,27 @@ final authServiceProvider = Provider<AuthService>((ref) {
           ? 'android'
           : 'desktop_pkce');
   final bridge = _GoogleSignInOAuthBridge();
+  AuthSession? lastDesktopSession;
   return PlatformAuthService(
     platformLabel: platformLabel,
     config: config,
     tokenStore: SharedPrefsAuthTokenStore(),
     signInDelegate: (cfg, interactive) async {
       if (platformLabel == 'desktop_pkce') {
-        throw AuthNotConfiguredException(
-          'v2.auth.desktop_pkce_unsupported'.tr(),
+        final session = await signInDesktopPkce(
+          cfg,
+          interactive,
+          previousSession: lastDesktopSession,
         );
+        lastDesktopSession = session;
+        return session;
       }
       return bridge.signIn(cfg, interactive);
     },
-    signOutDelegate: bridge.signOut,
+    signOutDelegate: () async {
+      lastDesktopSession = null;
+      await bridge.signOut();
+    },
   );
 });
 

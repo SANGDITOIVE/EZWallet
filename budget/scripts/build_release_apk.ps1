@@ -41,7 +41,17 @@ try {
     }
 
     Write-Host "Building signed release APK v$VersionName ($VersionCode)..." -ForegroundColor Cyan
-    & $FlutterBin build apk --release --build-name=$VersionName --build-number=$VersionCode
+    $buildArgs = @(
+        "build", "apk", "--release",
+        "--build-name=$VersionName",
+        "--build-number=$VersionCode"
+    )
+    $oauthDefines = Join-Path $projectRoot "oauth_defines.json"
+    if (Test-Path $oauthDefines) {
+        Write-Host "Using OAuth defines from oauth_defines.json" -ForegroundColor DarkCyan
+        $buildArgs += "--dart-define-from-file=$oauthDefines"
+    }
+    & $FlutterBin @buildArgs
     if ($LASTEXITCODE -ne 0) {
         throw "flutter build apk that bai (exit code $LASTEXITCODE)."
     }

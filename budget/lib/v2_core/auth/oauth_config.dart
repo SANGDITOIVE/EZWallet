@@ -8,6 +8,7 @@ class OAuthConfig {
   final String webClientId;
   final String androidClientId;
   final String desktopClientId;
+  final String desktopClientSecret;
   final String desktopLoopbackRedirectUri;
   final List<String> scopes;
 
@@ -15,6 +16,7 @@ class OAuthConfig {
     required this.webClientId,
     required this.androidClientId,
     required this.desktopClientId,
+    this.desktopClientSecret = '',
     this.desktopLoopbackRedirectUri = 'http://127.0.0.1:43821/oauth2callback',
     this.scopes = const [
       'https://www.googleapis.com/auth/userinfo.profile',
@@ -30,6 +32,8 @@ class OAuthConfig {
           String.fromEnvironment('GOOGLE_ANDROID_CLIENT_ID', defaultValue: ''),
       desktopClientId:
           String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_ID', defaultValue: ''),
+      desktopClientSecret:
+          String.fromEnvironment('GOOGLE_DESKTOP_CLIENT_SECRET', defaultValue: ''),
       desktopLoopbackRedirectUri: String.fromEnvironment(
         'GOOGLE_DESKTOP_REDIRECT_URI',
         defaultValue: 'http://127.0.0.1:43821/oauth2callback',
@@ -38,7 +42,11 @@ class OAuthConfig {
   }
 
   bool get hasWebConfig => webClientId.trim().isNotEmpty;
-  bool get hasAndroidConfig => androidClientId.trim().isNotEmpty;
+
+  /// On Android, `google_sign_in` authenticates via Play Services using the
+  /// app's `applicationId` + signing certificate SHA-1 registered in Google Cloud
+  /// Console rather than a Dart-side Client ID (`clientId` is ignored on Android).
+  bool get hasAndroidConfig => true;
   bool get hasDesktopConfig => desktopClientId.trim().isNotEmpty;
 
   bool isConfiguredForCurrentPlatform({TargetPlatform? overridePlatform, bool? overrideIsWeb}) {

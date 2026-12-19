@@ -13,16 +13,20 @@ TypeScript MCP server (`@modelcontextprotocol/sdk`) connecting Gemini CLI, Antig
   - `get_wallets_and_categories`
   - `search_budgets`
 
-## Setup & Usage
+## Setup & Usage (1-Command Auth)
 ```bash
 npm install
 npm run build
 npm test
+npm run auth
 ```
 
-Run with Google Drive credentials:
+`npm run auth` opens Google Sign-In once in your browser, saves your refresh token to `~/.ezwallet-mcp.json`, verifies `/FinanceOS_Sync/` on Google Drive, and prints the ready-to-paste `mcpServers` JSON snippet for Antigravity, Gemini CLI, Cursor, or Claude Desktop.
+
+Or pass Google Drive credentials via environment variables:
 ```bash
 GOOGLE_CLIENT_ID="your-client-id" \
+GOOGLE_CLIENT_SECRET="your-client-secret" \
 GOOGLE_REFRESH_TOKEN="your-refresh-token" \
 node dist/src/index.js
 ```

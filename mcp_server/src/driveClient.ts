@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
+import { resolveDriveConfigFromEnvOrFile } from './config.js';
 import { mergeSnapshotWithOps } from './hlc.js';
 import type {
   DeltaOp,
@@ -135,12 +136,7 @@ export class GoogleDriveClient implements DriveStore {
   }
 
   static fromEnv(): GoogleDriveClient {
-    return new GoogleDriveClient({
-      accessToken: process.env.GOOGLE_ACCESS_TOKEN,
-      refreshToken: process.env.GOOGLE_REFRESH_TOKEN,
-      clientId: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    });
+    return new GoogleDriveClient(resolveDriveConfigFromEnvOrFile());
   }
 
   private async getAccessToken(): Promise<string> {
@@ -149,7 +145,7 @@ export class GoogleDriveClient implements DriveStore {
     }
     if (!this.config.refreshToken || !this.config.clientId) {
       throw new Error(
-        'Missing Google OAuth credentials: set GOOGLE_ACCESS_TOKEN or (GOOGLE_REFRESH_TOKEN + GOOGLE_CLIENT_ID).'
+        'Missing Google OAuth credentials: run `npm run auth` in mcp_server/ (saves ~/.ezwallet-mcp.json) or set GOOGLE_REFRESH_TOKEN + GOOGLE_CLIENT_ID.'
       );
     }
     const params = new URLSearchParams({
