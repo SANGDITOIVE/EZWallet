@@ -1,0 +1,311 @@
+// Path: lib/core/motion/motion_navigation.dart
+import 'package:flutter/material.dart';
+
+import '../haptics/haptic_service.dart';
+import '../theme/pro_tokens.dart';
+import 'motion_tokens.dart';
+
+enum ProRouteTransitionType {
+  fadeThrough,
+  sharedAxisHorizontal,
+  sharedAxisVertical,
+}
+
+/// 1) Chuyển màn hình Fade-Through / Shared-Axis (220–300ms).
+/// Tự hạ về chuyển tức thì khi Reduce Motion bật.
+class ProPageRoute<T> extends PageRouteBuilder<T> {
+  ProPageRoute({
+    required WidgetBuilder builder,
+    this.type = ProRouteTransitionType.sharedAxisHorizontal,
+    super.settings,
+  }) : super(
+          transitionDuration: Motion.route,
+          reverseTransitionDuration: Motion.base,
+          pageBuilder: (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+          ) =>
+              builder(context),
+          transitionsBuilder: (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) {
+            if (!ProExperienceScope.shouldAnimate(context)) return child;
+
+            final CurvedAnimation curved = CurvedAnimation(
+              parent: animation,
+              curve: Motion.easeOut,
+              reverseCurve: Curves.easeInCubic,
+            );
+
+            switch (type) {
+              case ProRouteTransitionType.fadeThrough:
+                return FadeTransition(
+                  opacity: curved,
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
+                    child: child,
+                  ),
+                );
+
+              case ProRouteTransitionType.sharedAxisHorizontal:
+                return FadeTransition(
+                  opacity: curved,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.08, 0),
+                      end: Offset.zero,
+                    ).animate(curved),
+                    child: child,
+                  ),
+                );
+
+              case ProRouteTransitionType.sharedAxisVertical:
+                return FadeTransition(
+                  opacity: curved,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.06),
+                      end: Offset.zero,
+                    ).animate(curved),
+                    child: child,
+                  ),
+                );
+            }
+          },
+        );
+
+  final ProRouteTransitionType type;
+}
+
+/// 2) Bottom Sheet có điểm dừng (snap detents) kèm `Haptic.snap` khi chạm mốc,
+/// bo góc trên + viền sáng mảnh theo `ProTokens`.
+Future<T?> showProModalBottomSheet<T>({
+  required BuildContext context,
+  required ScrollableWidgetBuilder builder,
+  double initialChildSize = 0.55,
+  double minChildSize = 0.35,
+  double maxChildSize = 0.92,
+  List<double> snapSizes = const <double>[0.55, 0.92],
+  bool isDismissible = true,
+}) {
+  final ProTokens t = context.pro;
+  final HapticService haptics = ProExperienceScope.hapticsOf(context);
+  final bool animate = ProExperienceScope.shouldAnimate(context);
+
+  assert(debugCheckHasMediaQuery(context));
+  assert(debugCheckHasMaterialLocalizations(context));
+
+  final NavigatorState navigator = Navigator.of(context);
+  final MaterialLocalizations localizations = MaterialLocalizations.of(context);
+
+  return navigator.push(
+    _ProModalBottomSheetRoute<T>(
+      enterDuration: animate ? Motion.slow : Duration.zero,
+      exitDuration: animate ? Motion.base : Duration.zero,
+      capturedThemes:
+          InheritedTheme.capture(from: context, to: navigator.context),
+      isScrollControlled: true,
+      isDismissible: isDismissible,
+      backgroundColor: Colors.transparent,
+      modalBarrierColor: Colors.black.withAlpha(t.isDark ? 160 : 100),
+      barrierLabel: localizations.scrimLabel,
+      barrierOnTapHint:
+          localizations.scrimOnTapHint(localizations.bottomSheetLabel),
+      builder: (BuildContext sheetContext) {
+        return _ProSnappingSheetHost(
+          haptics: haptics,
+          initialChildSize: initialChildSize,
+          minChildSize: minChildSize,
+          maxChildSize: maxChildSize,
+          snapSizes: snapSizes,
+          builder: builder,
+        );
+      },
+    ),
+  );
+}
+
+/// Tương thích Flutter 3.19.x (thay cho `sheetAnimationStyle` có từ Flutter 3.22).
+class _ProModalBottomSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _ProModalBottomSheetRoute({
+    required super.builder,
+    required this.enterDuration,
+    required this.exitDuration,
+    super.capturedThemes,
+    super.barrierLabel,
+    super.barrierOnTapHint,
+    super.backgroundColor,
+    super.modalBarrierColor,
+    super.isDismissible = true,
+    super.isScrollControlled = false,
+  });
+
+  final Duration enterDuration;
+  final Duration exitDuration;
+
+  @override
+  Duration get transitionDuration => enterDuration;
+
+  @override
+  Duration get reverseTransitionDuration => exitDuration;
+
+  @override
+  AnimationController createAnimationController() {
+    final AnimationController controller = super.createAnimationController();
+    controller
+      ..duration = enterDuration
+      ..reverseDuration = exitDuration;
+    return controller;
+  }
+}
+
+class _ProSnappingSheetHost extends StatefulWidget {
+  const _ProSnappingSheetHost({
+    required this.haptics,
+    required this.initialChildSize,
+    required this.minChildSize,
+    required this.maxChildSize,
+    required this.snapSizes,
+    required this.builder,
+  });
+
+  final HapticService haptics;
+  final double initialChildSize;
+  final double minChildSize;
+  final double maxChildSize;
+  final List<double> snapSizes;
+  final ScrollableWidgetBuilder builder;
+
+  @override
+  State<_ProSnappingSheetHost> createState() => _ProSnappingSheetHostState();
+}
+
+class _ProSnappingSheetHostState extends State<_ProSnappingSheetHost> {
+  double? _lastSnappedExtent;
+
+  bool _onNotification(DraggableScrollableNotification notification) {
+    for (final double snap in widget.snapSizes) {
+      if ((notification.extent - snap).abs() < 0.008) {
+        if (_lastSnappedExtent != snap) {
+          _lastSnappedExtent = snap;
+          widget.haptics.play(Haptic.snap);
+        }
+        return false;
+      }
+    }
+    _lastSnappedExtent = null;
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ProTokens t = context.pro;
+
+    return NotificationListener<DraggableScrollableNotification>(
+      onNotification: _onNotification,
+      child: DraggableScrollableSheet(
+        expand: false,
+        snap: true,
+        initialChildSize: widget.initialChildSize,
+        minChildSize: widget.minChildSize,
+        maxChildSize: widget.maxChildSize,
+        snapSizes: widget.snapSizes,
+        builder: (BuildContext context, ScrollController scrollController) {
+          return RepaintBoundary(
+            child: Container(
+              decoration: BoxDecoration(
+                color: t.bgElevated2,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                border: Border(
+                  top: BorderSide(color: t.borderGlow, width: 1.0),
+                  left: BorderSide(color: t.borderSubtle, width: 0.75),
+                  right: BorderSide(color: t.borderSubtle, width: 0.75),
+                ),
+                boxShadow: <BoxShadow>[t.shadowKey],
+              ),
+              child: Column(
+                children: <Widget>[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: t.borderStrong,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: widget.builder(context, scrollController),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 3) Pull-to-refresh theo token màu Pro, chỉ rung `Haptic.select` đúng 1 lần
+/// khi kéo vượt ngưỡng kích hoạt (không rung liên tục khi cuộn).
+class ProRefreshIndicator extends StatefulWidget {
+  const ProRefreshIndicator({
+    super.key,
+    required this.child,
+    required this.onRefresh,
+    this.displacement = 44.0,
+    this.hapticThreshold = 72.0,
+  });
+
+  final Widget child;
+  final RefreshCallback onRefresh;
+  final double displacement;
+  final double hapticThreshold;
+
+  @override
+  State<ProRefreshIndicator> createState() => _ProRefreshIndicatorState();
+}
+
+class _ProRefreshIndicatorState extends State<ProRefreshIndicator> {
+  bool _armed = false;
+
+  bool _handleScroll(ScrollNotification notification) {
+    if (notification is ScrollUpdateNotification) {
+      final double overscroll = -notification.metrics.pixels;
+      if (!_armed && overscroll >= widget.hapticThreshold) {
+        _armed = true;
+        ProExperienceScope.hapticsOf(context).play(Haptic.select);
+      } else if (_armed && overscroll < widget.hapticThreshold * 0.6) {
+        _armed = false;
+      }
+    } else if (notification is ScrollEndNotification) {
+      _armed = false;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ProTokens t = context.pro;
+
+    return NotificationListener<ScrollNotification>(
+      onNotification: _handleScroll,
+      child: RefreshIndicator(
+        onRefresh: widget.onRefresh,
+        displacement: widget.displacement,
+        backgroundColor: t.surfaceHigh,
+        color: t.accent,
+        strokeWidth: 2.2,
+        child: widget.child,
+      ),
+    );
+  }
+}
