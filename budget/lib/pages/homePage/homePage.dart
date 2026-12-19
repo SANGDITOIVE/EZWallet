@@ -50,6 +50,8 @@ import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -331,9 +333,22 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     if (enableDoubleColumn(context) != true) ...[
                       const HomePagePendingBanner(),
                       KeepAliveClientMixin(child: HomePageRatingBox()),
-                      for (String sectionKey
-                          in appStateSettings["homePageOrder"])
-                        homePageSections[sectionKey] ?? SizedBox.shrink(),
+                      for (int i = 0;
+                          i < (appStateSettings["homePageOrder"] as List).length;
+                          i++)
+                        Builder(builder: (context) {
+                          final String sectionKey =
+                              appStateSettings["homePageOrder"][i];
+                          final Widget sectionWidget =
+                              homePageSections[sectionKey] ??
+                                  const SizedBox.shrink();
+                          if (context.maybePro == null) return sectionWidget;
+                          return StaggeredEntrance(
+                            index: i,
+                            onceKey: 'home_section_$sectionKey',
+                            child: sectionWidget,
+                          );
+                        }),
                     ],
                     // Full screen top section
                     if (enableDoubleColumn(context) == true) ...[

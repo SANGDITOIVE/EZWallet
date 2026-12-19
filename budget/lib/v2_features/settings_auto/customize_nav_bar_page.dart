@@ -11,6 +11,7 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 
 /// All customizable tabs that can be placed on the bottom navigation bar
 /// (maximum 3 tabs; "more" / "Thêm" is always pinned as the final tab).
@@ -293,14 +294,17 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isVi = isVietnameseLocale(context);
-    final bgColor = isDark ? const Color(0xFF101318) : const Color(0xFFF7F9FC);
-    final surfaceColor = isDark ? const Color(0xFF181D26) : Colors.white;
-    final borderColor =
-        isDark ? const Color(0xFF2A3241) : const Color(0xFFE5EAF2);
-    final textPrimary =
-        isDark ? const Color(0xFFF3F4F6) : const Color(0xFF1A2233);
-    final textSecondary =
-        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+    final ProTokens? pro = context.maybePro;
+    final bgColor = pro?.bgBase ??
+        (isDark ? const Color(0xFF101318) : const Color(0xFFF7F9FC));
+    final surfaceColor =
+        pro?.surface ?? (isDark ? const Color(0xFF181D26) : Colors.white);
+    final borderColor = pro?.borderSubtle ??
+        (isDark ? const Color(0xFF2A3241) : const Color(0xFFE5EAF2));
+    final textPrimary = pro?.textPrimary ??
+        (isDark ? const Color(0xFFF3F4F6) : const Color(0xFF1A2233));
+    final textSecondary = pro?.textSecondary ??
+        (isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280));
 
     final activeCount = _activeTabs.length;
     final poolTabs = _poolTabs;

@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -33,47 +35,53 @@ class NoResults extends StatelessWidget {
                 ),
             child: Column(
               children: [
-                Container(
-                  constraints: BoxConstraints(
-                      maxWidth: MediaQuery.sizeOf(context).height <=
-                              MediaQuery.sizeOf(context).width
-                          ? MediaQuery.sizeOf(context).height * 0.4 > 400
-                              ? 400
-                              : MediaQuery.sizeOf(context).height * 0.4
-                          : 270),
-                  child: appStateSettings["materialYou"]
-                      ? ColorFiltered(
-                          colorFilter: ColorFilter.mode(
-                            !appStateSettings["materialYou"]
-                                ? getColor(context, "black").withOpacity(0.1)
-                                : tintColor == null
-                                    ? Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withOpacity(0.7)
-                                    : tintColor!.withOpacity(0.7),
-                            BlendMode.srcATop,
-                          ),
-                          child: ColorFiltered(
-                            colorFilter: greyScale,
-                            child: Opacity(
-                              opacity: 1,
-                              child: Image(
-                                image: noSearchResultsVariation
-                                    ? AssetImage(
-                                        "assets/images/no-search-filter.png")
-                                    : AssetImage(
-                                        "assets/images/empty-filter.png"),
+                Builder(builder: (context) {
+                  final Widget illustration = Container(
+                    constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).height <=
+                                MediaQuery.sizeOf(context).width
+                            ? MediaQuery.sizeOf(context).height * 0.4 > 400
+                                ? 400
+                                : MediaQuery.sizeOf(context).height * 0.4
+                            : 270),
+                    child: appStateSettings["materialYou"]
+                        ? ColorFiltered(
+                            colorFilter: ColorFilter.mode(
+                              !appStateSettings["materialYou"]
+                                  ? getColor(context, "black").withOpacity(0.1)
+                                  : tintColor == null
+                                      ? Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withOpacity(0.7)
+                                      : tintColor!.withOpacity(0.7),
+                              BlendMode.srcATop,
+                            ),
+                            child: ColorFiltered(
+                              colorFilter: greyScale,
+                              child: Opacity(
+                                opacity: 1,
+                                child: Image(
+                                  image: noSearchResultsVariation
+                                      ? AssetImage(
+                                          "assets/images/no-search-filter.png")
+                                      : AssetImage(
+                                          "assets/images/empty-filter.png"),
+                                ),
                               ),
                             ),
+                          )
+                        : Image(
+                            image: noSearchResultsVariation
+                                ? AssetImage("assets/images/no-search.png")
+                                : AssetImage("assets/images/empty.png"),
                           ),
-                        )
-                      : Image(
-                          image: noSearchResultsVariation
-                              ? AssetImage("assets/images/no-search.png")
-                              : AssetImage("assets/images/empty.png"),
-                        ),
-                ),
+                  );
+                  if (context.maybePro != null) {
+                    return EmptyStateBreathing(child: illustration);
+                  }
+                  return illustration;
+                }),
                 SizedBox(height: 30),
                 TextFont(
                   maxLines: 4,

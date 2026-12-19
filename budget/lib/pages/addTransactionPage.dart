@@ -1,4 +1,5 @@
 import 'package:budget/database/generatePreviewData.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
@@ -630,6 +631,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       return true;
     } catch (e) {
+      HapticService.instance.play(Haptic.error);
       if (e.toString() == "category-no-longer-exists") {
         openSnackbar(SnackbarMessage(
           title: "cannot-create-transaction".tr(),

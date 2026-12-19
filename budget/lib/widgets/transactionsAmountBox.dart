@@ -1,7 +1,11 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/pro_surface_decoration.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
+import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/openContainerNavigation.dart';
 import 'package:budget/widgets/tappable.dart';
@@ -43,24 +47,18 @@ class TransactionsAmountBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isLight = Theme.of(context).brightness == Brightness.light;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
-        border: Border.all(
-          color: isLight
-              ? NotionColors.hairlineBorder
-              : Colors.white.withOpacity(0.08),
-          width: 1,
-        ),
-        boxShadow: boxShadowCheck(boxShadowGeneral(context)),
-      ),
-      child: OpenContainerNavigation(
-        closedColor: getColor(context, "lightDarkAccentHeavyLight"),
+    final ProTokens? pro = context.maybePro;
+    final Widget innerCard = OpenContainerNavigation(
+        closedColor: pro != null
+            ? Colors.transparent
+            : getColor(context, "lightDarkAccentHeavyLight"),
         openPage: openPage ?? SizedBox.shrink(),
         borderRadius: NotionMetrics.radiusCard,
         button: (openContainer) {
           return Tappable(
-            color: getColor(context, "lightDarkAccentHeavyLight"),
+            color: pro != null
+                ? Colors.transparent
+                : getColor(context, "lightDarkAccentHeavyLight"),
             borderRadius: NotionMetrics.radiusCard,
             onTap: () {
               if (openPage != null) openContainer();
@@ -82,9 +80,10 @@ class TransactionsAmountBox extends StatelessWidget {
                       text: label,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      textColor: isLight
-                          ? NotionColors.graphite
-                          : getColor(context, "black"),
+                      textColor: pro?.textSecondary ??
+                          (isLight
+                              ? NotionColors.graphite
+                              : getColor(context, "black")),
                     ),
                     const SizedBox(height: 6),
                     DoubleTotalWithCountStreamBuilder(
@@ -99,32 +98,57 @@ class TransactionsAmountBox extends StatelessWidget {
                             : absolute == true
                                 ? (totalSpent).abs()
                                 : totalSpent * (invertSign == true ? -1 : 1);
+                        final Color resolvedAmountColor = getTextColor != null
+                            ? getTextColor!(totalSpent)
+                            : textColor;
                         return Column(
                           children: [
-                            CountNumber(
-                              count: finalAmount,
-                              duration: Duration(milliseconds: 1000),
-                              initialCount: (0),
-                              textBuilder: (number) {
-                                return TextFont(
-                                  text: convertToMoney(
-                                      Provider.of<AllWallets>(context), number,
-                                      currencyKey: currencyKey,
-                                      addCurrencyName: currencyKey != null,
-                                      finalNumber: finalAmount),
-                                  textColor: getTextColor != null
-                                      ? getTextColor!(totalSpent)
-                                      : textColor,
-                                  fontWeight: FontWeight.w700,
+                            if (pro != null)
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: AnimatedAmountText(
+                                  amount: finalAmount,
+                                  formatter: (number) => convertToMoney(
+                                    Provider.of<AllWallets>(context),
+                                    number,
+                                    currencyKey: currencyKey,
+                                    addCurrencyName: currencyKey != null,
+                                    finalNumber: finalAmount,
+                                  ),
                                   textAlign: TextAlign.center,
-                                  autoSizeText: true,
-                                  fontSize: 20,
-                                  maxFontSize: 20,
-                                  minFontSize: 12,
-                                  maxLines: 1,
-                                );
-                              },
-                            ),
+                                  style: TextStyle(
+                                    color: resolvedAmountColor,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 20,
+                                    fontFamily: getResolvedFontFamily(),
+                                    fontFamilyFallback: const ['Inter'],
+                                  ),
+                                ),
+                              )
+                            else
+                              CountNumber(
+                                count: finalAmount,
+                                duration: Duration(milliseconds: 1000),
+                                initialCount: (0),
+                                textBuilder: (number) {
+                                  return TextFont(
+                                    text: convertToMoney(
+                                        Provider.of<AllWallets>(context),
+                                        number,
+                                        currencyKey: currencyKey,
+                                        addCurrencyName: currencyKey != null,
+                                        finalNumber: finalAmount),
+                                    textColor: resolvedAmountColor,
+                                    fontWeight: FontWeight.w700,
+                                    textAlign: TextAlign.center,
+                                    autoSizeText: true,
+                                    fontSize: 20,
+                                    maxFontSize: 20,
+                                    minFontSize: 12,
+                                    maxLines: 1,
+                                  );
+                                },
+                              ),
                             const SizedBox(height: 6),
                             TextFont(
                               maxLines: 2,
@@ -147,7 +171,25 @@ class TransactionsAmountBox extends StatelessWidget {
             ),
           );
         },
+      );
+    if (pro != null) {
+      return ProElevatedSurface(
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
+        child: innerCard,
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
+        border: Border.all(
+          color: isLight
+              ? NotionColors.hairlineBorder
+              : Colors.white.withOpacity(0.08),
+          width: 1,
+        ),
+        boxShadow: boxShadowCheck(boxShadowGeneral(context)),
       ),
+      child: innerCard,
     );
   }
 }

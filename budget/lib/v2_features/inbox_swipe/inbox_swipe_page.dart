@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
@@ -31,9 +32,11 @@ class InboxSwipePage extends ConsumerWidget {
     final controller = ref.read(inboxSwipeControllerProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isVi = isVietnameseLocale(context);
-    final primaryText = isDark ? Colors.white : NotionColors.inkBlack;
-    final secondaryText =
-        isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
+    final ProTokens? pro = context.maybePro;
+    final primaryText = pro?.textPrimary ??
+        (isDark ? Colors.white : NotionColors.inkBlack);
+    final secondaryText = pro?.textSecondary ??
+        (isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite);
 
     ref.listen<OcrIngestionResult?>(v2LastOcrResultProvider, (prev, next) {
       if (next == null || !next.parsed.needsManualReview) return;

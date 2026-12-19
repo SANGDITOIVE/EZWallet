@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -44,7 +45,8 @@ class CountUp extends StatefulWidget {
 class _CountUpState extends State<CountUp> {
   @override
   Widget build(BuildContext context) {
-    if (appStateSettings["batterySaver"]) {
+    if (appStateSettings["batterySaver"] ||
+        !ProExperienceScope.shouldAnimate(context)) {
       return TextFont(
         text: widget.prefix +
             (widget.count).toStringAsFixed(widget.decimals) +
@@ -120,7 +122,8 @@ class _CountNumberState extends State<CountNumber> {
   @override
   Widget build(BuildContext context) {
     if (appStateSettings["numberCountUpAnimation"] == false ||
-        appStateSettings["batterySaver"] == true) {
+        appStateSettings["batterySaver"] == true ||
+        !ProExperienceScope.shouldAnimate(context)) {
       previousAmount = widget.count;
       return widget.textBuilder(widget.count);
     }

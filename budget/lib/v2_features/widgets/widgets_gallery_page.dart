@@ -13,6 +13,7 @@ import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 
 class WidgetsGalleryPage extends StatefulWidget {
   const WidgetsGalleryPage({super.key});
@@ -109,13 +110,15 @@ class _WidgetsGalleryPageState extends State<WidgetsGalleryPage> {
   Widget build(BuildContext context) {
     final String lang = _lang(context);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color cardBg = isDark ? const Color(0xFF191F28) : Colors.white;
-    final Color border =
-        isDark ? const Color(0xFF2B3442) : const Color(0xFFE2E8F0);
-    final Color textPrimary =
-        isDark ? const Color(0xFFF3F4F6) : const Color(0xFF111827);
-    final Color textSecondary =
-        isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280);
+    final ProTokens? pro = context.maybePro;
+    final Color cardBg =
+        pro?.surface ?? (isDark ? const Color(0xFF191F28) : Colors.white);
+    final Color border = pro?.borderSubtle ??
+        (isDark ? const Color(0xFF2B3442) : const Color(0xFFE2E8F0));
+    final Color textPrimary = pro?.textPrimary ??
+        (isDark ? const Color(0xFFF3F4F6) : const Color(0xFF111827));
+    final Color textSecondary = pro?.textSecondary ??
+        (isDark ? const Color(0xFF9CA3AF) : const Color(0xFF6B7280));
 
     const List<String> groupKeys = [
       'w_size_1x1',
@@ -180,14 +183,16 @@ class _WidgetsGalleryPageState extends State<WidgetsGalleryPage> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF17243A)
-                      : const Color(0xFFEAF2FE),
+                  color: pro?.surfaceHigh ??
+                      (isDark
+                          ? const Color(0xFF17243A)
+                          : const Color(0xFFEAF2FE)),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF284166)
-                        : const Color(0xFFC7DCFB),
+                    color: pro?.borderSubtle ??
+                        (isDark
+                            ? const Color(0xFF284166)
+                            : const Color(0xFFC7DCFB)),
                   ),
                 ),
                 child: Row(

@@ -1,4 +1,7 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/pro_surface_decoration.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -29,7 +32,10 @@ class HomePageNetWorth extends StatefulWidget {
   State<HomePageNetWorth> createState() => _HomePageNetWorthState();
 }
 
-Color _walletFallbackColor(int index) {
+Color _walletFallbackColor(int index, {ProTokens? pro}) {
+  if (pro != null) {
+    return pro.categoryColor(index);
+  }
   const palette = <Color>[
     Color(0xFF4F46E5),
     Color(0xFF06B6D4),
@@ -81,6 +87,7 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                 (acc, d) => acc + (d.totalSpent ?? 0),
               );
 
+              final ProTokens? pro = context.maybePro;
               final List<Pie3DSlice> pieSlices = [
                 for (int i = 0; i < positiveWallets.length; i++)
                   Pie3DSlice(
@@ -89,7 +96,7 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                     value: (positiveWallets[i].totalSpent ?? 0),
                     color: positiveWallets[i].wallet.colour != null
                         ? HexColor(positiveWallets[i].wallet.colour!)
-                        : _walletFallbackColor(i),
+                        : _walletFallbackColor(i, pro: pro),
                   ),
               ];
 
@@ -105,27 +112,7 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
 
               final bool isLight =
                   Theme.of(context).brightness == Brightness.light;
-              return Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  bottom: NotionMetrics.cardGap,
-                  start: NotionMetrics.screenPadding,
-                  end: NotionMetrics.screenPadding,
-                ),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 174),
-                  decoration: BoxDecoration(
-                    borderRadius:
-                        BorderRadius.circular(NotionMetrics.radiusCard),
-                    color: getColor(context, "lightDarkAccentHeavyLight"),
-                    border: Border.all(
-                      color: isLight
-                          ? NotionColors.hairlineBorder
-                          : Colors.white.withOpacity(0.08),
-                      width: 1,
-                    ),
-                    boxShadow: boxShadowCheck(boxShadowGeneral(context)),
-                  ),
-                  child: Tappable(
+              final Widget cardContent = Tappable(
                     borderRadius: NotionMetrics.radiusCard,
                     color: Colors.transparent,
                     onLongPress: () async {
@@ -206,6 +193,14 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                                 totalPositive) *
                                             100
                                         : 100;
+                                final Color amountColor =
+                                    appStateSettings["netTotalsColorful"] ==
+                                            true
+                                        ? (displayAmount >= 0
+                                            ? getColor(context, "incomeAmount")
+                                            : getColor(
+                                                context, "expenseAmount"))
+                                        : getColor(context, "black");
 
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,27 +238,43 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: AlignmentDirectional.centerStart,
-                                      child: TextFont(
-                                        text: convertToMoney(
-                                          allWallets,
-                                          displayAmount,
-                                          currencyKey: isWalletSelected
-                                              ? selectedWalletDetail
-                                                  .wallet.currency
-                                              : currencyKey,
-                                        ),
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.bold,
-                                        textColor:
-                                            appStateSettings["netTotalsColorful"] ==
-                                                    true
-                                                ? (displayAmount >= 0
-                                                    ? getColor(
-                                                        context, "incomeAmount")
-                                                    : getColor(context,
-                                                        "expenseAmount"))
-                                                : getColor(context, "black"),
-                                      ),
+                                      child: pro != null
+                                          ? AnimatedAmountText(
+                                              amount: displayAmount,
+                                              formatter: (val) =>
+                                                  convertToMoney(
+                                                allWallets,
+                                                val,
+                                                currencyKey: isWalletSelected
+                                                    ? selectedWalletDetail
+                                                        .wallet.currency
+                                                    : currencyKey,
+                                                finalNumber: displayAmount,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.bold,
+                                                color: amountColor,
+                                                fontFamily:
+                                                    getResolvedFontFamily(),
+                                                fontFamilyFallback: const [
+                                                  'Inter'
+                                                ],
+                                              ),
+                                            )
+                                          : TextFont(
+                                              text: convertToMoney(
+                                                allWallets,
+                                                displayAmount,
+                                                currencyKey: isWalletSelected
+                                                    ? selectedWalletDetail
+                                                        .wallet.currency
+                                                    : currencyKey,
+                                              ),
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.bold,
+                                              textColor: amountColor,
+                                            ),
                                     ),
                                     const SizedBox(height: 8),
                                     if (isWalletSelected) ...[
@@ -284,10 +295,12 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                           decoration: BoxDecoration(
                                             borderRadius:
                                                 BorderRadius.circular(12),
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary
-                                                .withOpacity(0.14),
+                                            color: pro != null
+                                                ? pro.accentSoft
+                                                : Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                    .withOpacity(0.14),
                                           ),
                                           child: TextFont(
                                             text: context.locale.languageCode ==
@@ -296,9 +309,10 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                                 : "Show total",
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w600,
-                                            textColor: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
+                                            textColor: pro?.textPrimary ??
+                                                Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
                                           ),
                                         ),
                                       ),
@@ -333,8 +347,40 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                         ],
                       ),
                     ),
-                  ),
+                  );
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  bottom: NotionMetrics.cardGap,
+                  start: NotionMetrics.screenPadding,
+                  end: NotionMetrics.screenPadding,
                 ),
+                child: pro != null
+                    ? ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 174),
+                        child: ProElevatedSurface(
+                          isHero: true,
+                          enableFocalGlow: true,
+                          borderRadius:
+                              BorderRadius.circular(NotionMetrics.radiusCard),
+                          child: cardContent,
+                        ),
+                      )
+                    : Container(
+                        constraints: const BoxConstraints(minHeight: 174),
+                        decoration: BoxDecoration(
+                          borderRadius:
+                              BorderRadius.circular(NotionMetrics.radiusCard),
+                          color: getColor(context, "lightDarkAccentHeavyLight"),
+                          border: Border.all(
+                            color: isLight
+                                ? NotionColors.hairlineBorder
+                                : Colors.white.withOpacity(0.08),
+                            width: 1,
+                          ),
+                          boxShadow: boxShadowCheck(boxShadowGeneral(context)),
+                        ),
+                        child: cardContent,
+                      ),
               );
             },
           );

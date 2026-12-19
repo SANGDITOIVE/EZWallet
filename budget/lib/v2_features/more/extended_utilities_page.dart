@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_surface_decoration.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/aboutPage.dart';
@@ -24,7 +27,6 @@ import 'package:budget/widgets/ratingPopup.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
 
 /// Rebuilt "More" ("Tiện ích mở rộng") hub screen matching the exact visual
@@ -560,9 +562,16 @@ class _HelpPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isDark ? const Color(0xFF1A2840) : const Color(0xFFE8F1FF);
-    final border = isDark ? const Color(0xFF2B4166) : const Color(0xFFD5E5FF);
-    final fg = isDark ? const Color(0xFF60A5FA) : const Color(0xFF1862D6);
+    final ProTokens? pro = context.maybePro;
+    final bg = pro != null
+        ? pro.surfaceHigh
+        : (isDark ? const Color(0xFF1A2840) : const Color(0xFFE8F1FF));
+    final border = pro != null
+        ? pro.borderSubtle
+        : (isDark ? const Color(0xFF2B4166) : const Color(0xFFD5E5FF));
+    final fg = pro != null
+        ? pro.textPrimary
+        : (isDark ? const Color(0xFF60A5FA) : const Color(0xFF1862D6));
 
     return Material(
       color: bg,
@@ -637,41 +646,61 @@ class _SpendingSummaryHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final border = isDark ? const Color(0xFF2C3E57) : const Color(0xFFC8D9F2);
-    final titleColor =
-        isDark ? const Color(0xFFF3F4F6) : const Color(0xFF14213D);
-    final subtitleColor =
-        isDark ? const Color(0xFFB4C0D3) : const Color(0xFF536278);
-    final ctaFg = isDark ? const Color(0xFF60A5FA) : const Color(0xFF1862D6);
+    final ProTokens? pro = context.maybePro;
+    final border = pro != null
+        ? pro.borderSubtle
+        : (isDark ? const Color(0xFF2C3E57) : const Color(0xFFC8D9F2));
+    final titleColor = pro != null
+        ? pro.textPrimary
+        : (isDark ? const Color(0xFFF3F4F6) : const Color(0xFF14213D));
+    final subtitleColor = pro != null
+        ? pro.textSecondary
+        : (isDark ? const Color(0xFFB4C0D3) : const Color(0xFF536278));
+    final ctaFg = pro != null
+        ? pro.textOnAccent
+        : (isDark ? const Color(0xFF60A5FA) : const Color(0xFF1862D6));
 
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? const [
-                  Color(0xFF172338),
-                  Color(0xFF162833),
-                  Color(0xFF152D26),
-                ]
-              : const [
-                  Color(0xFFE5EEFF),
-                  Color(0xFFEBF5FC),
-                  Color(0xFFE2F8EC),
-                ],
-        ),
+        gradient: pro != null
+            ? pro.gradHero
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? const [
+                        Color(0xFF172338),
+                        Color(0xFF162833),
+                        Color(0xFF152D26),
+                      ]
+                    : const [
+                        Color(0xFFE5EEFF),
+                        Color(0xFFEBF5FC),
+                        Color(0xFFE2F8EC),
+                      ],
+              ),
         border: Border.all(color: border, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withOpacity(0.28)
-                : const Color(0x141862D6),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: pro != null
+            ? [
+                pro.shadowAmbient,
+                pro.shadowKey,
+                if (pro.isDark)
+                  BoxShadow(
+                    color: pro.accentGlow,
+                    blurRadius: 18,
+                    spreadRadius: -6,
+                  ),
+              ]
+            : [
+                BoxShadow(
+                  color: isDark
+                      ? Colors.black.withOpacity(0.28)
+                      : const Color(0x141862D6),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -712,14 +741,19 @@ class _SpendingSummaryHeroCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 7),
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF1D2B42)
-                              : Colors.white.withOpacity(0.92),
+                          gradient: pro?.gradButton,
+                          color: pro != null
+                              ? null
+                              : (isDark
+                                  ? const Color(0xFF1D2B42)
+                                  : Colors.white.withOpacity(0.92)),
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(
-                            color: isDark
-                                ? const Color(0xFF3A5C8F)
-                                : const Color(0xFFA7C6F7),
+                            color: pro != null
+                                ? Colors.transparent
+                                : (isDark
+                                    ? const Color(0xFF3A5C8F)
+                                    : const Color(0xFFA7C6F7)),
                             width: 1,
                           ),
                         ),
@@ -780,44 +814,52 @@ class _FinanceSquareCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final Widget inner = Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 15),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(height: 10),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: pro?.textPrimary ?? textColor,
+                    letterSpacing: -0.15,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (pro != null) {
+      return ProElevatedSurface(
+        borderRadius: BorderRadius.circular(16),
+        child: inner,
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor, width: 1),
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 15),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                icon,
-                const SizedBox(height: 10),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                      letterSpacing: -0.15,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      child: inner,
     );
   }
 }
@@ -841,45 +883,53 @@ class _PlanTileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final Widget inner = Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
+          child: Row(
+            children: [
+              icon,
+              const SizedBox(width: 10),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: pro?.textPrimary ?? textColor,
+                      letterSpacing: -0.15,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (pro != null) {
+      return ProElevatedSurface(
+        borderRadius: BorderRadius.circular(14),
+        child: inner,
+      );
+    }
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: borderColor, width: 1),
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 14),
-            child: Row(
-              children: [
-                icon,
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                        letterSpacing: -0.15,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      child: inner,
     );
   }
 }
@@ -903,13 +953,22 @@ class _SettingsSystemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardBg = isDark ? const Color(0xFF191F28) : const Color(0xFFF1F5FA);
-    final borderColor =
-        isDark ? const Color(0xFF2B3442) : const Color(0xFFD9E1ED);
-    final chipBg = isDark ? const Color(0xFF232B38) : Colors.white;
-    final chipBorder =
-        isDark ? const Color(0xFF333F52) : const Color(0xFFDCE3EE);
-    final chipText = isDark ? const Color(0xFFB5C0D0) : const Color(0xFF5A6577);
+    final ProTokens? pro = context.maybePro;
+    final cardBg = pro != null
+        ? pro.surface
+        : (isDark ? const Color(0xFF191F28) : const Color(0xFFF1F5FA));
+    final borderColor = pro != null
+        ? pro.borderSubtle
+        : (isDark ? const Color(0xFF2B3442) : const Color(0xFFD9E1ED));
+    final chipBg = pro != null
+        ? pro.bgElevated
+        : (isDark ? const Color(0xFF232B38) : Colors.white);
+    final chipBorder = pro != null
+        ? pro.borderSubtle
+        : (isDark ? const Color(0xFF333F52) : const Color(0xFFDCE3EE));
+    final chipText = pro != null
+        ? pro.textSecondary
+        : (isDark ? const Color(0xFFB5C0D0) : const Color(0xFF5A6577));
 
     return Container(
       decoration: BoxDecoration(
@@ -1008,8 +1067,13 @@ class _SupportActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = isDark ? const Color(0xFF191F28) : Colors.white;
-    final border = isDark ? const Color(0xFF2B3442) : const Color(0xFFDCE3EE);
+    final ProTokens? pro = context.maybePro;
+    final bg = pro != null
+        ? pro.surface
+        : (isDark ? const Color(0xFF191F28) : Colors.white);
+    final border = pro != null
+        ? pro.borderSubtle
+        : (isDark ? const Color(0xFF2B3442) : const Color(0xFFDCE3EE));
 
     return Container(
       decoration: BoxDecoration(

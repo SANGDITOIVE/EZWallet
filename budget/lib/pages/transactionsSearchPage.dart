@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
@@ -68,6 +69,7 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
 
   @override
   void dispose() {
+    _animationControllerSearch.dispose();
     searchInputController.dispose();
     super.dispose();
   }
@@ -403,6 +405,7 @@ class AppliedFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
       child: Tappable(
@@ -410,9 +413,14 @@ class AppliedFilterChip extends StatelessWidget {
           openFiltersSelection();
         },
         borderRadius: 8,
-        color: (appStateSettings["materialYou"]
-            ? Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.5)
-            : null),
+        color: pro != null
+            ? pro.surfaceHigh
+            : (appStateSettings["materialYou"]
+                ? Theme.of(context)
+                    .colorScheme
+                    .secondaryContainer
+                    .withOpacity(0.5)
+                : null),
         child: Container(
           padding:
               EdgeInsetsDirectional.only(start: 14, end: 14, top: 7, bottom: 7),
@@ -420,7 +428,8 @@ class AppliedFilterChip extends StatelessWidget {
             borderRadius: BorderRadiusDirectional.circular(8),
             border: Border.all(
               color: customBorderColor == null
-                  ? Theme.of(context).colorScheme.secondaryContainer
+                  ? (pro?.borderSubtle ??
+                      Theme.of(context).colorScheme.secondaryContainer)
                   : customBorderColor!.withOpacity(0.4),
             ),
           ),

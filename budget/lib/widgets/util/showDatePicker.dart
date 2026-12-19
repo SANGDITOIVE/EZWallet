@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui';
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/editBudgetPage.dart';
@@ -43,12 +44,17 @@ Future<DateTime?> showCustomDatePicker(
     cancelText: cancelText,
     confirmText: confirmText,
     builder: (BuildContext context, Widget? child) {
+      final ProTokens? pro = context.maybePro;
       return ApplyStartOfTheWeekSetting(
         child: Theme(
           data: Theme.of(context).copyWith(
             // ignore: deprecated_member_use
-            useMaterial3: appStateSettings["materialYou"],
+            useMaterial3: pro != null ? true : appStateSettings["materialYou"],
             datePickerTheme: DatePickerTheme.of(context).copyWith(
+              backgroundColor: pro?.bgElevated2,
+              surfaceTintColor: pro != null ? Colors.transparent : null,
+              dividerColor: pro?.borderSubtle,
+              headerForegroundColor: pro?.textPrimary,
               headerHeadlineStyle: const TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.bold,

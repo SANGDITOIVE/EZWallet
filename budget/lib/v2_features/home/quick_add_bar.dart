@@ -1,6 +1,9 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
@@ -138,90 +141,99 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                 ),
 
                 // Horizontal rectangular cluster: Spend | Income | Transfer | Camera (no title)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: NotionMetrics.screenPadding),
-                  child: Container(
-                    height: 64,
-                    decoration: BoxDecoration(
-                      borderRadius:
-                          BorderRadius.circular(NotionMetrics.radiusCard),
-                      color: isDark
-                          ? const Color(0xFF161616)
-                          : NotionColors.pureWhite,
-                      border: Border.all(
-                        width: 1,
-                        color: isDark
-                            ? Colors.white.withOpacity(0.14)
-                            : NotionColors.hairlineBorder,
+                Builder(builder: (context) {
+                  final ProTokens? pro = context.maybePro;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: NotionMetrics.screenPadding),
+                    child: Container(
+                      height: 64,
+                      decoration: BoxDecoration(
+                        borderRadius:
+                            BorderRadius.circular(NotionMetrics.radiusCard),
+                        gradient: pro?.gradCard,
+                        color: pro != null
+                            ? null
+                            : (isDark
+                                ? const Color(0xFF161616)
+                                : NotionColors.pureWhite),
+                        border: Border.all(
+                          width: 1,
+                          color: pro != null
+                              ? pro.borderSubtle
+                              : (isDark
+                                  ? Colors.white.withOpacity(0.14)
+                                  : NotionColors.hairlineBorder),
+                        ),
+                        boxShadow: pro != null
+                            ? [pro.shadowAmbient, pro.shadowKey]
+                            : (isDark
+                                ? [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.42),
+                                      blurRadius: 18,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ]
+                                : const [
+                                    BoxShadow(
+                                      color: Color(0x14000000),
+                                      blurRadius: 12,
+                                      offset: Offset(0, 4),
+                                    ),
+                                  ]),
                       ),
-                      boxShadow: isDark
-                          ? [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.42),
-                                blurRadius: 18,
-                                offset: const Offset(0, 6),
+                      child: ClipRRect(
+                        borderRadius:
+                            BorderRadius.circular(NotionMetrics.radiusCard),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _QuickClusterButton(
+                                icon: Icons.trending_down_rounded,
+                                label: 'expense'.tr(),
+                                accent: pro?.expense ?? NotionColors.coral,
+                                onTap: () {
+                                  HapticService.instance.play(Haptic.tap);
+                                  Navigator.of(context).pop();
+                                  showCategoryFirstPickerAndForm(
+                                    parentContext,
+                                    isIncome: false,
+                                    initialWalletPk: initialWalletPk,
+                                  );
+                                },
                               ),
-                            ]
-                          : const [
-                              BoxShadow(
-                                color: Color(0x14000000),
-                                blurRadius: 12,
-                                offset: Offset(0, 4),
+                            ),
+                            _ClusterDivider(isDark: isDark),
+                            Expanded(
+                              child: _QuickClusterButton(
+                                icon: Icons.trending_up_rounded,
+                                label: 'income'.tr(),
+                                accent: pro?.income ?? NotionColors.incomeGreen,
+                                onTap: () {
+                                  HapticService.instance.play(Haptic.tap);
+                                  Navigator.of(context).pop();
+                                  showCategoryFirstPickerAndForm(
+                                    parentContext,
+                                    isIncome: true,
+                                    initialWalletPk: initialWalletPk,
+                                  );
+                                },
                               ),
-                            ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius:
-                          BorderRadius.circular(NotionMetrics.radiusCard),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _QuickClusterButton(
-                              icon: Icons.trending_down_rounded,
-                              label: 'expense'.tr(),
-                              accent: NotionColors.coral,
-                              onTap: () {
-                                HapticService.instance.play(Haptic.tap);
-                                Navigator.of(context).pop();
-                                showCategoryFirstPickerAndForm(
-                                  parentContext,
-                                  isIncome: false,
-                                  initialWalletPk: initialWalletPk,
-                                );
-                              },
                             ),
-                          ),
-                          _ClusterDivider(isDark: isDark),
-                          Expanded(
-                            child: _QuickClusterButton(
-                              icon: Icons.trending_up_rounded,
-                              label: 'income'.tr(),
-                              accent: NotionColors.incomeGreen,
-                              onTap: () {
-                                HapticService.instance.play(Haptic.tap);
-                                Navigator.of(context).pop();
-                                showCategoryFirstPickerAndForm(
-                                  parentContext,
-                                  isIncome: true,
-                                  initialWalletPk: initialWalletPk,
-                                );
-                              },
+                            _ClusterDivider(isDark: isDark),
+                            Expanded(
+                              child: _QuickClusterButton(
+                                icon: Icons.swap_horiz_rounded,
+                                label: 'transfer'.tr(),
+                                accent: pro?.info ?? NotionColors.notionBlue,
+                                onTap: () {
+                                  HapticService.instance.play(Haptic.tap);
+                                  Navigator.of(context).pop();
+                                  _openTransferSheet(parentContext);
+                                },
+                              ),
                             ),
-                          ),
-                          _ClusterDivider(isDark: isDark),
-                          Expanded(
-                            child: _QuickClusterButton(
-                              icon: Icons.swap_horiz_rounded,
-                              label: 'transfer'.tr(),
-                              accent: NotionColors.notionBlue,
-                              onTap: () {
-                                HapticService.instance.play(Haptic.tap);
-                                Navigator.of(context).pop();
-                                _openTransferSheet(parentContext);
-                              },
-                            ),
-                          ),
                           _ClusterDivider(isDark: isDark),
                           // Square Camera icon cell (no title)
                           SizedBox(
@@ -267,7 +279,8 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                       ),
                     ),
                   ),
-                ),
+                );
+                }),
               ],
             ),
           ),
@@ -397,55 +410,67 @@ class _CurvedFocusCategoryStripState extends State<_CurvedFocusCategoryStrip> {
                             opacity: pillOpacity,
                             child: GestureDetector(
                               onTap: () => widget.onSelect(cat),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(20),
-                                child: BackdropFilter(
-                                  filter:
-                                      ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                                  child: Container(
-                                    height: 40,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 13,
-                                      vertical: 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(20),
-                                      color: widget.isDark
-                                          ? const Color(0xCC1E212B)
-                                          : Colors.white.withOpacity(0.92),
-                                      border: Border.all(
-                                        color: widget.isDark
-                                            ? Colors.white.withOpacity(0.20)
-                                            : Colors.black.withOpacity(0.08),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        CategoryIcon(
-                                          categoryPk: cat.categoryPk,
-                                          category: cat,
-                                          size: 20,
-                                          sizePadding: 4,
-                                          noBackground: true,
-                                          canEditByLongPress: false,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          cat.name,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: widget.isDark
-                                                ? Colors.white
-                                                : const Color(0xFF1A1D26),
-                                          ),
-                                        ),
-                                      ],
+                              child: Builder(builder: (context) {
+                                final ProTokens? pro = context.maybePro;
+                                final Widget pillBody = Container(
+                                  height: 40,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 13,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(20),
+                                    color: pro != null
+                                        ? pro.surfaceHigh
+                                        : (widget.isDark
+                                            ? const Color(0xCC1E212B)
+                                            : Colors.white.withOpacity(0.92)),
+                                    border: Border.all(
+                                      color: pro != null
+                                          ? pro.borderSubtle
+                                          : (widget.isDark
+                                              ? Colors.white.withOpacity(0.20)
+                                              : Colors.black.withOpacity(0.08)),
                                     ),
                                   ),
-                                ),
-                              ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CategoryIcon(
+                                        categoryPk: cat.categoryPk,
+                                        category: cat,
+                                        size: 20,
+                                        sizePadding: 4,
+                                        noBackground: true,
+                                        canEditByLongPress: false,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        cat.name,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: pro?.textPrimary ??
+                                              (widget.isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF1A1D26)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (pro != null) {
+                                  return pillBody;
+                                }
+                                return ClipRRect(
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: BackdropFilter(
+                                    filter: ImageFilter.blur(
+                                        sigmaX: 16, sigmaY: 16),
+                                    child: pillBody,
+                                  ),
+                                );
+                              }),
                             ),
                           ),
                         ),
@@ -858,6 +883,7 @@ class _CategoryFirstTransactionFormPageState
   final TextEditingController _amountCtrl = TextEditingController();
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _notesCtrl = TextEditingController();
+  final ShakeErrorController _amountShakeCtrl = ShakeErrorController();
   String? _selectedBrandId;
 
   BudgetReoccurence _reoccurrence = BudgetReoccurence.monthly;
@@ -879,6 +905,7 @@ class _CategoryFirstTransactionFormPageState
     _amountCtrl.dispose();
     _nameCtrl.dispose();
     _notesCtrl.dispose();
+    _amountShakeCtrl.dispose();
     super.dispose();
   }
 
@@ -954,6 +981,7 @@ class _CategoryFirstTransactionFormPageState
     if (_saving) return;
     final parsedAmount = _evaluateAmount(_amountCtrl.text);
     if (parsedAmount == null || parsedAmount <= 0) {
+      _amountShakeCtrl.shake();
       openSnackbar(
         SnackbarMessage(
           icon: Icons.warning_amber_rounded,
@@ -1013,6 +1041,27 @@ class _CategoryFirstTransactionFormPageState
       );
 
       await database.createOrUpdateTransaction(tx, insert: true);
+      if (!mounted) return;
+      HapticService.instance.play(Haptic.success);
+      if (context.maybePro != null) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: true,
+          barrierColor: Colors.black26,
+          builder: (dlgCtx) => Center(
+            child: ProSuccessCheck(
+              playHaptic: false,
+              onCompleted: () {
+                Future.delayed(const Duration(milliseconds: 140), () {
+                  if (Navigator.of(dlgCtx).canPop()) {
+                    Navigator.of(dlgCtx).pop();
+                  }
+                });
+              },
+            ),
+          ),
+        );
+      }
       if (!mounted) return;
       showDistortionWaveOverlay(
         context,
@@ -1101,7 +1150,9 @@ class _CategoryFirstTransactionFormPageState
                   children: [
                     Expanded(
                       flex: 5,
-                      child: InputDecorator(
+                      child: ShakeError(
+                        controller: _amountShakeCtrl,
+                        child: InputDecorator(
                         decoration: InputDecoration(
                           labelText: 'amount'.tr(),
                           border: OutlineInputBorder(
@@ -1135,6 +1186,7 @@ class _CategoryFirstTransactionFormPageState
                             isDense: true,
                           ),
                         ),
+                      ),
                       ),
                     ),
                     const SizedBox(width: 10),

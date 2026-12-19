@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/dateTimePickerLocalizationsDelegate.dart';
@@ -21,6 +22,41 @@ Future<TimeOfDay?> showCustomTimePicker(
       child = Apply24HourFormatSetting(
           materialLocalizations: MaterialLocalizations.of(context),
           child: child ?? SizedBox.shrink());
+
+      final ProTokens? pro = context.maybePro;
+      if (pro != null) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            useMaterial3: true,
+            timePickerTheme: TimePickerThemeData(
+              backgroundColor: pro.bgElevated2,
+              dialBackgroundColor: pro.bgElevated,
+              dialHandColor: pro.accent,
+              dialTextColor: MaterialStateColor.resolveWith((states) {
+                if (states.contains(MaterialState.selected)) {
+                  return pro.textOnAccent;
+                }
+                return pro.textPrimary;
+              }),
+              hourMinuteColor: MaterialStateColor.resolveWith((states) {
+                if (states.contains(MaterialState.selected)) {
+                  return pro.accentSoft;
+                }
+                return pro.surfaceHigh;
+              }),
+              hourMinuteTextColor: MaterialStateColor.resolveWith((states) {
+                if (states.contains(MaterialState.selected)) {
+                  return pro.textPrimary;
+                }
+                return pro.textSecondary;
+              }),
+              entryModeIconColor: pro.textSecondary,
+              helpTextStyle: TextStyle(color: pro.textSecondary),
+            ),
+          ),
+          child: child,
+        );
+      }
 
       if (appStateSettings["materialYou"]) {
         return Theme(

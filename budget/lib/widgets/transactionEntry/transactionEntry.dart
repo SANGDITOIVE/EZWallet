@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
@@ -728,6 +729,14 @@ class TransactionEntry extends StatelessWidget {
                                 color: selected
                                     ? selectedColor
                                     : Colors.transparent,
+                                border: (!selected && context.maybePro != null)
+                                    ? Border(
+                                        bottom: BorderSide(
+                                          color: context.maybePro!.borderSubtle,
+                                          width: 0.75,
+                                        ),
+                                      )
+                                    : null,
                                 borderRadius: BorderRadiusDirectional.vertical(
                                   top: Radius.circular(
                                     isTransactionBeforeSelected
