@@ -1,7 +1,7 @@
 {
     "versionCode": 440,
     "versionName": "5.8.1",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.8.1%2B440/ezwallet-5.8.1%2B440.apk",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.8.1%2B440/ezwallet-5.8.1.440.apk",
     "sha256": "7b4ae1620294361e5272bc21f7e363409470cffb37164d83c31d23e7b4aa8680",
     "changelog": "Đơn giản hóa đồng bộ Google Drive (Android tự nhận diện qua Play Services & tự làm mới phiên im lặng), bổ sung Desktop PKCE loopback và script 1 lệnh npm run auth + ~/.ezwallet-mcp.json cho MCP Server.",
     "forceUpdate": false,
