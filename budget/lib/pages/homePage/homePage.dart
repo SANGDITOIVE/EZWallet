@@ -290,9 +290,9 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                       left: 0,
                       right: 0,
                       child: ProAmbientHeaderBackdrop(
-                        height: 250,
+                        height: 210,
                         artworkOpacity:
-                            context.maybePro!.isDark ? 0.56 : 0.44,
+                            context.maybePro!.isDark ? 0.28 : 0.22,
                         artwork: ProAssets.image(
                           ProAssets.of(context).headerDiscs,
                           fit: BoxFit.cover,

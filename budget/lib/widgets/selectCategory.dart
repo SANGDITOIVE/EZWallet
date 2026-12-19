@@ -80,46 +80,68 @@ class SelectCategory extends StatefulWidget {
 
 class _SelectCategoryState extends State<SelectCategory> {
   List<String> selectedCategories = [];
-  bool updatedInitial = false;
-  late ScrollController _scrollController;
+  Stream<List<TransactionCategory>>? _categoriesStream;
+  List<TransactionCategory>? _lastCategories;
+  String? _cachedMainPksKey;
+  bool? _cachedSelectedIncome;
+
+  String _mainPksKey(List<String>? pks) => pks == null ? '__NULL__' : pks.join(',');
+
+  void _ensureCategoriesStream() {
+    final String key = _mainPksKey(widget.mainCategoryPks);
+    if (_categoriesStream == null ||
+        _cachedMainPksKey != key ||
+        _cachedSelectedIncome != widget.selectedIncome) {
+      _cachedMainPksKey = key;
+      _cachedSelectedIncome = widget.selectedIncome;
+      _categoriesStream = database.watchAllCategories(
+        mainCategoryPks: widget.mainCategoryPks,
+        selectedIncome: widget.selectedIncome,
+      );
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(Duration(milliseconds: 0), () {
+    _initSelectedCategories();
+    _ensureCategoriesStream();
+    Future.delayed(Duration.zero, () {
+      if (!mounted) return;
       if (widget.selectedCategory != null && widget.skipIfSet == true) {
         if (widget.popRoute) popRoute(context, widget.selectedCategory);
         if (widget.next != null) {
           widget.next!();
         }
       }
-      if (widget.selectedCategory != null) {
+      if (widget.selectedCategory != null &&
+          !selectedCategories.contains(widget.selectedCategory!.categoryPk)) {
         setState(() {
-          selectedCategories.add(widget.selectedCategory!.categoryPk);
+          selectedCategories = [widget.selectedCategory!.categoryPk];
         });
       }
     });
-    setInitialCategories();
-    _scrollController = ScrollController();
   }
 
-  void didUpdateWidget(oldWidget) {
+  @override
+  void didUpdateWidget(covariant SelectCategory oldWidget) {
+    super.didUpdateWidget(oldWidget);
     if (widget.selectedCategories != oldWidget.selectedCategories) {
-      setState(() {
-        selectedCategories = widget.selectedCategories ?? [];
-      });
+      selectedCategories = List<String>.from(widget.selectedCategories ?? []);
+    } else if (widget.selectedCategory?.categoryPk !=
+        oldWidget.selectedCategory?.categoryPk) {
+      selectedCategories = widget.selectedCategory != null
+          ? [widget.selectedCategory!.categoryPk]
+          : [];
     }
+    _ensureCategoriesStream();
   }
 
-  setInitialCategories() {
+  void _initSelectedCategories() {
     if (widget.selectedCategories != null) {
-      setState(() {
-        selectedCategories = widget.selectedCategories ?? [];
-      });
+      selectedCategories = List<String>.from(widget.selectedCategories!);
     } else if (widget.selectedCategory != null) {
-      setState(() {
-        selectedCategories.add("-1");
-      });
+      selectedCategories = [widget.selectedCategory!.categoryPk];
     }
   }
 
@@ -131,25 +153,34 @@ class _SelectCategoryState extends State<SelectCategory> {
         widget.hideCategoryFks == null &&
         widget.allowRearrange == true;
 
-    if (updatedInitial == false &&
-        (widget.selectedCategory != null ||
-            widget.selectedCategories != null)) {
-      setInitialCategories();
-      setState(() {
-        updatedInitial = true;
-      });
-    }
+    _ensureCategoriesStream();
 
     return StreamBuilder<List<TransactionCategory>>(
-      stream: database.watchAllCategories(
-        mainCategoryPks: widget.mainCategoryPks,
-        selectedIncome: widget.selectedIncome,
-      ),
+      stream: _categoriesStream,
       builder: (context, snapshot) {
         if (snapshot.hasData) {
+          _lastCategories = snapshot.data;
+        }
+        final List<TransactionCategory>? categories =
+            snapshot.data ?? _lastCategories;
+
+        if (snapshot.hasError && categories == null) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+            child: Center(
+              child: TextFont(
+                text: "error".tr(),
+                fontSize: 14,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+
+        if (categories != null) {
           if (widget.horizontalList) {
             List<Widget> children = [];
-            for (TransactionCategory category in snapshot.data!) {
+            for (TransactionCategory category in categories) {
               if (widget.categoryFks != null &&
                   !widget.categoryFks!.contains(category.categoryPk)) {
                 continue;
@@ -281,14 +312,17 @@ class _SelectCategoryState extends State<SelectCategory> {
               ),
             );
           }
-          double size = getWidthBottomSheet(context) <= 400
-              ? (getWidthBottomSheet(context) - 20) / 4 - 50
-              : 45;
-          // print(size);
-          // print(snapshot.data);
-          // print(size);
+          final double sheetWidth = getWidthBottomSheet(context);
+          final double size = (sheetWidth <= 400
+                  ? (sheetWidth - 20) / 4 - 50
+                  : 45.0)
+              .clamp(28.0, 56.0);
+          final int crossAxisCount = (sheetWidth <= 400
+                  ? 4
+                  : (sheetWidth ~/ size ~/ 2.1))
+              .clamp(3, 8);
           List<Widget> categoryIcons = [];
-          for (TransactionCategory category in snapshot.data!) {
+          for (TransactionCategory category in categories) {
             if (widget.categoryFks != null &&
                 !widget.categoryFks!.contains(category.categoryPk)) {
               continue;
@@ -365,7 +399,7 @@ class _SelectCategoryState extends State<SelectCategory> {
                   sizeDuration: Duration(milliseconds: 250),
                   switcherDuration: Duration(milliseconds: 150),
                   child: ReorderableGridView.count(
-                    key: ValueKey(snapshot.data!.length),
+                    key: ValueKey(categories.length),
                     dragEnabled: dragEnabled,
                     dragWidgetBuilder: (index, child) {
                       return Opacity(opacity: 0.5, child: child);
@@ -378,13 +412,11 @@ class _SelectCategoryState extends State<SelectCategory> {
                     },
                     childAspectRatio: 0.96,
                     padding: EdgeInsetsDirectional.only(top: 5),
-                    controller: _scrollController,
+                    primary: false,
+                    physics: const NeverScrollableScrollPhysics(),
                     crossAxisSpacing: 0,
                     mainAxisSpacing: 5,
-                    crossAxisCount: getWidthBottomSheet(context) <= 400
-                        ? 4
-                        : ((getWidthBottomSheet(context)) ~/ size ~/ 2.1)
-                            .toInt(),
+                    crossAxisCount: crossAxisCount,
                     shrinkWrap: true,
                     children: categoryIcons,
                     header: widget.header ?? [],
@@ -422,7 +454,7 @@ class _SelectCategoryState extends State<SelectCategory> {
                     ],
                     onReorder: (_intPrevious, _intNew) async {
                       TransactionCategory oldCategory =
-                          snapshot.data![_intPrevious];
+                          categories[_intPrevious];
 
                       if (_intNew > _intPrevious) {
                         await database.moveCategory(
@@ -545,7 +577,16 @@ class _SelectCategoryState extends State<SelectCategory> {
             ),
           );
         } else {
-          return Container();
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.2),
+              ),
+            ),
+          );
         }
       },
     );

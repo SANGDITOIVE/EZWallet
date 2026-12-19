@@ -1,4 +1,5 @@
 // Path: lib/core/motion/motion_navigation.dart
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../haptics/haptic_service.dart';
@@ -13,6 +14,9 @@ enum ProRouteTransitionType {
 
 /// 1) Chuyển màn hình Fade-Through / Shared-Axis (220–300ms).
 /// Tự hạ về chuyển tức thì khi Reduce Motion bật.
+/// Parallax `secondaryAnimation` chỉ kích hoạt khi route phía trên là
+/// `PageRoute` đặc (`opaque == true`) — tránh đẩy lệch trang khi mở
+/// bottom sheet / popup / dialog.
 class ProPageRoute<T> extends PageRouteBuilder<T> {
   ProPageRoute({
     required WidgetBuilder builder,
@@ -35,9 +39,13 @@ class ProPageRoute<T> extends PageRouteBuilder<T> {
             Widget child,
           ) {
             if (!ProExperienceScope.shouldAnimate(context)) return child;
+            final ModalRoute<dynamic>? route = ModalRoute.of(context);
+            final ValueListenable<bool>? allowParallax =
+                route is ProPageRoute<T> ? route._allowSecondaryParallax : null;
             return _ProRouteTransition(
               animation: animation,
               secondaryAnimation: secondaryAnimation,
+              allowSecondaryParallax: allowParallax,
               type: type,
               child: child,
             );
@@ -45,6 +53,20 @@ class ProPageRoute<T> extends PageRouteBuilder<T> {
         );
 
   final ProRouteTransitionType type;
+  final ValueNotifier<bool> _allowSecondaryParallax = ValueNotifier<bool>(false);
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    _allowSecondaryParallax.value =
+        nextRoute is PageRoute && nextRoute.opaque;
+    super.didChangeNext(nextRoute);
+  }
+
+  @override
+  void dispose() {
+    _allowSecondaryParallax.dispose();
+    super.dispose();
+  }
 }
 
 class _ProRouteTransition extends StatefulWidget {
@@ -53,10 +75,12 @@ class _ProRouteTransition extends StatefulWidget {
     required this.secondaryAnimation,
     required this.type,
     required this.child,
+    this.allowSecondaryParallax,
   });
 
   final Animation<double> animation;
   final Animation<double> secondaryAnimation;
+  final ValueListenable<bool>? allowSecondaryParallax;
   final ProRouteTransitionType type;
   final Widget child;
 
@@ -124,13 +148,20 @@ class _ProRouteTransitionState extends State<_ProRouteTransition> {
       child: widget.child,
     );
 
-    // Subtle parallax shift + dark scrim when another route covers this one.
+    // Subtle parallax shift + dark scrim ONLY when an opaque PageRoute covers this one
+    // (never when a bottom sheet, modal, or dialog opens on top).
     if (widget.type == ProRouteTransitionType.sharedAxisHorizontal) {
       content = AnimatedBuilder(
-        animation: _secondaryCurved,
+        animation: Listenable.merge(<Listenable>[
+          _secondaryCurved,
+          if (widget.allowSecondaryParallax != null)
+            widget.allowSecondaryParallax!,
+        ]),
         child: content,
         builder: (BuildContext context, Widget? child) {
-          final double sec = _secondaryCurved.value;
+          final bool allowParallax =
+              widget.allowSecondaryParallax?.value ?? false;
+          final double sec = allowParallax ? _secondaryCurved.value : 0.0;
           if (sec <= 0.0) return child!;
           return FractionalTranslation(
             translation: Offset(-0.12 * sec, 0),

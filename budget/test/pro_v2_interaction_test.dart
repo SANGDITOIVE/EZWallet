@@ -177,6 +177,50 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Detail Page'), findsOneWidget);
     });
+
+    testWidgets(
+      'ProPageRoute does not shift page sideways when a modal bottom sheet opens',
+      (WidgetTester tester) async {
+        final GlobalKey<NavigatorState> navKey = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navKey,
+            theme: ThemeData.dark().copyWith(
+              extensions: const <ThemeExtension<dynamic>>[ProTokens.dark],
+            ),
+            home: ProExperienceScope(
+              haptics: HapticService(
+                settings: const HapticSettings(enabled: false),
+              ),
+              motion: const MotionSettings(enabled: true),
+              child: const Scaffold(body: Text('Root')),
+            ),
+          ),
+        );
+
+        navKey.currentState!.push(
+          ProPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Form Page')),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final Offset beforeSheet =
+            tester.getTopLeft(find.text('Form Page'));
+
+        showModalBottomSheet<void>(
+          context: navKey.currentContext!,
+          builder: (_) => const SizedBox(height: 220, child: Text('Sheet')),
+        );
+        await tester.pumpAndSettle();
+
+        final Offset duringSheet =
+            tester.getTopLeft(find.text('Form Page'));
+        expect(duringSheet.dx, equals(beforeSheet.dx),
+            reason: 'Modal bottom sheet must not shift underlying page left');
+        expect(find.text('Sheet'), findsOneWidget);
+      },
+    );
   });
 
   group('Phase 3 regression: ProAssets disk existence', () {

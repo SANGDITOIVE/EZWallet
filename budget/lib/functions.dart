@@ -1054,83 +1054,120 @@ Future<dynamic> pushRoute(BuildContext? context, Widget page,
 
   return await Navigator.push(
     contextToPush,
-    PageRouteBuilder(
-      opaque: true,
-      transitionDuration: const Duration(milliseconds: 280),
-      reverseTransitionDuration: const Duration(milliseconds: 220),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final ProTokens? pro = context.maybePro;
-        final bool reduceMotion = appStateSettings["reduceMotion"] == true ||
-            MediaQuery.disableAnimationsOf(context);
-        final Color backingColor =
-            pro?.bgBase ?? Theme.of(context).colorScheme.background;
-        final bool isDark =
-            pro?.isDark ?? Theme.of(context).brightness == Brightness.dark;
-        final Widget opaqueChild = ColoredBox(
-          color: backingColor,
-          child: child,
-        );
-        if (reduceMotion) return opaqueChild;
+    _EzWalletPageRoute(
+      routeName: routeName,
+      page: page,
+    ),
+  );
+}
 
-        final Animation<double> primary = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
-        final Animation<double> secondary = CurvedAnimation(
-          parent: secondaryAnimation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
+class _EzWalletPageRoute<T> extends PageRouteBuilder<T> {
+  _EzWalletPageRoute({
+    required Widget page,
+    String? routeName,
+  }) : super(
+          opaque: true,
+          settings: routeName != null ? RouteSettings(name: routeName) : null,
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          pageBuilder: (context, animation, secondaryAnimation) => page,
+          transitionsBuilder:
+              (context, animation, secondaryAnimation, child) {
+            final ProTokens? pro = context.maybePro;
+            final bool reduceMotion = appStateSettings["reduceMotion"] == true ||
+                MediaQuery.disableAnimationsOf(context);
+            final Color backingColor =
+                pro?.bgBase ?? Theme.of(context).colorScheme.background;
+            final bool isDark = pro?.isDark ??
+                Theme.of(context).brightness == Brightness.dark;
+            final Widget opaqueChild = ColoredBox(
+              color: backingColor,
+              child: child,
+            );
+            if (reduceMotion) return opaqueChild;
 
-        final Widget coveredChild = AnimatedBuilder(
-          animation: secondary,
-          child: opaqueChild,
-          builder: (context, c) {
-            final double s = secondary.value;
-            if (s <= 0.0) return c!;
-            return FractionalTranslation(
-              translation: Offset(-0.12 * s, 0),
-              child: Stack(
-                fit: StackFit.passthrough,
-                children: [
-                  c!,
-                  IgnorePointer(
-                    child: ColoredBox(
-                      color:
-                          Colors.black.withOpacity((isDark ? 0.34 : 0.16) * s),
-                    ),
+            final ModalRoute<dynamic>? route = ModalRoute.of(context);
+            final ValueNotifier<bool>? allowParallax =
+                route is _EzWalletPageRoute<T>
+                    ? route._allowSecondaryParallax
+                    : null;
+
+            final Animation<double> primary = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            final Animation<double> secondary = CurvedAnimation(
+              parent: secondaryAnimation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+
+            // Only apply parallax shift when covered by another opaque PageRoute.
+            // Never shift the page sideways when a bottom sheet, dialog, or popup opens.
+            final Widget coveredChild = AnimatedBuilder(
+              animation: Listenable.merge([
+                secondary,
+                if (allowParallax != null) allowParallax,
+              ]),
+              child: opaqueChild,
+              builder: (context, c) {
+                final bool shouldShift = allowParallax?.value ?? false;
+                final double s = shouldShift ? secondary.value : 0.0;
+                if (s <= 0.0) return c!;
+                return FractionalTranslation(
+                  translation: Offset(-0.12 * s, 0),
+                  child: Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      c!,
+                      IgnorePointer(
+                        child: ColoredBox(
+                          color: Colors.black
+                              .withOpacity((isDark ? 0.34 : 0.16) * s),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                );
+              },
+            );
+
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(1.0, 0),
+                end: Offset.zero,
+              ).animate(primary),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withAlpha(isDark ? 96 : 28),
+                      blurRadius: 16,
+                      offset: const Offset(-4, 0),
+                    ),
+                  ],
+                ),
+                child: coveredChild,
               ),
             );
           },
         );
 
-        return SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(1.0, 0),
-            end: Offset.zero,
-          ).animate(primary),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withAlpha(isDark ? 96 : 28),
-                  blurRadius: 16,
-                  offset: const Offset(-4, 0),
-                ),
-              ],
-            ),
-            child: coveredChild,
-          ),
-        );
-      },
-      pageBuilder: (context, animation, secondaryAnimation) {
-        return page;
-      },
-    ),
-  );
+  final ValueNotifier<bool> _allowSecondaryParallax = ValueNotifier<bool>(false);
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    _allowSecondaryParallax.value =
+        nextRoute is PageRoute && nextRoute.opaque;
+    super.didChangeNext(nextRoute);
+  }
+
+  @override
+  void dispose() {
+    _allowSecondaryParallax.dispose();
+    super.dispose();
+  }
 }
 
 Brightness determineBrightnessTheme(context) {

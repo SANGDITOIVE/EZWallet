@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -407,88 +408,82 @@ class TotalUpcomingHeaderPeriodSwitcher extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsetsDirectional.only(top: 18.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedSwitcher(
-                  duration: Duration(milliseconds: 250),
+            child: Builder(builder: (context) {
+              final ProTokens? pro = context.maybePro;
+              Color? tabBg(bool isSelected) {
+                if (pro != null) {
+                  return isSelected
+                      ? pro.accent
+                      : (pro.isDark ? pro.surfaceHigh : pro.bgElevated);
+                }
+                return !isSelected
+                    ? dynamicPastel(
+                        context,
+                        Theme.of(context).colorScheme.secondaryContainer,
+                        amount: appStateSettings["materialYou"] ? 0.2 : 0.7,
+                      )
+                    : null;
+              }
+
+              Color tabFg(bool isSelected) {
+                if (pro != null) {
+                  return isSelected ? pro.textOnAccent : pro.textSecondary;
+                }
+                return !isSelected
+                    ? getColor(context, "black").withOpacity(0.5)
+                    : getColor(context, "black");
+              }
+
+              Widget buildTab({
+                required SelectedSubscriptionsType type,
+                required String label,
+              }) {
+                final bool isSelected = selectedType == type;
+                return AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
                   child: Button(
-                    key: ValueKey(
-                        selectedType != SelectedSubscriptionsType.monthly),
-                    color: selectedType != SelectedSubscriptionsType.monthly
-                        ? dynamicPastel(context,
-                            Theme.of(context).colorScheme.secondaryContainer,
-                            amount: appStateSettings["materialYou"] ? 0.2 : 0.7)
-                        : null,
-                    textColor: selectedType != SelectedSubscriptionsType.monthly
-                        ? getColor(context, "black").withOpacity(0.5)
-                        : getColor(context, "black"),
+                    key: ValueKey('${type.name}_$isSelected'),
+                    color: tabBg(isSelected),
+                    textColor: tabFg(isSelected),
+                    label: label,
+                    onTap: () {
+                      setSelectedType(type);
+                      updateSettings(
+                        "selectedSubscriptionType",
+                        type.index,
+                        pagesNeedingRefresh: [],
+                        updateGlobalState: false,
+                      );
+                    },
+                    fontSize: 12,
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                  ),
+                );
+              }
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  buildTab(
+                    type: SelectedSubscriptionsType.monthly,
                     label: "monthly".tr(),
-                    onTap: () {
-                      setSelectedType(SelectedSubscriptionsType.monthly);
-                      updateSettings("selectedSubscriptionType",
-                          SelectedSubscriptionsType.monthly.index,
-                          pagesNeedingRefresh: [], updateGlobalState: false);
-                    },
-                    fontSize: 12,
-                    padding: EdgeInsetsDirectional.symmetric(
-                        horizontal: 16, vertical: 13),
                   ),
-                ),
-                SizedBox(width: 7),
-                AnimatedSwitcher(
-                  duration: Duration(milliseconds: 250),
-                  child: Button(
-                    key: ValueKey(
-                        selectedType != SelectedSubscriptionsType.yearly),
-                    color: selectedType != SelectedSubscriptionsType.yearly
-                        ? dynamicPastel(context,
-                            Theme.of(context).colorScheme.secondaryContainer,
-                            amount: appStateSettings["materialYou"] ? 0.2 : 0.7)
-                        : null,
-                    textColor: selectedType != SelectedSubscriptionsType.yearly
-                        ? getColor(context, "black").withOpacity(0.5)
-                        : getColor(context, "black"),
+                  const SizedBox(width: 7),
+                  buildTab(
+                    type: SelectedSubscriptionsType.yearly,
                     label: "yearly".tr(),
-                    onTap: () {
-                      setSelectedType(SelectedSubscriptionsType.yearly);
-                      updateSettings("selectedSubscriptionType",
-                          SelectedSubscriptionsType.yearly.index,
-                          pagesNeedingRefresh: [], updateGlobalState: false);
-                    },
-                    fontSize: 12,
-                    padding: EdgeInsetsDirectional.symmetric(
-                        horizontal: 16, vertical: 13),
                   ),
-                ),
-                SizedBox(width: 7),
-                AnimatedSwitcher(
-                  duration: Duration(milliseconds: 250),
-                  child: Button(
-                    key: ValueKey(
-                        selectedType != SelectedSubscriptionsType.total),
-                    color: selectedType != SelectedSubscriptionsType.total
-                        ? dynamicPastel(context,
-                            Theme.of(context).colorScheme.secondaryContainer,
-                            amount: appStateSettings["materialYou"] ? 0.2 : 0.7)
-                        : null,
-                    textColor: selectedType != SelectedSubscriptionsType.total
-                        ? getColor(context, "black").withOpacity(0.5)
-                        : getColor(context, "black"),
+                  const SizedBox(width: 7),
+                  buildTab(
+                    type: SelectedSubscriptionsType.total,
                     label: "total".tr(),
-                    onTap: () {
-                      setSelectedType(SelectedSubscriptionsType.total);
-                      updateSettings("selectedSubscriptionType",
-                          SelectedSubscriptionsType.total.index,
-                          pagesNeedingRefresh: [], updateGlobalState: false);
-                    },
-                    fontSize: 12,
-                    padding: EdgeInsetsDirectional.symmetric(
-                        horizontal: 16, vertical: 13),
                   ),
-                ),
-              ],
-            ),
+                ],
+              );
+            }),
           ),
         ],
       ),

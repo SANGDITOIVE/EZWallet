@@ -24,6 +24,25 @@ import 'receipt_ocr_provider.dart';
 import 'share_intent_bridge.dart';
 import 'vn_receipt_post_processor.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
+
+Color _scannerAccent(BuildContext context) {
+  final ProTokens? pro = context.maybePro;
+  if (pro != null) return pro.brandLime;
+  return Theme.of(context).colorScheme.primary;
+}
+
+Color _scannerOnAccent(BuildContext context) {
+  final ProTokens? pro = context.maybePro;
+  if (pro != null) return const Color(0xFF0A0B0D);
+  return Theme.of(context).colorScheme.onPrimary;
+}
+
+Color _scannerSurfaceBg(BuildContext context) {
+  final ProTokens? pro = context.maybePro;
+  if (pro != null) return pro.isDark ? pro.bgBase : const Color(0xFF09090B);
+  return const Color(0xFF0B0D10);
+}
 
 /// Returned when [OcrScannerPage] runs in `returnParsedOnly` mode (e.g. from
 /// AddTransactionPage) so the caller can populate its transaction form directly.
@@ -588,7 +607,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
   Widget build(BuildContext context) {
     final isVi = isVietnameseLocale(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF070B14),
+      backgroundColor: _scannerSurfaceBg(context),
       body: SafeArea(
         child: _stage == _ScannerStage.viewfinder
             ? _buildViewfinder(context, isVi)
@@ -642,7 +661,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: const Color(0xFF38BDF8),
+                                color: _scannerAccent(context),
                                 width: 2,
                               ),
                             ),
@@ -659,12 +678,12 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
             child: Padding(
               padding: const EdgeInsets.all(28),
               child: _cameraInitializing
-                  ? const Column(
+                  ? Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircularProgressIndicator(color: Color(0xFF38BDF8)),
-                        SizedBox(height: 14),
-                        Text(
+                        CircularProgressIndicator(color: _scannerAccent(context)),
+                        const SizedBox(height: 14),
+                        const Text(
                           'Đang mở camera...',
                           style: TextStyle(color: Colors.white70, fontSize: 14),
                         ),
@@ -746,38 +765,39 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.52),
+                      color: Colors.black.withOpacity(0.46),
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: activeSlots.isNotEmpty
-                            ? const Color(0xFF38BDF8).withOpacity(0.5)
-                            : Colors.white24,
+                        color: Colors.white.withOpacity(0.18),
+                        width: 0.9,
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          activeSlots.isNotEmpty
-                              ? Icons.auto_awesome_rounded
-                              : Icons.document_scanner_rounded,
-                          size: 14,
-                          color: activeSlots.isNotEmpty
-                              ? const Color(0xFF38BDF8)
-                              : Colors.white70,
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: activeSlots.isNotEmpty
+                                ? _scannerAccent(context)
+                                : Colors.white54,
+                          ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 7),
                         Flexible(
                           child: Text(
                             activeSlots.isNotEmpty
-                                ? 'AI ${activeSlots.first.effectiveLabel} • OCR 80%'
-                                : (isVi ? 'OCR cục bộ' : 'Offline OCR'),
+                                ? (isVi ? 'Quét thông minh' : 'Smart Scan')
+                                : (isVi ? 'Quét hóa đơn' : 'Receipt Scan'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
+                              letterSpacing: 0.1,
                             ),
                           ),
                         ),
@@ -882,7 +902,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
                               value: _currentZoom.clamp(_minZoom, _maxZoom),
                               min: _minZoom,
                               max: _maxZoom,
-                              activeColor: const Color(0xFF38BDF8),
+                              activeColor: _scannerAccent(context),
                               inactiveColor: Colors.white24,
                               onChanged: _setZoom,
                             ),
@@ -1065,17 +1085,19 @@ class _RecognizedTransactionCard extends StatelessWidget {
     final isIncome = result.direction == 'income';
     final isTransfer = result.documentKind == ReceiptDocumentKind.transferBill;
     final hasAmount = parsed.amountMinor != null && parsed.amountMinor! > 0;
+    final ProTokens? pro = context.maybePro;
+    final Color themeAccent = _scannerAccent(context);
     final accent = isIncome
-        ? const Color(0xFF10B981)
-        : (isTransfer ? const Color(0xFF38BDF8) : const Color(0xFFF59E0B));
+        ? (pro?.income ?? const Color(0xFF10B981))
+        : (isTransfer ? themeAccent : (pro?.warning ?? const Color(0xFFF59E0B)));
     final dateFmt = DateFormat('dd/MM/yyyy • HH:mm').format(parsed.occurredAt);
     final confPct = (parsed.confidence * 100).round();
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: pro?.isDark == true ? pro!.bgElevated2 : const Color(0xFF121417),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withOpacity(0.12)),
+        border: Border.all(color: Colors.white.withOpacity(0.10)),
       ),
       child: Column(
         children: [
@@ -1103,13 +1125,13 @@ class _RecognizedTransactionCard extends StatelessWidget {
                       Flexible(
                         child: _InfoChip(
                           icon: result.usedAi
-                              ? Icons.auto_awesome_rounded
+                              ? Icons.document_scanner_rounded
                               : Icons.offline_bolt_rounded,
                           label: result.usedAi
-                              ? 'AI ${result.providerLabel ?? ''}'.trim()
-                              : (isVi ? 'OCR cục bộ' : 'Local OCR'),
+                              ? (isVi ? 'Thông minh' : 'Smart')
+                              : (isVi ? 'Cục bộ' : 'Local'),
                           color: result.usedAi
-                              ? const Color(0xFF818CF8)
+                              ? themeAccent
                               : Colors.white60,
                         ),
                       ),
@@ -1294,8 +1316,8 @@ class _RecognizedTransactionCard extends StatelessWidget {
                   child: FilledButton.icon(
                     onPressed: onConfirm,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF0EA5E9),
-                      foregroundColor: Colors.white,
+                      backgroundColor: _scannerAccent(context),
+                      foregroundColor: _scannerOnAccent(context),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -1342,7 +1364,7 @@ class _DetailRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: const Color(0xFF38BDF8)),
+          Icon(icon, size: 18, color: _scannerAccent(context)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1432,26 +1454,24 @@ class _HintPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color accent = _scannerAccent(context);
+    final Color onAccent = _scannerOnAccent(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected
-              ? const Color(0xFF0EA5E9)
-              : Colors.white.withOpacity(0.14),
+          color: selected ? accent : Colors.white.withOpacity(0.14),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected
-                ? const Color(0xFF7DD3FC)
-                : Colors.white.withOpacity(0.22),
+            color: selected ? accent : Colors.white.withOpacity(0.20),
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.white : Colors.white70,
+            color: selected ? onAccent : Colors.white70,
             fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
@@ -1478,17 +1498,15 @@ class _CircleIconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color accent = _scannerAccent(context);
+    final Color onAccent = _scannerOnAccent(context);
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: active
-            ? const Color(0xFF0EA5E9)
-            : Colors.black.withOpacity(0.52),
+        color: active ? accent : Colors.black.withOpacity(0.48),
         shape: CircleBorder(
           side: BorderSide(
-            color: active
-                ? const Color(0xFF7DD3FC)
-                : Colors.white.withOpacity(0.22),
+            color: active ? accent : Colors.white.withOpacity(0.20),
           ),
         ),
         child: InkWell(
@@ -1499,7 +1517,9 @@ class _CircleIconBtn extends StatelessWidget {
             height: size,
             child: Icon(
               icon,
-              color: onTap == null ? Colors.white38 : Colors.white,
+              color: onTap == null
+                  ? Colors.white38
+                  : (active ? onAccent : Colors.white),
               size: size * 0.48,
             ),
           ),
@@ -1515,17 +1535,21 @@ class _ReticleCorners extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _ReticleCornersPainter(),
+      painter: _ReticleCornersPainter(color: _scannerAccent(context)),
     );
   }
 }
 
 class _ReticleCornersPainter extends CustomPainter {
+  final Color color;
+
+  const _ReticleCornersPainter({required this.color});
+
   @override
   void paint(Canvas canvas, Size size) {
     final p = Paint()
-      ..color = const Color(0xFF38BDF8)
-      ..strokeWidth = 3.5
+      ..color = color
+      ..strokeWidth = 2.8
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
     const len = 28.0;
@@ -1570,5 +1594,6 @@ class _ReticleCornersPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _ReticleCornersPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

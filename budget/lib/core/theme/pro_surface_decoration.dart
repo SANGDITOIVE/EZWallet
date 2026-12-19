@@ -124,12 +124,13 @@ class ProElevatedSurface extends StatelessWidget {
 
 /// Nền ambient radial lime glow + ảnh đĩa kim loại 3D mờ góc trên phải
 /// (lấy cảm hứng từ header OKX Boost / Portfolio).
+/// Dùng mặt nạ 2 lớp (ngang + dọc) để xóa hoàn toàn mọi đường cắt cứng ở cạnh ảnh.
 class ProAmbientHeaderBackdrop extends StatelessWidget {
   const ProAmbientHeaderBackdrop({
     super.key,
     this.artwork,
     this.height = 240,
-    this.artworkOpacity = 0.52,
+    this.artworkOpacity = 0.34,
     this.glowAlignment = const Alignment(0.85, -0.75),
   });
 
@@ -166,18 +167,34 @@ class ProAmbientHeaderBackdrop extends StatelessWidget {
                 alignment: Alignment.topRight,
                 child: ShaderMask(
                   shaderCallback: (Rect bounds) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
                     colors: <Color>[
-                      Colors.white,
                       Colors.transparent,
+                      Colors.white,
+                      Colors.white,
                     ],
-                    stops: <double>[0.35, 1.0],
+                    stops: <double>[0.0, 0.52, 1.0],
                   ).createShader(bounds),
                   blendMode: BlendMode.dstIn,
-                  child: Opacity(
-                    opacity: t.isDark ? artworkOpacity : artworkOpacity * 0.78,
-                    child: artwork,
+                  child: ShaderMask(
+                    shaderCallback: (Rect bounds) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: <Color>[
+                        Colors.transparent,
+                        Colors.white,
+                        Colors.white,
+                        Colors.transparent,
+                      ],
+                      stops: <double>[0.0, 0.14, 0.42, 1.0],
+                    ).createShader(bounds),
+                    blendMode: BlendMode.dstIn,
+                    child: Opacity(
+                      opacity:
+                          t.isDark ? artworkOpacity : artworkOpacity * 0.72,
+                      child: artwork,
+                    ),
                   ),
                 ),
               ),

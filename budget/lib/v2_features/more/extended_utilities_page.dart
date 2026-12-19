@@ -28,7 +28,6 @@ import 'package:budget/widgets/ratingPopup.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:flutter/material.dart';
-import 'package:budget/core/haptics/haptic_service.dart';
 
 /// Rebuilt "More" ("Tiện ích mở rộng") hub screen matching the exact visual
 /// design, palette, sections, and custom flat-outlined vector iconography.
@@ -120,7 +119,6 @@ class ExtendedUtilitiesView extends StatelessWidget {
             ? _Pro3DIconTile(
                 icon: Icons.account_balance_wallet_rounded,
                 pro: pro,
-                highlightLime: true,
               )
             : const SizedBox(
                 width: 34,
@@ -137,12 +135,9 @@ class ExtendedUtilitiesView extends StatelessWidget {
               isDark ? const Color(0xFF52421F) : const Color(0xFFF5DC93),
           textColor: cardTitleColor,
           icon: pro != null
-              ? ProAssets.image(
-                  ProAssets.of(context).bentoDonut,
-                  width: 34,
-                  height: 34,
-                  cacheWidth: 192,
-                  borderRadius: BorderRadius.circular(10),
+              ? _Pro3DIconTile(
+                  icon: Icons.pie_chart_rounded,
+                  pro: pro,
                 )
               : const SizedBox(
                   width: 32,
@@ -203,7 +198,6 @@ class ExtendedUtilitiesView extends StatelessWidget {
                   icon: Icons.track_changes_rounded,
                   pro: pro,
                   size: 30,
-                  highlightLime: true,
                 )
               : const SizedBox(
                   width: 26,
@@ -297,8 +291,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
               left: 0,
               right: 0,
               child: ProAmbientHeaderBackdrop(
-                height: 220,
-                artworkOpacity: pro.isDark ? 0.50 : 0.38,
+                height: 200,
+                artworkOpacity: pro.isDark ? 0.24 : 0.18,
                 artwork: ProAssets.image(
                   ProAssets.of(context).headerDiscs,
                   fit: BoxFit.cover,
@@ -346,12 +340,25 @@ class ExtendedUtilitiesView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       pro != null
-                          ? ProAssets.image(
-                              ProAssets.of(context).badgeEz,
-                              width: 48,
-                              height: 48,
-                              cacheWidth: 192,
-                              borderRadius: BorderRadius.circular(14),
+                          ? ShaderMask(
+                              shaderCallback: (Rect bounds) =>
+                                  const RadialGradient(
+                                center: Alignment.center,
+                                radius: 0.54,
+                                colors: <Color>[
+                                  Colors.white,
+                                  Colors.white,
+                                  Colors.transparent,
+                                ],
+                                stops: <double>[0.0, 0.72, 1.0],
+                              ).createShader(bounds),
+                              blendMode: BlendMode.dstIn,
+                              child: ProAssets.image(
+                                ProAssets.of(context).badgeEz,
+                                width: 48,
+                                height: 48,
+                                cacheWidth: 192,
+                              ),
                             )
                           : Container(
                               width: 48,
@@ -518,28 +525,34 @@ class ExtendedUtilitiesView extends StatelessWidget {
                         : const ['14 styles', '4 themes', 'Live sync'],
                     isDark: isDark,
                     textColor: cardTitleColor,
-                    leadingIcon: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF17243A)
-                            : const Color(0xFFE3EFFD),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF284166)
-                              : const Color(0xFFB5D2FA),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.widgets_rounded,
-                        size: 20,
-                        color: isDark
-                            ? const Color(0xFF60A5FA)
-                            : const Color(0xFF0075DE),
-                      ),
-                    ),
+                    leadingIcon: pro != null
+                        ? _Pro3DIconTile(
+                            icon: Icons.widgets_rounded,
+                            pro: pro,
+                            size: 38,
+                          )
+                        : Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF17243A)
+                                  : const Color(0xFFE3EFFD),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF284166)
+                                    : const Color(0xFFB5D2FA),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.widgets_rounded,
+                              size: 20,
+                              color: isDark
+                                  ? const Color(0xFF60A5FA)
+                                  : const Color(0xFF0075DE),
+                            ),
+                          ),
                     onTap: () => _openPage(
                       context,
                       const WidgetsGalleryPage(),
@@ -566,7 +579,6 @@ class ExtendedUtilitiesView extends StatelessWidget {
                                   icon: Icons.notifications_rounded,
                                   pro: pro,
                                   size: 24,
-                                  highlightLime: true,
                                 )
                               : const SizedBox(
                                   width: 19,
@@ -1089,7 +1101,6 @@ class _SettingsSystemCard extends StatelessWidget {
                             icon: Icons.tune_rounded,
                             pro: pro,
                             size: 38,
-                            highlightLime: true,
                           )
                         : const SizedBox(
                             width: 36,

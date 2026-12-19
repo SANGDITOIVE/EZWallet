@@ -1,6 +1,5 @@
 import 'package:budget/colors.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
-import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
@@ -159,9 +158,11 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                     id: positiveWallets[i].wallet.walletPk,
                     label: positiveWallets[i].wallet.name,
                     value: (positiveWallets[i].totalSpent ?? 0),
-                    color: positiveWallets[i].wallet.colour != null
-                        ? HexColor(positiveWallets[i].wallet.colour!)
-                        : _walletFallbackColor(i, pro: pro),
+                    color: pro != null
+                        ? pro.categoryColor(i)
+                        : (positiveWallets[i].wallet.colour != null
+                            ? HexColor(positiveWallets[i].wallet.colour!)
+                            : _walletFallbackColor(i)),
                   ),
               ];
 
@@ -701,13 +702,6 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                     ? ProElevatedSurface(
                         isHero: true,
                         enableFocalGlow: true,
-                        artworkOpacity: pro.isDark ? 0.65 : 0.55,
-                        backgroundArtwork: ProAssets.image(
-                          ProAssets.of(context).heroNetWorth,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.centerRight,
-                          cacheWidth: 720,
-                        ),
                         borderRadius:
                             BorderRadius.circular(NotionMetrics.radiusCard),
                         child: cardContent,

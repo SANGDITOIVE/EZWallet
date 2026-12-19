@@ -266,8 +266,11 @@ class _Pie3DPainter extends CustomPainter {
         ..arcTo(rect, arc.startAngle, arc.sweepAngle, false)
         ..close();
 
-      final Color topHighlight =
-          Color.lerp(arc.color, Colors.white, isPro ? (isDark ? 0.18 : 0.28) : 0.24)!;
+      final Color topHighlight = Color.lerp(
+        arc.color,
+        Colors.white,
+        isPro ? (isDark ? 0.12 : 0.22) : 0.24,
+      )!;
       final topPaint = Paint()
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
@@ -278,15 +281,22 @@ class _Pie3DPainter extends CustomPainter {
 
       canvas.drawPath(path, topPaint);
 
-      // Crisp separator & highlight border
+      // Crisp separator: dark recessed seams in Pro Dark (no harsh white edges)
+      final Color seamColor = isSelected
+          ? (isPro && isDark
+              ? const Color(0xFFC3FF26).withOpacity(0.90)
+              : Colors.white.withOpacity(0.88))
+          : (isPro
+              ? (isDark
+                  ? const Color(0xFF09090B).withOpacity(0.75)
+                  : Colors.white.withOpacity(0.60))
+              : Colors.white.withOpacity(0.22));
       canvas.drawPath(
         path,
         Paint()
-          ..color = isSelected
-              ? Colors.white.withOpacity(0.88)
-              : Colors.white.withOpacity(isPro ? (isDark ? 0.16 : 0.45) : 0.22)
+          ..color = seamColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = isSelected ? 1.8 : 0.8,
+          ..strokeWidth = isSelected ? 1.6 : (isPro ? 1.1 : 0.8),
       );
     }
   }

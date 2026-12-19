@@ -152,17 +152,18 @@ class ProTokens extends ThemeExtension<ProTokens> {
     warningSoft: Color(0x1FF5A524),
     info: Color(0xFF38BDF8),
     infoSoft: Color(0x1F38BDF8),
+    // Cohesive OKX fintech palette anchored on Electric Lime + Slate/Emerald/Silver
     categoryPalette: <Color>[
-      Color(0xFFC3FF26), // Electric Lime
-      Color(0xFF38BDF8), // Sky
+      Color(0xFFC3FF26), // Electric Lime (primary focal slice)
       Color(0xFF2BD67B), // Emerald
-      Color(0xFFF5A524), // Amber
-      Color(0xFFFF5470), // Rose
-      Color(0xFFA78BFA), // Violet
-      Color(0xFF2DD4BF), // Teal
-      Color(0xFFFB923C), // Orange
-      Color(0xFF60A5FA), // Blue
-      Color(0xFFF472B6), // Pink
+      Color(0xFF475569), // Cool Slate
+      Color(0xFFD4D4D8), // Titanium Silver
+      Color(0xFF84CC16), // Moss Lime
+      Color(0xFF38BDF8), // Soft Ice Blue
+      Color(0xFF64748B), // Steel Grey
+      Color(0xFF10B981), // Deep Mint
+      Color(0xFF94A3B8), // Fog Slate
+      Color(0xFF334155), // Obsidian Slate
     ],
     shadowAmbient: BoxShadow(
       color: Color(0x66000000),
@@ -241,17 +242,18 @@ class ProTokens extends ThemeExtension<ProTokens> {
     warningSoft: Color(0x1AA35200),
     info: Color(0xFF0369A1),
     infoSoft: Color(0x1A0369A1),
+    // Cohesive OKX Light palette anchored on Carbon + Lime-Olive + Cool Slate
     categoryPalette: <Color>[
-      Color(0xFF0369A1), // Sky
+      Color(0xFF0D0E12), // Carbon
+      Color(0xFF3F6212), // Lime Olive
       Color(0xFF0A7848), // Emerald
-      Color(0xFFA35200), // Amber
-      Color(0xFFC81E45), // Rose
-      Color(0xFF7C3AED), // Violet
-      Color(0xFF0F766E), // Teal
-      Color(0xFFC2410C), // Orange
-      Color(0xFF1D4ED8), // Blue
-      Color(0xFFBE185D), // Pink
-      Color(0xFF475569), // Slate
+      Color(0xFF64748B), // Slate
+      Color(0xFF65A30D), // Fresh Lime
+      Color(0xFF0369A1), // Steel Blue
+      Color(0xFF94A3B8), // Cool Silver
+      Color(0xFF15803D), // Forest Green
+      Color(0xFF475569), // Graphite
+      Color(0xFFCBD5E1), // Mist
     ],
     shadowAmbient: BoxShadow(
       color: Color(0x0F101828), // rgba(16, 24, 40, .06)

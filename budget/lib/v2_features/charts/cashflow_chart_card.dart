@@ -51,12 +51,24 @@ class CashflowChartCard extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (pro != null) ...[
-                    ProAssets.image(
-                      ProAssets.of(context).bentoCashflow,
-                      width: 30,
-                      height: 30,
-                      cacheWidth: 160,
-                      borderRadius: BorderRadius.circular(8),
+                    ShaderMask(
+                      shaderCallback: (Rect bounds) => const RadialGradient(
+                        center: Alignment.center,
+                        radius: 0.54,
+                        colors: <Color>[
+                          Colors.white,
+                          Colors.white,
+                          Colors.transparent,
+                        ],
+                        stops: <double>[0.0, 0.72, 1.0],
+                      ).createShader(bounds),
+                      blendMode: BlendMode.dstIn,
+                      child: ProAssets.image(
+                        ProAssets.of(context).bentoCashflow,
+                        width: 30,
+                        height: 30,
+                        cacheWidth: 160,
+                      ),
                     ),
                     const SizedBox(width: 9),
                   ],
