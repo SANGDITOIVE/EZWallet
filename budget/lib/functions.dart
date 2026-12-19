@@ -27,6 +27,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/randomConstants.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 
 extension CapExtension on String {
   String get capitalizeFirst =>
@@ -874,6 +875,10 @@ getTotalSubscriptions(AllWallets allWallets, SelectedSubscriptionsType type,
 
 List<BoxShadow> boxShadowGeneral(context) {
   if (appStateSettings["disableShadows"] == true) return [];
+  if (isProStyleActive()) {
+    final ProTokens t = getActiveProTokens(Theme.of(context).brightness);
+    return [t.shadowAmbient, t.shadowKey];
+  }
   // Notion Style Reference: content cards in light mode use 1px hairline borders, never shadows.
   if (Theme.of(context).brightness == Brightness.light) return [];
   return [

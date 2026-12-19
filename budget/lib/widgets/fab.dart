@@ -1,5 +1,6 @@
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/pressable.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
@@ -11,7 +12,6 @@ import 'package:budget/widgets/openContainerNavigation.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 class AddFAB extends StatefulWidget {
   const AddFAB({
@@ -52,10 +52,14 @@ class _AddFABState extends State<AddFAB> {
     }
 
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final ProTokens? pro = context.maybePro;
     final double diameter = getIsFullScreen(context) == false ? 56.0 : 62.0;
-    final Color bgColor = widget.color ?? Theme.of(context).colorScheme.primary;
-    final Color iconColor =
-        widget.colorIcon ?? (isDark ? NotionColors.pureWhite : bgColor);
+    final Color bgColor =
+        widget.color ?? pro?.accent ?? Theme.of(context).colorScheme.primary;
+    final Color iconColor = widget.colorIcon ??
+        (pro != null && widget.color == null
+            ? pro.textOnAccent
+            : (isDark ? NotionColors.pureWhite : bgColor));
 
     return Tooltip(
       message: widget.tooltip ?? "",
@@ -88,27 +92,55 @@ class _AddFABState extends State<AddFAB> {
               : null,
           child: SpringPressFeedback(
             pressedScale: 0.92,
-            child: LiquidGlassCircle(
-              diameter: diameter,
-              tintColor: bgColor,
-              isPressed: _isPressed,
-              isDarkOverride: isDark,
-              child: Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
-                size: 28,
-                color: iconColor,
-                shadows: [
-                  Shadow(
-                    color: isDark
-                        ? Colors.black.withOpacity(0.45)
-                        : Colors.white.withOpacity(0.85),
-                    blurRadius: 5,
+            child: pro != null && widget.color == null
+                ? Container(
+                    width: diameter,
+                    height: diameter,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: pro.gradButton,
+                      boxShadow: [
+                        pro.shadowAmbient,
+                        if (!_isPressed) pro.shadowKey,
+                        if (pro.isDark)
+                          BoxShadow(
+                            color: pro.accentGlow,
+                            blurRadius: 18,
+                            spreadRadius: -4,
+                          ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Icon(
+                        appStateSettings["outlinedIcons"]
+                            ? Icons.add_outlined
+                            : Icons.add_rounded,
+                        size: 28,
+                        color: iconColor,
+                      ),
+                    ),
+                  )
+                : LiquidGlassCircle(
+                    diameter: diameter,
+                    tintColor: bgColor,
+                    isPressed: _isPressed,
+                    isDarkOverride: isDark,
+                    child: Icon(
+                      appStateSettings["outlinedIcons"]
+                          ? Icons.add_outlined
+                          : Icons.add_rounded,
+                      size: 28,
+                      color: iconColor,
+                      shadows: [
+                        Shadow(
+                          color: isDark
+                              ? Colors.black.withOpacity(0.45)
+                              : Colors.white.withOpacity(0.85),
+                          blurRadius: 5,
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
@@ -149,6 +181,9 @@ class FAB extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final ProTokens? pro = context.maybePro;
+    final bool useProPrimary = pro != null && color == null && !isOutlined;
+    final bool useProOutlined = pro != null && color == null && isOutlined;
     Color? containerColor = color != null
         ? color
         : isOutlined
@@ -156,11 +191,15 @@ class FAB extends StatelessWidget {
             : Theme.of(context).colorScheme.secondary;
     Color? iconColor = color != null
         ? (colorIcon ?? (isDark ? Colors.white : color))
-        : isOutlined
-            ? Theme.of(context).colorScheme.secondary
-            : (isDark
-                ? Colors.white
-                : Theme.of(context).colorScheme.secondary);
+        : useProPrimary
+            ? pro.textOnAccent
+            : useProOutlined
+                ? pro.textPrimary
+                : isOutlined
+                    ? Theme.of(context).colorScheme.secondary
+                    : (isDark
+                        ? Colors.white
+                        : Theme.of(context).colorScheme.secondary);
 
     // Experiment with more vibrant FAB colors
     // Color? containerColor = color != null
@@ -184,57 +223,122 @@ class FAB extends StatelessWidget {
       button: (openContainer) {
         return Tooltip(
           message: tooltip ?? "",
-          child: LiquidGlassSurface(
-            borderRadius: borderRadius,
-            material: isOutlined
-                ? LiquidGlassMaterial.clear
-                : LiquidGlassMaterial.tinted,
-            tintColor: containerColor ?? Theme.of(context).colorScheme.secondary,
-            blurSigma: 2.8,
-            lensMagnification: 1.08,
-            enableLensMagnification: true,
-            child: Tappable(
-              color: Colors.transparent,
-              type: MaterialType.transparency,
-              borderRadius: borderRadius,
-              onTap: () {
-                if (onTap != null)
-                  onTap!();
-                else
-                  openContainer();
-              },
-              onLongPress: onLongPress,
-              child: Builder(builder: (context) {
-                Widget fabIcon = SizedBox(
-                  height: fabSize,
-                  width: fabSize,
-                  child: Center(
-                    child: Icon(
-                      iconData,
-                      color: iconColor,
-                    ),
+          child: (useProPrimary || useProOutlined)
+              ? DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(borderRadius),
+                    gradient: useProPrimary ? pro.gradButton : null,
+                    color: useProOutlined ? Colors.transparent : null,
+                    border: useProOutlined
+                        ? Border.all(color: pro.borderStrong, width: 1.0)
+                        : null,
+                    boxShadow: useProPrimary
+                        ? [
+                            pro.shadowAmbient,
+                            pro.shadowKey,
+                            if (pro.isDark)
+                              BoxShadow(
+                                color: pro.accentGlow,
+                                blurRadius: 16,
+                                spreadRadius: -4,
+                              ),
+                          ]
+                        : null,
                   ),
-                );
-                if (label != null)
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      fabIcon,
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                            top: 5, bottom: 5, end: 20),
-                        child: TextFont(
-                          text: label ?? "",
-                          fontSize: labelSize,
-                          textColor: iconColor,
+                  child: Tappable(
+                    color: Colors.transparent,
+                    type: MaterialType.transparency,
+                    borderRadius: borderRadius,
+                    onTap: () {
+                      if (onTap != null)
+                        onTap!();
+                      else
+                        openContainer();
+                    },
+                    onLongPress: onLongPress,
+                    child: Builder(builder: (context) {
+                      Widget fabIcon = SizedBox(
+                        height: fabSize,
+                        width: fabSize,
+                        child: Center(
+                          child: Icon(
+                            iconData,
+                            color: iconColor,
+                          ),
                         ),
-                      ),
-                    ],
-                  );
-                return fabIcon;
-              }),
-            ),
-          ),
+                      );
+                      if (label != null)
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            fabIcon,
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                  top: 5, bottom: 5, end: 20),
+                              child: TextFont(
+                                text: label ?? "",
+                                fontSize: labelSize,
+                                textColor: iconColor,
+                              ),
+                            ),
+                          ],
+                        );
+                      return fabIcon;
+                    }),
+                  ),
+                )
+              : LiquidGlassSurface(
+                  borderRadius: borderRadius,
+                  material: isOutlined
+                      ? LiquidGlassMaterial.clear
+                      : LiquidGlassMaterial.tinted,
+                  tintColor:
+                      containerColor ?? Theme.of(context).colorScheme.secondary,
+                  blurSigma: 2.8,
+                  lensMagnification: 1.08,
+                  enableLensMagnification: true,
+                  child: Tappable(
+                    color: Colors.transparent,
+                    type: MaterialType.transparency,
+                    borderRadius: borderRadius,
+                    onTap: () {
+                      if (onTap != null)
+                        onTap!();
+                      else
+                        openContainer();
+                    },
+                    onLongPress: onLongPress,
+                    child: Builder(builder: (context) {
+                      Widget fabIcon = SizedBox(
+                        height: fabSize,
+                        width: fabSize,
+                        child: Center(
+                          child: Icon(
+                            iconData,
+                            color: iconColor,
+                          ),
+                        ),
+                      );
+                      if (label != null)
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            fabIcon,
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                  top: 5, bottom: 5, end: 20),
+                              child: TextFont(
+                                text: label ?? "",
+                                fontSize: labelSize,
+                                textColor: iconColor,
+                              ),
+                            ),
+                          ],
+                        );
+                      return fabIcon;
+                    }),
+                  ),
+                ),
         );
       },
       openPage: openPage ?? Container(),

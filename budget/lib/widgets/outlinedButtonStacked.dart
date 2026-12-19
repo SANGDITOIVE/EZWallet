@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/settingsContainers.dart';
@@ -163,19 +164,28 @@ class OutlinedContainer extends StatelessWidget {
     if (enabled == false) return child;
     double borderRadiusValue =
         borderRadius ?? (getPlatform() == PlatformOS.isIOS ? 10 : 15);
+    final ProTokens? pro = context.maybePro;
     return AnimatedContainer(
       duration: Duration(milliseconds: 250),
       decoration: BoxDecoration(
         border: Border.all(
           color: borderColor ??
-              (appStateSettings["materialYou"]
-                  ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
-                  : getColor(context, "lightDarkAccentHeavy")),
-          width: 2,
+              (pro != null
+                  ? (filled ? pro.borderStrong : pro.borderSubtle)
+                  : (appStateSettings["materialYou"]
+                      ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
+                      : getColor(context, "lightDarkAccentHeavy"))),
+          width: pro != null ? 1.0 : 2,
         ),
+        gradient: pro != null && !filled ? pro.gradCard : null,
         color: filled == true
-            ? Theme.of(context).colorScheme.secondary.withOpacity(0.2)
-            : Colors.transparent,
+            ? (pro != null
+                ? pro.accentSoft
+                : Theme.of(context).colorScheme.secondary.withOpacity(0.2))
+            : (pro != null ? null : Colors.transparent),
+        boxShadow: pro != null && appStateSettings["disableShadows"] != true
+            ? [pro.shadowAmbient, pro.shadowKey]
+            : null,
         borderRadius: BorderRadiusDirectional.circular(borderRadiusValue),
       ),
       child: clip

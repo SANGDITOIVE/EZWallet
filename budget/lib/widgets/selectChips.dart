@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/widgets/linearGradientFadedEdges.dart';
@@ -163,35 +164,43 @@ class _SelectChipsState<T> extends State<SelectChips<T>> {
                           avatar == null,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       backgroundColor: widget.backgroundColor ??
-                          (Theme.of(context).brightness == Brightness.light
-                              ? Colors.white.withOpacity(0.28)
-                              : Colors.white.withOpacity(0.08)),
+                          (context.maybePro != null
+                              ? context.maybePro!.surfaceHigh
+                              : (Theme.of(context).brightness == Brightness.light
+                                  ? Colors.white.withOpacity(0.28)
+                                  : Colors.white.withOpacity(0.08))),
                       selectedColor: widget.getCustomSelectedColor != null &&
                               widget.getCustomSelectedColor!(item) != null
                           ? widget.getCustomSelectedColor!(item)
                           : widget.selectedColor ??
-                              Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withOpacity(
-                                    Theme.of(context).brightness ==
-                                            Brightness.light
-                                        ? 0.16
-                                        : 0.28,
-                                  ),
+                              (context.maybePro != null
+                                  ? context.maybePro!.accentSoft
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withOpacity(
+                                        Theme.of(context).brightness ==
+                                                Brightness.light
+                                            ? 0.16
+                                            : 0.28,
+                                      )),
                       side: BorderSide(
                         color: widget.getCustomBorderColor != null &&
                                 widget.getCustomBorderColor!(item) != null
                             ? widget.getCustomBorderColor!(item)!
                             : (selected
-                                ? Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withOpacity(0.55)
-                                : (Theme.of(context).brightness ==
-                                        Brightness.light
-                                    ? Colors.black.withOpacity(0.10)
-                                    : Colors.white.withOpacity(0.20))),
+                                ? (context.maybePro != null
+                                    ? context.maybePro!.borderStrong
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withOpacity(0.55))
+                                : (context.maybePro != null
+                                    ? context.maybePro!.borderSubtle
+                                    : (Theme.of(context).brightness ==
+                                            Brightness.light
+                                        ? Colors.black.withOpacity(0.10)
+                                        : Colors.white.withOpacity(0.20)))),
                         width: selected ? 1.2 : 1.0,
                       ),
                       label: TextFont(

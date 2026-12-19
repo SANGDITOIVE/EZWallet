@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
@@ -98,19 +100,23 @@ class _IncomeExpenseTabSelectorState extends State<IncomeExpenseTabSelector>
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final BorderRadiusGeometry resolvedRadius = widget.hasBorderRadius
+        ? BorderRadiusDirectional.circular(
+            getPlatform() == PlatformOS.isIOS ? 10 : 15)
+        : BorderRadiusDirectional.zero;
     Widget tabSelector = ClipRRect(
-      borderRadius: widget.hasBorderRadius
-          ? BorderRadiusDirectional.circular(
-              getPlatform() == PlatformOS.isIOS ? 10 : 15)
-          : BorderRadiusDirectional.zero,
+      borderRadius: resolvedRadius,
       child: Material(
         color: widget.unselectedColor == null
-            ? appStateSettings["materialYou"]
-                ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
-                : Theme.of(context).brightness == Brightness.dark
-                    ? getColor(context, "lightDarkAccentHeavyLight")
-                        .withOpacity(0.5)
-                    : Colors.black.withOpacity(0.03)
+            ? (pro != null
+                ? pro.bgElevated
+                : appStateSettings["materialYou"]
+                    ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
+                    : Theme.of(context).brightness == Brightness.dark
+                        ? getColor(context, "lightDarkAccentHeavyLight")
+                            .withOpacity(0.5)
+                        : Colors.black.withOpacity(0.03))
             : widget.unselectedColor,
         child: TabBar(
           splashFactory:
@@ -122,16 +128,30 @@ class _IncomeExpenseTabSelectorState extends State<IncomeExpenseTabSelector>
           indicator: BoxDecoration(
             color: widget.color != null
                 ? widget.color
-                : (appStateSettings["materialYou"]
-                    ? Theme.of(context).colorScheme.primary.withOpacity(0.25)
-                    : Theme.of(context).brightness == Brightness.dark
-                        ? getColor(context, "black").withOpacity(0.15)
-                        : Theme.of(context).colorScheme.secondaryContainer),
+                : (pro != null
+                    ? null
+                    : (appStateSettings["materialYou"]
+                        ? Theme.of(context).colorScheme.primary.withOpacity(0.25)
+                        : Theme.of(context).brightness == Brightness.dark
+                            ? getColor(context, "black").withOpacity(0.15)
+                            : Theme.of(context).colorScheme.secondaryContainer)),
+            gradient: pro != null && widget.color == null ? pro.gradCard : null,
+            borderRadius: widget.hasBorderRadius && pro != null
+                ? BorderRadius.circular(
+                    getPlatform() == PlatformOS.isIOS ? 8 : 13)
+                : null,
+            border: pro != null && widget.color == null
+                ? Border.all(color: pro.borderGlow, width: 0.75)
+                : null,
+            boxShadow: pro != null && widget.color == null
+                ? [pro.shadowAmbient]
+                : null,
           ),
-          labelColor: getColor(context, "black"),
+          labelColor: pro?.textPrimary ?? getColor(context, "black"),
           unselectedLabelColor: widget.unselectedLabelColor ??
-              getColor(context, "black").withOpacity(0.3),
+              (pro?.textSecondary ?? getColor(context, "black").withOpacity(0.3)),
           onTap: (value) {
+            HapticService.instance.play(Haptic.select);
             widget.onTabChanged(value == 1);
             setState(() {
               selectedIncome = value == 1;

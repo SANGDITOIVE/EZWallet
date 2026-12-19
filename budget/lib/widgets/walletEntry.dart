@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
@@ -33,11 +34,14 @@ class WalletEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isLight = Theme.of(context).brightness == Brightness.light;
-    final Color selectedAccent = isLight
-        ? Theme.of(context).colorScheme.primary
-        : HexColor(walletWithDetails.wallet.colour,
-                defaultColor: Theme.of(context).colorScheme.primary)
-            .withOpacity(0.7);
+    final ProTokens? pro = context.maybePro;
+    final Color selectedAccent = pro != null
+        ? pro.borderStrong
+        : isLight
+            ? Theme.of(context).colorScheme.primary
+            : HexColor(walletWithDetails.wallet.colour,
+                    defaultColor: Theme.of(context).colorScheme.primary)
+                .withOpacity(0.7);
     return Container(
       padding: const EdgeInsetsDirectional.only(start: 6, end: 6),
       decoration: BoxDecoration(
@@ -51,19 +55,24 @@ class WalletEntry extends StatelessWidget {
             walletPk: walletWithDetails.wallet.walletPk),
         button: (openContainer) {
           return Tappable(
-            color: getColor(context, "lightDarkAccentHeavyLight"),
+            color: pro != null
+                ? Colors.transparent
+                : getColor(context, "lightDarkAccentHeavyLight"),
             borderRadius: NotionMetrics.radiusCard,
             child: AnimatedContainer(
               decoration: BoxDecoration(
+                gradient: pro?.gradCard,
                 borderRadius:
                     BorderRadiusDirectional.circular(NotionMetrics.radiusCard),
                 border: Border.all(
                   width: selected ? 1.5 : 1.0,
                   color: selected
                       ? selectedAccent
-                      : (isLight
-                          ? NotionColors.hairlineBorder
-                          : Colors.white.withOpacity(0.08)),
+                      : (pro != null
+                          ? pro.borderSubtle
+                          : (isLight
+                              ? NotionColors.hairlineBorder
+                              : Colors.white.withOpacity(0.08))),
                 ),
               ),
               duration: NotionMetrics.motionFast,

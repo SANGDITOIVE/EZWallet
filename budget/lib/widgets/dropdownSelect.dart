@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/breathingAnimation.dart';
@@ -5,7 +6,6 @@ import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
-import 'package:flutter/services.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
 
 class DropdownSelect extends StatefulWidget {
@@ -73,6 +73,7 @@ class DropdownSelectState extends State<DropdownSelect> {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
     return Container(
       padding: EdgeInsetsDirectional.only(
           start: widget.compact ? 13 : 15,
@@ -81,16 +82,21 @@ class DropdownSelectState extends State<DropdownSelect> {
           bottom: widget.compact ? 2 : 10),
       decoration: BoxDecoration(
         color: widget.backgroundColor == null
-            ? getColor(context, "lightDarkAccent")
+            ? (pro?.bgElevated ?? getColor(context, "lightDarkAccent"))
             : widget.backgroundColor,
         borderRadius: BorderRadiusDirectional.circular(10),
+        border: pro != null && widget.backgroundColor == null
+            ? Border.all(color: pro.borderSubtle, width: 1.0)
+            : null,
       ),
       child: DropdownButton<String>(
         key: _dropdownButtonKey,
         underline: Container(),
-        style: TextStyle(color: getColor(context, "black"), fontSize: 15),
+        style: TextStyle(
+            color: pro?.textPrimary ?? getColor(context, "black"),
+            fontSize: 15),
         dropdownColor: widget.backgroundColor == null
-            ? getColor(context, "lightDarkAccent")
+            ? (pro?.bgElevated2 ?? getColor(context, "lightDarkAccent"))
             : widget.backgroundColor,
         isDense: true,
         value: currentValue ?? widget.initial,

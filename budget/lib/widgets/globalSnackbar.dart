@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -157,99 +158,120 @@ class GlobalSnackbarState extends State<GlobalSnackbar>
           child: Center(
             child: Align(
               alignment: AlignmentDirectional.topCenter,
-              child: Container(
-                margin: EdgeInsetsDirectional.symmetric(horizontal: 15),
-                decoration: BoxDecoration(boxShadow: [
-                  BoxShadow(
-                    color: Theme.of(context).brightness == Brightness.light
-                        ? getColor(context, "shadowColorLight")
-                        : getColor(context, "shadowColor").withOpacity(0.1),
-                    blurRadius: 15,
-                    offset: Offset(0, 0),
-                    spreadRadius: 2,
+              child: Builder(builder: (context) {
+                final ProTokens? pro = context.maybePro;
+                return Container(
+                  margin: EdgeInsetsDirectional.symmetric(horizontal: 15),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(13),
+                    border: pro != null
+                        ? Border.all(color: pro.borderSubtle, width: 1.0)
+                        : null,
+                    boxShadow: pro != null
+                        ? [pro.shadowAmbient, pro.shadowKey]
+                        : [
+                            BoxShadow(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.light
+                                  ? getColor(context, "shadowColorLight")
+                                  : getColor(context, "shadowColor")
+                                      .withOpacity(0.1),
+                              blurRadius: 15,
+                              offset: Offset(0, 0),
+                              spreadRadius: 2,
+                            ),
+                          ],
                   ),
-                ]),
-                child: Tappable(
-                    hasOpacity: false,
-                    onTap: () {
-                      if (currentMessage?.onTap != null) {
-                        currentMessage?.onTap!();
-                        animateOut();
-                      }
-                    },
-                    borderRadius: 13,
-                    color: appStateSettings["materialYou"]
-                        ? dynamicPastel(context,
-                            Theme.of(context).colorScheme.secondaryContainer,
-                            amountLight: 1, amountDark: 0.4)
-                        : getColor(context, "lightDarkAccent"),
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.only(
-                        start: 12,
-                        end: currentMessage?.icon == null ? 12 : 17,
-                        top: 8,
-                        bottom: 8,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              currentMessage?.icon == null
-                                  ? SizedBox.shrink()
-                                  : Padding(
-                                      padding: const EdgeInsetsDirectional.only(
-                                          end: 10),
-                                      child: Icon(
-                                        currentMessage?.icon,
-                                        size: 33,
+                  child: Tappable(
+                      hasOpacity: false,
+                      onTap: () {
+                        if (currentMessage?.onTap != null) {
+                          currentMessage?.onTap!();
+                          animateOut();
+                        }
+                      },
+                      borderRadius: 13,
+                      color: pro != null
+                          ? pro.bgElevated2
+                          : appStateSettings["materialYou"]
+                              ? dynamicPastel(
+                                  context,
+                                  Theme.of(context)
+                                      .colorScheme
+                                      .secondaryContainer,
+                                  amountLight: 1,
+                                  amountDark: 0.4)
+                              : getColor(context, "lightDarkAccent"),
+                      child: Padding(
+                        padding: EdgeInsetsDirectional.only(
+                          start: 12,
+                          end: currentMessage?.icon == null ? 12 : 17,
+                          top: 8,
+                          bottom: 8,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              mainAxisAlignment: MainAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                currentMessage?.icon == null
+                                    ? SizedBox.shrink()
+                                    : Padding(
+                                        padding:
+                                            const EdgeInsetsDirectional.only(
+                                                end: 10),
+                                        child: Icon(
+                                          currentMessage?.icon,
+                                          size: 33,
+                                        ),
                                       ),
-                                    ),
-                              Flexible(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      currentMessage?.icon == null
-                                          ? CrossAxisAlignment.center
-                                          : CrossAxisAlignment.start,
-                                  mainAxisAlignment:
-                                      currentMessage?.icon == null
-                                          ? MainAxisAlignment.center
-                                          : MainAxisAlignment.start,
-                                  children: [
-                                    TextFont(
-                                      text: currentMessage?.title ?? "",
-                                      textAlign: currentMessage?.icon == null
-                                          ? TextAlign.center
-                                          : TextAlign.start,
-                                      fontSize: 15,
-                                      maxLines: 3,
-                                    ),
-                                    currentMessage?.description == null
-                                        ? SizedBox.shrink()
-                                        : TextFont(
-                                            maxLines: 5,
-                                            text: currentMessage?.description ??
-                                                "",
-                                            textAlign:
-                                                currentMessage?.icon == null
-                                                    ? TextAlign.center
-                                                    : TextAlign.start,
-                                            fontSize: 13,
-                                          ),
-                                  ],
+                                Flexible(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        currentMessage?.icon == null
+                                            ? CrossAxisAlignment.center
+                                            : CrossAxisAlignment.start,
+                                    mainAxisAlignment:
+                                        currentMessage?.icon == null
+                                            ? MainAxisAlignment.center
+                                            : MainAxisAlignment.start,
+                                    children: [
+                                      TextFont(
+                                        text: currentMessage?.title ?? "",
+                                        textAlign: currentMessage?.icon == null
+                                            ? TextAlign.center
+                                            : TextAlign.start,
+                                        fontSize: 15,
+                                        maxLines: 3,
+                                      ),
+                                      currentMessage?.description == null
+                                          ? SizedBox.shrink()
+                                          : TextFont(
+                                              maxLines: 5,
+                                              text:
+                                                  currentMessage?.description ??
+                                                      "",
+                                              textAlign:
+                                                  currentMessage?.icon == null
+                                                      ? TextAlign.center
+                                                      : TextAlign.start,
+                                              fontSize: 13,
+                                            ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    )),
-              ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      )),
+                );
+              }),
             ),
           ),
         ),

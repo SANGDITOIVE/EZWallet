@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addCategoryPage.dart';
@@ -89,6 +90,8 @@ class CategoryIcon extends StatelessWidget {
         (isVectorIconName(category.iconName) ||
             isPlaceholderOrEmptyIcon(category.iconName));
 
+    final ProTokens? pro = context.maybePro;
+    final bool showProRing = pro != null && !outline && !noBackground;
     Widget child = Column(
       children: [
         Stack(
@@ -114,14 +117,22 @@ class CategoryIcon extends StatelessWidget {
                       ),
                       borderRadius: BorderRadiusDirectional.all(
                           Radius.circular(borderRadius)),
+                      boxShadow: pro != null &&
+                              appStateSettings["disableShadows"] != true
+                          ? [pro.shadowAmbient]
+                          : null,
                     )
                   : BoxDecoration(
                       border: Border.all(
-                        color: Colors.transparent,
-                        width: 0,
+                        color: showProRing ? pro.borderGlow : Colors.transparent,
+                        width: showProRing ? 1.0 : 0,
                       ),
                       borderRadius: BorderRadiusDirectional.all(
                           Radius.circular(borderRadius)),
+                      boxShadow: showProRing &&
+                              appStateSettings["disableShadows"] != true
+                          ? [pro.shadowAmbient]
+                          : null,
                     ),
               child: Tappable(
                 color: containerColor,

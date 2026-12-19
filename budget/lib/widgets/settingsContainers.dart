@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/motion/motion_controls.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
@@ -139,6 +141,12 @@ class PlatformSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (context.maybePro != null) {
+      return ProSwitch(
+        value: value,
+        onChanged: (_) => onTap(),
+      );
+    }
     if (getPlatform() == PlatformOS.isIOS) {
       return CupertinoSwitch(
         activeColor: Theme.of(context).colorScheme.primary,

@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/pages/transactionFilters.dart';
@@ -708,6 +709,12 @@ class BudgetProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final Color effectiveColor = pro != null
+        ? (percent >= 100
+            ? pro.expense
+            : (percent >= 80 ? pro.warning : color))
+        : color;
     return Stack(
       alignment: AlignmentDirectional.bottomStart,
       children: [
@@ -729,20 +736,22 @@ class BudgetProgress extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadiusDirectional.circular(50),
                         color: backgroundColor ??
-                            (appStateSettings["materialYou"]
-                                ? large
-                                    ? dynamicPastel(context, color,
-                                        amountLight: 0.9, amountDark: 0.8)
-                                    : dynamicPastel(
-                                        context,
-                                        dynamicPastel(context, color,
-                                            amount: 0.7, inverse: true),
-                                        amountLight: 0.87,
-                                        amountDark: 0.75)
-                                : large
-                                    ? getColor(context, "lightDarkAccent")
-                                    : getColor(
-                                        context, "lightDarkAccentHeavy")),
+                            (pro != null
+                                ? pro.bgElevated
+                                : (appStateSettings["materialYou"]
+                                    ? large
+                                        ? dynamicPastel(context, color,
+                                            amountLight: 0.9, amountDark: 0.8)
+                                        : dynamicPastel(
+                                            context,
+                                            dynamicPastel(context, color,
+                                                amount: 0.7, inverse: true),
+                                            amountLight: 0.87,
+                                            amountDark: 0.75)
+                                    : large
+                                        ? getColor(context, "lightDarkAccent")
+                                        : getColor(
+                                            context, "lightDarkAccentHeavy"))),
                       ),
                     ),
                     if (ghostPercent > 0)
@@ -792,7 +801,7 @@ class BudgetProgress extends StatelessWidget {
                         child: AnimatedProgress(
                           percent: percent,
                           large: large,
-                          color: color,
+                          color: effectiveColor,
                           getPercentText: getPercentText,
                           otherPercent: yourPercent,
                         ),
@@ -1382,6 +1391,12 @@ class MemberSpendingPercent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final Color effectiveColor = pro != null
+        ? (percent >= 100
+            ? pro.expense
+            : (percent >= 80 ? pro.warning : color))
+        : color;
     return Stack(alignment: AlignmentDirectional.center, children: [
       Padding(
         padding: EdgeInsetsDirectional.all(insetPadding / 2),

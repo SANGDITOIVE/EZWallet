@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/motion/pressable.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editHomePage.dart';
@@ -12,7 +14,6 @@ import 'package:budget/pages/transactionsListPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -21,7 +22,6 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 class BottomNavBar extends StatefulWidget {
   const BottomNavBar({
@@ -43,7 +43,7 @@ class BottomNavBar extends StatefulWidget {
 class BottomNavBarState extends State<BottomNavBar>
     with SingleTickerProviderStateMixin {
   late AnimationController _pillController;
-  late Animation<double> _pillAnimation;
+  late CurvedAnimation _pillAnimation;
   int _fromBarIndex = 0;
   int _toBarIndex = 0;
   bool _isPlusPressed = false;
@@ -74,12 +74,17 @@ class BottomNavBarState extends State<BottomNavBar>
     if (newBarIndex != _toBarIndex) {
       _fromBarIndex = _toBarIndex;
       _toBarIndex = newBarIndex;
-      _pillController.forward(from: 0.0);
+      if (ProExperienceScope.shouldAnimate(context)) {
+        _pillController.forward(from: 0.0);
+      } else {
+        _pillController.value = 1.0;
+      }
     }
   }
 
   @override
   void dispose() {
+    _pillAnimation.dispose();
     _pillController.dispose();
     super.dispose();
   }
@@ -190,12 +195,15 @@ class BottomNavBarState extends State<BottomNavBar>
     final int safeFromIndex = _fromBarIndex.clamp(0, totalSlots - 1);
     final int safeToIndex = navigationBarIndex.clamp(0, totalSlots - 1);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final ProTokens? pro = context.maybePro;
+    final bool useProBlur = pro != null && allowProBackdropBlur();
 
     // Liquid Glass tokens (keeping exact Menu bar shape & proportions)
-    final Color primaryAccent = Theme.of(context).colorScheme.primary;
-    final Color selectedAccentColor = primaryAccent;
-    final Color inactiveColor =
-        isDark ? Colors.white.withOpacity(0.86) : const Color(0xFF1A1A1A);
+    final Color primaryAccent =
+        pro?.accent ?? Theme.of(context).colorScheme.primary;
+    final Color selectedAccentColor = pro?.textPrimary ?? primaryAccent;
+    final Color inactiveColor = pro?.textSecondary ??
+        (isDark ? Colors.white.withOpacity(0.86) : const Color(0xFF1A1A1A));
 
     const double barHeight = 62.0; // Figma Sfondo height = 62
     const double barCornerRadius = 20.0;
@@ -257,7 +265,211 @@ class BottomNavBarState extends State<BottomNavBar>
                       shoulderRadius: shoulderRadius,
                       cornerRadius: barCornerRadius,
                     ),
-                    child: LiquidGlassOpticalBackdrop(
+                    child: pro != null
+                        ? _ProNavBackdropWrapper(
+                            enableBlur: useProBlur,
+                            child: Stack(
+                              children: [
+                                // Pro OKX pill surface (no heavy lens refraction)
+                                Positioned.fill(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: pro.surfaceHigh.withOpacity(
+                                        useProBlur
+                                            ? (isDark ? 0.84 : 0.88)
+                                            : 0.98,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                // Razor-thin top borderGlow highlight
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  top: 0,
+                                  height: 1.5,
+                                  child: IgnorePointer(
+                                    child: ColoredBox(color: pro.borderGlow),
+                                  ),
+                                ),
+
+                                // Pro active pill indicator (accentSoft + hairline)
+                                AnimatedBuilder(
+                                  animation: _pillAnimation,
+                                  builder: (context, _) {
+                                    final Rect fromRect = _slotRect(
+                                      safeFromIndex,
+                                      totalSlots: totalSlots,
+                                      totalWidth: totalWidth,
+                                      wingHorizontalInset: wingHorizontalInset,
+                                      notchHalfOpening: notchHalfOpening,
+                                    );
+                                    final Rect toRect = _slotRect(
+                                      safeToIndex,
+                                      totalSlots: totalSlots,
+                                      totalWidth: totalWidth,
+                                      wingHorizontalInset: wingHorizontalInset,
+                                      notchHalfOpening: notchHalfOpening,
+                                    );
+                                    final double t = _pillAnimation.value;
+                                    const double extraExpand = 2.0;
+                                    final double rawLeft =
+                                        lerpDouble(fromRect.left, toRect.left, t)! -
+                                            extraExpand;
+                                    final double rawWidth =
+                                        lerpDouble(fromRect.width, toRect.width, t)! +
+                                            (extraExpand * 2);
+                                    final double pillLeft = rawLeft.clamp(
+                                      4.0,
+                                      max(4.0, totalWidth - rawWidth - 4.0),
+                                    );
+                                    final double pillWidth = min(
+                                      rawWidth,
+                                      max(36.0, totalWidth - 8.0),
+                                    );
+
+                                    return Positioned(
+                                      left: pillLeft,
+                                      top: selectionVerticalInset,
+                                      width: max(36.0, pillWidth),
+                                      height: selectionHeight,
+                                      child: IgnorePointer(
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                                selectionCornerRadius),
+                                            color: pro.accentSoft,
+                                            border: Border.all(
+                                              color: pro.borderGlow,
+                                              width: 0.75,
+                                            ),
+                                          ),
+                                          child: Align(
+                                            alignment: Alignment.bottomCenter,
+                                            child: Container(
+                                              margin: const EdgeInsets.only(bottom: 2.5),
+                                              width: 4,
+                                              height: 4,
+                                              decoration: BoxDecoration(
+                                                color: pro.accent,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+
+                                // Dynamic Tab Items (exact same layout & rects)
+                                ...List.generate(totalSlots, (slotIndex) {
+                                  final Rect rect = _slotRect(
+                                    slotIndex,
+                                    totalSlots: totalSlots,
+                                    totalWidth: totalWidth,
+                                    wingHorizontalInset: wingHorizontalInset,
+                                    notchHalfOpening: notchHalfOpening,
+                                  );
+                                  final bool isSelected =
+                                      slotIndex == navigationBarIndex;
+                                  final NavBarIconData iconData =
+                                      _getIconDataForSlot(slotIndex);
+                                  final String labelText =
+                                      (iconData.labelShort ?? iconData.label).tr();
+                                  final Color itemColor =
+                                      isSelected ? selectedAccentColor : inactiveColor;
+
+                                  final Widget baseItemWidget = Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(horizontal: 5.0),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Transform.scale(
+                                          scale: iconData.iconScale,
+                                          child: Icon(
+                                            iconData.iconData,
+                                            size: 20,
+                                            color: itemColor,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            labelText,
+                                            maxLines: 1,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              height: 1.2,
+                                              letterSpacing: -0.1,
+                                              color: itemColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+
+                                  Widget itemWidget = baseItemWidget;
+                                  if (slotIndex < totalSlots - 1) {
+                                    itemWidget = CustomizableNavigationBarIcon(
+                                      shortcutAppSettingKey:
+                                          "customNavBarShortcut$slotIndex",
+                                      afterSet: () {
+                                        onItemTapped(slotIndex, allowReApply: true);
+                                      },
+                                      navigationBarIconBuilder: (_) => baseItemWidget,
+                                    );
+                                  }
+
+                                  return Positioned(
+                                    left: rect.left,
+                                    top: 0,
+                                    width: rect.width,
+                                    height: barHeight,
+                                    child: Semantics(
+                                      button: true,
+                                      selected: isSelected,
+                                      label: labelText,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: () {
+                                          HapticService.instance.play(Haptic.select);
+                                          onItemTapped(slotIndex);
+                                        },
+                                        child: Center(
+                                          child: _NavTabBounce(
+                                            selected: isSelected,
+                                            child: itemWidget,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+
+                                // Subtle contour rim in Pro
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _LiquidGlassRimPainter(
+                                        notchRadius: notchRadius,
+                                        shoulderRadius: shoulderRadius,
+                                        cornerRadius: barCornerRadius,
+                                        isDark: isDark,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : LiquidGlassOpticalBackdrop(
                       blurSigma: 3.2,
                       lensMagnification: 1.05,
                       enableLensMagnification: true,
@@ -521,25 +733,51 @@ class BottomNavBarState extends State<BottomNavBar>
                       },
                       child: SpringPressFeedback(
                         pressedScale: 0.92,
-                        child: LiquidGlassCircle(
-                          diameter: fabDiameter,
-                          tintColor: primaryAccent,
-                          isPressed: _isPlusPressed,
-                          isDarkOverride: isDark,
-                          child: Icon(
-                            Icons.add_rounded,
-                            size: 28,
-                            color: isDark ? Colors.white : primaryAccent,
-                            shadows: [
-                              Shadow(
-                                color: isDark
-                                    ? Colors.black.withOpacity(0.45)
-                                    : Colors.white.withOpacity(0.85),
-                                blurRadius: 5,
+                        child: pro != null
+                            ? Container(
+                                width: fabDiameter,
+                                height: fabDiameter,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: pro.gradButton,
+                                  boxShadow: [
+                                    pro.shadowAmbient,
+                                    if (!_isPlusPressed) pro.shadowKey,
+                                    if (pro.isDark)
+                                      BoxShadow(
+                                        color: pro.accentGlow,
+                                        blurRadius: 16,
+                                        spreadRadius: -4,
+                                      ),
+                                  ],
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    Icons.add_rounded,
+                                    size: 28,
+                                    color: pro.textOnAccent,
+                                  ),
+                                ),
+                              )
+                            : LiquidGlassCircle(
+                                diameter: fabDiameter,
+                                tintColor: primaryAccent,
+                                isPressed: _isPlusPressed,
+                                isDarkOverride: isDark,
+                                child: Icon(
+                                  Icons.add_rounded,
+                                  size: 28,
+                                  color: isDark ? Colors.white : primaryAccent,
+                                  shadows: [
+                                    Shadow(
+                                      color: isDark
+                                          ? Colors.black.withOpacity(0.45)
+                                          : Colors.white.withOpacity(0.85),
+                                      blurRadius: 5,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
                       ),
                     ),
                   ),
@@ -1061,6 +1299,29 @@ class _NavTabBounceState extends State<_NavTabBounce>
     return ScaleTransition(
       scale: _scale,
       child: widget.child,
+    );
+  }
+}
+
+class _ProNavBackdropWrapper extends StatelessWidget {
+  const _ProNavBackdropWrapper({
+    required this.enableBlur,
+    required this.child,
+  });
+
+  final bool enableBlur;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enableBlur) {
+      return RepaintBoundary(child: child);
+    }
+    return RepaintBoundary(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: child,
+      ),
     );
   }
 }

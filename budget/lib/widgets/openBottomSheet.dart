@@ -1,13 +1,38 @@
+import 'dart:ui';
+import 'package:budget/core/motion/motion_tokens.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
-import 'package:flutter/services.dart';
 import 'package:sliding_sheet/sliding_sheet.dart';
 import 'package:budget/widgets/scrollbarWrap.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+
+/// Marks descendants inside an active Pro blurred bottom sheet so
+/// [PopupFramework] avoids painting an opaque surface over the blur layer.
+class ProBlurSheetMarker extends InheritedWidget {
+  const ProBlurSheetMarker({
+    super.key,
+    required this.useBlur,
+    required super.child,
+  });
+
+  final bool useBlur;
+
+  static bool of(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<ProBlurSheetMarker>()
+            ?.useBlur ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(ProBlurSheetMarker oldWidget) =>
+      oldWidget.useBlur != useBlur;
+}
 
 bool getIsFullScreen(context) {
   return getWidthNavigationSidebar(context) > 0;
@@ -59,6 +84,9 @@ double getHorizontalPaddingConstrained(BuildContext context,
 }
 
 Color getPopupBackgroundColor(BuildContext context) {
+  if (isProStyleActive()) {
+    return getActiveProTokens(Theme.of(context).brightness).bgElevated2;
+  }
   return appStateSettings["materialYou"]
       ? dynamicPastel(context, Theme.of(context).colorScheme.secondaryContainer,
           amountDark: 0.3, amountLight: 0.6)
@@ -119,8 +147,49 @@ Future openBottomSheet(
 
       double deviceAspectRatio =
           MediaQuery.sizeOf(context).height / MediaQuery.sizeOf(context).width;
-      Color bottomPaddingColor =
-          getPopupBackgroundColor(themeContext ?? context);
+      final BuildContext effectiveThemeCtx = themeContext ?? context;
+      final bool isPro = isProStyleActive();
+      final bool useProBlur = isPro && allowProBackdropBlur();
+      final ProTokens? proTokens =
+          isPro ? getActiveProTokens(Theme.of(effectiveThemeCtx).brightness) : null;
+      final double cornerRadius = getPlatform() == PlatformOS.isIOS ? 10 : 20;
+      Color bottomPaddingColor = getPopupBackgroundColor(effectiveThemeCtx);
+      final Duration sheetDuration = ProExperienceScope.motionOf(context)
+          .resolveDuration(context, const Duration(milliseconds: 300));
+
+      Widget wrapProSheetSurface(BuildContext innerCtx, Widget content) {
+        if (!isPro || proTokens == null) return content;
+        final BorderRadius topRadius = BorderRadius.vertical(
+          top: Radius.circular(cornerRadius),
+        );
+        final Widget decorated = DecoratedBox(
+          decoration: BoxDecoration(
+            color: useProBlur
+                ? proTokens.bgElevated2.withOpacity(proTokens.isDark ? 0.86 : 0.90)
+                : proTokens.bgElevated2,
+            borderRadius: topRadius,
+            border: Border(
+              top: BorderSide(color: proTokens.borderGlow, width: 1.0),
+            ),
+          ),
+          child: ProBlurSheetMarker(
+            useBlur: useProBlur,
+            child: content,
+          ),
+        );
+        if (!useProBlur) {
+          return decorated;
+        }
+        return RepaintBoundary(
+          child: ClipRRect(
+            borderRadius: topRadius,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+              child: decorated,
+            ),
+          ),
+        );
+      }
 
       bool didFireTopSnapHaptic = false;
       return SlidingSheetDialog(
@@ -179,11 +248,15 @@ Future openBottomSheet(
                 if (checkIfDefaultThemeData(themeContext)) themeContext = null;
 
                 return Material(
+                  color: useProBlur ? Colors.transparent : null,
                   child: Theme(
                     data: Theme.of(themeContext ?? context),
-                    child: Container(
-                      color: bottomPaddingColor,
-                      child: customBuilder(context, controller, state),
+                    child: wrapProSheetSurface(
+                      context,
+                      Container(
+                        color: useProBlur ? Colors.transparent : bottomPaddingColor,
+                        child: customBuilder(context, controller, state),
+                      ),
                     ),
                   ),
                 );
@@ -206,19 +279,23 @@ Future openBottomSheet(
             didFireTopSnapHaptic = false;
           }
         },
-        color: bottomPaddingColor,
-        cornerRadius: getPlatform() == PlatformOS.isIOS ? 10 : 20,
-        duration: Duration(milliseconds: 300),
+        color: useProBlur ? Colors.transparent : bottomPaddingColor,
+        cornerRadius: cornerRadius,
+        duration: sheetDuration,
         builder: customBuilder != null
             ? null
             : (context, state) {
                 if (checkIfDefaultThemeData(themeContext)) themeContext = null;
 
                 return Material(
+                  color: useProBlur ? Colors.transparent : null,
                   child: Theme(
                     data: Theme.of(themeContext ?? context),
-                    child: SingleChildScrollView(
-                      child: child,
+                    child: wrapProSheetSurface(
+                      context,
+                      SingleChildScrollView(
+                        child: child,
+                      ),
                     ),
                   ),
                 );

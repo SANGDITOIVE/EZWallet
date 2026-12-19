@@ -33,10 +33,13 @@ class PopupFramework extends StatelessWidget {
   final Widget? outsideExtraWidget;
   @override
   Widget build(BuildContext context) {
+    final bool insideBlurredProSheet = ProBlurSheetMarker.of(context);
     return Stack(
       children: [
         Container(
-          color: getPopupBackgroundColor(context),
+          color: insideBlurredProSheet
+              ? Colors.transparent
+              : getPopupBackgroundColor(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

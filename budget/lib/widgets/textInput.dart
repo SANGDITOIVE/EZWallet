@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -142,6 +143,11 @@ class TextInput extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final BorderRadius resolvedBorderRadius = (borderRadius ??
+            BorderRadiusDirectional.circular(
+                getPlatform() == PlatformOS.isIOS ? 8 : 15))
+        .resolve(Directionality.of(context));
     return ResumeTextFieldFocus(
       child: Padding(
         padding: padding,
@@ -150,12 +156,15 @@ class TextInput extends StatelessWidget {
             color: bubbly == false
                 ? Colors.transparent
                 : backgroundColor ??
-                    (appStateSettings["materialYou"]
-                        ? Theme.of(context).colorScheme.secondaryContainer
-                        : getColor(context, "canvasContainer")),
-            borderRadius: borderRadius ??
-                BorderRadiusDirectional.circular(
-                    getPlatform() == PlatformOS.isIOS ? 8 : 15),
+                    (pro != null
+                        ? pro.bgElevated
+                        : (appStateSettings["materialYou"]
+                            ? Theme.of(context).colorScheme.secondaryContainer
+                            : getColor(context, "canvasContainer"))),
+            borderRadius: resolvedBorderRadius,
+            border: pro != null && bubbly != false
+                ? Border.all(color: pro.borderSubtle, width: 1.0)
+                : null,
           ),
           child: Center(
             child: TextFormField(
@@ -260,13 +269,15 @@ class TextInput extends StatelessWidget {
                         borderRadius:
                             BorderRadius.vertical(top: Radius.circular(10)),
                         borderSide: BorderSide(
-                          color: appStateSettings["materialYou"]
-                              ? Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withOpacity(0.2)
-                              : getColor(context, "lightDarkAccentHeavy"),
-                          width: 2,
+                          color: pro != null
+                              ? pro.borderSubtle
+                              : (appStateSettings["materialYou"]
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withOpacity(0.2)
+                                  : getColor(context, "lightDarkAccentHeavy")),
+                          width: pro != null ? 1.0 : 2,
                         ),
                       )
                     : null,
@@ -281,11 +292,20 @@ class TextInput extends StatelessWidget {
                         borderRadius:
                             BorderRadius.vertical(top: Radius.circular(5.0)),
                         borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.secondary,
+                          color: pro?.accent ??
+                              Theme.of(context).colorScheme.secondary,
                           width: 2,
                         ),
                       )
-                    : null,
+                    : (pro != null
+                        ? OutlineInputBorder(
+                            borderRadius: resolvedBorderRadius,
+                            borderSide: BorderSide(
+                              color: pro.accent,
+                              width: 1.25,
+                            ),
+                          )
+                        : null),
                 border: bubbly == false
                     ? null
                     : OutlineInputBorder(

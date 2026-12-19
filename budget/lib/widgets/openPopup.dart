@@ -1,3 +1,6 @@
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/motion/motion_tokens.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
@@ -60,40 +63,54 @@ Future<T?> openPopup<T extends Object?>(
         ),
       );
     },
-    transitionDuration: Duration(milliseconds: 200),
+    transitionDuration: ProExperienceScope.motionOf(context)
+        .resolveDuration(context, const Duration(milliseconds: 200)),
     pageBuilder: (_, __, ___) {
+      final ProTokens? pro = isProStyleActive()
+          ? getActiveProTokens(Theme.of(context).brightness)
+          : null;
       double borderRadius = getPlatform() == PlatformOS.isIOS ? 10 : 25;
-      Color tertiaryButtonColor = appStateSettings["materialYou"] == false &&
-              Theme.of(context).brightness == Brightness.light
-          ? dynamicPastel(context, Theme.of(context).colorScheme.tertiary,
-              amount: 0.3)
-          : appStateSettings["materialYou"]
+      Color tertiaryButtonColor = pro != null
+          ? pro.surfaceHigh
+          : appStateSettings["materialYou"] == false &&
+                  Theme.of(context).brightness == Brightness.light
               ? dynamicPastel(context, Theme.of(context).colorScheme.tertiary,
-                  amount: 0.15)
-              : dynamicPastel(
-                  context, Theme.of(context).colorScheme.tertiaryContainer,
-                  amount: 0.15);
-      Color onTertiaryButtonColor = appStateSettings["materialYou"] ||
-              Theme.of(context).brightness == Brightness.light
-          ? dynamicPastel(context, Theme.of(context).colorScheme.onTertiary,
-              amount: 0.25)
-          : Theme.of(context).colorScheme.onTertiaryContainer;
-      Color primaryButtonColor = appStateSettings["materialYou"] == false &&
-              Theme.of(context).brightness == Brightness.light
-          ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-              amount: 0.3)
-          : appStateSettings["materialYou"]
+                  amount: 0.3)
+              : appStateSettings["materialYou"]
+                  ? dynamicPastel(
+                      context, Theme.of(context).colorScheme.tertiary,
+                      amount: 0.15)
+                  : dynamicPastel(
+                      context, Theme.of(context).colorScheme.tertiaryContainer,
+                      amount: 0.15);
+      Color onTertiaryButtonColor = pro != null
+          ? pro.textPrimary
+          : appStateSettings["materialYou"] ||
+                  Theme.of(context).brightness == Brightness.light
+              ? dynamicPastel(context, Theme.of(context).colorScheme.onTertiary,
+                  amount: 0.25)
+              : Theme.of(context).colorScheme.onTertiaryContainer;
+      Color primaryButtonColor = pro != null
+          ? pro.accent
+          : appStateSettings["materialYou"] == false &&
+                  Theme.of(context).brightness == Brightness.light
               ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-                  amount: 0.15)
-              : Theme.of(context).colorScheme.secondaryContainer;
-      Color onPrimaryButtonColor = appStateSettings["materialYou"] ||
-              Theme.of(context).brightness == Brightness.light
-          ? dynamicPastel(
-              context,
-              Theme.of(context).colorScheme.onPrimary,
-              amount: 0.25,
-            )
-          : Theme.of(context).colorScheme.onSecondaryContainer;
+                  amount: 0.3)
+              : appStateSettings["materialYou"]
+                  ? dynamicPastel(
+                      context, Theme.of(context).colorScheme.primary,
+                      amount: 0.15)
+                  : Theme.of(context).colorScheme.secondaryContainer;
+      Color onPrimaryButtonColor = pro != null
+          ? pro.textOnAccent
+          : appStateSettings["materialYou"] ||
+                  Theme.of(context).brightness == Brightness.light
+              ? dynamicPastel(
+                  context,
+                  Theme.of(context).colorScheme.onPrimary,
+                  amount: 0.25,
+                )
+              : Theme.of(context).colorScheme.onSecondaryContainer;
       return WillPopScope(
         //Stop back button
         onWillPop: () async => barrierDismissible,
@@ -108,13 +125,20 @@ Future<T?> openPopup<T extends Object?>(
                 bottom: MediaQuery.paddingOf(context).bottom + 20,
               ),
               decoration: BoxDecoration(
-                color: appStateSettings["materialYou"]
-                    ? dynamicPastel(context,
-                        Theme.of(context).colorScheme.secondaryContainer,
-                        amount: 0.5)
-                    : getColor(context, "lightDarkAccent"),
+                color: pro != null
+                    ? pro.bgElevated2
+                    : appStateSettings["materialYou"]
+                        ? dynamicPastel(context,
+                            Theme.of(context).colorScheme.secondaryContainer,
+                            amount: 0.5)
+                        : getColor(context, "lightDarkAccent"),
                 borderRadius: BorderRadiusDirectional.circular(borderRadius),
-                boxShadow: boxShadowGeneral(context),
+                border: pro != null
+                    ? Border.all(color: pro.borderSubtle, width: 1.0)
+                    : null,
+                boxShadow: pro != null
+                    ? [pro.shadowAmbient, pro.shadowKey]
+                    : boxShadowGeneral(context),
               ),
               child: SingleChildScrollView(
                 child: Builder(builder: (context) {
@@ -332,6 +356,7 @@ Future<DeletePopupAction?> openDeletePopup(
     },
     onCancelLabel: "cancel".tr(),
     onSubmit: () async {
+      HapticService.instance.play(Haptic.warning);
       popRoute(context, DeletePopupAction.Delete);
     },
     onSubmitLabel: "delete".tr(),

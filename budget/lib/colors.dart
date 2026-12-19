@@ -859,7 +859,7 @@ ThemeData getLightTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: tokens.surface,
+      fillColor: isProStyleActive() ? ProTokens.light.bgElevated : tokens.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
