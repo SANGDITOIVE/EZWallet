@@ -1,7 +1,7 @@
 {
     "versionCode":  443,
     "versionName":  "5.9.1",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.1+443/ezwallet-5.9.1+443.apk",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.1%2B443/ezwallet-5.9.1.443.apk",
     "sha256":  "4f981706a9da12918559e8a4f8dd4002f5c34c477946021ef038c535338bfe12",
     "changelog":  "Port y nguyên shader GLSL, physics, OKLab 7 màu, 5-sample spectral chromatic aberration, progressive blur, rim glow, hairline shimmer và hạt sáng từ Libraries.dev distortion-waves; sửa showDistortionWaveOverlay để bẻ cong trực tiếp màn hình thực.",
     "forceUpdate":  false,
