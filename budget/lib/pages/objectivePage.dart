@@ -33,6 +33,7 @@ import 'package:budget/colors.dart';
 import 'package:provider/provider.dart';
 import 'package:budget/widgets/countNumber.dart';
 import 'package:confetti/confetti.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 
 class ObjectivePage extends StatelessWidget {
   const ObjectivePage({
@@ -728,6 +729,15 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                         hasPlayedConfetti == false) {
                       confettiController.play();
                       hasPlayedConfetti = true;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!mounted) return;
+                        showDistortionWaveOverlay(
+                          context,
+                          type: DistortionWaveType.center,
+                          palette: DistortionWavePalette.green,
+                          waveStyle: DistortionWaveStyle.vibrant,
+                        );
+                      });
                     }
                     if (widget.objective.type == ObjectiveType.loan) {
                       return _buildLoanDetailsHeader(

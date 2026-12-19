@@ -10,6 +10,7 @@ import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
@@ -580,6 +581,12 @@ Future<void> _runReceiptScan(
     if (!context.mounted) return;
     if (res != null) {
       container.read(v2LastOcrResultProvider.notifier).state = res;
+      showDistortionWaveOverlay(
+        context,
+        type: DistortionWaveType.vertical,
+        palette: DistortionWavePalette.ocean,
+        waveStyle: DistortionWaveStyle.subtle,
+      );
       openSnackbar(
         SnackbarMessage(
           icon: Icons.document_scanner_rounded,
@@ -932,6 +939,14 @@ class _CategoryFirstTransactionFormPageState
 
       await database.createOrUpdateTransaction(tx, insert: true);
       if (!mounted) return;
+      showDistortionWaveOverlay(
+        context,
+        type: DistortionWaveType.vertical,
+        palette: _isIncome
+            ? DistortionWavePalette.green
+            : DistortionWavePalette.sunset,
+        waveStyle: DistortionWaveStyle.subtle,
+      );
       Navigator.of(context).pop();
       openSnackbar(
         SnackbarMessage(

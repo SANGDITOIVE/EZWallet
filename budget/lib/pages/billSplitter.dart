@@ -12,6 +12,7 @@ import 'package:budget/widgets/fab.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/noResults.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -1357,6 +1358,12 @@ class SummaryPage extends StatelessWidget {
         child: SaveBottomButton(
           label: "generate-loan-transactions".tr(),
           onTap: () async {
+            showDistortionWaveOverlay(
+              context,
+              type: DistortionWaveType.vertical,
+              palette: DistortionWavePalette.colorful,
+              waveStyle: DistortionWaveStyle.subtle,
+            );
             generateLoanTransactionsFromBillSummary(
               context,
               splitPersonSummaries,

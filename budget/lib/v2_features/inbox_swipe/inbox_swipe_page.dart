@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_core/widgets/v2_shimmer_and_empty.dart';
+import '../../v2_core/widgets/distortion_wave.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import '../receipt_ocr/share_intent_bridge.dart';
 import 'inbox_swipe_controller.dart';
@@ -210,6 +211,12 @@ class InboxSwipePage extends ConsumerWidget {
       isRefund: result.isRefund,
     );
     if (!context.mounted) return;
+    showDistortionWaveOverlay(
+      context,
+      type: DistortionWaveType.horizontal,
+      palette: DistortionWavePalette.green,
+      waveStyle: DistortionWaveStyle.subtle,
+    );
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

@@ -38,6 +38,7 @@ import 'package:budget/struct/initializeNotifications.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/openSnackbar.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/widgets/radioItems.dart';
 import 'package:budget/widgets/selectAmount.dart';
 import 'package:budget/widgets/selectCategory.dart';
@@ -615,6 +616,17 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         updateSettings("premiumPopupAddTransactionCount",
             (appStateSettings["premiumPopupAddTransactionCount"] ?? 0) + 1,
             updateGlobalState: false);
+      }
+
+      if (mounted) {
+        showDistortionWaveOverlay(
+          context,
+          type: DistortionWaveType.vertical,
+          palette: selectedIncome
+              ? DistortionWavePalette.green
+              : DistortionWavePalette.colorful,
+          waveStyle: DistortionWaveStyle.subtle,
+        );
       }
 
       return true;

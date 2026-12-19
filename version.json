@@ -1,9 +1,9 @@
 {
-    "versionCode": 440,
-    "versionName": "5.8.1",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.8.1%2B440/ezwallet-5.8.1.440.apk",
-    "sha256": "7b4ae1620294361e5272bc21f7e363409470cffb37164d83c31d23e7b4aa8680",
-    "changelog": "Đơn giản hóa đồng bộ Google Drive (Android tự nhận diện qua Play Services & tự làm mới phiên im lặng), bổ sung Desktop PKCE loopback và script 1 lệnh npm run auth + ~/.ezwallet-mcp.json cho MCP Server.",
-    "forceUpdate": false,
-    "publishedAt": "2026-12-19T04:01:05.2694230Z"
+    "versionCode":  441,
+    "versionName":  "5.8.2",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.8.2+441/ezwallet-5.8.2+441.apk",
+    "sha256":  "c6a1be76b1d7eb98dd98863025f2c61231a029c1b7d79fa927eb406d5fd133ba",
+    "changelog":  "Them hieu ung Distortion Wave (GLSL shader) cho doi theme, luu giao dich, quet OCR/import, duyet Inbox Swipe, Onboarding, muc tieu tiet kiem, chia hoa don va bieu do.",
+    "forceUpdate":  false,
+    "publishedAt":  "2026-12-19T05:25:23.6545228Z"
 }

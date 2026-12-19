@@ -22,6 +22,7 @@ import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -382,6 +383,12 @@ class _SmartImportPreviewSheetState extends State<SmartImportPreviewSheet> {
       popRoute(context); // close progress popup
     }
     popRoute(context); // close preview sheet
+    showDistortionWaveOverlay(
+      context,
+      type: DistortionWaveType.vertical,
+      palette: DistortionWavePalette.ocean,
+      waveStyle: DistortionWaveStyle.subtle,
+    );
 
     final parts = <String>[
       if (summary.walletsCreated > 0)

@@ -13,6 +13,7 @@ import 'package:budget/widgets/linearGradientFadedEdges.dart';
 import 'package:budget/widgets/moreIcons.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textWidgets.dart';
@@ -129,6 +130,12 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     if (widget.popNavigationWhenDone) {
       popRoute(context);
     } else {
+      showDistortionWaveOverlay(
+        context,
+        type: DistortionWaveType.center,
+        palette: DistortionWavePalette.colorful,
+        waveStyle: DistortionWaveStyle.vibrant,
+      );
       updateSettings("hasOnboarded", true,
           pagesNeedingRefresh: [], updateGlobalState: true);
     }

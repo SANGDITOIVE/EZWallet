@@ -4,6 +4,7 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/widgets/app_background.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/selectColor.dart';
@@ -28,6 +29,9 @@ class AppearanceGalleryBlock extends StatefulWidget {
 
 class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
   AppBackgroundThemeId _lastSelectedTheme = AppBackgroundThemeId.aurora;
+  final DistortionWaveController _waveController = DistortionWaveController();
+  Color? _waveColor;
+  Offset _waveOrigin = const Offset(0.5, 0.5);
 
   static const List<Color> _solidSwatches = [
     Color(0xFF0075DE), // EZwallet / Notion Blue (default)
@@ -52,9 +56,12 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
     }
   }
 
-  void _selectBackgroundTheme(AppBackgroundThemeSpec spec) {
+  void _selectBackgroundTheme(AppBackgroundThemeSpec spec,
+      {Offset? waveOrigin}) {
     HapticFeedback.selectionClick();
     _lastSelectedTheme = spec.id;
+    _waveColor = spec.tokens.accent;
+    if (waveOrigin != null) _waveOrigin = waveOrigin;
     updateSettings(
       AppBackgroundThemes.settingKey,
       spec.storageKey,
@@ -62,11 +69,16 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
       forceGlobalStateUpdate: true,
     );
     updateWidgetColorsAndText(context);
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      _waveController.play(originNormalized: _waveOrigin);
+    }
   }
 
-  void _selectSolidMode([Color? specificColor]) {
+  void _selectSolidMode([Color? specificColor, Offset? waveOrigin]) {
     HapticFeedback.selectionClick();
+    _waveColor = specificColor ?? Theme.of(context).colorScheme.primary;
+    if (waveOrigin != null) _waveOrigin = waveOrigin;
     // Do NOT mutate appStateSettings before updateSettings() — otherwise
     // updateSettings checks `isChanged == false` and skips refreshAppState().
     updateSettings(
@@ -89,7 +101,10 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
       );
     }
     updateWidgetColorsAndText(context);
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {});
+      _waveController.play(originNormalized: _waveOrigin);
+    }
   }
 
   void _openCustomColorPicker(Color currentSolid) {
@@ -264,25 +279,34 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
             const SizedBox(height: 14),
 
             // Body: either 5-theme gallery OR solid color picker (mutually exclusive)
-            AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              child: isThemeMode
-                  ? _buildThemeGallery(
-                      context,
-                      isVi: isVi,
-                      isDark: isDark,
-                      activeId: activeThemeId,
-                      subtitleColor: subtitleColor,
-                    )
-                  : _buildSolidColorSection(
-                      context,
-                      isVi: isVi,
-                      isDark: isDark,
-                      currentSolidColor: currentSolidColor,
-                      subtitleColor: subtitleColor,
-                    ),
+            DistortionWave(
+              controller: _waveController,
+              type: DistortionWaveType.center,
+              palette: DistortionWavePalette.colorful,
+              customColor: _waveColor ?? scheme.primary,
+              sourceNormalized: _waveOrigin,
+              waveStyle: DistortionWaveStyle.subtle,
+              cornerRadius: 14,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: isThemeMode
+                    ? _buildThemeGallery(
+                        context,
+                        isVi: isVi,
+                        isDark: isDark,
+                        activeId: activeThemeId,
+                        subtitleColor: subtitleColor,
+                      )
+                    : _buildSolidColorSection(
+                        context,
+                        isVi: isVi,
+                        isDark: isDark,
+                        currentSolidColor: currentSolidColor,
+                        subtitleColor: subtitleColor,
+                      ),
+              ),
             ),
           ],
         ),
@@ -314,7 +338,14 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
               final Color toneColor = spec.tokens.accent;
 
               return GestureDetector(
-                onTap: () => _selectBackgroundTheme(spec),
+                onTap: () => _selectBackgroundTheme(
+                  spec,
+                  waveOrigin: Offset(
+                    ((index + 0.5) / AppBackgroundThemes.gallery.length)
+                        .clamp(0.12, 0.88),
+                    0.46,
+                  ),
+                ),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   width: 118,
@@ -517,7 +548,16 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                 color: color,
                 selected: color.value == currentSolidColor.value,
                 isDark: isDark,
-                onTap: () => _selectSolidMode(color),
+                onTap: () {
+                  final idx = _solidSwatches.indexOf(color);
+                  _selectSolidMode(
+                    color,
+                    Offset(
+                      (((idx % 6) + 0.5) / 6.0).clamp(0.12, 0.88),
+                      idx < 6 ? 0.35 : 0.72,
+                    ),
+                  );
+                },
               ),
             // Custom color picker trigger
             GestureDetector(
