@@ -1,9 +1,9 @@
 {
-    "versionCode": 2447,
-    "versionName": "5.9.5",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.5%2B2447/ezwallet-5.9.5%2B2447.apk",
-    "sha256": "319b525cef578ddccafcd53d6062804147ac2ebb50d42d3f43e30ecc26be4342",
-    "changelog": "Ra mắt Pro Experience (tuỳ chọn, mặc định vẫn giữ Classic): giao diện OKX tối giản Dark/Light/System đạt tương phản WCAG AA, chuyển động spring micro-interactions, hệ thống rung phản hồi HapticService hợp nhất (độc lập với Reduce Motion), nâng cấp toàn bộ component cốt lõi và các màn hình chính (Home, Transactions, Quick Add, More, Charts 3D Pie / Line / Cashflow / Heatmap) có RepaintBoundary tối ưu hiệu năng. Blur nhẹ chỉ áp dụng ở Bottom Nav pill và Bottom Sheet khi không bật tiết kiệm pin. Không đổi database, sync, parser thông báo hay 5 theme Classic.",
+    "versionCode": 2448,
+    "versionName": "5.9.6",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.6%2B2448/ezwallet-5.9.6%2B2448.apk",
+    "sha256": "bb512a3b60b4097af78cc1de13b04246fa9c26045f88fe53a3b0efe17cc9f2fc",
+    "changelog": "EZWallet Pro Mode v2: Sửa triệt để lỗi P0 bấm giao dịch không phản hồi & reload toàn bộ (SpringPressFeedback), sửa HomePagePieChart xóa trắng & Net Worth tụt đ0, chuyển cảnh trượt ngang nền đặc hết bóng mờ 50/50, QuickAdd clip sạch phía trên thanh bottom dock, sửa trục Y biểu đồ bị cắt & khoảng đen thừa ở Heatmap. Tái thiết kế OKX Electric Lime (#C3FF26) + Pro Light WCAG AA (#3F6212): solid dock & nút tròn + lime, Net Worth Hero 3D + 4 nút nhanh (Chi/Thu/Chuyển/Quét), ẩn nón Noel & biểu đồ tròn trùng lặp trong Pro, bộ 18 asset 3D WebP Dark/Light (89 KB từ Nano Banana 3, bỏ heo đất), rung Android bản địa (quyền VIBRATE + VibrationEffect) với 4 mức Tắt / Nhẹ / Chuẩn / Mạnh. Giữ nguyên 100% 5 theme Classic, database Drift, sync và notification parser.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-19T14:35:00.000000Z"
+    "publishedAt": "2026-12-19T15:35:53.807990Z"
 }
