@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:reorderable_grid_view/reorderable_grid_view.dart';
 
 import 'package:budget/pages/addButton.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class SelectCategory extends StatefulWidget {
   SelectCategory({
@@ -434,7 +435,7 @@ class _SelectCategoryState extends State<SelectCategory> {
                     },
                     onDragStart: (_) {
                       database.fixOrderCategories();
-                      HapticFeedback.heavyImpact();
+                      HapticService.instance.play(Haptic.press);
                     },
                   ),
                 ),

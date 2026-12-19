@@ -34,6 +34,7 @@ import 'package:budget/modified/reorderable_list.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:provider/provider.dart';
 import 'exchangeRatesPage.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class EditWalletsPage extends StatefulWidget {
   EditWalletsPage({Key? key, this.runWhenOpen}) : super(key: key);
@@ -216,13 +217,14 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
               if (snapshot.hasData && (snapshot.data ?? []).length > 0) {
                 return SliverReorderableList(
                   onReorderStart: (index) {
-                    HapticFeedback.heavyImpact();
+                    HapticService.instance.play(Haptic.press);
                     setState(() {
                       dragDownToDismissEnabled = false;
                       currentReorder = index;
                     });
                   },
                   onReorderEnd: (_) {
+                    HapticService.instance.play(Haptic.snap);
                     setState(() {
                       dragDownToDismissEnabled = true;
                       currentReorder = -1;

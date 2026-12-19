@@ -5,6 +5,7 @@ import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 /// Motion & physics tokens for Phase 1 & Phase 4 (60/120fps friendly).
 class V2Motion {
@@ -20,9 +21,9 @@ class V2Motion {
     damping: 28.0,
   );
 
-  static void lightHaptic() => HapticFeedback.lightImpact();
-  static void mediumHaptic() => HapticFeedback.mediumImpact();
-  static void selectionHaptic() => HapticFeedback.selectionClick();
+  static void lightHaptic() => HapticService.instance.play(Haptic.tap);
+  static void mediumHaptic() => HapticService.instance.play(Haptic.press);
+  static void selectionHaptic() => HapticService.instance.play(Haptic.select);
 }
 
 @immutable

@@ -81,6 +81,10 @@ class HapticService {
   final CustomVibrationAdapter? customVibrationAdapter;
   final Duration throttle;
 
+  static HapticService instance = HapticService(
+    settings: const HapticSettings(enabled: false),
+  );
+
   DateTime _lastPlayed = DateTime.fromMillisecondsSinceEpoch(0);
   int _patternToken = 0;
 

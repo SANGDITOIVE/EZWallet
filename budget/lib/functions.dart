@@ -26,6 +26,7 @@ import 'package:universal_html/html.dart' as html;
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/randomConstants.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 extension CapExtension on String {
   String get capitalizeFirst =>
@@ -1236,7 +1237,7 @@ String getDevicesDefaultCurrencyCode() {
 
 void copyToClipboard(String text,
     {bool showSnackbar = true, String? customSnackbarDescription}) async {
-  HapticFeedback.mediumImpact();
+  HapticService.instance.play(Haptic.tap);
   await Clipboard.setData(ClipboardData(text: text));
   if (showSnackbar)
     openSnackbar(
@@ -1265,7 +1266,7 @@ Future shareToClipboard(String text, {required BuildContext context}) async {
 }
 
 Future<String?> readClipboard({bool showSnackbar = true}) async {
-  HapticFeedback.mediumImpact();
+  HapticService.instance.play(Haptic.tap);
   final clipboardData = await Clipboard.getData(Clipboard.kTextPlain);
   String? clipboardText = clipboardData?.text;
   if (showSnackbar)

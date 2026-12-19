@@ -23,6 +23,7 @@ import 'receipt_ocr_factory.dart';
 import 'receipt_ocr_provider.dart';
 import 'share_intent_bridge.dart';
 import 'vn_receipt_post_processor.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 /// Returned when [OcrScannerPage] runs in `returnParsedOnly` mode (e.g. from
 /// AddTransactionPage) so the caller can populate its transaction form directly.
@@ -289,7 +290,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       if (mounted) {
         setState(() => _flashMode = next);
       }
-      HapticFeedback.selectionClick();
+      HapticService.instance.play(Haptic.toggle);
     } catch (_) {}
   }
 
@@ -326,7 +327,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     final ctrl = _cameraController;
     if (_isCapturing || ctrl == null || !ctrl.value.isInitialized) return;
     _isCapturing = true;
-    HapticFeedback.mediumImpact();
+    HapticService.instance.play(Haptic.press);
     try {
       final file = await ctrl.takePicture();
       if (_flashMode == FlashMode.torch) {
@@ -495,7 +496,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       }
       if (!mounted) return;
 
-      HapticFeedback.lightImpact();
+      HapticService.instance.play(Haptic.success);
       setState(() {
         _scanResult = finalScan;
         _ingestionResult = ingestion;

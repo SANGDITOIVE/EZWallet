@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/widgets/pullDownToRefreshSync.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 ValueNotifier<bool> isSwipingToDismissPageDown = ValueNotifier<bool>(false);
 ValueNotifier<bool> callRefreshToPages = ValueNotifier<bool>(false);
@@ -335,10 +336,8 @@ class PageFrameworkState extends State<PageFramework>
         (widget.dragDownToDismissEnabled || widget.backSwipeToDismissEnabled) &&
         selectingTransactionsActive == 0) {
       if (isBackSideSwiping && widget.backSwipeToDismissEnabled) {
-        if (appStateSettings["closeNavigationHapticFeedback"] == true &&
-            totalDragX < 90 &&
-            totalDragX + ptr.delta.dx >= 90) {
-          HapticFeedback.selectionClick();
+        if (totalDragX < 90 && totalDragX + ptr.delta.dx >= 90) {
+          HapticService.instance.play(Haptic.select);
           hapticFeedbackTimer = Timer(Duration(milliseconds: 200), () {});
         }
 
@@ -351,10 +350,8 @@ class PageFrameworkState extends State<PageFramework>
         }
       }
       if (swipeDownToDismiss && widget.dragDownToDismissEnabled) {
-        if (appStateSettings["closeNavigationHapticFeedback"] == true &&
-            totalDragY < 125 &&
-            totalDragY + ptr.delta.dy >= 125) {
-          HapticFeedback.selectionClick();
+        if (totalDragY < 125 && totalDragY + ptr.delta.dy >= 125) {
+          HapticService.instance.play(Haptic.select);
           hapticFeedbackTimer = Timer(Duration(milliseconds: 200), () {});
         }
 
@@ -376,9 +373,8 @@ class PageFrameworkState extends State<PageFramework>
     if (widget.dragDownToDismissEnabled || widget.backSwipeToDismissEnabled) {
       if ((totalDragX >= 90 || totalDragY >= 125) &&
           !(ModalRoute.of(context)?.isFirst ?? true)) {
-        if (appStateSettings["closeNavigationHapticFeedback"] == true &&
-            hapticFeedbackTimer?.isActive == false) {
-          HapticFeedback.mediumImpact();
+        if (hapticFeedbackTimer?.isActive == false) {
+          HapticService.instance.play(Haptic.snap);
         }
 
         if (widget.onDragDownToDismiss != null) {
@@ -901,10 +897,7 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
               opacity: animationControllerOpacity!,
               child: IconButton(
                 onPressed: () {
-                  if (appStateSettings["closeNavigationHapticFeedback"] ==
-                      true) {
-                    HapticFeedback.mediumImpact();
-                  }
+                  HapticService.instance.play(Haptic.tap);
 
                   if (onBackButton != null)
                     onBackButton!();

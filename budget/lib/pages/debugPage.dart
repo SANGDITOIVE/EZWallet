@@ -29,6 +29,7 @@ import 'package:flutter/services.dart' hide TextInput;
 import 'package:universal_html/html.dart' as html;
 import 'package:budget/struct/randomConstants.dart';
 import 'package:budget/widgets/sliderSelector.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class DebugPage extends StatelessWidget {
   const DebugPage({Key? key}) : super(key: key);
@@ -773,23 +774,23 @@ class DebugPage extends StatelessWidget {
               SizedBox(height: 20),
               Button(
                 label: "Haptic Light",
-                onTap: () => HapticFeedback.lightImpact(),
+                onTap: () => HapticService.instance.play(Haptic.tap),
               ),
               Button(
                 label: "Haptic Medium",
-                onTap: () => HapticFeedback.mediumImpact(),
+                onTap: () => HapticService.instance.play(Haptic.press),
               ),
               Button(
                 label: "Haptic Heavy",
-                onTap: () => HapticFeedback.heavyImpact(),
+                onTap: () => HapticService.instance.play(Haptic.error),
               ),
               Button(
                 label: "Haptic Selection",
-                onTap: () => HapticFeedback.selectionClick(),
+                onTap: () => HapticService.instance.play(Haptic.select),
               ),
               Button(
                 label: "Haptic Vibrate",
-                onTap: () => HapticFeedback.vibrate(),
+                onTap: () => HapticService.instance.play(Haptic.warning),
               ),
             ],
           ),

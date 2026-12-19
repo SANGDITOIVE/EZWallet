@@ -35,6 +35,7 @@ import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/functions.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 // We need to refresh the home page when this route is popped
 
@@ -473,13 +474,14 @@ class _EditHomePageState extends State<EditHomePage> {
           ),
           SliverReorderableList(
             onReorderStart: (index) {
-              HapticFeedback.heavyImpact();
+              HapticService.instance.play(Haptic.press);
               setState(() {
                 dragDownToDismissEnabled = false;
                 currentReorder = index;
               });
             },
             onReorderEnd: (_) {
+              HapticService.instance.play(Haptic.snap);
               setState(() {
                 dragDownToDismissEnabled = true;
                 currentReorder = -1;

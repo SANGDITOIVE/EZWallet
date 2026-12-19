@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timer_builder/timer_builder.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 bool enableSwipeDownToRefresh(BuildContext context) {
   if (selectingTransactionsActive != 0) return false;
@@ -115,7 +116,7 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
         }
         if ((totalDragY - swipeDownThreshold) > dragAmountForRefresh) {
           if (thresholdReached == false) {
-            HapticFeedback.heavyImpact();
+            HapticService.instance.play(Haptic.select);
             thresholdReached = true;
           }
         }
@@ -127,7 +128,6 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
     if ((totalDragY - swipeDownThreshold) > dragAmountForRefresh &&
         swipeDownToRefresh) {
       _refreshSync();
-      HapticFeedback.heavyImpact();
     } else {
       _animationController.reverse();
     }

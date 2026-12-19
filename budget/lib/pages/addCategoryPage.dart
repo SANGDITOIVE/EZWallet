@@ -37,6 +37,7 @@ import 'package:budget/colors.dart';
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:budget/widgets/extraInfoBoxes.dart';
 import 'addButton.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class AddCategoryPage extends StatefulWidget {
   AddCategoryPage({
@@ -792,13 +793,14 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                   );
                 return SliverReorderableList(
                   onReorderStart: (index) {
-                    HapticFeedback.heavyImpact();
+                    HapticService.instance.play(Haptic.press);
                     setState(() {
                       dragDownToDismissEnabled = false;
                       currentReorder = index;
                     });
                   },
                   onReorderEnd: (_) {
+                    HapticService.instance.play(Haptic.snap);
                     setState(() {
                       dragDownToDismissEnabled = true;
                       currentReorder = -1;

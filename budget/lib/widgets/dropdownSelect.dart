@@ -6,6 +6,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class DropdownSelect extends StatefulWidget {
   final String initial;
@@ -191,7 +192,7 @@ class CustomPopupMenuButton extends StatelessWidget {
             onLongPress: menuItem.actionOnLongPress == null
                 ? null
                 : () {
-                    HapticFeedback.heavyImpact();
+                    HapticService.instance.play(Haptic.press);
                     menuItem.actionOnLongPress!();
                   },
             child: IconButton(
@@ -303,7 +304,7 @@ class CustomPopupMenuButton extends StatelessWidget {
                         ? null
                         : () {
                             maybePopRoute(context);
-                            HapticFeedback.heavyImpact();
+                            HapticService.instance.play(Haptic.press);
                             menuItem.actionOnLongPress!();
                           },
                     child: Container(

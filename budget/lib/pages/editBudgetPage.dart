@@ -30,6 +30,7 @@ import 'package:flutter/material.dart' hide SliverReorderableList;
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:budget/modified/reorderable_list.dart';
 import 'package:provider/provider.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 String? hiddenOnSearchValue;
 
@@ -193,13 +194,14 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
               if (snapshot.hasData && (snapshot.data ?? []).length > 0) {
                 return SliverReorderableList(
                   onReorderStart: (index) {
-                    HapticFeedback.heavyImpact();
+                    HapticService.instance.play(Haptic.press);
                     setState(() {
                       dragDownToDismissEnabled = false;
                       currentReorder = index;
                     });
                   },
                   onReorderEnd: (_) {
+                    HapticService.instance.play(Haptic.snap);
                     setState(() {
                       dragDownToDismissEnabled = true;
                       currentReorder = -1;

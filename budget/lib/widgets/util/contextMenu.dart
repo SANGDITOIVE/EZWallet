@@ -7,6 +7,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class CustomContextMenu extends StatelessWidget {
   const CustomContextMenu(
@@ -81,7 +82,7 @@ class _ContextMenuRegionState extends State<ContextMenuRegion> {
   final ContextMenuController _contextMenuController = ContextMenuController();
 
   void show() {
-    HapticFeedback.mediumImpact();
+    HapticService.instance.play(Haptic.press);
     _contextMenuController.show(
       context: context,
       contextMenuBuilder: (context) {

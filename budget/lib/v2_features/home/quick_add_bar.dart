@@ -26,6 +26,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
 import 'package:math_expressions/math_expressions.dart';
 import 'package:provider/provider.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 /// Shows the horizontal quick-add bar sliding up from the bottom menu bar:
 /// - Optional horizontal category suggestion bubbles on top
@@ -122,7 +123,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                         categories: cats,
                         isDark: isDark,
                         onSelect: (cat) {
-                          HapticFeedback.selectionClick();
+                          HapticService.instance.play(Haptic.select);
                           Navigator.of(context).pop();
                           showCategoryFirstTransactionForm(
                             parentContext,
@@ -181,7 +182,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                               label: 'expense'.tr(),
                               accent: NotionColors.coral,
                               onTap: () {
-                                HapticFeedback.lightImpact();
+                                HapticService.instance.play(Haptic.tap);
                                 Navigator.of(context).pop();
                                 showCategoryFirstPickerAndForm(
                                   parentContext,
@@ -198,7 +199,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                               label: 'income'.tr(),
                               accent: NotionColors.incomeGreen,
                               onTap: () {
-                                HapticFeedback.lightImpact();
+                                HapticService.instance.play(Haptic.tap);
                                 Navigator.of(context).pop();
                                 showCategoryFirstPickerAndForm(
                                   parentContext,
@@ -215,7 +216,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                               label: 'transfer'.tr(),
                               accent: NotionColors.notionBlue,
                               onTap: () {
-                                HapticFeedback.lightImpact();
+                                HapticService.instance.play(Haptic.tap);
                                 Navigator.of(context).pop();
                                 _openTransferSheet(parentContext);
                               },
@@ -228,7 +229,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                             height: 64,
                             child: InkWell(
                               onTap: () {
-                                HapticFeedback.lightImpact();
+                                HapticService.instance.play(Haptic.tap);
                                 Navigator.of(context).pop();
                                 _runReceiptScan(
                                   parentContext,

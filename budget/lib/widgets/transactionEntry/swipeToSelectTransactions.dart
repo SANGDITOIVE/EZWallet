@@ -2,6 +2,7 @@ import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class SwipeToSelectTransactions extends StatefulWidget {
   const SwipeToSelectTransactions({
@@ -47,7 +48,7 @@ class _SwipeToSelectTransactionsState extends State<SwipeToSelectTransactions> {
                     globalSelectedID.value[widget.listID]!
                         .add(target.transactionKey!);
                     globalSelectedID.notifyListeners();
-                    HapticFeedback.selectionClick();
+                    HapticService.instance.play(Haptic.select);
                   }
                 } else if (selectingTransactionsActive == -1) {
                   if (globalSelectedID.value[widget.listID]!
@@ -55,7 +56,7 @@ class _SwipeToSelectTransactionsState extends State<SwipeToSelectTransactions> {
                     globalSelectedID.value[widget.listID]!
                         .remove(target.transactionKey);
                     globalSelectedID.notifyListeners();
-                    HapticFeedback.selectionClick();
+                    HapticService.instance.play(Haptic.select);
                   }
                 }
               }

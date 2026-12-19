@@ -27,6 +27,7 @@ import 'package:flutter/material.dart' hide SliverReorderableList;
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:budget/widgets/editRowEntry.dart';
 import 'package:budget/modified/reorderable_list.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class EditCategoriesPage extends StatefulWidget {
   EditCategoriesPage({
@@ -179,13 +180,14 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                     if (snapshot.hasData && categoriesToShow.length > 0) {
                       return SliverReorderableList(
                         onReorderStart: (index) {
-                          HapticFeedback.heavyImpact();
+                          HapticService.instance.play(Haptic.press);
                           setState(() {
                             dragDownToDismissEnabled = false;
                             currentReorder = index;
                           });
                         },
                         onReorderEnd: (_) {
+                          HapticService.instance.play(Haptic.snap);
                           setState(() {
                             dragDownToDismissEnabled = true;
                             currentReorder = -1;

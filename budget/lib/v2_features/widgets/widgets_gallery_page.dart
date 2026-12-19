@@ -12,6 +12,7 @@ import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class WidgetsGalleryPage extends StatefulWidget {
   const WidgetsGalleryPage({super.key});
@@ -73,7 +74,7 @@ class _WidgetsGalleryPageState extends State<WidgetsGalleryPage> {
   }
 
   Future<void> _pinWidget(EzWidgetType type, String lang) async {
-    HapticFeedback.mediumImpact();
+    HapticService.instance.play(Haptic.press);
     final ok = await WidgetSyncCoordinator.requestPinWidget(
       widgetType: type,
       theme: _selectedTheme,
@@ -163,7 +164,7 @@ class _WidgetsGalleryPageState extends State<WidgetsGalleryPage> {
                       selected: _selectedTheme == theme,
                       isDark: isDark,
                       onTap: () {
-                        HapticFeedback.selectionClick();
+                        HapticService.instance.play(Haptic.select);
                         setState(() {
                           _selectedTheme = theme;
                         });

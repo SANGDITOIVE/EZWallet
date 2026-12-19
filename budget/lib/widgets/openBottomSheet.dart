@@ -7,6 +7,7 @@ import 'package:budget/colors.dart';
 import 'package:flutter/services.dart';
 import 'package:sliding_sheet/sliding_sheet.dart';
 import 'package:budget/widgets/scrollbarWrap.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 bool getIsFullScreen(context) {
   return getWidthNavigationSidebar(context) > 0;
@@ -121,6 +122,7 @@ Future openBottomSheet(
       Color bottomPaddingColor =
           getPopupBackgroundColor(themeContext ?? context);
 
+      bool didFireTopSnapHaptic = false;
       return SlidingSheetDialog(
         isDismissable: isDismissable,
         maxWidth: getWidthBottomSheet(context),
@@ -188,17 +190,20 @@ Future openBottomSheet(
               }
             : null,
         listener: (SheetState state) {
-          if (state.maxExtent == 1 &&
-              state.isExpanded &&
-              state.isAtTop &&
+          final bool atTop =
+              state.maxExtent == 1 && state.isExpanded && state.isAtTop && state.progress == 1;
+          if (atTop &&
+              !didFireTopSnapHaptic &&
               state.currentScrollOffset == 0 &&
-              state.progress == 1 &&
               ScrollConfiguration.of(context)
                       .getScrollPhysics(context)
                       .toString() !=
                   "BouncingScrollPhysics" &&
               getPlatform() != PlatformOS.isIOS) {
-            HapticFeedback.heavyImpact();
+            didFireTopSnapHaptic = true;
+            HapticService.instance.play(Haptic.snap);
+          } else if (state.progress < 0.95) {
+            didFireTopSnapHaptic = false;
           }
         },
         color: bottomPaddingColor,

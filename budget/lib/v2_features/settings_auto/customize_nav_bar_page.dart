@@ -10,6 +10,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 /// All customizable tabs that can be placed on the bottom navigation bar
 /// (maximum 3 tabs; "more" / "Thêm" is always pinned as the final tab).
@@ -134,7 +135,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
   }
 
   void _handleDropOnSlot(int targetSlotIndex, _NavTabDragData data) {
-    HapticFeedback.mediumImpact();
+    HapticService.instance.play(Haptic.snap);
     setState(() {
       _isDraggingFromBar = false;
       final String? existingInTarget = _slots[targetSlotIndex];
@@ -159,7 +160,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
 
   void _handleRemoveFromBar(int slotIndex) {
     if (_activeTabs.length <= 1) {
-      HapticFeedback.vibrate();
+      HapticService.instance.play(Haptic.error);
       final isVi = isVietnameseLocale(context);
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -175,7 +176,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
       );
       return;
     }
-    HapticFeedback.lightImpact();
+    HapticService.instance.play(Haptic.tap);
     setState(() {
       _isDraggingFromBar = false;
       _slots[slotIndex] = null;
@@ -186,7 +187,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
   void _handleQuickAddFromPool(String tabKey) {
     final int emptyIdx = _slots.indexOf(null);
     if (emptyIdx == -1) {
-      HapticFeedback.selectionClick();
+      HapticService.instance.play(Haptic.warning);
       final isVi = isVietnameseLocale(context);
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -202,7 +203,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
       );
       return;
     }
-    HapticFeedback.mediumImpact();
+    HapticService.instance.play(Haptic.snap);
     setState(() {
       _slots[emptyIdx] = tabKey;
     });
@@ -210,7 +211,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
   }
 
   void _resetToDefault() {
-    HapticFeedback.mediumImpact();
+    HapticService.instance.play(Haptic.tap);
     setState(() {
       _isDraggingFromBar = false;
       _slots = List<String?>.from(kDefaultNavBarTabs);
@@ -801,7 +802,7 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
           slotContent = Draggable<_NavTabDragData>(
             data: _NavTabDragData(tabKey: tabKey, fromSlotIndex: slotIndex),
             onDragStarted: () {
-              HapticFeedback.lightImpact();
+              HapticService.instance.play(Haptic.press);
               onDragBarTabChanged(true);
             },
             onDragEnd: (_) => onDragBarTabChanged(false),
@@ -948,7 +949,7 @@ class _DraggablePoolTabTile extends StatelessWidget {
 
     return Draggable<_NavTabDragData>(
       data: _NavTabDragData(tabKey: tabKey),
-      onDragStarted: () => HapticFeedback.lightImpact(),
+      onDragStarted: () => HapticService.instance.play(Haptic.press),
       feedback: _DragTabFeedbackPill(
         iconData: iconData,
         label: shortLabel,

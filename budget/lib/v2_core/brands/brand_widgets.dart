@@ -1,6 +1,7 @@
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 /// Displays a crisp rounded brand logo from bundled vnlogos WebP assets.
 class BrandIconWidget extends StatelessWidget {
@@ -216,7 +217,7 @@ class BrandSuggestionStrip extends StatelessWidget {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(999),
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            HapticService.instance.play(Haptic.select);
                             onSelect(brand);
                           },
                           child: Container(
@@ -558,7 +559,7 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
                             child: InkWell(
                               borderRadius: BorderRadius.circular(14),
                               onTap: () {
-                                HapticFeedback.selectionClick();
+                                HapticService.instance.play(Haptic.select);
                                 Navigator.of(context).pop(brand);
                               },
                               child: Container(

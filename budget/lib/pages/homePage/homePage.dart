@@ -49,6 +49,7 @@ import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -142,7 +143,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     bool showGreeting = appStateSettings["enableGreetingMessage"] == true;
     Widget slidingSelector = GestureDetector(
       onLongPress: () async {
-        HapticFeedback.heavyImpact();
+        HapticService.instance.play(Haptic.press);
         await openBottomSheet(
           context,
           TransactionsListHomePageBottomSheetSettings(),

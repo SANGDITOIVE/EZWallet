@@ -44,6 +44,7 @@ import 'package:provider/provider.dart';
 import 'package:budget/widgets/countNumber.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:sliver_tools/sliver_tools.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class BudgetPage extends StatelessWidget {
   const BudgetPage({
@@ -1336,7 +1337,7 @@ class _TotalSpentState extends State<TotalSpent> {
         _swapTotalSpentDisplay();
       },
       onLongPress: () {
-        HapticFeedback.heavyImpact();
+        HapticService.instance.play(Haptic.press);
         _swapTotalSpentDisplay();
       },
       child: AnimatedSwitcher(

@@ -151,8 +151,16 @@ class _InitializeAppState extends State<InitializeApp> {
     );
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _hapticService.updateSettings(_resolveHapticSettings());
+    HapticService.instance = _hapticService;
+  }
+
   void refreshAppState() {
     _hapticService.updateSettings(_resolveHapticSettings());
+    HapticService.instance = _hapticService;
     setState(() {});
   }
 
@@ -160,6 +168,7 @@ class _InitializeAppState extends State<InitializeApp> {
   Widget build(BuildContext context) {
     final HapticSettings hapticSettings = _resolveHapticSettings();
     _hapticService.updateSettings(hapticSettings);
+    HapticService.instance = _hapticService;
     return ProExperienceScope(
       haptics: _hapticService,
       motion: _resolveMotionSettings(),

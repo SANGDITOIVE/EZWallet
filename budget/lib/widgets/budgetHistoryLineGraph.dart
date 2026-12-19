@@ -11,6 +11,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class BudgetHistoryLineGraph extends StatelessWidget {
   const BudgetHistoryLineGraph({
@@ -435,11 +436,11 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                   null) widget.onTouchedIndex!(value.toInt());
 
               if (event.runtimeType == FlLongPressStart) {
-                HapticFeedback.selectionClick();
+                HapticService.instance.play(Haptic.select);
               } else if (touchedValue != value.toInt() &&
                   (event.runtimeType == FlLongPressMoveUpdate ||
                       event.runtimeType == FlPanUpdateEvent)) {
-                HapticFeedback.selectionClick();
+                HapticService.instance.play(Haptic.select);
               }
 
               touchedValue = value.toInt();

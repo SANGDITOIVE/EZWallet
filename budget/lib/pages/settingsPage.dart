@@ -66,6 +66,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:app_settings/app_settings.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 //To get SHA1 Key run
 // ./gradlew signingReport
@@ -1772,7 +1773,7 @@ class NumberPadHapticFeedbackSetting extends StatelessWidget {
           : Symbols.vibration_rounded,
       initialValue: appStateSettings["numberPadHapticFeedback"] == true,
       onSwitched: (value) async {
-        if (value == true) HapticFeedback.heavyImpact();
+        if (value == true) HapticService.instance.play(Haptic.toggle);
         await updateSettings(
           "numberPadHapticFeedback",
           value,
@@ -1817,9 +1818,7 @@ class PercentagePrecisionSetting extends StatelessWidget {
 }
 
 void savingHapticFeedback() {
-  if (appStateSettings["savingHapticFeedback"] == true) {
-    HapticFeedback.lightImpact();
-  }
+  HapticService.instance.play(Haptic.success);
 }
 
 class FirstDayOfWeekSetting extends StatelessWidget {

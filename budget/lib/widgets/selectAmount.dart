@@ -24,6 +24,7 @@ import 'package:provider/provider.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:universal_io/io.dart';
 import 'dart:ui' as ui;
+import 'package:budget/core/haptics/haptic_service.dart';
 
 String getDecimalSeparator() {
   if (appStateSettings["customNumberFormat"] == true) {
@@ -292,11 +293,10 @@ class _SelectAmountState extends State<SelectAmount> {
   }
 
   void addToAmount(String input, {bool hapticFeedback = true}) {
-    if (appStateSettings["numberPadHapticFeedback"] == true && hapticFeedback) {
-      if (includesOperations(input, false))
-        HapticFeedback.mediumImpact();
-      else
-        HapticFeedback.selectionClick();
+    if (hapticFeedback) {
+      HapticService.instance.play(
+        includesOperations(input, false) ? Haptic.press : Haptic.select,
+      );
     }
     // bottomSheetControllerGlobal.snapToExtent(0);
     String amountClone = amount;
@@ -355,9 +355,7 @@ class _SelectAmountState extends State<SelectAmount> {
   }
 
   void removeToAmount() {
-    if (appStateSettings["numberPadHapticFeedback"] == true) {
-      HapticFeedback.mediumImpact();
-    }
+    HapticService.instance.play(Haptic.tap);
     // bottomSheetControllerGlobal.snapToExtent(0);
     setState(() {
       if (amount.length > 0) {
@@ -1039,7 +1037,7 @@ class NumberPadAmount extends StatelessWidget {
               getPlatform() == PlatformOS.isIOS ? 10 : 20),
           child: GestureDetector(
             onLongPress: () async {
-              HapticFeedback.heavyImpact();
+              HapticService.instance.play(Haptic.press);
               await openBottomSheet(
                 context,
                 NumberPadFormatSettingPopup(),
@@ -1423,9 +1421,7 @@ class _SelectAmountValueState extends State<SelectAmountValue> {
   }
 
   void addToAmount(String input) {
-    if (appStateSettings["numberPadHapticFeedback"] == true) {
-      HapticFeedback.selectionClick();
-    }
+    HapticService.instance.play(Haptic.select);
 
     if (input == "." && widget.enableDecimal == false) return;
     String amountClone = amount;
@@ -1451,9 +1447,7 @@ class _SelectAmountValueState extends State<SelectAmountValue> {
   }
 
   void removeToAmount() {
-    if (appStateSettings["numberPadHapticFeedback"] == true) {
-      HapticFeedback.mediumImpact();
-    }
+    HapticService.instance.play(Haptic.tap);
     setState(() {
       if (amount.length > 0) {
         amount = amount.substring(0, amount.length - 1);

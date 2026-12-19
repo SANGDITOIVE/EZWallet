@@ -25,6 +25,7 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 /// Rebuilt "More" ("Tiện ích mở rộng") hub screen matching the exact visual
 /// design, palette, sections, and custom flat-outlined vector iconography.
@@ -37,12 +38,12 @@ class ExtendedUtilitiesView extends StatelessWidget {
   });
 
   void _openPage(BuildContext context, Widget page) {
-    HapticFeedback.selectionClick();
+    HapticService.instance.play(Haptic.tap);
     pushRoute(context, page);
   }
 
   void _switchToStackedPage(int pageIndex) {
-    HapticFeedback.selectionClick();
+    HapticService.instance.play(Haptic.select);
     pageNavigationFrameworkKey.currentState?.changePage(pageIndex);
   }
 
@@ -261,7 +262,7 @@ class ExtendedUtilitiesView extends StatelessWidget {
                       label: isVi ? 'Trợ giúp' : 'Help',
                       isDark: isDark,
                       onTap: () {
-                        HapticFeedback.selectionClick();
+                        HapticService.instance.play(Haptic.tap);
                         openUrl(
                             "https://github.com/SANGDITOIVE/EZWallet#readme");
                       },
@@ -521,7 +522,7 @@ class ExtendedUtilitiesView extends StatelessWidget {
                                 : const Color(0xFF4B5563),
                           ),
                           onTap: () {
-                            HapticFeedback.selectionClick();
+                            HapticService.instance.play(Haptic.tap);
                             openBottomSheet(
                               context,
                               RatingPopup(),

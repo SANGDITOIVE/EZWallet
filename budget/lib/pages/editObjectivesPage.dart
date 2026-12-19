@@ -31,6 +31,7 @@ import 'package:budget/widgets/editRowEntry.dart';
 import 'package:budget/modified/reorderable_list.dart';
 import 'package:provider/provider.dart';
 import 'package:budget/pages/addButton.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class EditObjectivesPage extends StatefulWidget {
   EditObjectivesPage({
@@ -180,13 +181,14 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
               if (snapshot.hasData && (snapshot.data ?? []).length > 0) {
                 return SliverReorderableList(
                   onReorderStart: (index) {
-                    HapticFeedback.heavyImpact();
+                    HapticService.instance.play(Haptic.press);
                     setState(() {
                       dragDownToDismissEnabled = false;
                       currentReorder = index;
                     });
                   },
                   onReorderEnd: (_) {
+                    HapticService.instance.play(Haptic.snap);
                     setState(() {
                       dragDownToDismissEnabled = true;
                       currentReorder = -1;

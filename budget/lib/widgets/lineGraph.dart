@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 
 class _LineChart extends StatefulWidget {
   _LineChart({
@@ -348,11 +349,11 @@ class _LineChartState extends State<_LineChart> with WidgetsBindingObserver {
 
           double value = touchResponse.lineBarSpots![0].x;
           if (event.runtimeType == FlLongPressStart) {
-            HapticFeedback.selectionClick();
+            HapticService.instance.play(Haptic.select);
           } else if (touchedValue != value.toInt() &&
               (event.runtimeType == FlLongPressMoveUpdate ||
                   event.runtimeType == FlPanUpdateEvent)) {
-            HapticFeedback.selectionClick();
+            HapticService.instance.play(Haptic.select);
           }
 
           touchedValue = value.toInt();
