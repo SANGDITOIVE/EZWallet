@@ -1,7 +1,7 @@
 {
     "versionCode":  442,
     "versionName":  "5.9.0",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.0+442/ezwallet-5.9.0+442.apk",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.0%2B442/ezwallet-5.9.0.442.apk",
     "sha256":  "a5301c9fad7e1e9374083c64d99923582be8fb6df6c5a0f19eedd482e8787510",
     "changelog":  "Ho tro toi da 3 API AI da nha cung cap (Groq, Gemini, OpenAI, OpenRouter, Claude, Custom); AI xu ly 80% quet OCR ca bill chuyen khoan va hoa don mua sam; AI kiem duyet 15% khau cuoi thong bao ngan hang; giao dien camera quet rieng (flash, zoom, lay net); hieu ung shader ImageGeneration dao nguoc (anh chup -\u003e mosaic generating -\u003e ket qua giao dich).",
     "forceUpdate":  false,
