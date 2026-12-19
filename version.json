@@ -1,7 +1,7 @@
 {
     "versionCode":  444,
     "versionName":  "5.9.2",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.2+444/ezwallet-5.9.2+444-arm64.apk",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.2+444/ezwallet-5.9.2.444-arm64.apk",
     "sha256":  "370a539e8cee79bde70882e7a08220c59df9488077724d45648d35a6cccc1efd",
     "changelog":  "Gỡ DistortionWave khỏi chi tiết danh mục biểu đồ \u0026 đổi chủ đề nền; tối ưu hiệu ứng còn lại nhanh/mượt không đóng băng ảnh cũ (overlay GLSL trong suốt); sửa đồng bộ danh mục khi bấm + với Edit Categories (thêm bộ lọc Expense/Income/All và StreamBuilder trực tiếp).",
     "forceUpdate":  false,
