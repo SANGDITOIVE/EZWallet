@@ -30,7 +30,12 @@ function generatePkce(): { verifier: string; challenge: string } {
 
 function openBrowser(url: string): void {
   if (process.platform === 'win32') {
-    execFile('cmd', ['/c', 'start', '', url], () => {});
+    const escaped = url.replace(/'/g, "''");
+    execFile(
+      'powershell',
+      ['-NoProfile', '-Command', `Start-Process '${escaped}'`],
+      () => {}
+    );
   } else if (process.platform === 'darwin') {
     execFile('open', [url], () => {});
   } else {
