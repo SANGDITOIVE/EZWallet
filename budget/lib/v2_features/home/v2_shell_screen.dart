@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../struct/databaseGlobal.dart';
 import '../../database/tables.dart';
 import '../../v2_core/responsive/v2_breakpoints.dart';
 import '../../v2_core/theme/v2_theme.dart';
@@ -21,6 +22,7 @@ import '../charts/charts_providers.dart';
 import '../charts/v2_accounting_engine.dart';
 import '../inbox_swipe/inbox_swipe_controller.dart';
 import '../inbox_swipe/inbox_swipe_page.dart';
+import '../receipt_ocr/ocr_scanner_page.dart';
 import '../receipt_ocr/share_intent_bridge.dart';
 import '../settings_auto/android_permissions_page.dart';
 
@@ -184,6 +186,19 @@ class V2ShellScreen extends ConsumerWidget {
       StateSetter setSheetState,
       ImageSource source,
     ) async {
+      if (source == ImageSource.camera) {
+        Navigator.of(ctx).pop();
+        if (!context.mounted) return;
+        final outcome = await OcrScannerPage.open(
+          context,
+          returnParsedOnly: false,
+          prefs: sharedPreferences,
+        );
+        if (outcome != null && context.mounted) {
+          ref.read(v2SelectedTabProvider.notifier).state = 1;
+        }
+        return;
+      }
       final picker = ImagePicker();
       final picked = await picker.pickImage(source: source, imageQuality: 85);
       if (picked == null || !ctx.mounted) return;
@@ -192,6 +207,7 @@ class V2ShellScreen extends ConsumerWidget {
         final pipeline = ReceiptOcrPipeline(
           db: db,
           provider: ocrProvider,
+          prefs: sharedPreferences,
           onLocalMutation: () =>
               ref.read(syncControllerProvider.notifier).notifyLocalMutation(),
         );

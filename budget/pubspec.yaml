@@ -15,7 +15,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 5.8.2+441
+version: 5.9.1+443
 
 environment:
   sdk: ">= 3.0.0"
@@ -94,6 +94,7 @@ dependencies:
   visibility_detector: ^0.4.0+2
   confetti: ^0.7.0
   image_picker: ^1.1.2
+  camera: ^0.10.6
   flutter_displaymode: ^0.6.0
   notification_listener_service: ^0.3.3
   home_widget: ^0.5.0
@@ -140,6 +141,7 @@ flutter:
 
   shaders:
     - shaders/distortion_wave.frag
+    - shaders/image_generation.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:

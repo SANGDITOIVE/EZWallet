@@ -3,8 +3,11 @@ import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ai_provider_config.dart';
 import 'groq_config.dart';
+import 'multi_ai_client.dart';
 
 class AmbiguousImportSignal {
   final int keyId;
@@ -93,12 +96,14 @@ class GroqImportAssistant {
       Uri.parse('https://api.groq.com/openai/v1/chat/completions');
 
   final String apiKey;
+  final MultiAiClient? multiClient;
   final http.Client? client;
   final Duration timeout;
   final List<String> models;
 
   const GroqImportAssistant({
     required this.apiKey,
+    this.multiClient,
     this.client,
     this.timeout = const Duration(seconds: 15),
     this.models = const [
@@ -107,14 +112,40 @@ class GroqImportAssistant {
     ],
   });
 
-  bool get isConfigured => apiKey.trim().isNotEmpty;
+  factory GroqImportAssistant.fromPrefs(
+    SharedPreferences? prefs, {
+    http.Client? client,
+    Duration timeout = const Duration(seconds: 15),
+  }) {
+    final multi = MultiAiClient.fromPrefs(
+      prefs,
+      client: client,
+      timeout: timeout,
+    );
+    return GroqImportAssistant(
+      apiKey: GroqConfig.resolveApiKey(prefs),
+      multiClient: multi.isConfigured ? multi : null,
+      client: client,
+      timeout: timeout,
+    );
+  }
+
+  bool get isConfigured =>
+      (multiClient?.isConfigured ?? false) || apiKey.trim().isNotEmpty;
 
   Future<Map<String, dynamic>> _postJsonCompletion({
     required String systemPrompt,
     required String userPrompt,
   }) async {
+    if (multiClient != null && multiClient!.isConfigured) {
+      final res = await multiClient!.postJsonCompletion(
+        systemPrompt: systemPrompt,
+        userPrompt: userPrompt,
+      );
+      return res.json;
+    }
     if (!isConfigured) {
-      throw StateError('Groq API key is empty');
+      throw StateError('AI API key is empty');
     }
     final ownsClient = client == null;
     final activeClient = client ?? http.Client();
@@ -288,7 +319,7 @@ class GroqImportAssistant {
           }
         }
       } catch (e) {
-        warning = GroqConfig.redactSecrets(e.toString(), apiKey);
+        warning = AiProviderConfig.redactSecrets(e.toString(), [apiKey]);
       }
     }
 
@@ -382,7 +413,7 @@ class GroqImportAssistant {
         _appendMaps(loans, json['loans']);
         _appendMaps(transactions, json['transactions']);
       } catch (e) {
-        warning = GroqConfig.redactSecrets(e.toString(), apiKey);
+        warning = AiProviderConfig.redactSecrets(e.toString(), [apiKey]);
       }
     }
 

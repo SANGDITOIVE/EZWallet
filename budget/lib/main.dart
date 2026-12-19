@@ -8,6 +8,7 @@ import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
 import 'package:budget/v2_core/widgets/app_background.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_core/widgets/splash_config.dart';
 import 'package:budget/v2_core/widgets/splash_intro_overlay.dart';
 import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
@@ -167,7 +168,8 @@ class App extends StatelessWidget {
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: tokens.systemUiOverlayStyle,
             child: HandleWillPopScope(
-              child: Stack(
+              child: DistortionWaveHost(
+                child: Stack(
                 fit: StackFit.expand,
                 children: [
                   const Positioned.fill(child: AppBackground()),
@@ -200,6 +202,7 @@ class App extends StatelessWidget {
                     ),
                 ],
               ),
+            ),
             ),
           );
         },
@@ -298,8 +301,10 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
       await ref.read(authControllerProvider.notifier).initialize();
       if (!kIsWeb) {
         await ref.read(androidPermissionStatusesProvider.notifier).refresh();
-        final inserted =
-            await NativeQueueBridge(database).drainNativeQueueIntoPending();
+        final inserted = await NativeQueueBridge(
+          database,
+          prefs: sharedPreferences,
+        ).drainNativeQueueIntoPending();
         if (inserted > 0 && mounted) {
           await ref.read(inboxSwipeControllerProvider.notifier).refresh();
         }
@@ -342,6 +347,7 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
     final results = await ReceiptOcrPipeline(
       db: database,
       provider: ref.read(receiptOcrProvider),
+      prefs: sharedPreferences,
       onLocalMutation: () {
         if (mounted) {
           ref.read(syncControllerProvider.notifier).notifyLocalMutation();
@@ -384,8 +390,10 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
           await ref
               .read(inAppUpdateControllerProvider.notifier)
               .syncPermissionStateOnResume();
-          final inserted =
-              await NativeQueueBridge(database).drainNativeQueueIntoPending();
+          final inserted = await NativeQueueBridge(
+            database,
+            prefs: sharedPreferences,
+          ).drainNativeQueueIntoPending();
           if (inserted > 0 && mounted) {
             await ref.read(inboxSwipeControllerProvider.notifier).refresh();
           }

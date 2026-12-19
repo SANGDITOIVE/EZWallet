@@ -3,7 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../struct/databaseGlobal.dart';
+import '../../v2_core/ai/ai_provider_config.dart';
 import '../../v2_core/auth/auth_service.dart';
+import '../../widgets/openBottomSheet.dart';
+import '../import/smart_import_preview_sheet.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_core/update/in_app_update_controller.dart';
 import '../../v2_core/update/in_app_update_dialog.dart';
@@ -98,7 +102,7 @@ class _AndroidPermissionsAndSyncPageState
   Future<void> _simulateTestNotifications() async {
     final db = ref.read(v2DatabaseProvider);
     if (db == null) return;
-    final bridge = NativeQueueBridge(db);
+    final bridge = NativeQueueBridge(db, prefs: sharedPreferences);
     final now = DateTime.now();
     var inserted = 0;
 
@@ -363,6 +367,8 @@ class _AndroidPermissionsAndSyncPageState
       const SizedBox(height: 12),
       _buildInAppUpdateSection(context, updateState),
       const SizedBox(height: 12),
+      _buildMultiAiSection(context),
+      const SizedBox(height: 12),
       _SectionCard(
         title: 'v2.auto.sim_title'.tr(),
         subtitle: 'v2.auto.sim_desc'.tr(),
@@ -432,6 +438,50 @@ class _AndroidPermissionsAndSyncPageState
       label: 'v2.auto.drive_signed_out'.tr(),
       color: c.textSecondary,
       icon: Icons.cloud_queue_rounded,
+    );
+  }
+
+  Widget _buildMultiAiSection(BuildContext context) {
+    final c = context.v2Colors;
+    final slots = AiProviderConfig.loadSlots(sharedPreferences);
+    final activeCount =
+        AiProviderConfig.activeSlots(sharedPreferences).length;
+
+    return _SectionCard(
+      title: 'Trợ lý AI đa nhà cung cấp',
+      statusChip: _StatusChip(
+        label: activeCount > 0
+            ? '$activeCount/$kMaxAiApiSlots API bật'
+            : '0/$kMaxAiApiSlots API',
+        color: activeCount > 0 ? c.income : c.textSecondary,
+        icon: activeCount > 0
+            ? Icons.auto_awesome_rounded
+            : Icons.auto_awesome_outlined,
+      ),
+      subtitle:
+          'Thêm tối đa $kMaxAiApiSlots API của nhiều AI khác nhau (Groq, Gemini, OpenAI, OpenRouter, Claude, Custom). '
+          'AI xử lý 80% quét OCR (bill chuyển khoản & mua sắm) và kiểm duyệt 15% khâu cuối thông báo ngân hàng.'
+          '${slots.isNotEmpty ? '\nĐã lưu: ${slots.map((s) => s.effectiveLabel).join(', ')}' : ''}',
+      actions: [
+        FilledButton.tonalIcon(
+          onPressed: () {
+            openBottomSheet(
+              context,
+              popupWithKeyboard: true,
+              GroqAiSettingsSheet(
+                prefs: sharedPreferences,
+                onChanged: () {
+                  if (mounted) setState(() {});
+                },
+              ),
+            );
+          },
+          icon: const Icon(Icons.key_rounded, size: 18),
+          label: Text(
+            slots.isEmpty ? 'Thêm API AI (tối đa 3)' : 'Quản lý API AI',
+          ),
+        ),
+      ],
     );
   }
 

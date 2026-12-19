@@ -11,23 +11,19 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
-import 'package:budget/v2_data/sync/delta_sync_engine.dart';
-import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
-import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
+import 'package:budget/v2_data/db/v2_db_provider.dart';
+import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
-import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
-import 'package:image_picker/image_picker.dart';
 import 'package:math_expressions/math_expressions.dart';
 import 'package:provider/provider.dart';
 
@@ -546,59 +542,26 @@ Future<void> _runReceiptScan(
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final db = container.read(v2DatabaseProvider);
-  final ocrProvider = container.read(receiptOcrProvider);
   if (db == null) return;
 
-  if (!ocrProvider.supportsOfflineOcr) {
+  final outcome = await OcrScannerPage.open(
+    context,
+    returnParsedOnly: false,
+    prefs: sharedPreferences,
+  );
+  if (outcome == null || !context.mounted) return;
+
+  final res = outcome.ingestionResult;
+  if (res != null) {
     openSnackbar(
       SnackbarMessage(
-        icon: Icons.document_scanner_outlined,
-        title: 'v2.tabs.ocr_mobile_only_title'.tr(),
-        description: 'v2.tabs.ocr_mobile_only_desc'.tr(),
+        icon: Icons.document_scanner_rounded,
+        title: 'v2.tabs.receipt_added_title'.tr(),
+        description: res.parsed.merchantOrTitle,
       ),
     );
-    return;
   }
-
-  final picker = ImagePicker();
-  final source = (!kIsWeb && defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS)
-      ? ImageSource.camera
-      : ImageSource.gallery;
-  final picked = await picker.pickImage(source: source, imageQuality: 85);
-  if (picked == null || !context.mounted) return;
-
-  loadingIndeterminateKey.currentState?.setVisibility(true);
-  try {
-    final pipeline = ReceiptOcrPipeline(
-      db: db,
-      provider: ocrProvider,
-      onLocalMutation: () =>
-          container.read(syncControllerProvider.notifier).notifyLocalMutation(),
-    );
-    final res = await pipeline.processImageToPending(picked.path);
-    await container.read(inboxSwipeControllerProvider.notifier).refresh();
-    if (!context.mounted) return;
-    if (res != null) {
-      container.read(v2LastOcrResultProvider.notifier).state = res;
-      showDistortionWaveOverlay(
-        context,
-        type: DistortionWaveType.vertical,
-        palette: DistortionWavePalette.ocean,
-        waveStyle: DistortionWaveStyle.subtle,
-      );
-      openSnackbar(
-        SnackbarMessage(
-          icon: Icons.document_scanner_rounded,
-          title: 'v2.tabs.receipt_added_title'.tr(),
-          description: res.parsed.merchantOrTitle,
-        ),
-      );
-    }
-    onScanCompleted?.call();
-  } finally {
-    loadingIndeterminateKey.currentState?.setVisibility(false);
-  }
+  onScanCompleted?.call();
 }
 
 /// Step 1 of category-first transaction entry: pick Category first.

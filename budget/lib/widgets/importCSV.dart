@@ -30,7 +30,7 @@ import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:flutter_charset_detector/flutter_charset_detector.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
-import 'package:budget/v2_core/ai/groq_config.dart';
+import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/groq_import_assistant.dart';
 import 'package:budget/v2_data/import/import_models.dart';
 import 'package:budget/v2_data/import/smart_import_parser.dart';
@@ -161,10 +161,10 @@ class _ImportCSVState extends State<ImportCSV> {
         defaultWallet?.name ?? "default-account-name".tr();
     final defaultCurrency = defaultWallet?.currency ?? 'vnd';
 
-    final aiKey = GroqConfig.resolveApiKey(sharedPreferences);
-    final aiEnabled = GroqConfig.isAiEnabled(sharedPreferences);
-    final assistant = aiEnabled && aiKey.isNotEmpty
-        ? GroqImportAssistant(apiKey: aiKey)
+    final aiEnabled = AiProviderConfig.isAiEnabled(sharedPreferences);
+    final assistantCandidate = GroqImportAssistant.fromPrefs(sharedPreferences);
+    final assistant = assistantCandidate.isConfigured && aiEnabled
+        ? assistantCandidate
         : null;
 
     if (sourceKind != ImportSourceKind.pdf && csvOverride != null) {
@@ -757,8 +757,7 @@ class _ImportCSVState extends State<ImportCSV> {
                   child: Icon(
                     Icons.auto_awesome_rounded,
                     size: 18,
-                    color: GroqConfig.isAiEnabled(sharedPreferences) &&
-                            GroqConfig.hasApiKey(sharedPreferences)
+                    color: AiProviderConfig.hasActiveApi(sharedPreferences)
                         ? Theme.of(context).colorScheme.primary
                         : getColor(context, "black").withOpacity(0.5),
                   ),

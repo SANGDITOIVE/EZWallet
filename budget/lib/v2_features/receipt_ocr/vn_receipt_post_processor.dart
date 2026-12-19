@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:easy_localization/easy_localization.dart';
 
+import '../../v2_core/ai/ai_receipt_scanner.dart' show ReceiptDocumentKind;
 import '../../v2_data/parsers/notification_sanitizer.dart';
 import 'receipt_ocr_provider.dart';
 
@@ -14,6 +15,8 @@ class ParsedReceiptResult {
   final String sanitizedSnippet;
   final String? matchedKeyword;
   final String? warningMessage;
+  final ReceiptDocumentKind documentKind;
+  final String direction; // expense | income
 
   const ParsedReceiptResult({
     required this.merchantOrTitle,
@@ -24,6 +27,8 @@ class ParsedReceiptResult {
     required this.sanitizedSnippet,
     this.matchedKeyword,
     this.warningMessage,
+    this.documentKind = ReceiptDocumentKind.shoppingReceipt,
+    this.direction = 'expense',
   });
 }
 
@@ -80,7 +85,13 @@ class VnReceiptPostProcessor {
   );
 
   static final RegExp _transferSuccessRegex = RegExp(
-    r'(giao\s*d[iị]ch\s*th[aà]nh\s*c[oô]ng|chuy[eể]n\s*ti[eề]n\s*th[aà]nh\s*c[oô]ng|thanh\s*to[aá]n\s*th[aà]nh\s*c[oô]ng|chuy[eể]n\s*kho[aả]n\s*th[aà]nh\s*c[oô]ng)',
+    r'(giao\s*d[iị]ch\s*th[aà]nh\s*c[oô]ng|chuy[eể]n\s*ti[eề]n\s*th[aà]nh\s*c[oô]ng|thanh\s*to[aá]n\s*th[aà]nh\s*c[oô]ng|chuy[eể]n\s*kho[aả]n\s*th[aà]nh\s*c[oô]ng|'
+    r'nh[aậ]n\s*ti[eề]n\s*th[aà]nh\s*c[oô]ng|bi[eê]n\s*lai\s*chuy[eể]n\s*(?:ti[eề]n|kho[aả]n)|t[aà]i\s*kho[aả]n\s*ngu[oồ]n|m[aã]\s*tham\s*chi[eế]u|napas\s*247)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _transferIncomeRegex = RegExp(
+    r'(nh[aậ]n\s*[đd][uư][oợ]c\s*ti[eề]n|nh[aậ]n\s*ti[eề]n\s*th[aà]nh\s*c[oô]ng|ti[eề]n\s*v[aà]o|ho[aà]n\s*ti[eề]n\s*th[aà]nh\s*c[oô]ng|ng[uư][oờ]i\s*g[uử]i)',
     caseSensitive: false,
   );
 
@@ -142,6 +153,8 @@ class VnReceiptPostProcessor {
         needsManualReview: true,
         sanitizedSnippet: _sanitizeSnippet('v2.ocr.receipt_label'.tr(), msg),
         warningMessage: msg,
+        documentKind: ReceiptDocumentKind.unknown,
+        direction: 'expense',
       );
     }
 
@@ -221,6 +234,15 @@ class VnReceiptPostProcessor {
     }
 
     final isTransferReceipt = _transferSuccessRegex.hasMatch(raw.fullText);
+    final isTransferIncome = isTransferReceipt &&
+        _transferIncomeRegex.hasMatch(raw.fullText) &&
+        !RegExp(r'chuy[eể]n\s*ti[eề]n\s*th[aà]nh\s*c[oô]ng|chuy[eể]n\s*kho[aả]n\s*th[aà]nh\s*c[oô]ng',
+                caseSensitive: false)
+            .hasMatch(raw.fullText);
+    final documentKind = isTransferReceipt
+        ? ReceiptDocumentKind.transferBill
+        : ReceiptDocumentKind.shoppingReceipt;
+    final direction = isTransferIncome ? 'income' : 'expense';
 
     _AmountMatch? picked;
     double confidence;
@@ -277,6 +299,8 @@ class VnReceiptPostProcessor {
       sanitizedSnippet: _sanitizeSnippet(merchant, evidenceLine),
       matchedKeyword: matchedKeyword,
       warningMessage: warning,
+      documentKind: documentKind,
+      direction: direction,
     );
   }
 

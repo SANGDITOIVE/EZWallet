@@ -1,11 +1,14 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
+import '../../v2_core/ai/ai_notification_reviewer.dart';
 import '../sync/v2_changelog_recorder.dart';
 import 'local_category_matcher.dart';
+import 'notification_sanitizer.dart';
 import 'transfer_pair_detector.dart';
 import 'vn_bank_regex_parser.dart';
 
@@ -83,8 +86,23 @@ class NativeQueueBridge {
   static const _uuid = Uuid();
 
   final FinanceDatabase db;
+  final SharedPreferences? prefs;
+  final AiNotificationReviewer? aiReviewer;
 
-  NativeQueueBridge(this.db);
+  NativeQueueBridge(
+    this.db, {
+    this.prefs,
+    this.aiReviewer,
+  });
+
+  AiNotificationReviewer? get _resolvedReviewer {
+    if (aiReviewer != null) return aiReviewer;
+    if (prefs != null) {
+      final reviewer = AiNotificationReviewer.fromPrefs(prefs);
+      return reviewer.isAvailable ? reviewer : null;
+    }
+    return null;
+  }
 
   static Future<AndroidPermissionStatuses> fetchAndroidPermissionStatuses() async {
     if (kIsWeb) {
@@ -230,7 +248,12 @@ class NativeQueueBridge {
       } catch (_) {}
     }
 
-    var insertedCount = 0;
+    final drafts = <({
+      NativeQueuedItem item,
+      ParsedVnTransaction parsed,
+      String tempId,
+    })>[];
+
     for (final item in items) {
       final parsed = VnBankRegexParser.parse(
         packageName: item.packageName,
@@ -240,15 +263,81 @@ class NativeQueueBridge {
         extraIgnoreRegexes: ignoreRegexes,
       );
       if (parsed == null) continue;
+      drafts.add((
+        item: item,
+        parsed: parsed,
+        tempId: item.queueId.isNotEmpty ? item.queueId : _uuid.v4(),
+      ));
+    }
+
+    if (drafts.isEmpty) return 0;
+
+    // Final-stage (~15%) AI review to verify title, amount, direction & note
+    // before writing into pending_transactions (fail-safe if offline/disabled).
+    final reviewer = _resolvedReviewer;
+    Map<String, NotificationReviewDecision> aiDecisions = const {};
+    if (reviewer != null && reviewer.isAvailable) {
+      final categories = await db.select(db.categories).get();
+      final catNames = categories.map((c) => c.name).toList();
+      final candidates = drafts
+          .map(
+            (d) => NotificationReviewCandidate(
+              id: d.tempId,
+              packageName: d.item.packageName,
+              rawTitle: d.item.title,
+              sanitizedBody: d.item.sanitizedBody,
+              draftTitle: d.parsed.merchantOrTitle,
+              draftAmountMinor: d.parsed.amountMinor,
+              draftDirection: d.parsed.direction,
+              draftNote: d.parsed.sanitizedSnippet,
+              draftConfidence: d.parsed.confidence,
+            ),
+          )
+          .toList();
+      aiDecisions = await reviewer.reviewBatch(
+        candidates,
+        categoryNames: catNames,
+      );
+    }
+
+    var insertedCount = 0;
+    for (final draft in drafts) {
+      final parsed = draft.parsed;
+      final ai = aiDecisions[draft.tempId];
+      if (ai != null && ai.shouldIgnore) continue;
+
+      final finalTitle =
+          (ai?.cleanTitle != null && ai!.cleanTitle!.trim().isNotEmpty)
+              ? ai.cleanTitle!.trim()
+              : parsed.merchantOrTitle;
+      final finalAmountMinor = ai?.verifiedAmountMinor ?? parsed.amountMinor;
+      final finalDirection = ai?.direction ?? parsed.direction;
+      final finalSnippet =
+          (ai?.cleanNote != null && ai!.cleanNote!.trim().isNotEmpty)
+              ? ai.cleanNote!.trim()
+              : parsed.sanitizedSnippet;
+      final finalDedupeHash = (finalAmountMinor != parsed.amountMinor ||
+              finalDirection != parsed.direction ||
+              finalTitle != parsed.merchantOrTitle)
+          ? NotificationSanitizer.computeDedupeHash(
+              packageName: parsed.packageName,
+              direction: finalDirection,
+              amountMinor: finalAmountMinor,
+              occurredAt: parsed.occurredAt,
+              merchantOrTitle: finalTitle,
+            )
+          : parsed.dedupeHash;
 
       final existing = await (db.select(db.pendingTransactions)
-            ..where((t) => t.dedupeHash.equals(parsed.dedupeHash)))
+            ..where((t) =>
+                t.dedupeHash.equals(finalDedupeHash) |
+                t.dedupeHash.equals(parsed.dedupeHash)))
           .getSingleOrNull();
       if (existing != null) continue;
 
       final suggestion = LocalCategoryMatcher.suggest(
-        merchantOrTitle: parsed.merchantOrTitle,
-        snippet: parsed.sanitizedSnippet,
+        merchantOrTitle: finalTitle,
+        snippet: finalSnippet,
         learnedRules: rules,
         packageName: parsed.packageName,
         userWallets: userWallets.isNotEmpty ? userWallets : null,
@@ -256,23 +345,25 @@ class NativeQueueBridge {
 
       final pendingId = _uuid.v4();
       final createdAt = DateTime.now().toUtc();
-      final confidence = suggestion?.confidence ?? parsed.confidence;
+      final baseConf = suggestion?.confidence ?? parsed.confidence;
+      final confidence =
+          ai != null ? ((baseConf + ai.confidence) / 2.0).clamp(0.0, 0.99) : baseConf;
       await db.into(db.pendingTransactions).insert(
             PendingTransactionsCompanion.insert(
               id: pendingId,
               source: 'notification',
               rawAppPkg: Value(parsed.packageName),
-              merchantOrTitle: parsed.merchantOrTitle,
-              amountMinor: parsed.amountMinor,
-              direction: parsed.direction,
+              merchantOrTitle: finalTitle,
+              amountMinor: finalAmountMinor,
+              direction: finalDirection,
               suggestedWalletId: Value(suggestion?.walletId),
               suggestedCategoryId: Value(suggestion?.categoryId),
               confidence: Value(confidence),
-              dedupeHash: parsed.dedupeHash,
+              dedupeHash: finalDedupeHash,
               status: const Value('pending'),
               occurredAt: parsed.occurredAt,
               createdAt: createdAt,
-              sanitizedSnippet: parsed.sanitizedSnippet,
+              sanitizedSnippet: finalSnippet,
             ),
           );
       await V2ChangelogRecorder.recordPendingTransactionUpsert(
@@ -280,17 +371,17 @@ class NativeQueueBridge {
         id: pendingId,
         source: 'notification',
         rawAppPkg: parsed.packageName,
-        merchantOrTitle: parsed.merchantOrTitle,
-        amountMinor: parsed.amountMinor,
-        direction: parsed.direction,
+        merchantOrTitle: finalTitle,
+        amountMinor: finalAmountMinor,
+        direction: finalDirection,
         suggestedWalletId: suggestion?.walletId,
         suggestedCategoryId: suggestion?.categoryId,
         confidence: confidence,
-        dedupeHash: parsed.dedupeHash,
+        dedupeHash: finalDedupeHash,
         status: 'pending',
         occurredAt: parsed.occurredAt,
         createdAt: createdAt,
-        sanitizedSnippet: parsed.sanitizedSnippet,
+        sanitizedSnippet: finalSnippet,
         notify: false,
       );
       insertedCount++;

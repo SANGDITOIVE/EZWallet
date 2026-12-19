@@ -4,8 +4,10 @@ import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/groq_config.dart';
 import 'package:budget/v2_core/ai/groq_import_assistant.dart';
+import 'package:budget/v2_core/ai/multi_ai_client.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_data/import/import_models.dart';
 import 'package:budget/v2_data/import/smart_category_classifier.dart';
@@ -26,7 +28,8 @@ import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Bottom sheet to inspect/toggle Groq AI supplementary import settings & key.
+/// Bottom sheet to configure up to 3 AI API slots across different providers
+/// (Groq, Google Gemini, OpenAI, OpenRouter, Anthropic Claude, Custom OpenAI).
 class GroqAiSettingsSheet extends StatefulWidget {
   final SharedPreferences prefs;
   final VoidCallback? onChanged;
@@ -42,134 +45,421 @@ class GroqAiSettingsSheet extends StatefulWidget {
 }
 
 class _GroqAiSettingsSheetState extends State<GroqAiSettingsSheet> {
-  late bool _aiEnabled = GroqConfig.isAiEnabled(widget.prefs);
-  late final TextEditingController _keyController = TextEditingController();
+  late bool _aiEnabled = AiProviderConfig.isAiEnabled(widget.prefs);
+  late List<AiApiSlot> _slots = List<AiApiSlot>.from(
+    AiProviderConfig.loadSlots(widget.prefs),
+  );
+
+  bool _showAddForm = false;
+  String? _editingSlotId;
+  AiProviderType _selectedProvider = AiProviderType.gemini;
+  final TextEditingController _keyController = TextEditingController();
+  final TextEditingController _modelController = TextEditingController();
+  final TextEditingController _baseUrlController = TextEditingController();
+  final TextEditingController _labelController = TextEditingController();
+
   String _statusMessage = '';
+  bool _statusIsError = false;
+  final Set<String> _testingSlotIds = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _showAddForm = _slots.isEmpty;
+    if (_slots.isNotEmpty) {
+      _selectedProvider = _suggestNextProvider();
+    }
+  }
 
   @override
   void dispose() {
     _keyController.dispose();
+    _modelController.dispose();
+    _baseUrlController.dispose();
+    _labelController.dispose();
     super.dispose();
   }
 
-  String get _currentKey => GroqConfig.resolveApiKey(widget.prefs);
+  AiProviderType _suggestNextProvider() {
+    final used = _slots.map((s) => s.provider).toSet();
+    for (final p in [
+      AiProviderType.groq,
+      AiProviderType.gemini,
+      AiProviderType.openai,
+      AiProviderType.openrouter,
+      AiProviderType.anthropic,
+    ]) {
+      if (!used.contains(p)) return p;
+    }
+    return AiProviderType.custom;
+  }
+
+  void _reloadSlots() {
+    _slots = List<AiApiSlot>.from(AiProviderConfig.loadSlots(widget.prefs));
+  }
+
+  void _openAddForm() {
+    if (_slots.length >= kMaxAiApiSlots) {
+      setState(() {
+        _statusMessage = 'Tối đa $kMaxAiApiSlots API AI khác nhau.';
+        _statusIsError = true;
+      });
+      return;
+    }
+    setState(() {
+      _editingSlotId = null;
+      _selectedProvider = _suggestNextProvider();
+      _keyController.clear();
+      _modelController.clear();
+      _baseUrlController.clear();
+      _labelController.clear();
+      _showAddForm = true;
+      _statusMessage = '';
+      _statusIsError = false;
+    });
+  }
+
+  void _openEditForm(AiApiSlot slot) {
+    setState(() {
+      _editingSlotId = slot.id;
+      _selectedProvider = slot.provider;
+      _keyController.text = slot.apiKey;
+      _modelController.text = slot.model;
+      _baseUrlController.text = slot.baseUrl;
+      _labelController.text = slot.label;
+      _showAddForm = true;
+      _statusMessage = '';
+      _statusIsError = false;
+    });
+  }
+
+  Future<void> _saveSlot() async {
+    final key = _keyController.text.trim();
+    final baseUrl = _baseUrlController.text.trim();
+    if (key.isEmpty) {
+      setState(() {
+        _statusMessage = 'Vui lòng nhập API key trước khi lưu.';
+        _statusIsError = true;
+      });
+      return;
+    }
+    if (_selectedProvider == AiProviderType.custom && baseUrl.isEmpty) {
+      setState(() {
+        _statusMessage = 'Vui lòng nhập Base URL cho Custom API.';
+        _statusIsError = true;
+      });
+      return;
+    }
+
+    final slot = AiApiSlot(
+      id: _editingSlotId ??
+          'ai_${DateTime.now().microsecondsSinceEpoch}_${_selectedProvider.id}',
+      provider: _selectedProvider,
+      apiKey: key,
+      model: _modelController.text.trim(),
+      baseUrl: baseUrl,
+      label: _labelController.text.trim(),
+      enabled: true,
+    );
+
+    final ok = await AiProviderConfig.upsertSlot(widget.prefs, slot);
+    if (!ok) {
+      if (!mounted) return;
+      setState(() {
+        _statusMessage = 'Đã đạt giới hạn tối đa $kMaxAiApiSlots API AI.';
+        _statusIsError = true;
+      });
+      return;
+    }
+    await AiProviderConfig.setAiEnabled(widget.prefs, true);
+    if (!mounted) return;
+    setState(() {
+      _aiEnabled = true;
+      _reloadSlots();
+      _showAddForm = false;
+      _editingSlotId = null;
+      _keyController.clear();
+      _modelController.clear();
+      _baseUrlController.clear();
+      _labelController.clear();
+      _statusMessage =
+          'Đã lưu ${slot.effectiveLabel} (${AiProviderConfig.maskApiKey(slot.apiKey)})';
+      _statusIsError = false;
+    });
+    widget.onChanged?.call();
+  }
+
+  Future<void> _testSlot(AiApiSlot slot) async {
+    if (_testingSlotIds.contains(slot.id)) return;
+    setState(() {
+      _testingSlotIds.add(slot.id);
+      _statusMessage = 'Đang kiểm tra ${slot.effectiveLabel}...';
+      _statusIsError = false;
+    });
+    final res = await MultiAiClient(slots: [slot]).testSlot(slot);
+    if (!mounted) return;
+    setState(() {
+      _testingSlotIds.remove(slot.id);
+      _statusMessage = res.message;
+      _statusIsError = !res.ok;
+    });
+  }
+
+  Future<void> _toggleSlot(AiApiSlot slot, bool enabled) async {
+    await AiProviderConfig.upsertSlot(
+      widget.prefs,
+      slot.copyWith(enabled: enabled),
+    );
+    if (!mounted) return;
+    setState(_reloadSlots);
+    widget.onChanged?.call();
+  }
+
+  Future<void> _deleteSlot(AiApiSlot slot) async {
+    await AiProviderConfig.removeSlot(widget.prefs, slot.id);
+    if (!mounted) return;
+    setState(() {
+      _reloadSlots();
+      if (_editingSlotId == slot.id) {
+        _editingSlotId = null;
+        _showAddForm = _slots.isEmpty;
+      }
+      _statusMessage = 'Đã xóa ${slot.effectiveLabel}.';
+      _statusIsError = false;
+    });
+    widget.onChanged?.call();
+  }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final activeKey = _currentKey;
-    final hasKey = activeKey.isNotEmpty;
+    final activeCount =
+        _aiEnabled ? _slots.where((s) => s.enabled && s.isConfigured).length : 0;
 
     return PopupFramework(
-      title: 'v2.import.groq_title'.tr(),
-      subtitle: 'v2.import.groq_subtitle'.tr(),
+      title: 'Cấu hình AI đa nhà cung cấp',
+      subtitle:
+          'Thêm tối đa $kMaxAiApiSlots API của nhiều AI khác nhau để tự dự phòng. AI xử lý 80% OCR hóa đơn/chuyển khoản và kiểm duyệt 15% khâu cuối thông báo.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Master enable toggle
           OutlinedContainer(
             borderRadius: 12,
-            filled: _aiEnabled && hasKey,
+            filled: activeCount > 0,
             child: SwitchListTile.adaptive(
               contentPadding: const EdgeInsetsDirectional.symmetric(
                 horizontal: 14,
                 vertical: 4,
               ),
-              title: TextFont(
-                text: 'v2.import.groq_enable_title'.tr(),
-                fontSize: 15,
+              title: const TextFont(
+                text: 'Bật AI thông minh (OCR 80% • Duyệt TB 15%)',
+                fontSize: 14.5,
                 fontWeight: FontWeight.w700,
                 maxLines: 2,
               ),
               subtitle: TextFont(
-                text: hasKey
-                    ? 'v2.import.groq_current_key'
-                        .tr(args: [GroqConfig.maskApiKey(activeKey)])
-                    : 'v2.import.groq_no_key'.tr(),
+                text: _slots.isEmpty
+                    ? 'Chưa có API nào — đang chạy 100% cục bộ'
+                    : 'Đang kích hoạt $activeCount/${_slots.length} API (tối đa $kMaxAiApiSlots)',
                 fontSize: 12.5,
                 maxLines: 2,
                 textColor: cs.onSurface.withOpacity(0.75),
               ),
               value: _aiEnabled,
               onChanged: (val) async {
-                await GroqConfig.setAiEnabled(widget.prefs, val);
+                await AiProviderConfig.setAiEnabled(widget.prefs, val);
                 if (!mounted) return;
                 setState(() {
                   _aiEnabled = val;
                   _statusMessage = val
-                      ? 'v2.import.groq_enabled_msg'.tr()
-                      : 'v2.import.groq_disabled_msg'.tr();
+                      ? 'Đã bật hệ thống AI đa nhà cung cấp.'
+                      : 'Đã tắt AI (chỉ dùng bộ lọc cục bộ).';
+                  _statusIsError = false;
                 });
                 widget.onChanged?.call();
               },
             ),
           ),
           const SizedBox(height: 12),
-          TextInput(
-            labelText: 'v2.import.groq_key_input_label'.tr(),
-            padding: EdgeInsetsDirectional.zero,
-            controller: _keyController,
-            obscureText: true,
-            maxLines: 1,
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            alignment: WrapAlignment.end,
-            children: [
-              TextButton.icon(
-                onPressed: () async {
-                  await GroqConfig.saveCustomApiKey(widget.prefs, '');
-                  _keyController.clear();
-                  if (!mounted) return;
-                  setState(() {
-                    _statusMessage = 'v2.import.groq_key_deleted'.tr();
-                  });
-                  widget.onChanged?.call();
-                },
-                icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                label: TextFont(
-                    text: 'v2.import.groq_delete_key'.tr(), fontSize: 13),
-              ),
-              Button(
-                label: 'v2.import.groq_save_key'.tr(),
-                flexibleLayout: true,
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: 18,
-                  vertical: 11,
+
+          // Configured slots list (max 3)
+          if (_slots.isNotEmpty) ...[
+            Row(
+              children: [
+                TextFont(
+                  text: 'Danh sách API (${_slots.length}/$kMaxAiApiSlots)',
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
                 ),
-                onTap: () async {
-                  final raw = _keyController.text.trim();
-                  if (raw.isEmpty) {
-                    setState(() {
-                      _statusMessage = 'v2.import.groq_key_empty_error'.tr();
-                    });
-                    return;
-                  }
-                  await GroqConfig.saveCustomApiKey(widget.prefs, raw);
-                  await GroqConfig.setAiEnabled(widget.prefs, true);
-                  _keyController.clear();
-                  if (!mounted) return;
-                  setState(() {
-                    _aiEnabled = true;
-                    _statusMessage = 'v2.import.groq_key_saved'
-                        .tr(args: [GroqConfig.maskApiKey(raw)]);
-                  });
-                  widget.onChanged?.call();
-                },
-              ),
+                const Spacer(),
+                if (_slots.length < kMaxAiApiSlots && !_showAddForm)
+                  TextButton.icon(
+                    onPressed: _openAddForm,
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const TextFont(
+                      text: 'Thêm API AI',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (var i = 0; i < _slots.length; i++) ...[
+              _buildSlotCard(context, cs, _slots[i], i + 1),
+              const SizedBox(height: 8),
             ],
-          ),
+          ],
+
+          // Add / Edit form
+          if (_showAddForm) ...[
+            const SizedBox(height: 6),
+            OutlinedContainer(
+              borderRadius: 14,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFont(
+                      text: _editingSlotId != null
+                          ? 'Chỉnh sửa API AI'
+                          : 'Thêm API AI (${_slots.length + 1}/$kMaxAiApiSlots)',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final p in AiProviderType.values)
+                          ChoiceChip(
+                            label: Text(
+                              p.displayName,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            selected: _selectedProvider == p,
+                            onSelected: (_) {
+                              setState(() => _selectedProvider = p);
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    TextInput(
+                      labelText:
+                          'API Key ${_selectedProvider.displayName} (${_selectedProvider.keyHint})',
+                      padding: EdgeInsetsDirectional.zero,
+                      controller: _keyController,
+                      obscureText: true,
+                      maxLines: 1,
+                      onChanged: (val) {
+                        final guessed =
+                            AiProviderConfig.guessProviderFromKey(val);
+                        if (guessed != null &&
+                            guessed != _selectedProvider &&
+                            _editingSlotId == null) {
+                          setState(() => _selectedProvider = guessed);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    TextInput(
+                      labelText: 'Tên gợi nhớ (tuỳ chọn)',
+                      padding: EdgeInsetsDirectional.zero,
+                      controller: _labelController,
+                      maxLines: 1,
+                    ),
+                    const SizedBox(height: 8),
+                    TextInput(
+                      labelText:
+                          'Model tuỳ chọn (mặc định: ${_selectedProvider.defaultTextModel})',
+                      padding: EdgeInsetsDirectional.zero,
+                      controller: _modelController,
+                      maxLines: 1,
+                    ),
+                    if (_selectedProvider == AiProviderType.custom) ...[
+                      const SizedBox(height: 8),
+                      TextInput(
+                        labelText:
+                            'Base URL (vd: https://api.example.com/v1)',
+                        padding: EdgeInsetsDirectional.zero,
+                        controller: _baseUrlController,
+                        maxLines: 1,
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        if (_slots.isNotEmpty)
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _showAddForm = false;
+                                _editingSlotId = null;
+                              });
+                            },
+                            child: TextFont(
+                              text: 'cancel'.tr(),
+                              fontSize: 13,
+                            ),
+                          ),
+                        Button(
+                          label: _editingSlotId != null
+                              ? 'Cập nhật API'
+                              : 'Lưu API',
+                          flexibleLayout: true,
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
+                          onTap: _saveSlot,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ] else if (_slots.length < kMaxAiApiSlots) ...[
+            OutlinedButton.icon(
+              onPressed: _openAddForm,
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              label: Text(
+                'Thêm API AI (${_slots.length}/$kMaxAiApiSlots)',
+              ),
+            ),
+          ] else ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: cs.secondaryContainer.withOpacity(0.5),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const TextFont(
+                text:
+                    'Đã đạt tối đa 3 API AI. Xoá hoặc sửa 1 slot để đổi nhà cung cấp.',
+                fontSize: 12.2,
+                maxLines: 2,
+              ),
+            ),
+          ],
+
           if (_statusMessage.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             TextFont(
               text: _statusMessage,
               fontSize: 12.5,
-              maxLines: 3,
-              textColor: cs.primary,
+              maxLines: 4,
+              textColor: _statusIsError ? cs.error : cs.primary,
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Button(
             label: 'done'.tr(),
             flexibleLayout: true,
@@ -178,6 +468,111 @@ class _GroqAiSettingsSheetState extends State<GroqAiSettingsSheet> {
             onTap: () => popRoute(context),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSlotCard(
+    BuildContext context,
+    ColorScheme cs,
+    AiApiSlot slot,
+    int order,
+  ) {
+    final isTesting = _testingSlotIds.contains(slot.id);
+    final roleBadge = order == 1 ? 'Chính' : 'Dự phòng ${order - 1}';
+
+    return OutlinedContainer(
+      borderRadius: 12,
+      filled: slot.enabled && _aiEnabled,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    roleBadge,
+                    style: TextStyle(
+                      color: cs.primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextFont(
+                    text: slot.effectiveLabel,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Switch.adaptive(
+                  value: slot.enabled,
+                  onChanged: (v) => _toggleSlot(slot, v),
+                ),
+              ],
+            ),
+            TextFont(
+              text:
+                  '${slot.provider.displayName} • ${AiProviderConfig.maskApiKey(slot.apiKey)}${slot.model.isNotEmpty ? ' • ${slot.model}' : ''}',
+              fontSize: 12,
+              maxLines: 2,
+              textColor: cs.onSurface.withOpacity(0.72),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                TextButton.icon(
+                  onPressed: isTesting ? null : () => _testSlot(slot),
+                  icon: isTesting
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.wifi_tethering_rounded, size: 16),
+                  label: TextFont(
+                    text: isTesting ? 'Đang thử...' : 'Kiểm tra',
+                    fontSize: 12,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _openEditForm(slot),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const TextFont(text: 'Sửa', fontSize: 12),
+                ),
+                TextButton.icon(
+                  onPressed: () => _deleteSlot(slot),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    size: 16,
+                    color: cs.error,
+                  ),
+                  label: TextFont(
+                    text: 'Xóa',
+                    fontSize: 12,
+                    textColor: cs.error,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -213,13 +608,15 @@ class _SmartImportPreviewSheetState extends State<SmartImportPreviewSheet> {
   bool _runningAi = false;
   int _txVisibleLimit = 25;
 
-  bool get _hasAiKey => GroqConfig.hasApiKey(widget.prefs);
-  bool get _isAiEnabled => GroqConfig.isAiEnabled(widget.prefs);
+  bool get _hasAiKey =>
+      AiProviderConfig.hasAnyApiKey(widget.prefs) ||
+      GroqConfig.hasApiKey(widget.prefs);
+  bool get _isAiEnabled => AiProviderConfig.isAiEnabled(widget.prefs);
 
   Future<void> _reAnalyzeWithAi() async {
     if (_runningAi) return;
-    final key = GroqConfig.resolveApiKey(widget.prefs);
-    if (key.isEmpty && widget.onRunAi == null) {
+    final assistant = GroqImportAssistant.fromPrefs(widget.prefs);
+    if (!assistant.isConfigured && widget.onRunAi == null) {
       await _openAiSettings();
       return;
     }
@@ -237,7 +634,7 @@ class _SmartImportPreviewSheetState extends State<SmartImportPreviewSheet> {
         final associatedTitles = await database.getAllAssociatedTitles();
         updated = await SmartImportParser.enhanceBundleWithAi(
           bundle: _bundle,
-          groqAssistant: GroqImportAssistant(apiKey: key),
+          groqAssistant: assistant,
           existingCategories: categories,
           existingWallets: wallets,
           associatedTitles: associatedTitles,

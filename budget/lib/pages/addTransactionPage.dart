@@ -20,8 +20,7 @@ import 'package:budget/struct/upcomingTransactionsFunctions.dart';
 import 'package:budget/struct/uploadAttachment.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/navigationFramework.dart';
-import 'package:budget/v2_features/receipt_ocr/receipt_ocr_factory.dart';
-import 'package:budget/v2_features/receipt_ocr/vn_receipt_post_processor.dart';
+import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:budget/widgets/button.dart';
@@ -1103,89 +1102,43 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   Future<void> _scanReceiptAndPrefill() async {
-    final dynamic selectedSource = await openBottomSheet(
+    final outcome = await OcrScannerPage.open(
       context,
-      PopupFramework(
-        title: "addtx.scan-receipt-title".tr(),
-        child: Builder(
-          builder: (sheetCtx) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SettingsContainer(
-                title: "addtx.scan-take-photo".tr(),
-                description: "addtx.scan-take-photo-desc".tr(),
-                icon: Icons.camera_alt_rounded,
-                enableBorderRadius: true,
-                onTap: () => Navigator.of(sheetCtx).pop(ImageSource.camera),
-              ),
-              const SizedBox(height: 8),
-              SettingsContainer(
-                title: "addtx.scan-from-gallery".tr(),
-                description: "addtx.scan-from-gallery-desc".tr(),
-                icon: Icons.photo_library_rounded,
-                enableBorderRadius: true,
-                onTap: () => Navigator.of(sheetCtx).pop(ImageSource.gallery),
-              ),
-            ],
-          ),
-        ),
+      returnParsedOnly: true,
+      prefs: sharedPreferences,
+    );
+    if (outcome == null || !mounted) return;
+
+    final res = outcome.scanResult;
+    final parsed = res.parsed;
+    final isIncome = res.direction == 'income';
+
+    if (parsed.amountMinor != null && parsed.amountMinor! > 0) {
+      setSelectedAmount(
+        parsed.amountMinor!.toDouble(),
+        parsed.amountMinor!.toString(),
+      );
+      setSelectedIncome(isIncome);
+    }
+    if (parsed.merchantOrTitle.isNotEmpty) {
+      setSelectedTitle(parsed.merchantOrTitle);
+    }
+    setState(() {
+      selectedDate = parsed.occurredAt;
+    });
+    if (res.displayNote.isNotEmpty) {
+      setSelectedNoteController(res.displayNote);
+    }
+
+    openSnackbar(
+      SnackbarMessage(
+        icon: Icons.document_scanner_rounded,
+        title: parsed.needsManualReview
+            ? "addtx.scan-review-title".tr()
+            : "addtx.scan-success-title".tr(),
+        description: parsed.merchantOrTitle,
       ),
     );
-    if (selectedSource is! ImageSource || !mounted) return;
-
-    final picked =
-        await ImagePicker().pickImage(source: selectedSource, imageQuality: 85);
-    if (picked == null || !mounted) return;
-
-    final ocrProvider = createPlatformReceiptOcrProvider();
-    if (!ocrProvider.supportsOfflineOcr) {
-      await ocrProvider.dispose();
-      openSnackbar(
-        SnackbarMessage(
-          icon: Icons.document_scanner_outlined,
-          title: "addtx.scan-unsupported-title".tr(),
-          description: "addtx.scan-unsupported-desc".tr(),
-        ),
-      );
-      return;
-    }
-
-    loadingIndeterminateKey.currentState?.setVisibility(true);
-    try {
-      final raw = await ocrProvider.recognizeImage(picked.path);
-      final parsed = VnReceiptPostProcessor.parse(raw);
-      if (!mounted) return;
-
-      if (parsed.amountMinor != null && parsed.amountMinor! > 0) {
-        setSelectedAmount(
-          parsed.amountMinor!.toDouble(),
-          parsed.amountMinor!.toString(),
-        );
-        setSelectedIncome(false);
-      }
-      if (parsed.merchantOrTitle.isNotEmpty) {
-        setSelectedTitle(parsed.merchantOrTitle);
-      }
-      setState(() {
-        selectedDate = parsed.occurredAt;
-      });
-      if (parsed.sanitizedSnippet.isNotEmpty) {
-        setSelectedNoteController(parsed.sanitizedSnippet);
-      }
-
-      openSnackbar(
-        SnackbarMessage(
-          icon: Icons.document_scanner_rounded,
-          title: parsed.needsManualReview
-              ? "addtx.scan-review-title".tr()
-              : "addtx.scan-success-title".tr(),
-          description: parsed.merchantOrTitle,
-        ),
-      );
-    } finally {
-      await ocrProvider.dispose();
-      loadingIndeterminateKey.currentState?.setVisibility(false);
-    }
   }
 
   bool _isDark(BuildContext context) {
