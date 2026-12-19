@@ -1,9 +1,9 @@
 {
-    "versionCode": 2448,
-    "versionName": "5.9.6",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.6%2B2448/ezwallet-5.9.6%2B2448.apk",
-    "sha256": "bb512a3b60b4097af78cc1de13b04246fa9c26045f88fe53a3b0efe17cc9f2fc",
-    "changelog": "EZWallet Pro Mode v2: Sửa triệt để lỗi P0 bấm giao dịch không phản hồi & reload toàn bộ (SpringPressFeedback), sửa HomePagePieChart xóa trắng & Net Worth tụt đ0, chuyển cảnh trượt ngang nền đặc hết bóng mờ 50/50, QuickAdd clip sạch phía trên thanh bottom dock, sửa trục Y biểu đồ bị cắt & khoảng đen thừa ở Heatmap. Tái thiết kế OKX Electric Lime (#C3FF26) + Pro Light WCAG AA (#3F6212): solid dock & nút tròn + lime, Net Worth Hero 3D + 4 nút nhanh (Chi/Thu/Chuyển/Quét), ẩn nón Noel & biểu đồ tròn trùng lặp trong Pro, bộ 18 asset 3D WebP Dark/Light (89 KB từ Nano Banana 3, bỏ heo đất), rung Android bản địa (quyền VIBRATE + VibrationEffect) với 4 mức Tắt / Nhẹ / Chuẩn / Mạnh. Giữ nguyên 100% 5 theme Classic, database Drift, sync và notification parser.",
+    "versionCode": 2449,
+    "versionName": "5.9.7",
+    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.7%2B2449/ezwallet-5.9.7%2B2449.apk",
+    "sha256": "52cb635c8f108bf4cff9114b0dbe156fd41e0388aaa346eabe8a721a86131ebd",
+    "changelog": "EZWallet v5.9.7+2449: Sửa lỗi P0 lệch trang 1 bên khi mở bottom sheet (Add Transaction / Edit Home phía sau Select Category, Add Attachment, Select Loans); sửa lỗi Select Category không tải được danh mục (bỏ setState trong build, cache stream, gỡ controller xung đột); sửa màu nút Monthly/Yearly/Total ở Subscriptions (chữ đen rõ nét trên nền Electric Lime); đồng bộ giao diện và bỏ nhãn rối 'AI Google Gemini • OCR 80%' ở màn hình Quét hóa đơn (cả Pro & Classic); làm mượt nền 3D ở Home/More (bỏ đường cắt cứng, header trong suốt khi chưa cuộn, bỏ coin trùng trong Net Worth); đồng bộ bảng màu OKX Lime cho biểu đồ tròn 3D, Net Worth mini pie và toàn bộ icon trang More.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-19T15:35:53.807990Z"
+    "publishedAt": "2026-12-19T16:21:24.108909Z"
 }
