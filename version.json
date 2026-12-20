@@ -1,9 +1,9 @@
 {
-  "versionName": "5.11.3",
-  "versionCode": 2458,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.11.3%2B2458/ezwallet-5.11.3%2B2458.apk",
-  "sha256": "fb5d1969c996b891450241b96ad05a91de448e43a0316f35232f527dd4badea8",
-  "changelog": "Cải thiện backup EZWallet:\n- Tự động đóng gói và khôi phục kèm toàn bộ SharedPreferences không đặc thù thiết bị (bao gồm `voice_learned_brands_v1`, tùy chọn giọng nói, bill splitter, v.v.) vào `db.sqlite`.\n- Loại trừ 2 model voice offline (`.onnx`), `clientID`, và `dateOfLastSyncedWithClient`.\n- Tự động nạp lại `VoiceBrandLearner` ngay sau khi khôi phục backup.",
-  "forceUpdate": false,
-  "publishedAt": "2026-12-20T12:03:23Z"
+    "versionName":  "5.12.1",
+    "versionCode":  2460,
+    "downloadUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.12.1%2B2460/ezwallet-5.12.1.2460.apk",
+    "sha256":  "d5cbe8edd0f3e0adb6252e1ca2c5973225cea632469bdf7074ce73b196575149",
+    "changelog":  "Vá lỗi khớp mốc neo LocalRuleLearner, hoàn thiện BankRuleEngine 17 ngân hàng/ví VN, bộ ẩn danh 0-PII và công tắc cải thiện nhận diện (mặc định BẬT).",
+    "forceUpdate":  false,
+    "publishedAt":  "2026-12-20T14:04:40Z"
 }
