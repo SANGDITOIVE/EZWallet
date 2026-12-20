@@ -5,10 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 
 // Don't use Inter or the offset
-Set<String> fallbackFontLocales = {
-  "zh",
-  "zh_Hant",
-  "ja",
+const Set<String> fallbackFontLocales = {
   "vi",
 };
 

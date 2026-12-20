@@ -96,7 +96,6 @@ void main() async {
     notificationPayload = await initializeNotifications();
     entireAppLoaded = false;
     await loadCurrencyJSON();
-    await loadLanguageNamesJSON();
     await BrandCatalogService.instance.ensureLoaded();
     await initializeSettings();
     tz.initializeTimeZones();
