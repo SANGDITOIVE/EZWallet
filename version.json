@@ -1,7 +1,7 @@
 {
   "versionCode": 2454,
   "versionName": "5.10.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.10.1%2B2454/ezwallet-5.10.1.2454.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.10.1%2B2454/ezwallet-5.10.1%2B2454.apk",
   "sha256": "d4feaea19e07c6255b9853f811c5bb9afcf2ead1ee7fc1497d6a1379635e617a",
   "changelog": "EZWallet v5.10.1+2454: Thêm hiệu ứng blur dần thanh trạng thái ở tab Thêm & Gói đăng ký; mở rộng highlight thanh điều hướng che trọn nhãn; cố định 3 tag thẻ Tiện ích trên 1 hàng; sửa font/nhãn ngày quá hạn & tối giản căn giữa Giỏ huỷ ở Gói đăng ký; sửa dứt điểm lỗi lag khựng FPS và nền trong suốt nảy sang solid khi mở chi tiết hoặc thêm giao dịch.",
   "forceUpdate": false,
