@@ -214,10 +214,10 @@ class LocalRuleLearner {
 
     for (final rule in candidates) {
       final prefixPattern = rule.prefixAnchor.isNotEmpty
-          ? '${RegExp.escape(rule.prefixAnchor)}\\s*'
+          ? '${_anchorToRegex(rule.prefixAnchor)}\\s*'
           : '';
       final suffixPattern = rule.suffixAnchor.isNotEmpty
-          ? '\\s*${RegExp.escape(rule.suffixAnchor)}'
+          ? '\\s*${_anchorToRegex(rule.suffixAnchor)}'
           : '';
       const amountGroup = r'(\d{1,3}(?:[.,]\d{3})+|\d{4,12})';
       try {
@@ -241,6 +241,15 @@ class LocalRuleLearner {
     return null;
   }
 
+  static String _anchorToRegex(String anchor) {
+    final parts = anchor
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .map(RegExp.escape)
+        .toList();
+    return parts.join(r'\s*');
+  }
+
   static List<String> _formatAmountVariants(int amount) {
     final plain = amount.toString();
     final withDots = _insertThousandsSeparator(plain, '.');
@@ -261,7 +270,7 @@ class LocalRuleLearner {
   }
 
   static String _extractSafeAnchor(String slice, {required bool fromEnd}) {
-    final tokens = RegExp(r'[A-Za-zÀ-ỹ]+|[+-:]')
+    final tokens = RegExp(r'[A-Za-zÀ-ỹ]+|[+:\-]')
         .allMatches(slice)
         .map((m) => m.group(0)!.toLowerCase())
         .toList();
