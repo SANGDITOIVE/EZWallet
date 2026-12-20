@@ -1,7 +1,7 @@
 {
   "versionCode": 2452,
   "versionName": "5.9.10",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.10%2B2452/ezwallet-5.9.10.2452.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.10%2B2452/ezwallet-5.9.10%2B2452.apk",
   "sha256": "e9fdf3bed54f8ed65740e277d47b3419812e286b715e4e9f2ec50a7949bef336",
   "changelog": "EZWallet v5.9.10+2452: Sửa dứt điểm lỗi mất toàn bộ gói trả phí định kỳ (Subscriptions) sau khi thêm hoặc mở lại app. Nguyên nhân: V2 Delta Sync ghi đè giao dịch bằng InsertMode.insertOrReplace nhưng chưa đọc lại type, reoccurrence, periodLength, endDate, skipPaid, createdAnotherFutureTransaction, originalDateDue và upcomingTransactionNotification. Đã bổ sung đọc/merge an toàn trong DriftLocalDeltaStore (giữ nguyên metadata hiện có khi gặp payload cũ) và bổ sung đầy đủ trường trong V2ChangelogRecorder.",
   "forceUpdate": false,
