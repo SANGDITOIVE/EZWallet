@@ -1,7 +1,7 @@
 {
   "versionCode": 2453,
   "versionName": "5.10.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.10.0%2B2453/ezwallet-5.10.0.2453.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.10.0%2B2453/ezwallet-5.10.0%2B2453.apk",
   "sha256": "512bd7baa081ea8ac4c07b21b479f7b34b82145b44716aeef317cd8dd4054be7",
   "changelog": "EZWallet v5.10.0+2453: Thiết kế lại toàn bộ tab Cài đặt (Control Center) chạy đồng nhất trên cả 3 diện mạo (Classic, Pro OKX, Pro Pocket Glass) bằng token. Bổ sung tìm kiếm không dấu & chịu lỗi gõ nhẹ, chip Vừa dùng, vòng sức khoẻ hệ thống (Health Ring), lưới 8 cụm hết trùng lặp (D1-D15), Live Preview vuốt đổi OKX/Pocket Glass, Feel Lab với thanh trượt nấc rung (DetentSlider), công tắc spring DetentSwitch, và đa ngôn ngữ vi+en đầy đủ.",
   "forceUpdate": false,
