@@ -715,6 +715,43 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         ?.map((e) => e.toString())
         .toList();
 
+    final existing = await (db.select(db.transactions)
+          ..where((t) => t.transactionPk.equals(rec.entityId)))
+        .getSingleOrNull();
+
+    final bool paid =
+        data['paid'] is bool ? data['paid'] as bool : (existing?.paid ?? true);
+    final bool skipPaid = data['skip_paid'] is bool
+        ? data['skip_paid'] as bool
+        : (existing?.skipPaid ?? false);
+    final TransactionSpecialType? specialType = data.containsKey('type')
+        ? _parseEnumByIndex(data['type'], TransactionSpecialType.values)
+        : existing?.type;
+    final BudgetReoccurence? reoccurrence = data.containsKey('reoccurrence')
+        ? _parseEnumByIndex(data['reoccurrence'], BudgetReoccurence.values)
+        : existing?.reoccurrence;
+    final int? periodLength = data.containsKey('period_length')
+        ? _parseNullableInt(data['period_length'])
+        : existing?.periodLength;
+    final DateTime? endDate = data.containsKey('end_date')
+        ? _parseNullableUtcDate(data['end_date'])
+        : existing?.endDate;
+    final bool? createdAnotherFutureTransaction =
+        data.containsKey('created_another_future_transaction')
+            ? (data['created_another_future_transaction'] is bool
+                ? data['created_another_future_transaction'] as bool
+                : null)
+            : (existing?.createdAnotherFutureTransaction ?? false);
+    final DateTime? originalDateDue = data.containsKey('original_date_due')
+        ? _parseNullableUtcDate(data['original_date_due'])
+        : existing?.originalDateDue;
+    final bool? upcomingTransactionNotification =
+        data.containsKey('upcoming_transaction_notification')
+            ? (data['upcoming_transaction_notification'] is bool
+                ? data['upcoming_transaction_notification'] as bool
+                : null)
+            : (existing?.upcomingTransactionNotification ?? true);
+
     await db.into(db.transactions).insert(
           TransactionsCompanion.insert(
             transactionPk: Value(rec.entityId),
@@ -732,14 +769,53 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             walletFk: Value(walletFk),
             dateCreated: Value(occurredAt),
             dateTimeModified: Value(modifiedAt),
+            originalDateDue: Value(originalDateDue),
             income: Value(isIncome),
-            paid: Value(data['paid'] is bool ? data['paid'] as bool : true),
+            periodLength: Value(periodLength),
+            reoccurrence: Value(reoccurrence),
+            endDate: Value(endDate),
+            upcomingTransactionNotification:
+                Value(upcomingTransactionNotification),
+            type: Value(specialType),
+            paid: Value(paid),
+            createdAnotherFutureTransaction:
+                Value(createdAnotherFutureTransaction),
+            skipPaid: Value(skipPaid),
+            methodAdded: Value(existing?.methodAdded),
+            transactionOwnerEmail: Value(existing?.transactionOwnerEmail),
+            transactionOriginalOwnerEmail:
+                Value(existing?.transactionOriginalOwnerEmail),
+            sharedKey: Value(existing?.sharedKey),
+            sharedOldKey: Value(existing?.sharedOldKey),
+            sharedStatus: Value(existing?.sharedStatus),
+            sharedDateUpdated: Value(existing?.sharedDateUpdated),
+            sharedReferenceBudgetPk: Value(existing?.sharedReferenceBudgetPk),
             objectiveFk: Value(data['objective_fk']?.toString()),
             objectiveLoanFk: Value(data['objective_loan_fk']?.toString()),
             budgetFksExclude: Value(excludeList),
           ),
           mode: InsertMode.insertOrReplace,
         );
+  }
+
+  T? _parseEnumByIndex<T extends Enum>(Object? raw, List<T> values) {
+    final int? idx = _parseNullableInt(raw);
+    if (idx == null || idx < 0 || idx >= values.length) return null;
+    return values[idx];
+  }
+
+  int? _parseNullableInt(Object? raw) {
+    if (raw == null) return null;
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse(raw.toString());
+  }
+
+  DateTime? _parseNullableUtcDate(Object? raw) {
+    if (raw == null) return null;
+    final String text = raw.toString();
+    if (text.isEmpty) return null;
+    return DateTime.tryParse(text)?.toUtc();
   }
 
   Future<void> _applyPendingTransactionRecord(SyncEntityRecord rec) async {

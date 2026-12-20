@@ -486,5 +486,138 @@ void main() {
         await dbB.close();
       }
     });
+
+    test(
+        'Subscriptions keep type, recurrence, paid/skipPaid, endDate across self-sync, 2-device sync, and legacy payloads',
+        () async {
+      appStateSettings = {'sharedBudgets': false};
+      clientID = 'device_sub_alpha';
+      final dbA = FinanceDatabase(NativeDatabase.memory());
+      final dbB = FinanceDatabase(NativeDatabase.memory());
+      final gateway = InMemoryDriveSyncGateway();
+      final clockA = HlcClock(deviceId: 'device_sub_alpha', nowMs: () => 1760000300000);
+      final clockB = HlcClock(deviceId: 'device_sub_beta', nowMs: () => 1760000301000);
+      V2ChangelogRecorder.attachClock(clockA);
+
+      try {
+        final storeA = DriftLocalDeltaStore(dbA, clock: clockA);
+        final storeB = DriftLocalDeltaStore(dbB, clock: clockB);
+        final engineA = DeltaSyncEngine(gateway: gateway, localStore: storeA, clock: clockA);
+        final engineB = DeltaSyncEngine(gateway: gateway, localStore: storeB, clock: clockB);
+
+        await dbA.createOrUpdateWallet(
+          TransactionWallet(
+            walletPk: 'w_sub',
+            name: 'Ví chính',
+            dateCreated: DateTime.utc(2026, 12, 1),
+            order: 0,
+            currency: 'vnd',
+            decimals: 0,
+          ),
+        );
+        await dbA.createOrUpdateCategory(
+          TransactionCategory(
+            categoryPk: 'cat_sub',
+            name: 'Đăng ký',
+            dateCreated: DateTime.utc(2026, 12, 1),
+            order: 0,
+            income: false,
+          ),
+          updateSharedEntry: false,
+        );
+
+        final dueDate = DateTime.utc(2027, 1, 15, 9, 0);
+        final endDate = DateTime.utc(2027, 12, 15, 9, 0);
+        await dbA.createOrUpdateTransaction(
+          Transaction(
+            transactionPk: 'tx_netflix',
+            name: 'Netflix Premium',
+            amount: -260000,
+            note: 'Gói gia đình',
+            categoryFk: 'cat_sub',
+            walletFk: 'w_sub',
+            dateCreated: dueDate,
+            originalDateDue: dueDate,
+            endDate: endDate,
+            periodLength: 1,
+            reoccurrence: BudgetReoccurence.monthly,
+            upcomingTransactionNotification: true,
+            type: TransactionSpecialType.subscription,
+            income: false,
+            paid: false,
+            skipPaid: false,
+            createdAnotherFutureTransaction: false,
+          ),
+          updateSharedEntry: false,
+        );
+
+        // Self-sync on Device A MUST NOT wipe type/reoccurrence/endDate/paid
+        await engineA.syncNow();
+        final subsA = await dbA.getAllSubscriptions().$2;
+        expect(subsA.length, 1);
+        expect(subsA.single.transactionPk, 'tx_netflix');
+        expect(subsA.single.type, TransactionSpecialType.subscription);
+        expect(subsA.single.reoccurrence, BudgetReoccurence.monthly);
+        expect(subsA.single.periodLength, 1);
+        expect(subsA.single.paid, isFalse);
+        expect(subsA.single.skipPaid, isFalse);
+        expect(subsA.single.createdAnotherFutureTransaction, isFalse);
+        expect(subsA.single.endDate?.toUtc(), endDate);
+        expect(subsA.single.originalDateDue?.toUtc(), dueDate);
+        expect(subsA.single.upcomingTransactionNotification, isTrue);
+
+        // Sync to Device B MUST preserve every subscription field
+        await engineB.syncNow();
+        final subsB = await dbB.getAllSubscriptions().$2;
+        expect(subsB.length, 1);
+        expect(subsB.single.name, 'Netflix Premium');
+        expect(subsB.single.type, TransactionSpecialType.subscription);
+        expect(subsB.single.reoccurrence, BudgetReoccurence.monthly);
+        expect(subsB.single.periodLength, 1);
+        expect(subsB.single.paid, isFalse);
+        expect(subsB.single.skipPaid, isFalse);
+        expect(subsB.single.endDate?.toUtc(), endDate);
+
+        // Legacy remote payload omitting subscription keys MUST preserve local subscription fields
+        final legacySnap = LedgerSnapshot(
+          version: 1,
+          compactedAt: DateTime.utc(2026, 12, 20),
+          lastHlc: clockB.tick().serialize(),
+          entities: {
+            'transaction:tx_netflix': SyncEntityRecord(
+              entityType: 'transaction',
+              entityId: 'tx_netflix',
+              hlcTimestamp: clockB.tick().serialize(),
+              opId: 'legacy_op_1',
+              deleted: false,
+              data: {
+                'transaction_pk': 'tx_netflix',
+                'name': 'Netflix Premium',
+                'amount': -260000.0,
+                'amount_minor': 260000,
+                'direction': 'expense',
+                'income': false,
+                'note': 'Gói gia đình (legacy sync)',
+                'category_fk': 'cat_sub',
+                'wallet_fk': 'w_sub',
+                'occurred_at': dueDate.toIso8601String(),
+                'date_time_modified': DateTime.utc(2026, 12, 20).toIso8601String(),
+                'paid': false,
+              },
+            ),
+          },
+        );
+        await storeA.applyMergedSnapshot(legacySnap);
+        final subsAfterLegacy = await dbA.getAllSubscriptions().$2;
+        expect(subsAfterLegacy.length, 1);
+        expect(subsAfterLegacy.single.type, TransactionSpecialType.subscription);
+        expect(subsAfterLegacy.single.reoccurrence, BudgetReoccurence.monthly);
+        expect(subsAfterLegacy.single.periodLength, 1);
+        expect(subsAfterLegacy.single.endDate?.toUtc(), endDate);
+      } finally {
+        await dbA.close();
+        await dbB.close();
+      }
+    });
   });
 }

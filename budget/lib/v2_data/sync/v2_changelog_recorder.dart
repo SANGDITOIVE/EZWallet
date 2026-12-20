@@ -115,12 +115,14 @@ class V2ChangelogRecorder {
       'occurred_at': tx.dateCreated.toUtc().toIso8601String(),
       'date_time_modified':
           (tx.dateTimeModified ?? DateTime.now()).toUtc().toIso8601String(),
+      'original_date_due': tx.originalDateDue?.toUtc().toIso8601String(),
       'paid': tx.paid,
       'skip_paid': tx.skipPaid,
       'type': tx.type?.index,
       'reoccurrence': tx.reoccurrence?.index,
       'period_length': tx.periodLength,
       'end_date': tx.endDate?.toUtc().toIso8601String(),
+      'upcoming_transaction_notification': tx.upcomingTransactionNotification,
       'created_another_future_transaction': tx.createdAnotherFutureTransaction,
       'objective_fk': tx.objectiveFk,
       'objective_loan_fk': tx.objectiveLoanFk,
@@ -184,7 +186,29 @@ class V2ChangelogRecorder {
             c.pairedTransactionFk.present ? c.pairedTransactionFk.value : null,
         'occurred_at': occurredAt.toIso8601String(),
         'date_time_modified': modifiedAt.toIso8601String(),
+        'original_date_due': (c.originalDateDue.present
+                ? c.originalDateDue.value
+                : null)
+            ?.toUtc()
+            .toIso8601String(),
         'paid': c.paid.present ? c.paid.value : true,
+        'skip_paid': c.skipPaid.present ? c.skipPaid.value : false,
+        'type': c.type.present ? c.type.value?.index : null,
+        'reoccurrence':
+            c.reoccurrence.present ? c.reoccurrence.value?.index : null,
+        'period_length':
+            c.periodLength.present ? c.periodLength.value : null,
+        'end_date': (c.endDate.present ? c.endDate.value : null)
+            ?.toUtc()
+            .toIso8601String(),
+        'upcoming_transaction_notification':
+            c.upcomingTransactionNotification.present
+                ? c.upcomingTransactionNotification.value
+                : null,
+        'created_another_future_transaction':
+            c.createdAnotherFutureTransaction.present
+                ? c.createdAnotherFutureTransaction.value
+                : null,
         'objective_fk': c.objectiveFk.present ? c.objectiveFk.value : null,
         'objective_loan_fk':
             c.objectiveLoanFk.present ? c.objectiveLoanFk.value : null,
