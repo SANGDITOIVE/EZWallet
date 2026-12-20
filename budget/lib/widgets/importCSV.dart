@@ -731,58 +731,24 @@ class _ImportCSVState extends State<ImportCSV> {
           icon: appStateSettings["outlinedIcons"]
               ? Icons.file_open_outlined
               : Icons.file_open_rounded,
-          afterWidget: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Tappable(
-                borderRadius: 10,
-                color: Theme.of(context)
-                    .colorScheme
-                    .secondaryContainer
-                    .withOpacity(0.7),
-                onTap: () {
-                  openBottomSheet(
-                    context,
-                    popupWithKeyboard: true,
-                    GroqAiSettingsSheet(
-                      prefs: sharedPreferences,
-                      onChanged: () {
-                        if (mounted) setState(() {});
-                      },
-                    ),
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(7),
-                  child: Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 18,
-                    color: AiProviderConfig.hasActiveApi(sharedPreferences)
-                        ? Theme.of(context).colorScheme.primary
-                        : getColor(context, "black").withOpacity(0.5),
-                  ),
+          afterWidget: Builder(builder: (boxContext) {
+            return LowKeyButton(
+              onTap: () async {
+                saveSampleCSV(boxContext: boxContext);
+              },
+              extraWidget: Padding(
+                padding: const EdgeInsetsDirectional.only(start: 4),
+                child: Icon(
+                  appStateSettings["outlinedIcons"]
+                      ? Icons.download_outlined
+                      : Icons.download_rounded,
+                  size: 18,
+                  color: getColor(context, "black").withOpacity(0.5),
                 ),
               ),
-              Builder(builder: (boxContext) {
-                return LowKeyButton(
-                  onTap: () async {
-                    saveSampleCSV(boxContext: boxContext);
-                  },
-                  extraWidget: Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 4),
-                    child: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.download_outlined
-                          : Icons.download_rounded,
-                      size: 18,
-                      color: getColor(context, "black").withOpacity(0.5),
-                    ),
-                  ),
-                  text: "template".tr(),
-                );
-              }),
-            ],
-          ),
+              text: "template".tr(),
+            );
+          }),
         ),
         SettingsContainer(
           onTap: () async {

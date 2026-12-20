@@ -1,9 +1,9 @@
 {
-  "versionCode": 2452,
-  "versionName": "5.9.10",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.10%2B2452/ezwallet-5.9.10%2B2452.apk",
-  "sha256": "e9fdf3bed54f8ed65740e277d47b3419812e286b715e4e9f2ec50a7949bef336",
-  "changelog": "EZWallet v5.9.10+2452: Sửa dứt điểm lỗi mất toàn bộ gói trả phí định kỳ (Subscriptions) sau khi thêm hoặc mở lại app. Nguyên nhân: V2 Delta Sync ghi đè giao dịch bằng InsertMode.insertOrReplace nhưng chưa đọc lại type, reoccurrence, periodLength, endDate, skipPaid, createdAnotherFutureTransaction, originalDateDue và upcomingTransactionNotification. Đã bổ sung đọc/merge an toàn trong DriftLocalDeltaStore (giữ nguyên metadata hiện có khi gặp payload cũ) và bổ sung đầy đủ trường trong V2ChangelogRecorder.",
+  "versionCode": 2453,
+  "versionName": "5.10.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.10.0%2B2453/ezwallet-5.10.0.2453.apk",
+  "sha256": "512bd7baa081ea8ac4c07b21b479f7b34b82145b44716aeef317cd8dd4054be7",
+  "changelog": "EZWallet v5.10.0+2453: Thiết kế lại toàn bộ tab Cài đặt (Control Center) chạy đồng nhất trên cả 3 diện mạo (Classic, Pro OKX, Pro Pocket Glass) bằng token. Bổ sung tìm kiếm không dấu & chịu lỗi gõ nhẹ, chip Vừa dùng, vòng sức khoẻ hệ thống (Health Ring), lưới 8 cụm hết trùng lặp (D1-D15), Live Preview vuốt đổi OKX/Pocket Glass, Feel Lab với thanh trượt nấc rung (DetentSlider), công tắc spring DetentSwitch, và đa ngôn ngữ vi+en đầy đủ.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-20T08:04:45.0263533Z"
+  "publishedAt": "2026-12-20T09:09:26.266337Z"
 }

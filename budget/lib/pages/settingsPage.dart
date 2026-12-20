@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/features/settings/pages/settings_control_center.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
@@ -407,18 +408,13 @@ class SettingsPageFramework extends StatefulWidget {
 
 class SettingsPageFrameworkState extends State<SettingsPageFramework> {
   void refreshState() {
-    print("refresh settings framework");
     setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     context.locale.toString();
-    return PageFramework(
-      title: "settings".tr(),
-      dragDownToDismiss: true,
-      listWidgets: [SettingsPageContent()],
-    );
+    return const SettingsControlCenter(embedded: false);
   }
 }
 
@@ -427,244 +423,7 @@ class SettingsPageContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.start,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SettingsHeader(title: "hc.auto-and-sync".tr()),
-        const Padding(
-          padding: EdgeInsetsDirectional.only(bottom: 12),
-          child: AndroidPermissionsAndSyncPage(embeddedInCashew: true),
-        ),
-        SettingsHeader(title: "theme".tr()),
-        const AppearanceGalleryBlock(),
-        if (!isProStyleActive()) ...[
-          getPlatform() == PlatformOS.isIOS
-              ? SizedBox.shrink()
-              : SettingsContainerSwitch(
-                  title: "material-you".tr(),
-                  description: "material-you-description".tr(),
-                  onSwitched: (value) {
-                    updateSettings("materialYou", value,
-                        updateGlobalState: true);
-                  },
-                  initialValue: appStateSettings["materialYou"],
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.brush_outlined
-                      : Icons.brush_rounded,
-                ),
-          ThemeSettingsDropdown(),
-        ],
-
-        // EnterName(),
-        SettingsHeader(title: "preferences".tr()),
-
-        SettingsContainerOpenPage(
-          openPage: EditHomePage(),
-          title: "edit-home-page".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.home_outlined
-              : Icons.home_rounded,
-        ),
-
-        if (getIsFullScreen(context) == false)
-          SettingsContainerOpenPage(
-            openPage: const CustomizeNavBarPage(),
-            title: context.locale.languageCode == 'vi'
-                ? 'Tùy chỉnh thanh menu'
-                : 'Customize Menu Bar',
-            description: context.locale.languageCode == 'vi'
-                ? 'Kéo thả tối đa 3 tab ở thanh điều hướng dưới'
-                : 'Drag & drop up to 3 bottom bar tabs',
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.view_carousel_outlined
-                : Icons.view_carousel_rounded,
-          ),
-
-        notificationsGlobalEnabled && getIsFullScreen(context) == false
-            ? SettingsContainerOpenPage(
-                openPage: NotificationsPage(),
-                title: "notifications".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.notifications_outlined
-                    : Icons.notifications_rounded,
-              )
-            : SizedBox.shrink(),
-
-        BiometricsSettingToggle(),
-
-        SettingsContainer(
-          title: "language".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.language_outlined
-              : Icons.language_rounded,
-          afterWidget: Tappable(
-            color: Theme.of(context).colorScheme.secondaryContainer,
-            borderRadius: 10,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: 16, vertical: 10),
-              child: TextFont(
-                text: languageDisplayFilter(
-                    appStateSettings["locale"].toString()),
-                fontSize: 14,
-              ),
-            ),
-          ),
-          onTap: () {
-            openLanguagePicker(context);
-          },
-        ),
-
-        SettingsContainerOpenPage(
-          openPage: MoreOptionsPagePreferences(),
-          title: "more-options".tr(),
-          description: "more-options-description".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.app_registration_outlined
-              : Icons.app_registration_rounded,
-        ),
-
-        SettingsHeader(title: "tools-and-extras".tr()),
-        if (kZeroTokenLocalOnly || kEnableV2DeltaSync)
-          const _EZwalletAutoSyncEntry(isOutlined: false),
-
-        !kZeroTokenLocalOnly && appStateSettings["emailScanning"]
-            ? SettingsContainerOpenPage(
-                openPage: AutoTransactionsPageEmail(),
-                title: "auto-email-transactions".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.mark_email_unread_outlined
-                    : Icons.mark_email_unread_rounded,
-              )
-            : SizedBox.shrink(),
-
-        !kZeroTokenLocalOnly &&
-                appStateSettings["notificationScanningDebug"] &&
-                getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid
-            ? SettingsContainerOpenPage(
-                title: "hc.notification-transactions".tr(),
-                openPage: AutoTransactionsPageNotifications(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.edit_notifications_outlined
-                    : Icons.edit_notifications_rounded,
-              )
-            : SizedBox.shrink(),
-
-        SettingsContainerOpenPage(
-          openPage: BillSplitter(),
-          title: "bill-splitter".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.summarize_outlined
-              : Icons.summarize_rounded,
-        ),
-
-        SettingsContainerOpenPage(
-          openPage: ActivityPage(),
-          title: "transaction-activity-log".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.ballot_outlined
-              : Icons.ballot_rounded,
-        ),
-
-        SettingsHeader(title: "import-and-export".tr()),
-
-        ExportCSV(),
-
-        ImportCSV(),
-
-        SettingsHeader(title: "backups".tr()),
-
-        ExportDB(),
-
-        ImportDB(),
-
-        if (kEnableLegacyCashewSync)
-          GoogleAccountLoginButton(
-            isOutlinedButton: false,
-            forceButtonName: "google-drive".tr(),
-          )
-        else if (kEnableV2DeltaSync)
-          const _EZwalletAutoSyncEntry(
-            isOutlined: false,
-            forDriveSection: true,
-          ),
-      ],
-    );
-  }
-}
-
-class _EZwalletAutoSyncEntry extends ConsumerWidget {
-  final bool isOutlined;
-  final bool isWideOutlined;
-  final bool forDriveSection;
-
-  const _EZwalletAutoSyncEntry({
-    this.isOutlined = false,
-    this.isWideOutlined = false,
-    this.forDriveSection = false,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    context.locale.toString();
-    final statuses = ref.watch(androidPermissionStatusesProvider);
-    final authState = ref.watch(authControllerProvider);
-
-    final String title;
-    final String description;
-    final IconData icon;
-
-    if (forDriveSection) {
-      title = "hc.google-drive-delta-sync".tr();
-      icon = Icons.sync_rounded;
-      if (!authState.isOAuthConfigured) {
-        description = "hc.oauth-not-configured".tr();
-      } else if (authState.needsOneTapReauth) {
-        description = "hc.reauth-needed".tr();
-      } else if (authState.canSync) {
-        description = "hc.connected-account".tr(
-          namedArgs: {
-            "account": authState.session?.email ?? "google-drive".tr(),
-          },
-        );
-      } else {
-        description = "hc.sign-in-drive-sync".tr();
-      }
-    } else {
-      title = "hc.auto-and-sync".tr();
-      icon = Icons.auto_awesome_rounded;
-      if (kIsWeb) {
-        description = authState.canSync
-            ? "hc.web-pwa-drive-connected".tr()
-            : "hc.web-pwa-drive-setup".tr();
-      } else {
-        final notifLabel = statuses.notificationListenerEnabled
-            ? "hc.status-enabled".tr()
-            : "hc.status-disabled".tr();
-        final batteryLabel = statuses.ignoringBatteryOptimizations
-            ? "hc.battery-unrestricted".tr()
-            : "hc.battery-optimized".tr();
-        description = "hc.auto-sync-status-summary".tr(
-          namedArgs: {
-            "notif": notifLabel,
-            "battery": batteryLabel,
-          },
-        );
-      }
-    }
-
-    return SettingsContainerOpenPage(
-      openPage: const EZwalletAutoSyncPage(showBackButton: true),
-      onClosed: () {
-        ref.read(androidPermissionStatusesProvider.notifier).refresh();
-      },
-      title: title,
-      description: description,
-      icon: icon,
-      isOutlined: isOutlined ? true : null,
-      isWideOutlined: isWideOutlined ? true : null,
-    );
+    return const SettingsControlCenter(embedded: true);
   }
 }
 
@@ -1767,7 +1526,7 @@ class NumberPadHapticFeedbackSetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainerSwitch(
       enableBorderRadius: enableBorderRadius,
-      title: "haptic-feedback".tr(),
+      title: "settings_v3.general.numpad_haptic".tr(),
       icon: appStateSettings["outlinedIcons"]
           ? Icons.vibration_outlined
           : Symbols.vibration_rounded,
