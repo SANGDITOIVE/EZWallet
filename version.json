@@ -1,9 +1,9 @@
 {
-    "versionName":  "5.12.1",
-    "versionCode":  2460,
-    "downloadUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.12.1%2B2460/ezwallet-5.12.1.2460.apk",
-    "sha256":  "d5cbe8edd0f3e0adb6252e1ca2c5973225cea632469bdf7074ce73b196575149",
-    "changelog":  "Vá lỗi khớp mốc neo LocalRuleLearner, hoàn thiện BankRuleEngine 17 ngân hàng/ví VN, bộ ẩn danh 0-PII và công tắc cải thiện nhận diện (mặc định BẬT).",
-    "forceUpdate":  false,
-    "publishedAt":  "2026-12-20T14:04:40Z"
+    "versionName": "5.13.0",
+    "versionCode": 2461,
+    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.13.0%2B2461/ezwallet-5.13.0%2B2461.apk",
+    "sha256": "62a93a96ba3f436650646d60240ee4f8ff20f1c0b5a55cf52e08f7d484467af8",
+    "changelog": "Thêm bộ 4 icon ứng dụng tùy chọn (Xanh Classic 3D làm lại từ icon cũ, Obsidian Lime, Pocket Glass, Midnight Neon) với hiệu ứng video intro đổi màu/dải sáng theo từng icon và nút Xem thử intro ngay trong Cài đặt > Giao diện.",
+    "forceUpdate": false,
+    "publishedAt": "2026-12-20T17:28:46Z"
 }
