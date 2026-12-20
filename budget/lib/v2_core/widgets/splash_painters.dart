@@ -436,12 +436,13 @@ class SplashBackgroundPainter extends CustomPainter {
     );
 
     if (snapshot.afterglowOpacity > 0.001) {
+      final isLightIntro = config.visualAccent?.lightSystemIcons == true;
       canvas.drawRect(
         fullRect,
         Paint()
           ..color = config.colors.bgAfterglow
               .withOpacity(snapshot.afterglowOpacity * masterAlpha)
-          ..blendMode = BlendMode.screen,
+          ..blendMode = isLightIntro ? BlendMode.srcOver : BlendMode.screen,
       );
     }
 
@@ -540,7 +541,11 @@ class RainbowBeamPainter extends CustomPainter {
     final colors = config.colors.rainbow;
     final leadWhite = config.colors.beamLeadingHighlight;
     final leadAlpha = config.timings.rainbow.leadingHighlightOpacity;
-    final masterOpacity = snapshot.rainbowOpacity;
+    final accent = config.visualAccent;
+    final maxOp = accent?.rainbowMaxOpacity ?? config.timings.rainbow.maxOpacity;
+    final masterOpacity = config.timings.rainbow.maxOpacity > 0
+        ? snapshot.rainbowOpacity * (maxOp / config.timings.rainbow.maxOpacity)
+        : snapshot.rainbowOpacity;
 
     final gradColors = <Color>[
       colors[0].withOpacity(0.0),
@@ -583,7 +588,7 @@ class RainbowBeamPainter extends CustomPainter {
     canvas.translate(shift, 0);
 
     final paint = Paint()
-      ..blendMode = BlendMode.screen
+      ..blendMode = accent?.rainbowBlendMode ?? BlendMode.screen
       ..shader = ui.Gradient.linear(
         Offset(-beamWidth / 2, 0),
         Offset(beamWidth / 2, 0),
@@ -634,11 +639,20 @@ class WalletIconPainter extends CustomPainter {
     canvas.scale(totalViewBoxScale);
     canvas.translate(-halfViewBox, -halfViewBox);
 
-    // 1. Icon rounded square (#96BEF4)
-    canvas.drawRRect(
-      geometry.iconBgRRect,
-      Paint()..color = c.iconBg.withOpacity(c.iconBg.opacity * iconAlpha),
-    );
+    // 1. Icon rounded square
+    final accent = config.visualAccent;
+    final iconBgPaint = Paint();
+    final iconBgGrad = accent?.iconBgGradient;
+    if (iconBgGrad != null && iconBgGrad.length >= 2) {
+      iconBgPaint.shader = ui.Gradient.linear(
+        Offset(g.iconBg.x, g.iconBg.y),
+        Offset(g.iconBg.x + g.iconBg.width, g.iconBg.y + g.iconBg.height),
+        iconBgGrad.map((col) => col.withOpacity(col.opacity * iconAlpha)).toList(),
+      );
+    } else {
+      iconBgPaint.color = c.iconBg.withOpacity(c.iconBg.opacity * iconAlpha);
+    }
+    canvas.drawRRect(geometry.iconBgRRect, iconBgPaint);
 
     // Subtle outer shadow under wallet body
     canvas.drawRRect(
@@ -722,22 +736,71 @@ class WalletIconPainter extends CustomPainter {
         canvas.translate(0, translateY);
       }
 
+      final cardGrads = accent?.cardGradients;
+      final cardRims = accent?.cardRimColors;
+      final glowCol = accent?.frontCardGlowColor;
+      final glowIdx = accent?.frontCardGlowIndex;
+
+      if (glowCol != null && (glowIdx == null || glowIdx == i)) {
+        canvas.drawRRect(
+          cardRRect.inflate(2.2),
+          Paint()
+            ..color = glowCol.withOpacity(0.42 * iconAlpha)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7.0),
+        );
+      }
+
       canvas.drawRRect(
         cardRRect.shift(const Offset(0, -1.4)),
         Paint()..color = c.layerShadow.withOpacity(0.34 * iconAlpha),
       );
-      canvas.drawRRect(
-        cardRRect,
-        Paint()..color = card.color.withOpacity(card.color.opacity * iconAlpha),
-      );
-      canvas.drawRRect(
-        cardInnerRRect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.75
-          ..color = Colors.white
-              .withOpacity((card.index == 3 ? 0.45 : 0.24) * iconAlpha),
-      );
+      if (cardGrads != null && i < cardGrads.length && cardGrads[i].length >= 2) {
+        canvas.drawRRect(
+          cardRRect,
+          Paint()
+            ..shader = ui.Gradient.linear(
+              Offset(cardRRect.left, cardRRect.top),
+              Offset(cardRRect.right, cardRRect.top),
+              cardGrads[i]
+                  .map((col) => col.withOpacity(col.opacity * iconAlpha))
+                  .toList(),
+            ),
+        );
+      } else {
+        canvas.drawRRect(
+          cardRRect,
+          Paint()..color = card.color.withOpacity(card.color.opacity * iconAlpha),
+        );
+      }
+      if (cardRims != null && i < cardRims.length) {
+        final rim = cardRims[i];
+        // Soft neon outer rim glow
+        canvas.drawRRect(
+          cardInnerRRect,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = (accent?.cardRimWidth ?? 1.6) + 2.2
+            ..color = rim.withOpacity(0.48 * iconAlpha)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.2),
+        );
+        // Crisp bright neon rim line
+        canvas.drawRRect(
+          cardInnerRRect,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = accent?.cardRimWidth ?? 1.6
+            ..color = rim.withOpacity(0.96 * iconAlpha),
+        );
+      } else {
+        canvas.drawRRect(
+          cardInnerRRect,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.75
+            ..color = Colors.white
+                .withOpacity((card.index == 3 ? 0.45 : 0.24) * iconAlpha),
+        );
+      }
       canvas.restore();
 
       // Record transformed card silhouette for wallet+cards beam clip
@@ -776,12 +839,19 @@ class WalletIconPainter extends CustomPainter {
     );
     canvas.restore();
 
-    canvas.drawPath(
-      geometry.frontPocketPath,
-      Paint()
-        ..color =
-            c.frontPocket.withOpacity(c.frontPocket.opacity * iconAlpha),
-    );
+    final pocketGrad = accent?.pocketGradient;
+    final pocketPaint = Paint();
+    if (pocketGrad != null && pocketGrad.length >= 2) {
+      pocketPaint.shader = ui.Gradient.linear(
+        Offset(g.frontPocket.leftX, g.frontPocket.topY),
+        Offset(g.frontPocket.rightX, g.frontPocket.bottomY),
+        pocketGrad.map((col) => col.withOpacity(col.opacity * iconAlpha)).toList(),
+      );
+    } else {
+      pocketPaint.color =
+          c.frontPocket.withOpacity(c.frontPocket.opacity * iconAlpha);
+    }
+    canvas.drawPath(geometry.frontPocketPath, pocketPaint);
 
     canvas.save();
     canvas.translate(0, 0.7);

@@ -24,6 +24,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "numBackups": 1,
     "theme": "system", //system, light, dark
     "appStyle": "classic", //classic, pro
+    "appIcon": "classic_blue", //classic_blue, obsidian_lime, frosted_pastel, midnight_neon
     "appBrightness": "system", //system, light, dark (used by Pro Theme)
     "proMotionEnabled": true,
     "proHapticsEnabled": false,

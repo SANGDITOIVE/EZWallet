@@ -9,6 +9,7 @@ import 'package:budget/pages/onBoardingPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/theme/app_icon_presets.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/moreIcons.dart';
@@ -56,9 +57,10 @@ class AboutPageState extends State<AboutPage> {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(18),
-              child: const Image(
-                image: AssetImage("assets/icon/icon-small.png"),
+              child: Image(
+                image: AssetImage(AppIconService.activePreset.assetPath),
                 height: 72,
+                width: 72,
               ),
             ),
             Column(

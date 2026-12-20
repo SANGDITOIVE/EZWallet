@@ -7,6 +7,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
+import 'package:budget/v2_core/theme/app_icon_presets.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
@@ -71,7 +72,16 @@ bool allowDangerousDebugFlags = kDebugMode;
 void main() async {
   captureLogs(() async {
     WidgetsFlutterBinding.ensureInitialized();
-    _splashConfigGlobal = await SplashConfig.load();
+    sharedPreferences = await SharedPreferences.getInstance();
+    final baseSplashConfig = await SplashConfig.load();
+    final startupIconPreset = AppIconPresets.forId(
+      AppIconService.activeIdFromPrefs(sharedPreferences),
+    );
+    _baseSplashConfigGlobal = baseSplashConfig;
+    _splashConfigGlobal = AppIconService.resolveSplashConfig(
+      baseSplashConfig,
+      startupIconPreset,
+    );
     if (kEnableLegacyFirebaseSync) {
       try {
         await Firebase.initializeApp(
@@ -82,7 +92,6 @@ void main() async {
       }
     }
     await EasyLocalization.ensureInitialized();
-    sharedPreferences = await SharedPreferences.getInstance();
     database = await constructDb('db');
     notificationPayload = await initializeNotifications();
     entireAppLoaded = false;
@@ -120,9 +129,13 @@ void main() async {
 GlobalKey<_InitializeAppState> appStateKey = GlobalKey();
 GlobalKey<PageNavigationFrameworkState> pageNavigationFrameworkKey =
     GlobalKey();
+SplashConfig? _baseSplashConfigGlobal;
 SplashConfig? _splashConfigGlobal;
 final Completer<void> _appReadyCompleter = Completer<void>();
 final Completer<void> _splashCompletedCompleter = Completer<void>();
+
+/// Returns the base splash configuration for themed preview playback.
+SplashConfig? get baseSplashConfigGlobal => _baseSplashConfigGlobal;
 
 /// Completes once the cold-start splash intro finishes (or is skipped).
 Future<void> get splashCompletedFuture => _splashCompletedCompleter.future;

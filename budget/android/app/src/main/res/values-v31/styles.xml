@@ -10,4 +10,23 @@
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
+
+    <style name="LaunchThemeObsidian" parent="Theme.AppCompat.DayNight">
+        <item name="android:windowBackground">@drawable/launch_background_obsidian</item>
+        <item name="android:windowSplashScreenBackground">#0D0E12</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12_transparent_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+    <style name="LaunchThemePastel" parent="Theme.AppCompat.DayNight">
+        <item name="android:windowBackground">@drawable/launch_background_pastel</item>
+        <item name="android:windowSplashScreenBackground">#EDE4EC</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12_transparent_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+    <style name="LaunchThemeNeon" parent="Theme.AppCompat.DayNight">
+        <item name="android:windowBackground">@drawable/launch_background_neon</item>
+        <item name="android:windowSplashScreenBackground">#05071B</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12_transparent_icon</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
 </resources>

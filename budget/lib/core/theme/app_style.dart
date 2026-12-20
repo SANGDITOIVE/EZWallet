@@ -77,6 +77,7 @@ abstract final class ProSettingKeys {
   static const String appBrightness = 'appBrightness';
   static const String proLightGlass = 'proLightGlass';
   static const String subscriptionsStringCut = 'subscriptionsStringCut';
+  static const String appIcon = 'appIcon';
   static const String motionEnabled = 'proMotionEnabled';
   static const String hapticsEnabled = 'proHapticsEnabled';
   static const String hapticIntensity = 'proHapticIntensity';

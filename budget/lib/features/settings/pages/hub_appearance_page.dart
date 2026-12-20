@@ -17,10 +17,15 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
+import 'package:budget/v2_core/theme/app_icon_presets.dart';
 import 'package:budget/v2_core/widgets/app_background.dart';
+import 'package:budget/v2_core/widgets/splash_config.dart';
+import 'package:budget/v2_core/widgets/splash_intro_overlay.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
+import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
+import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/radioItems.dart';
 import 'package:budget/widgets/restartApp.dart';
 import 'package:budget/widgets/selectColor.dart';
@@ -259,6 +264,119 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
     } else if (mounted) {
       setState(() {});
     }
+  }
+
+  Future<void> _selectAppIcon(AppIconPreset preset) async {
+    final bool isVi = isVietnameseLocale(context);
+    final AppIconId current = AppIconService.activeId;
+    if (current == preset.id) return;
+    HapticService.instance.play(Haptic.select);
+    final bool ok = await AppIconService.applyAppIcon(preset.id);
+    if (!mounted) return;
+    setState(() {});
+    if (ok) {
+      openSnackbar(
+        SnackbarMessage(
+          title: 'settings_v3.appearance.app_icon_updated'.tr(
+            namedArgs: <String, String>{'name': preset.title(isVi: isVi)},
+          ),
+          icon: Icons.check_circle_outline_rounded,
+          timeout: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _previewIntroForPreset(AppIconPreset preset) async {
+    HapticService.instance.play(Haptic.tap);
+    SplashConfig? base = baseSplashConfigGlobal;
+    try {
+      base ??= await SplashConfig.load();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final themedConfig = AppIconService.resolveSplashConfig(base, preset);
+    SplashIntroOverlay.showPreview(context, config: themedConfig);
+  }
+
+  Widget _buildAppIconSection(BuildContext context) {
+    final SettingsVisualTokens t = SettingsVisualTokens.of(context);
+    final bool isVi = isVietnameseLocale(context);
+    final AppIconId activeIconId = AppIconService.activeId;
+    final AppIconPreset activePreset = AppIconPresets.forId(activeIconId);
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool highlighted = _isHighlighted('appearance.app_icon');
+
+    return SettingGroupCard(
+      title: 'settings_v3.appearance.app_icon'.tr(),
+      children: <Widget>[
+        Container(
+          decoration: highlighted
+              ? BoxDecoration(
+                  color: t.accent.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(14),
+                )
+              : null,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'settings_v3.appearance.app_icon_desc'.tr(),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: t.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SettingsButton(
+                    label: 'settings_v3.appearance.app_icon_preview'.tr(),
+                    icon: Icons.play_arrow_rounded,
+                    role: SettingsButtonRole.secondary,
+                    onPressed: () => _previewIntroForPreset(activePreset),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              GridView(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: 136,
+                ),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: <Widget>[
+                  for (final AppIconPreset preset in AppIconPresets.all)
+                    _AppIconTile(
+                      preset: preset,
+                      isVi: isVi,
+                      selected: preset.id == activeIconId,
+                      isDark: isDark,
+                      surfaceColor: t.surfaceElevated,
+                      borderColor: t.borderSubtle,
+                      titleColor: t.textPrimary,
+                      subtitleColor: t.textSecondary,
+                      onTap: () => _selectAppIcon(preset),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'settings_v3.appearance.app_icon_note'.tr(),
+                style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   void _selectBackgroundTheme(AppBackgroundThemeSpec spec) {
@@ -680,6 +798,8 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
             ],
           ),
         ],
+        const SizedBox(height: 16),
+        _buildAppIconSection(context),
       ],
     );
   }
@@ -999,6 +1119,151 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
           },
         ),
       ],
+    );
+  }
+}
+
+class _AppIconTile extends StatelessWidget {
+  const _AppIconTile({
+    required this.preset,
+    required this.isVi,
+    required this.selected,
+    required this.isDark,
+    required this.surfaceColor,
+    required this.borderColor,
+    required this.titleColor,
+    required this.subtitleColor,
+    required this.onTap,
+  });
+
+  final AppIconPreset preset;
+  final bool isVi;
+  final bool selected;
+  final bool isDark;
+  final Color surfaceColor;
+  final Color borderColor;
+  final Color titleColor;
+  final Color subtitleColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color ringColor = preset.primaryColor;
+    final bool brightAccent = ringColor.computeLuminance() > 0.65;
+    final Color checkIconColor = brightAccent ? const Color(0xFF0A0B0D) : Colors.white;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${preset.title(isVi: isVi)} — ${preset.subtitle(isVi: isVi)}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            decoration: BoxDecoration(
+              color: selected
+                  ? ringColor.withOpacity(isDark ? 0.14 : 0.10)
+                  : surfaceColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected ? ringColor : borderColor,
+                width: selected ? 2.0 : 1.0,
+              ),
+              boxShadow: selected
+                  ? <BoxShadow>[
+                      BoxShadow(
+                        color: ringColor.withOpacity(isDark ? 0.28 : 0.18),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Stack(
+              children: <Widget>[
+                if (selected)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: ringColor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 13,
+                        color: checkIconColor,
+                      ),
+                    ),
+                  ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: <BoxShadow>[
+                            BoxShadow(
+                              color: Colors.black
+                                  .withOpacity(isDark ? 0.38 : 0.14),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.asset(
+                            preset.assetPath,
+                            width: 58,
+                            height: 58,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        preset.title(isVi: isVi),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: titleColor,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        preset.subtitle(isVi: isVi),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: subtitleColor,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

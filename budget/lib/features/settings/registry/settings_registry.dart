@@ -314,6 +314,18 @@ abstract final class SettingsRegistry {
         'chu de nen', 'mau tinh', 'aurora',
       ],
     ),
+    const SettingDescriptor(
+      id: 'appearance.app_icon',
+      titleKey: 'settings_v3.appearance.app_icon',
+      descriptionKey: 'settings_v3.appearance.app_icon_desc',
+      hub: SettingHub.appearance,
+      tabIndex: 0,
+      storageKeys: <String>['appIcon'],
+      keywords: <String>[
+        'icon', 'app icon', 'logo', 'intro', 'splash', 'video',
+        'bieu tuong', 'obsidian', 'lime', 'pastel', 'neon', 'classic',
+      ],
+    ),
     SettingDescriptor(
       id: 'appearance.classic_material_you',
       titleKey: 'material-you',

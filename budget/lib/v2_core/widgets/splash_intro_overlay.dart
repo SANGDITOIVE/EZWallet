@@ -15,6 +15,7 @@ class SplashIntroOverlay extends StatefulWidget {
   final Future<void>? appReadyFuture;
   final bool? enabledOverride;
   final bool? reducedMotionOverride;
+  final bool isPreview;
 
   /// Test-only hook to freeze timeline at an exact millisecond (`e.g. 400`, `900`).
   final double? debugElapsedMsOverride;
@@ -26,11 +27,45 @@ class SplashIntroOverlay extends StatefulWidget {
     this.appReadyFuture,
     this.enabledOverride,
     this.reducedMotionOverride,
+    this.isPreview = false,
     this.debugElapsedMsOverride,
   });
 
   static void resetColdStartFlagForTest() {
     _SplashIntroOverlayState._playedInColdStart = false;
+  }
+
+  /// Plays the intro animation fullscreen as an ephemeral overlay preview.
+  static OverlayEntry? showPreview(
+    BuildContext context, {
+    required SplashConfig config,
+    VoidCallback? onCompleted,
+  }) {
+    final overlayState = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlayState == null) return null;
+    late OverlayEntry entry;
+    var removed = false;
+    entry = OverlayEntry(
+      builder: (_) => Stack(
+        fit: StackFit.expand,
+        children: [
+          SplashIntroOverlay(
+            config: config,
+            enabledOverride: true,
+            isPreview: true,
+            onCompleted: () {
+              if (!removed) {
+                removed = true;
+                entry.remove();
+              }
+              onCompleted?.call();
+            },
+          ),
+        ],
+      ),
+    );
+    overlayState.insert(entry);
+    return entry;
   }
 
   @override
@@ -70,14 +105,16 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay>
       return;
     }
 
-    if (!_shouldPlay || _playedInColdStart) {
+    if (!widget.isPreview && (!_shouldPlay || _playedInColdStart)) {
       _dismissed = true;
       WidgetsBinding.instance.addPostFrameCallback((_) => _notifyCompleted());
       return;
     }
 
-    _playedInColdStart = true;
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    if (!widget.isPreview) {
+      _playedInColdStart = true;
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
 
     final readyFuture = widget.appReadyFuture;
     if (readyFuture == null) {
@@ -224,14 +261,19 @@ class _SplashIntroOverlayState extends State<SplashIntroOverlay>
             // Single RepaintBoundary + single unified CustomPaint with zero
             // Opacity/saveLayer FBOs and zero inner RepaintBoundary reallocations,
             // keeping the zoom-out and veil dissolve locked at 60/120fps.
+            final lightSystemIcons =
+                widget.config.visualAccent?.lightSystemIcons == true;
             return AnnotatedRegion<SystemUiOverlayStyle>(
-              value: const SystemUiOverlayStyle(
+              value: SystemUiOverlayStyle(
                 statusBarColor: Colors.transparent,
                 systemNavigationBarColor: Colors.transparent,
                 systemNavigationBarDividerColor: Colors.transparent,
-                statusBarIconBrightness: Brightness.light,
-                systemNavigationBarIconBrightness: Brightness.light,
-                statusBarBrightness: Brightness.dark,
+                statusBarIconBrightness:
+                    lightSystemIcons ? Brightness.dark : Brightness.light,
+                systemNavigationBarIconBrightness:
+                    lightSystemIcons ? Brightness.dark : Brightness.light,
+                statusBarBrightness:
+                    lightSystemIcons ? Brightness.light : Brightness.dark,
               ),
               child: RepaintBoundary(
                 child: CustomPaint(

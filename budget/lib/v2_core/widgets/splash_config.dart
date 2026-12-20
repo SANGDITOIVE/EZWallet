@@ -4,6 +4,32 @@ import 'dart:ui';
 import 'package:flutter/animation.dart';
 import 'package:flutter/services.dart';
 
+class SplashVisualAccent {
+  final List<List<Color>>? cardGradients;
+  final List<Color>? cardRimColors;
+  final double cardRimWidth;
+  final Color? frontCardGlowColor;
+  final int? frontCardGlowIndex;
+  final List<Color>? pocketGradient;
+  final List<Color>? iconBgGradient;
+  final bool lightSystemIcons;
+  final BlendMode rainbowBlendMode;
+  final double? rainbowMaxOpacity;
+
+  const SplashVisualAccent({
+    this.cardGradients,
+    this.cardRimColors,
+    this.cardRimWidth = 1.6,
+    this.frontCardGlowColor,
+    this.frontCardGlowIndex,
+    this.pocketGradient,
+    this.iconBgGradient,
+    this.lightSystemIcons = false,
+    this.rainbowBlendMode = BlendMode.screen,
+    this.rainbowMaxOpacity,
+  });
+}
+
 class SplashConfig {
   static const String assetPath = 'assets/config/splash.config.json';
 
@@ -20,6 +46,7 @@ class SplashConfig {
   final SplashGeometryConfig geometry;
   final List<SplashCardLayerConfig> cardLayers;
   final SplashTimingsConfig timings;
+  final SplashVisualAccent? visualAccent;
 
   const SplashConfig({
     required this.version,
@@ -35,7 +62,31 @@ class SplashConfig {
     required this.geometry,
     required this.cardLayers,
     required this.timings,
+    this.visualAccent,
   });
+
+  SplashConfig copyWith({
+    SplashColorsConfig? colors,
+    List<SplashCardLayerConfig>? cardLayers,
+    SplashVisualAccent? visualAccent,
+  }) {
+    return SplashConfig(
+      version: version,
+      durationMs: durationMs,
+      fps: fps,
+      totalFrames: totalFrames,
+      iconSizeRatio: iconSizeRatio,
+      iconMinPx: iconMinPx,
+      iconMaxPx: iconMaxPx,
+      skipFadeMs: skipFadeMs,
+      reducedMotionDurationMs: reducedMotionDurationMs,
+      colors: colors ?? this.colors,
+      geometry: geometry,
+      cardLayers: cardLayers ?? this.cardLayers,
+      timings: timings,
+      visualAccent: visualAccent ?? this.visualAccent,
+    );
+  }
 
   static Future<SplashConfig> load({AssetBundle? bundle}) async {
     final source = await (bundle ?? rootBundle).loadString(assetPath);
@@ -315,6 +366,19 @@ class SplashCardLayerConfig {
     required this.zoomDepthFactor,
     required this.zoomLiftY,
   });
+
+  SplashCardLayerConfig copyWith({Color? color}) {
+    return SplashCardLayerConfig(
+      index: index,
+      restY: restY,
+      popHeight: popHeight,
+      fanAngleDeg: fanAngleDeg,
+      color: color ?? this.color,
+      startMs: startMs,
+      zoomDepthFactor: zoomDepthFactor,
+      zoomLiftY: zoomLiftY,
+    );
+  }
 
   factory SplashCardLayerConfig.fromJson(Map<String, dynamic> json) {
     return SplashCardLayerConfig(

@@ -24,6 +24,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL_IN_APP_UPDATE = "com.sangditoive.ezwallet/v2_in_app_update"
         private const val CHANNEL_WIDGETS = "com.sangditoive.ezwallet/v2_widgets"
         private const val CHANNEL_HAPTICS = "com.sangditoive.ezwallet/haptics"
+        private const val CHANNEL_APP_ICON = "com.sangditoive.ezwallet/v2_app_icon"
     }
 
     private fun getVibratorCompat(): Vibrator? {
@@ -134,7 +135,9 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppIconManager.applyPreCreateTheme(this)
         super.onCreate(savedInstanceState)
+        AppIconManager.applySplashScreenTheme(this)
         ShareIntentHandler.handleIntent(applicationContext, intent)
     }
 
@@ -296,6 +299,20 @@ class MainActivity : FlutterFragmentActivity() {
                         val type = call.argument<String>("type") ?: "tap"
                         val intensity = call.argument<String>("intensity") ?: "normal"
                         result.success(playNativeHaptic(type, intensity))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_APP_ICON)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getCurrentIcon" -> {
+                        result.success(AppIconManager.getCurrentEnabledIcon(applicationContext))
+                    }
+                    "setAppIcon" -> {
+                        val iconId = call.argument<String>("iconId") ?: AppIconManager.ICON_CLASSIC_BLUE
+                        result.success(AppIconManager.setAppIcon(this, iconId))
                     }
                     else -> result.notImplemented()
                 }
