@@ -1,9 +1,9 @@
 {
-  "versionCode": 2457,
-  "versionName": "5.11.2",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.11.2%2B2457/ezwallet-5.11.2%2B2457.apk",
-  "sha256": "1905943f05b1f0b93e9292fe740ed359bad6cb698c3ace6f1103579b8ab75b2e",
-  "changelog": "EZWallet v5.11.2+2457: Bổ sung nhận diện brand phiên âm tiếng Việt (ví dụ: \"ghờ ét 25\", \"G hai mươi lăm\" -> GS25, \"xơ cờ kây\" -> Circle K, Highlands, FamilyMart, 7-Eleven...) và cơ chế tự học hỏi offline sau mỗi lần lưu giao dịch voice (học từ brand đã chọn hoặc tên brand trong Title/Note, tốn 0 token khi khớp local và tối thiểu token khi gọi AI); bỏ block chữ trạng thái trên hiệu ứng nền khi đang xử lý voice.",
+  "versionName": "5.11.3",
+  "versionCode": 2458,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.11.3%2B2458/ezwallet-5.11.3%2B2458.apk",
+  "sha256": "fb5d1969c996b891450241b96ad05a91de448e43a0316f35232f527dd4badea8",
+  "changelog": "Cải thiện backup EZWallet:\n- Tự động đóng gói và khôi phục kèm toàn bộ SharedPreferences không đặc thù thiết bị (bao gồm `voice_learned_brands_v1`, tùy chọn giọng nói, bill splitter, v.v.) vào `db.sqlite`.\n- Loại trừ 2 model voice offline (`.onnx`), `clientID`, và `dateOfLastSyncedWithClient`.\n- Tự động nạp lại `VoiceBrandLearner` ngay sau khi khôi phục backup.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-20T11:28:29.000000Z"
+  "publishedAt": "2026-12-20T12:03:23Z"
 }
