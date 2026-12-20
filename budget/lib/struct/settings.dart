@@ -17,6 +17,8 @@ import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/core/theme/app_style.dart';
+import 'package:budget/v2_core/voice/voice_brand_learner.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:budget/struct/languageMap.dart';
@@ -63,6 +65,19 @@ Future<bool> initializeSettings() async {
       await sharedPreferences.setString('userSettings', storedSettings);
       print(storedSettings);
       userSettings = json.decode(storedSettings);
+      final extraPrefs = userSettings.remove(_backupExtraPrefsKey);
+      if (extraPrefs != null) {
+        final restoredCount =
+            await restoreExtraSharedPreferences(sharedPreferences, extraPrefs);
+        print("Restored $restoredCount extra SharedPreferences keys from backup");
+        try {
+          VoiceBrandLearner.instance.loadFromPrefs(sharedPreferences);
+        } catch (e) {
+          print("Failed to reload VoiceBrandLearner after restore: $e");
+        }
+        await sharedPreferences.setString(
+            'userSettings', json.encode(userSettings));
+      }
       //we need to load any defaults to migrate if on an older version backup restores
       //Set to defaults if a new setting is added, but no entry saved
       Map<String, dynamic> userPreferencesDefault =
@@ -493,6 +508,79 @@ Future<void> resetLanguageToSystem(BuildContext context) async {
   );
 }
 
+const String _backupExtraPrefsKey = '_ezwalletExtraPrefs';
+
+const Set<String> _backupExcludedPrefKeys = {
+  'userSettings',
+  'clientID',
+  'dateOfLastSyncedWithClient',
+};
+
+bool _shouldExcludePrefFromBackup(String key) {
+  if (_backupExcludedPrefKeys.contains(key)) return true;
+  final lower = key.toLowerCase();
+  if (lower.startsWith('voice_model_') || lower.contains('sherpa')) return true;
+  return false;
+}
+
+/// Captures all non-device-specific SharedPreferences entries with type tags
+/// so they survive backup/restore across devices (excluding the 2 offline voice
+/// model binaries which live separately on disk).
+Map<String, dynamic> exportExtraSharedPreferences(SharedPreferences prefs) {
+  final out = <String, dynamic>{};
+  for (final key in prefs.getKeys()) {
+    if (_shouldExcludePrefFromBackup(key)) continue;
+    final value = prefs.get(key);
+    if (value is bool) {
+      out[key] = {'t': 'b', 'v': value};
+    } else if (value is int) {
+      out[key] = {'t': 'i', 'v': value};
+    } else if (value is double) {
+      out[key] = {'t': 'd', 'v': value};
+    } else if (value is String) {
+      out[key] = {'t': 's', 'v': value};
+    } else if (value is List<String>) {
+      out[key] = {'t': 'l', 'v': value};
+    }
+  }
+  return out;
+}
+
+/// Restores type-tagged SharedPreferences entries from a backup map.
+Future<int> restoreExtraSharedPreferences(
+  SharedPreferences prefs,
+  dynamic rawBackup,
+) async {
+  if (rawBackup is! Map) return 0;
+  int count = 0;
+  for (final entry in rawBackup.entries) {
+    final key = entry.key.toString();
+    if (_shouldExcludePrefFromBackup(key)) continue;
+    final payload = entry.value;
+    if (payload is! Map) continue;
+    final type = payload['t'];
+    final value = payload['v'];
+    if (type == 'b' && value is bool) {
+      await prefs.setBool(key, value);
+      count++;
+    } else if (type == 'i' && value is num) {
+      await prefs.setInt(key, value.toInt());
+      count++;
+    } else if (type == 'd' && value is num) {
+      await prefs.setDouble(key, value.toDouble());
+      count++;
+    } else if (type == 's' && value is String) {
+      await prefs.setString(key, value);
+      count++;
+    } else if (type == 'l' && value is List) {
+      await prefs.setStringList(
+          key, value.map((e) => e.toString()).toList(growable: false));
+      count++;
+    }
+  }
+  return count;
+}
+
 // Backup user settings by creating an entry in the db
 Future backupSettings() async {
   String userSettings = sharedPreferences.getString('userSettings') ?? "";
@@ -502,6 +590,8 @@ Future backupSettings() async {
     if (decoded is Map<String, dynamic>) {
       decoded['appName'] = 'EZwallet';
       decoded['backupSource'] = 'EZwallet';
+      decoded[_backupExtraPrefsKey] =
+          exportExtraSharedPreferences(sharedPreferences);
       userSettings = json.encode(decoded);
     }
   } catch (_) {}
