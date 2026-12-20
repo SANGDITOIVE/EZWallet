@@ -1,9 +1,9 @@
 {
-    "versionName": "5.13.0",
-    "versionCode": 2461,
-    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.13.0%2B2461/ezwallet-5.13.0%2B2461.apk",
-    "sha256": "62a93a96ba3f436650646d60240ee4f8ff20f1c0b5a55cf52e08f7d484467af8",
-    "changelog": "Thêm bộ 4 icon ứng dụng tùy chọn (Xanh Classic 3D làm lại từ icon cũ, Obsidian Lime, Pocket Glass, Midnight Neon) với hiệu ứng video intro đổi màu/dải sáng theo từng icon và nút Xem thử intro ngay trong Cài đặt > Giao diện.",
+    "versionName": "5.13.1",
+    "versionCode": 2462,
+    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.13.1%2B2462/ezwallet-5.13.1%2B2462.apk",
+    "sha256": "1c8292b4c2875abc97b982a8554fddd6b47a6cf711eb476e28548b72f4495e2a",
+    "changelog": "Loại bỏ toàn bộ ngôn ngữ không dùng, chỉ giữ lại Tiếng Việt và English trong Cài đặt và mã nguồn; tự động chuyển locale cũ sang Hệ thống và giảm dung lượng APK.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-20T17:28:46Z"
+    "publishedAt": "2026-12-20T17:42:58Z"
 }
