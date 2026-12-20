@@ -1,9 +1,9 @@
 {
-  "versionCode": 2456,
-  "versionName": "5.11.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.11.1%2B2456/ezwallet-5.11.1%2B2456.apk",
-  "sha256": "7033ef7b886f275479a08c164fa87929763ed713a876b0fba9b51bb6866d2fdd",
-  "changelog": "EZWallet v5.11.1+2456: Sửa UX ghi âm giọng nói không delay (giữ để nói hoặc chạm để bật/tắt), giữ nút mic cố định bên phải và chỉ đổi Chi/Thu/Chuyển thành sóng ghi âm; loại bỏ text hướng dẫn & nút VI/EN trên thanh ghi âm; sửa thông báo nổi sắc nét không bị làm mờ theo nền; chuyển chọn ngôn ngữ và tải trước/xóa model (kèm dung lượng và nguồn Sherpa-ONNX) vào Cài đặt → Trợ lý AI; thêm hộp thoại tải trước model hoặc tải sau khi bấm mic ở lần đầu mở app.",
+  "versionCode": 2457,
+  "versionName": "5.11.2",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.11.2%2B2457/ezwallet-5.11.2%2B2457.apk",
+  "sha256": "1905943f05b1f0b93e9292fe740ed359bad6cb698c3ace6f1103579b8ab75b2e",
+  "changelog": "EZWallet v5.11.2+2457: Bổ sung nhận diện brand phiên âm tiếng Việt (ví dụ: \"ghờ ét 25\", \"G hai mươi lăm\" -> GS25, \"xơ cờ kây\" -> Circle K, Highlands, FamilyMart, 7-Eleven...) và cơ chế tự học hỏi offline sau mỗi lần lưu giao dịch voice (học từ brand đã chọn hoặc tên brand trong Title/Note, tốn 0 token khi khớp local và tối thiểu token khi gọi AI); bỏ block chữ trạng thái trên hiệu ứng nền khi đang xử lý voice.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-20T11:09:45.000000Z"
+  "publishedAt": "2026-12-20T11:28:29.000000Z"
 }

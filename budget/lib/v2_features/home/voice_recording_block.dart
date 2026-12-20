@@ -456,8 +456,6 @@ class _VoiceRecordingBlockState extends State<VoiceRecordingBlock>
         imageBytes: null,
         borderRadius: BorderRadius.circular(17),
         pixelScale: 14.0,
-        statusText: 'Đang phân tích giọng nói...',
-        subStatusText: widget.processingSubtitle ?? 'AI đang kiểm tra & điền giao dịch',
       ),
     );
   }

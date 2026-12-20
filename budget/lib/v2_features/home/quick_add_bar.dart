@@ -19,6 +19,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
+import 'package:budget/v2_core/voice/voice_brand_learner.dart';
 import 'package:budget/v2_core/voice/voice_model_manager.dart';
 import 'package:budget/v2_core/voice/voice_offline_sync_service.dart';
 import 'package:budget/v2_core/voice/voice_stt_isolate.dart';
@@ -435,6 +436,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       initialTitle: parsed.title,
       initialNotes: parsed.note,
       initialBrandId: parsed.brandId,
+      voiceRawTranscript: parsed.rawTranscript,
     );
   }
 
@@ -1829,6 +1831,7 @@ Future<void> showCategoryFirstTransactionPopup(
   String? initialTitle,
   String? initialNotes,
   String? initialBrandId,
+  String? voiceRawTranscript,
 }) async {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   await showGeneralDialog<void>(
@@ -1894,6 +1897,7 @@ Future<void> showCategoryFirstTransactionPopup(
                         initialTitle: initialTitle,
                         initialNotes: initialNotes,
                         initialBrandId: initialBrandId,
+                        voiceRawTranscript: voiceRawTranscript,
                       ),
                     ),
                   ),
@@ -1930,6 +1934,7 @@ class _CategoryFirstTransactionFormPage extends StatefulWidget {
   final String? initialTitle;
   final String? initialNotes;
   final String? initialBrandId;
+  final String? voiceRawTranscript;
 
   const _CategoryFirstTransactionFormPage({
     required this.initialCategory,
@@ -1940,6 +1945,7 @@ class _CategoryFirstTransactionFormPage extends StatefulWidget {
     this.initialTitle,
     this.initialNotes,
     this.initialBrandId,
+    this.voiceRawTranscript,
   });
 
   @override
@@ -2117,6 +2123,20 @@ class _CategoryFirstTransactionFormPageState
       );
 
       await database.createOrUpdateTransaction(tx, insert: true);
+      final rawVoice = widget.voiceRawTranscript;
+      if (rawVoice != null && rawVoice.trim().isNotEmpty) {
+        unawaited(
+          VoiceBrandLearner.instance
+              .learnFromCorrection(
+                rawTranscript: rawVoice,
+                finalBrandId: _selectedBrandId,
+                finalTitle: _nameCtrl.text.trim(),
+                finalNote: _notesCtrl.text.trim(),
+                finalCategoryPk: _selectedCategory.categoryPk,
+              )
+              .catchError((_) => null),
+        );
+      }
       if (!mounted) return;
       HapticService.instance.play(Haptic.success);
       if (context.maybePro != null) {

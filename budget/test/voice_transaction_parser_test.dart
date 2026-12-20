@@ -6,11 +6,12 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/multi_ai_client.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
+import 'package:budget/v2_core/voice/voice_brand_learner.dart';
 import 'package:budget/v2_core/voice/voice_model_manager.dart';
 import 'package:budget/v2_core/voice/voice_offline_sync_service.dart';
 import 'package:budget/v2_core/voice/voice_text_cleaner.dart';
 import 'package:budget/v2_core/voice/voice_transaction_parser.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -46,6 +47,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     MultiAiClient.clearModelCache();
+    VoiceBrandLearner.instance.resetInMemory();
 
     categories = [
       TransactionCategory(
@@ -414,6 +416,142 @@ void main() {
         BrandTagCodec.stripBrandTagFromNote(raw),
         isNot(contains('[brand:')),
       );
+    });
+  });
+
+  group('VoiceBrandLearner phonetic matching & self-learning', () {
+    test('recognizes Vietnamese phonetic "ghờ ét 25" as GS25 (0 tokens)',
+        () async {
+      final parsed = await VoiceTransactionParser.parseLocal(
+        rawTranscript: 'tôi ra ghờ ét 25 mua bánh bao với hộp sữa hết 125k',
+        categories: categories,
+        wallets: wallets,
+        learnedRules: const [],
+        fallbackWalletPk: 'w_cash',
+      );
+      expect(parsed.brandId, 'gs25');
+      expect(parsed.amountMinor, 125000);
+      expect(parsed.title.toLowerCase(), contains('gs25'));
+      expect(parsed.note.toLowerCase(), contains('bánh bao'));
+    });
+
+    test('recognizes STT output "G HAI MƯƠI LĂM" as GS25 (0 tokens)', () async {
+      final parsed = await VoiceTransactionParser.parseLocal(
+        rawTranscript: 'HÔM NAY TÔI RA G HAI MƯƠI LĂM MUA CÁI BÁNH BAO',
+        categories: categories,
+        wallets: wallets,
+        learnedRules: const [],
+        fallbackWalletPk: 'w_cash',
+      );
+      expect(parsed.brandId, 'gs25');
+      expect(parsed.title.toLowerCase(), contains('gs25'));
+    });
+
+    test('recognizes phonetic "xơ cờ kây" as Circle K (0 tokens)', () async {
+      final parsed = await VoiceTransactionParser.parseLocal(
+        rawTranscript: 'tôi ghé xơ cờ kây mua trà sữa hết 50k',
+        categories: categories,
+        wallets: wallets,
+        learnedRules: const [],
+        fallbackWalletPk: 'w_cash',
+      );
+      expect(parsed.brandId, 'circle-k');
+      expect(parsed.amountMinor, 50000);
+    });
+
+    test('self-learns spoken alias when user adds brand in title/note',
+        () async {
+      final learned = await VoiceBrandLearner.instance.learnFromCorrection(
+        rawTranscript: 'tôi ra tiệm cô ba mua hộp sữa hết 40k',
+        finalBrandId: null,
+        finalTitle: 'Mua đồ GS25',
+        finalNote: 'Hộp sữa',
+        finalCategoryPk: 'cat_food',
+      );
+      expect(learned, isNotNull);
+      expect(learned!.spokenKey, 'co ba');
+      expect(learned.brandId, 'gs25');
+      expect(learned.categoryPk, 'cat_food');
+
+      // Subsequent voice input resolves locally with 0 tokens!
+      final reparsed = await VoiceTransactionParser.parseLocal(
+        rawTranscript: 'ra cô ba mua bánh mì hết 20k',
+        categories: categories,
+        wallets: wallets,
+        learnedRules: const [],
+        fallbackWalletPk: 'w_cash',
+      );
+      expect(reparsed.brandId, 'gs25');
+      expect(reparsed.categoryId, 'cat_food');
+      expect(reparsed.amountMinor, 20000);
+    });
+
+    test('compactPromptHint is only included in LLM prompt when local brand missing',
+        () async {
+      await VoiceBrandLearner.instance.learnFromCorrection(
+        rawTranscript: 'tôi ra tiệm quen mua nước hết 25k',
+        finalBrandId: 'highlands',
+        finalTitle: 'Highlands Coffee',
+        finalCategoryPk: 'cat_food',
+      );
+
+      final sentBodies = <String>[];
+      final mockClient = MockClient((request) async {
+        sentBodies.add(request.body);
+        return http.Response(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {
+                  'content': jsonEncode({
+                    'kind': 'expense',
+                    'title': 'Test',
+                    'amount': 50000,
+                    'category_name': 'Ăn uống',
+                    'wallet_name': 'Tiền mặt',
+                    'note': '',
+                    'brand_query': '',
+                  }),
+                },
+              }
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      final aiClient = MultiAiClient(
+        slots: const [
+          AiApiSlot(
+            id: 'slot1',
+            provider: AiProviderType.groq,
+            apiKey: 'gsk_test_1234567890',
+            model: 'openai/gpt-oss-120b',
+            enabled: true,
+          ),
+        ],
+        client: mockClient,
+      );
+
+      // Case 1: local brand matched -> no LearnedBrands line sent (0 extra tokens)
+      await VoiceTransactionParser.parseOnline(
+        rawTranscript: 'ra ghờ ét 25 mua nước hết 20k',
+        categories: categories,
+        wallets: wallets,
+        learnedRules: const [],
+        aiClient: aiClient,
+      );
+      expect(sentBodies.last, isNot(contains('LearnedBrands')));
+
+      // Case 2: local brand missing -> compact LearnedBrands hint included
+      await VoiceTransactionParser.parseOnline(
+        rawTranscript: 'mua cà phê đá hết 30k',
+        categories: categories,
+        wallets: wallets,
+        learnedRules: const [],
+        aiClient: aiClient,
+      );
+      expect(sentBodies.last, contains('LearnedBrands: quen=>Highlands Coffee'));
     });
   });
 }

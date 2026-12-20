@@ -6,6 +6,7 @@ import '../../database/tables.dart';
 import '../../v2_data/parsers/local_category_matcher.dart';
 import '../ai/multi_ai_client.dart';
 import '../brands/brand_catalog.dart';
+import 'voice_brand_learner.dart';
 import 'voice_text_cleaner.dart';
 
 enum VoiceTxKind { expense, income, transfer }
@@ -76,9 +77,11 @@ class VoiceTransactionParser {
     required List<TransactionCategory> categories,
     required List<TransactionWallet> wallets,
     required List<MerchantCategoryRuleEntry> learnedRules,
+    SharedPreferences? prefs,
     String? fallbackWalletPk,
   }) async {
     await BrandCatalogService.instance.ensureLoaded();
+    await VoiceBrandLearner.instance.ensureLoaded(prefs);
     final cleaned = VoiceTextCleaner.clean(rawTranscript);
     final lower = cleaned.toLowerCase();
 
@@ -98,13 +101,15 @@ class VoiceTransactionParser {
     // 2. Amount extraction
     final amountMinor = VoiceTextCleaner.extractAmountVnd(cleaned) ?? 0;
 
-    // 3. Brand matching (0-token)
+    // 3. Brand matching (0-token: catalog -> self-learned aliases -> Vietnamese phonetics)
     final matchedBrands = BrandCatalogService.instance.suggestForText(
       cleaned,
       preferBanks: false,
       limit: 1,
     );
     BrandItem? brand;
+    String? matchedSpokenPhrase;
+    String? learnedCategoryPk;
     if (matchedBrands.isNotEmpty) {
       final candidate = matchedBrands.first;
       final normClean = ' ${BrandCatalogService.normalize(cleaned)} ';
@@ -119,6 +124,16 @@ class VoiceTransactionParser {
       );
       if (hasStrongMatch) {
         brand = candidate;
+      }
+    }
+    if (brand == null) {
+      final learnedHit = VoiceBrandLearner.instance.matchInText(cleaned);
+      if (learnedHit != null) {
+        matchedSpokenPhrase = learnedHit.matchedPhrase;
+        learnedCategoryPk = learnedHit.entry.categoryPk;
+        if (learnedHit.entry.brandId != null) {
+          brand = BrandCatalogService.instance.byId(learnedHit.entry.brandId);
+        }
       }
     }
 
@@ -138,6 +153,7 @@ class VoiceTransactionParser {
       cleaned: cleaned,
       brand: brand,
       kind: kind,
+      matchedSpokenPhrase: matchedSpokenPhrase,
     );
     final title = titleAndNote.$1;
     final note = titleAndNote.$2;
@@ -145,19 +161,25 @@ class VoiceTransactionParser {
     // 6. Category matching (0-token)
     String? categoryId;
     if (kind != VoiceTxKind.transfer) {
-      final suggestion = LocalCategoryMatcher.suggest(
-        merchantOrTitle: title,
-        snippet: '$cleaned $note',
-        learnedRules: learnedRules,
-        userWallets: wallets,
-        fallbackWalletPk: walletId ?? fallbackWalletPk,
-      );
-      if (suggestion != null) {
-        categoryId = _mapCategoryHintToRealPk(
-          suggestion.categoryId,
-          categories,
-          isIncome: kind == VoiceTxKind.income,
+      if (learnedCategoryPk != null &&
+          categories.any((c) => c.categoryPk == learnedCategoryPk)) {
+        categoryId = learnedCategoryPk;
+      }
+      if (categoryId == null) {
+        final suggestion = LocalCategoryMatcher.suggest(
+          merchantOrTitle: title,
+          snippet: '$cleaned $note',
+          learnedRules: learnedRules,
+          userWallets: wallets,
+          fallbackWalletPk: walletId ?? fallbackWalletPk,
         );
+        if (suggestion != null) {
+          categoryId = _mapCategoryHintToRealPk(
+            suggestion.categoryId,
+            categories,
+            isIncome: kind == VoiceTxKind.income,
+          );
+        }
       }
       categoryId ??= _pickDefaultCategoryPk(
         categories,
@@ -192,15 +214,16 @@ class VoiceTransactionParser {
     MultiAiClient? aiClient,
     String? fallbackWalletPk,
   }) async {
+    final sp = prefs ?? await SharedPreferences.getInstance();
     final local = await parseLocal(
       rawTranscript: rawTranscript,
       categories: categories,
       wallets: wallets,
       learnedRules: learnedRules,
+      prefs: sp,
       fallbackWalletPk: fallbackWalletPk,
     );
 
-    final sp = prefs ?? await SharedPreferences.getInstance();
     final client = aiClient ??
         MultiAiClient.fromPrefs(
           sp,
@@ -221,9 +244,13 @@ class VoiceTransactionParser {
             local.brandId!)
         : 'none';
 
+    final learnedHint = local.brandId == null
+        ? VoiceBrandLearner.instance.compactPromptHint(maxItems: 8)
+        : '';
+
     const systemPrompt =
         'You extract ONE Vietnamese personal finance transaction from a speech transcript. '
-        'Correct STT spelling errors (e.g. "circle k", "highlands", "phở"). '
+        'Correct STT spelling & phonetic brand names (e.g. "ghờ ét 25"->"GS25", "xơ cờ kây"->"Circle K", "phở"). '
         'Reply strictly with a single JSON object with keys: '
         '{"kind":"expense|income|transfer","title":"short clean title","amount":integer_vnd,'
         '"category_name":"exact name from list","wallet_name":"exact name from list or empty",'
@@ -235,7 +262,8 @@ class VoiceTransactionParser {
         'Categories: [$catNames]\n'
         'Wallets: [$walletNames]\n'
         'LocalBrandHint: $brandHint\n'
-        'LocalAmountHint: ${local.amountMinor}';
+        'LocalAmountHint: ${local.amountMinor}'
+        '${learnedHint.isNotEmpty ? '\nLearnedBrands: $learnedHint' : ''}';
 
     try {
       final res = await client.postJsonCompletion(
@@ -339,6 +367,7 @@ class VoiceTransactionParser {
     required String cleaned,
     required BrandItem? brand,
     required VoiceTxKind kind,
+    String? matchedSpokenPhrase,
   }) {
     if (cleaned.isEmpty) {
       return (
@@ -404,7 +433,21 @@ class VoiceTransactionParser {
               )
               .trim();
         } else {
-          notePart = '';
+          // If matched via phonetic phrase (e.g. "ghờ ét 25" or "g hai mươi lăm"),
+          // extract everything after the action verb (mua/uống/ăn) cleanly.
+          final verbMatch = RegExp(
+            r'(?:^|[\s,.!?;:])(mua đồ|mua|uống|ăn)\s+(.+)$',
+            caseSensitive: false,
+            unicode: true,
+          ).firstMatch(working);
+          if (verbMatch != null) {
+            notePart = (verbMatch.group(2) ?? '').trim();
+          } else if (matchedSpokenPhrase != null &&
+              matchedSpokenPhrase.isNotEmpty) {
+            notePart = '';
+          } else {
+            notePart = '';
+          }
         }
       }
       // Clean trailing "hết ..." spoken words inside notePart
