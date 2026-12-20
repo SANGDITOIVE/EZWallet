@@ -463,6 +463,184 @@ class _VoiceRecordingBlockState extends State<VoiceRecordingBlock>
   }
 }
 
+/// SwiftMemo-inspired inline waveform strip that replaces ONLY the
+/// [Expense | Income | Transfer | Camera] cells while the Mic button stays
+/// mounted on the right. No VI/EN pill and no instructional hint text.
+class VoiceInlineWaveformStrip extends StatefulWidget {
+  final ValueListenable<double> amplitude;
+  final ValueListenable<String> partialTranscript;
+  final Duration elapsed;
+
+  const VoiceInlineWaveformStrip({
+    super.key,
+    required this.amplitude,
+    required this.partialTranscript,
+    required this.elapsed,
+  });
+
+  @override
+  State<VoiceInlineWaveformStrip> createState() =>
+      _VoiceInlineWaveformStripState();
+}
+
+class _VoiceInlineWaveformStripState extends State<VoiceInlineWaveformStrip>
+    with TickerProviderStateMixin {
+  static const int _barCount = 24;
+  final List<double> _bars = List<double>.filled(_barCount, 0.14);
+
+  late final AnimationController _pulseController;
+  late final AnimationController _waveTicker;
+  int _frameCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 850),
+    )..repeat(reverse: true);
+
+    _waveTicker = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )
+      ..addListener(_sampleAmplitude)
+      ..repeat();
+  }
+
+  void _sampleAmplitude() {
+    _frameCount++;
+    if (_frameCount % 2 != 0) return;
+
+    final rawAmp = widget.amplitude.value.clamp(0.0, 1.0);
+    final breathe =
+        0.10 + 0.06 * math.sin(_frameCount * 0.16 + _bars.length * 0.3);
+    final target = math.max(breathe, rawAmp);
+
+    for (int i = 0; i < _barCount - 1; i++) {
+      _bars[i] = _bars[i + 1];
+    }
+    _bars[_barCount - 1] = target;
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    _waveTicker.dispose();
+    super.dispose();
+  }
+
+  String _formatElapsed(Duration d) {
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final centis =
+        ((d.inMilliseconds.remainder(1000)) ~/ 10).toString().padLeft(2, '0');
+    return '$minutes:$seconds.$centis';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = isDark ? Colors.white : const Color(0xFF040404);
+    final mutedColor =
+        isDark ? const Color(0xFF555555) : const Color(0xFFC7C7C7);
+
+    return ValueListenableBuilder<String>(
+      valueListenable: widget.partialTranscript,
+      builder: (_, text, __) {
+        final trimmed = text.trim();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  AnimatedBuilder(
+                    animation: _pulseController,
+                    builder: (_, __) {
+                      final t = _pulseController.value;
+                      return SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 11 + t * 7,
+                              height: 11 + t * 7,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: VoiceRecordingBlock.swiftMemoRed
+                                    .withOpacity(0.34 * (1.0 - t * 0.45)),
+                              ),
+                            ),
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: VoiceRecordingBlock.swiftMemoRed,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _formatElapsed(widget.elapsed),
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SizedBox(
+                      height: 26,
+                      child: AnimatedBuilder(
+                        animation: _waveTicker,
+                        builder: (_, __) {
+                          return CustomPaint(
+                            painter: _SwiftMemoWaveformPainter(
+                              bars: _bars,
+                              color: fg,
+                              mutedColor: mutedColor,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (trimmed.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  trimmed,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: fg.withOpacity(0.84),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _SwiftMemoWaveformPainter extends CustomPainter {
   final List<double> bars;
   final Color color;

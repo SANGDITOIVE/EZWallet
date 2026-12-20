@@ -8,6 +8,7 @@ import 'package:budget/v2_core/ai/multi_ai_client.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
+import 'package:budget/v2_features/settings_auto/voice_settings_section.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/exportCSV.dart';
 import 'package:budget/widgets/exportDB.dart';
@@ -684,6 +685,16 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
             ],
           ),
         ],
+        const SizedBox(height: 16),
+        const SettingGroupCard(
+          title: 'Giọng nói (Offline)',
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.all(16),
+              child: VoiceSettingsSection(),
+            ),
+          ],
+        ),
       ],
     );
   }

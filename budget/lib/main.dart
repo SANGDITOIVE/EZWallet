@@ -10,6 +10,7 @@ import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
+import 'package:budget/v2_core/voice/voice_model_manager.dart';
 import 'package:budget/v2_core/widgets/app_background.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_core/widgets/splash_config.dart';
@@ -18,6 +19,7 @@ import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/home/v2_shell_screen.dart';
+import 'package:budget/v2_features/home/voice_onboarding_dialog.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
@@ -294,6 +296,7 @@ class _V2LifecycleBridge extends ConsumerStatefulWidget {
 class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   Timer? _periodicSyncTimer;
   bool _updateDialogShownThisSession = false;
+  bool _voiceOnboardingCheckedThisSession = false;
 
   @override
   void initState() {
@@ -374,11 +377,38 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
         .timeout(const Duration(seconds: 5), onTimeout: () {});
     if (!mounted || _updateDialogShownThisSession) return;
     final hasUpdate = await updateCtrl.checkForUpdates(silent: true);
-    if (!hasUpdate || !mounted || _updateDialogShownThisSession) return;
+    if (!mounted || _updateDialogShownThisSession) return;
+    if (hasUpdate) {
+      final navContext = navigatorKey.currentContext;
+      if (navContext != null && navContext.mounted) {
+        _updateDialogShownThisSession = true;
+        await showInAppUpdateDialog(navContext);
+      }
+      return;
+    }
+    unawaited(_maybePromptVoiceModelOnFirstLaunch());
+  }
+
+  Future<void> _maybePromptVoiceModelOnFirstLaunch() async {
+    if (!mounted ||
+        kIsWeb ||
+        _voiceOnboardingCheckedThisSession ||
+        _updateDialogShownThisSession) {
+      return;
+    }
+    _voiceOnboardingCheckedThisSession = true;
+    final alreadyPrompted =
+        await VoiceModelManager.instance.hasPromptedOnboarding();
+    if (alreadyPrompted || !mounted) return;
+    final viReady =
+        await VoiceModelManager.instance.isLanguageReady(VoiceLanguage.vi);
+    if (viReady) {
+      await VoiceModelManager.instance.setPromptedOnboarding(true);
+      return;
+    }
     final navContext = navigatorKey.currentContext;
     if (navContext != null && navContext.mounted) {
-      _updateDialogShownThisSession = true;
-      await showInAppUpdateDialog(navContext);
+      await showVoiceModelOnboardingDialog(navContext);
     }
   }
 

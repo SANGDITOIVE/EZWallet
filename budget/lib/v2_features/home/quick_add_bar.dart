@@ -93,35 +93,71 @@ class _QuickAddBottomOverlay extends StatefulWidget {
 }
 
 class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
-  final VoiceSttController _stt = VoiceSttController();
+  VoiceSttController get _stt => VoiceSttController.shared;
   _QuickVoicePhase _voicePhase = _QuickVoicePhase.idle;
   VoiceLanguage _voiceLang = VoiceLanguage.vi;
-  bool _isHoldingMic = false;
-  bool _cancelArmed = false;
-  double _cancelDragProgress = 0.0;
-  double _longPressStartX = 0.0;
+  int? _activePointerId;
+  DateTime? _micDownAt;
+  bool _stopOnPointerUp = false;
+  bool _isStartingRecording = false;
+  bool _pendingStopAfterStart = false;
+  bool _cancelledDuringStart = false;
   Duration _elapsed = Duration.zero;
   Timer? _elapsedTimer;
+  Timer? _toastTimer;
   String? _processingSubtitle;
+  String? _overlayToastTitle;
+  String? _overlayToastDescription;
+  IconData _overlayToastIcon = Icons.info_outline_rounded;
+  bool _overlayToastIsError = false;
 
   @override
   void initState() {
     super.initState();
-    _loadDefaultLang();
+    _loadDefaultLangAndPrewarm();
   }
 
-  Future<void> _loadDefaultLang() async {
+  Future<void> _loadDefaultLangAndPrewarm() async {
     final lang = await VoiceModelManager.instance.getDefaultLanguage();
-    if (mounted) {
-      setState(() => _voiceLang = lang);
+    if (!mounted) return;
+    setState(() => _voiceLang = lang);
+    final paths = await VoiceModelManager.instance.resolveModelPaths(lang);
+    if (paths != null && mounted) {
+      unawaited(_stt.prewarm(paths));
     }
   }
 
   @override
   void dispose() {
     _elapsedTimer?.cancel();
-    _stt.dispose();
+    _toastTimer?.cancel();
+    if (_stt.isRecording) {
+      unawaited(_stt.cancelRecording());
+    }
     super.dispose();
+  }
+
+  void _showOverlayToast({
+    required IconData icon,
+    required String title,
+    String? description,
+    bool isError = false,
+  }) {
+    _toastTimer?.cancel();
+    if (!mounted) return;
+    setState(() {
+      _overlayToastIcon = icon;
+      _overlayToastTitle = title;
+      _overlayToastDescription = description;
+      _overlayToastIsError = isError;
+    });
+    _toastTimer = Timer(const Duration(milliseconds: 2800), () {
+      if (!mounted) return;
+      setState(() {
+        _overlayToastTitle = null;
+        _overlayToastDescription = null;
+      });
+    });
   }
 
   void _startElapsedTimer() {
@@ -141,182 +177,147 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
     _elapsedTimer = null;
   }
 
-  Future<void> _ensureModelAndMaybeRecord({required bool startIfHeld}) async {
-    final ready = await VoiceModelManager.instance.isLanguageReady(_voiceLang);
-    if (!ready) {
-      if (!mounted) return;
+  void _onMicPointerDown(PointerDownEvent event) {
+    if (_voicePhase == _QuickVoicePhase.downloading ||
+        _voicePhase == _QuickVoicePhase.processing) {
+      return;
+    }
+    if (_activePointerId != null) return;
+
+    if (_voicePhase == _QuickVoicePhase.idle) {
+      _activePointerId = event.pointer;
+      _micDownAt = DateTime.now();
+      _stopOnPointerUp = false;
+      _pendingStopAfterStart = false;
+      _cancelledDuringStart = false;
+      unawaited(_startRecordingImmediate());
+    } else if (_voicePhase == _QuickVoicePhase.recording) {
+      _activePointerId = event.pointer;
+      _stopOnPointerUp = true;
+    }
+  }
+
+  void _onMicPointerUp(PointerUpEvent event) {
+    if (event.pointer != _activePointerId) return;
+    _activePointerId = null;
+    if (_voicePhase != _QuickVoicePhase.recording) return;
+
+    if (_stopOnPointerUp) {
+      _stopOnPointerUp = false;
+      if (_isStartingRecording) {
+        _pendingStopAfterStart = true;
+      } else {
+        unawaited(_finalizeAndProcessVoice());
+      }
+      return;
+    }
+
+    final heldMs = _micDownAt == null
+        ? 0
+        : DateTime.now().difference(_micDownAt!).inMilliseconds;
+    if (heldMs >= 320) {
+      // Hold-to-talk release: finish immediately.
+      if (_isStartingRecording) {
+        _pendingStopAfterStart = true;
+      } else {
+        unawaited(_finalizeAndProcessVoice());
+      }
+    }
+    // Tap (< 320ms): keep recording until user taps the mic again.
+  }
+
+  void _onMicPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _activePointerId) return;
+    _activePointerId = null;
+    if (_voicePhase == _QuickVoicePhase.recording && _stopOnPointerUp) {
+      _stopOnPointerUp = false;
+      if (_isStartingRecording) {
+        _pendingStopAfterStart = true;
+      } else {
+        unawaited(_finalizeAndProcessVoice());
+      }
+    }
+  }
+
+  Future<void> _startRecordingImmediate() async {
+    final paths = await VoiceModelManager.instance.resolveModelPaths(_voiceLang);
+    if (!mounted) return;
+    if (paths == null) {
+      HapticService.instance.play(Haptic.tap);
       setState(() => _voicePhase = _QuickVoicePhase.downloading);
-      final paths =
+      final downloaded =
           await VoiceModelManager.instance.ensureLanguageReady(_voiceLang);
       if (!mounted) return;
-      if (paths == null) {
-        final st = VoiceModelManager.instance.downloadState.value;
-        setState(() => _voicePhase = _QuickVoicePhase.idle);
-        if (st.phase == VoiceDownloadPhase.error) {
-          openSnackbar(
-            SnackbarMessage(
-              icon: Icons.error_outline_rounded,
-              title: 'Không thể tải model giọng nói',
-              description: st.errorMessage ?? 'Vui lòng kiểm tra kết nối mạng.',
-            ),
-          );
-        }
-        return;
-      }
-      if (startIfHeld && _isHoldingMic) {
-        await _beginRecordingWithPaths(paths);
-      } else {
-        setState(() => _voicePhase = _QuickVoicePhase.idle);
-        openSnackbar(
-          SnackbarMessage(
-            icon: Icons.check_circle_rounded,
-            title: 'Đã sẵn sàng nhận diện giọng nói',
-            description: 'Giữ nút mic để nói giao dịch.',
-          ),
+      final st = VoiceModelManager.instance.downloadState.value;
+      setState(() => _voicePhase = _QuickVoicePhase.idle);
+      if (downloaded != null) {
+        unawaited(_stt.prewarm(downloaded));
+        _showOverlayToast(
+          icon: Icons.check_circle_rounded,
+          title: 'Đã tải xong model giọng nói',
+          description: _voiceLang.modelTitle,
+        );
+      } else if (st.phase == VoiceDownloadPhase.error) {
+        _showOverlayToast(
+          icon: Icons.error_outline_rounded,
+          title: 'Không thể tải model giọng nói',
+          description: st.errorMessage ?? 'Vui lòng kiểm tra kết nối mạng.',
+          isError: true,
         );
       }
       return;
     }
 
-    final paths = await VoiceModelManager.instance.resolveModelPaths(_voiceLang);
-    if (paths == null || !mounted) return;
-    if (startIfHeld) {
-      await _beginRecordingWithPaths(paths);
-    }
-  }
+    // Immediate 0ms visual + haptic transition before awaiting recorder stream.
+    HapticService.instance.play(Haptic.select);
+    setState(() {
+      _voicePhase = _QuickVoicePhase.recording;
+    });
+    _startElapsedTimer();
 
-  Future<void> _beginRecordingWithPaths(VoiceModelPaths paths) async {
+    _isStartingRecording = true;
     try {
       final started = await _stt.startRecording(paths);
-      if (!mounted) return;
+      _isStartingRecording = false;
+      if (!mounted || _cancelledDuringStart) {
+        _cancelledDuringStart = false;
+        _pendingStopAfterStart = false;
+        unawaited(_stt.cancelRecording());
+        return;
+      }
       if (!started) {
+        _stopElapsedTimer();
+        _pendingStopAfterStart = false;
         setState(() => _voicePhase = _QuickVoicePhase.idle);
-        openSnackbar(
-          SnackbarMessage(
-            icon: Icons.mic_off_rounded,
-            title: 'Cần quyền truy cập Micro',
-            description: 'Hãy cấp quyền Micro để nhập giao dịch bằng giọng nói.',
-          ),
+        _showOverlayToast(
+          icon: Icons.mic_off_rounded,
+          title: 'Cần quyền truy cập Micro',
+          description: 'Hãy cấp quyền Micro trong cài đặt để ghi âm.',
+          isError: true,
         );
         return;
       }
-      HapticService.instance.play(Haptic.select);
-      setState(() {
-        _voicePhase = _QuickVoicePhase.recording;
-        _cancelArmed = false;
-        _cancelDragProgress = 0.0;
-      });
-      _startElapsedTimer();
+      if (_pendingStopAfterStart) {
+        _pendingStopAfterStart = false;
+        unawaited(_finalizeAndProcessVoice());
+      }
     } catch (e) {
+      _isStartingRecording = false;
+      _pendingStopAfterStart = false;
+      _stopElapsedTimer();
       if (!mounted) return;
       setState(() => _voicePhase = _QuickVoicePhase.idle);
-      openSnackbar(
-        SnackbarMessage(
-          icon: Icons.error_outline_rounded,
-          title: 'Không thể mở Micro',
-          description: e.toString(),
-        ),
+      _showOverlayToast(
+        icon: Icons.error_outline_rounded,
+        title: 'Không thể mở Micro',
+        description: e.toString(),
+        isError: true,
       );
     }
   }
 
-  Future<void> _onMicTap() async {
-    if (_voicePhase != _QuickVoicePhase.idle) return;
-    HapticService.instance.play(Haptic.tap);
-    final ready = await VoiceModelManager.instance.isLanguageReady(_voiceLang);
-    if (!ready) {
-      await _ensureModelAndMaybeRecord(startIfHeld: false);
-      return;
-    }
-    openSnackbar(
-      SnackbarMessage(
-        icon: Icons.mic_rounded,
-        title: 'Giữ nút mic để nói',
-        description: 'Thả tay để tự động phân tích giao dịch.',
-      ),
-    );
-  }
-
-  Future<void> _onMicLongPressStart(LongPressStartDetails details) async {
-    if (_voicePhase != _QuickVoicePhase.idle) return;
-    _isHoldingMic = true;
-    _longPressStartX = details.globalPosition.dx;
-    _cancelArmed = false;
-    _cancelDragProgress = 0.0;
-    HapticService.instance.play(Haptic.tap);
-    await _ensureModelAndMaybeRecord(startIfHeld: true);
-  }
-
-  void _onMicLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
-    if (_voicePhase != _QuickVoicePhase.recording) return;
-    final dx = _longPressStartX - details.globalPosition.dx;
-    final progress = (dx / 110.0).clamp(0.0, 1.0);
-    final armed = dx > 78.0;
-    if (armed != _cancelArmed) {
-      HapticService.instance.play(Haptic.warning);
-    }
-    setState(() {
-      _cancelDragProgress = progress;
-      _cancelArmed = armed;
-    });
-  }
-
-  Future<void> _onMicLongPressEnd(LongPressEndDetails details) async {
-    _isHoldingMic = false;
-    if (_voicePhase != _QuickVoicePhase.recording) return;
-
-    _stopElapsedTimer();
-    if (_cancelArmed) {
-      await _stt.cancelRecording();
-      if (!mounted) return;
-      setState(() {
-        _voicePhase = _QuickVoicePhase.idle;
-        _cancelArmed = false;
-        _cancelDragProgress = 0.0;
-      });
-      return;
-    }
-
-    await _finalizeAndProcessVoice();
-  }
-
-  Future<void> _onMicLongPressCancel() async {
-    _isHoldingMic = false;
-    if (_voicePhase == _QuickVoicePhase.recording) {
-      _stopElapsedTimer();
-      await _stt.cancelRecording();
-      if (!mounted) return;
-      setState(() {
-        _voicePhase = _QuickVoicePhase.idle;
-        _cancelArmed = false;
-        _cancelDragProgress = 0.0;
-      });
-    }
-  }
-
-  Future<void> _toggleVoiceLanguage() async {
-    final next =
-        _voiceLang == VoiceLanguage.vi ? VoiceLanguage.en : VoiceLanguage.vi;
-    HapticService.instance.play(Haptic.select);
-    final wasRecording = _voicePhase == _QuickVoicePhase.recording;
-    if (wasRecording) {
-      _stopElapsedTimer();
-      await _stt.cancelRecording();
-    }
-    setState(() => _voiceLang = next);
-    await VoiceModelManager.instance.setDefaultLanguage(next);
-    final ready = await VoiceModelManager.instance.isLanguageReady(next);
-    if (!ready) {
-      await _ensureModelAndMaybeRecord(startIfHeld: false);
-    } else if (wasRecording && _isHoldingMic) {
-      final paths = await VoiceModelManager.instance.resolveModelPaths(next);
-      if (paths != null && mounted) {
-        await _beginRecordingWithPaths(paths);
-      }
-    }
-  }
-
   Future<void> _finalizeAndProcessVoice() async {
+    _stopElapsedTimer();
     HapticService.instance.play(Haptic.select);
     setState(() {
       _voicePhase = _QuickVoicePhase.processing;
@@ -328,12 +329,10 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
 
     if (transcript.isEmpty) {
       setState(() => _voicePhase = _QuickVoicePhase.idle);
-      openSnackbar(
-        SnackbarMessage(
-          icon: Icons.mic_none_rounded,
-          title: 'Không nghe rõ giọng nói',
-          description: 'Hãy giữ mic lâu hơn và nói rõ số tiền.',
-        ),
+      _showOverlayToast(
+        icon: Icons.mic_none_rounded,
+        title: 'Không nghe rõ giọng nói',
+        description: 'Vui lòng thử nói lại rõ số tiền.',
       );
       return;
     }
@@ -448,7 +447,10 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    final isVoiceActive = _voicePhase != _QuickVoicePhase.idle;
+    final isFullMorph = _voicePhase == _QuickVoicePhase.downloading ||
+        _voicePhase == _QuickVoicePhase.processing;
+    final isRecording = _voicePhase == _QuickVoicePhase.recording;
+    final showCategoryStrip = _voicePhase == _QuickVoicePhase.idle;
 
     return Material(
       type: MaterialType.transparency,
@@ -463,6 +465,10 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                   : () {
                       if (_voicePhase == _QuickVoicePhase.downloading) {
                         VoiceModelManager.instance.cancelDownload();
+                      } else if (_voicePhase == _QuickVoicePhase.recording) {
+                        _cancelledDuringStart = _isStartingRecording;
+                        _stopElapsedTimer();
+                        unawaited(_stt.cancelRecording());
                       }
                       Navigator.of(context).pop();
                     },
@@ -492,7 +498,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // Top curved, edge-faded horizontal category suggestion strip
-                          if (!isVoiceActive)
+                          if (showCategoryStrip)
                             FutureBuilder<List<TransactionCategory>>(
                               future: database.getAllCategories(
                                   includeSubCategories: false),
@@ -523,24 +529,22 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                               },
                             ),
 
-                          // Morphed cluster: [ Spend | Income | Transfer | Camera | Mic ]
-                          // <-> SwiftMemo VoiceRecordingBlock (downloading / recording / processing)
+                          // Quick-add cluster with persistent Mic button:
+                          // Left slot smoothly swaps [Spend|Income|Transfer|Camera] <-> Waveform strip
+                          // Full-width morph only during downloading / processing.
                           Padding(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: NotionMetrics.screenPadding),
                             child: AnimatedSize(
-                              duration: const Duration(milliseconds: 240),
+                              duration: const Duration(milliseconds: 220),
                               curve: Curves.easeOutCubic,
                               alignment: Alignment.bottomCenter,
-                              child: isVoiceActive
+                              child: isFullMorph
                                   ? VoiceRecordingBlock(
                                       mode: _voicePhase ==
                                               _QuickVoicePhase.downloading
                                           ? VoiceBlockMode.downloading
-                                          : (_voicePhase ==
-                                                  _QuickVoicePhase.recording
-                                              ? VoiceBlockMode.recording
-                                              : VoiceBlockMode.processing),
+                                          : VoiceBlockMode.processing,
                                       language: _voiceLang,
                                       amplitude: _stt.amplitudeNotifier,
                                       partialTranscript:
@@ -548,63 +552,92 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                       downloadState: VoiceModelManager
                                           .instance.downloadState,
                                       elapsed: _elapsed,
-                                      cancelDragProgress: _cancelDragProgress,
-                                      isCancelArmed: _cancelArmed,
-                                      onToggleLanguage: _toggleVoiceLanguage,
+                                      cancelDragProgress: 0.0,
+                                      isCancelArmed: false,
+                                      onToggleLanguage: () {},
                                       onCancelDownload: () {
                                         VoiceModelManager.instance
                                             .cancelDownload();
-                                        setState(() =>
-                                            _voicePhase = _QuickVoicePhase.idle);
+                                        setState(() => _voicePhase =
+                                            _QuickVoicePhase.idle);
                                       },
                                       processingSubtitle: _processingSubtitle,
                                     )
                                   : Builder(builder: (context) {
                                       final ProTokens? pro = context.maybePro;
-                                      return Container(
-                                        height: 64,
+                                      return AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        curve: Curves.easeOutCubic,
+                                        height: isRecording ? 76 : 64,
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(
                                               NotionMetrics.radiusCard),
-                                          gradient: pro?.gradCard,
-                                          color: pro != null
+                                          gradient: isRecording
                                               ? null
-                                              : (isDark
-                                                  ? const Color(0xFF161616)
-                                                  : NotionColors.pureWhite),
+                                              : pro?.gradCard,
+                                          color: isRecording
+                                              ? (isDark
+                                                  ? const Color(0xFF0A0A0A)
+                                                  : const Color(0xFFFFFFFF))
+                                              : (pro != null
+                                                  ? null
+                                                  : (isDark
+                                                      ? const Color(0xFF161616)
+                                                      : NotionColors
+                                                          .pureWhite)),
                                           border: Border.all(
-                                            width: 1,
-                                            color: pro != null
-                                                ? pro.borderSubtle
-                                                : (isDark
-                                                    ? Colors.white
-                                                        .withOpacity(0.14)
-                                                    : NotionColors
-                                                        .hairlineBorder),
+                                            width: isRecording ? 1.25 : 1,
+                                            color: isRecording
+                                                ? VoiceRecordingBlock
+                                                    .swiftMemoRed
+                                                    .withOpacity(0.55)
+                                                : (pro != null
+                                                    ? pro.borderSubtle
+                                                    : (isDark
+                                                        ? Colors.white
+                                                            .withOpacity(0.14)
+                                                        : NotionColors
+                                                            .hairlineBorder)),
                                           ),
-                                          boxShadow: pro != null
+                                          boxShadow: isRecording
                                               ? [
-                                                  pro.shadowAmbient,
-                                                  pro.shadowKey
+                                                  BoxShadow(
+                                                    color: VoiceRecordingBlock
+                                                        .swiftMemoRed
+                                                        .withOpacity(isDark
+                                                            ? 0.24
+                                                            : 0.14),
+                                                    blurRadius: 18,
+                                                    offset: const Offset(0, 6),
+                                                  ),
                                                 ]
-                                              : (isDark
+                                              : (pro != null
                                                   ? [
-                                                      BoxShadow(
-                                                        color: Colors.black
-                                                            .withOpacity(0.42),
-                                                        blurRadius: 18,
-                                                        offset:
-                                                            const Offset(0, 6),
-                                                      ),
+                                                      pro.shadowAmbient,
+                                                      pro.shadowKey
                                                     ]
-                                                  : const [
-                                                      BoxShadow(
-                                                        color:
-                                                            Color(0x14000000),
-                                                        blurRadius: 12,
-                                                        offset: Offset(0, 4),
-                                                      ),
-                                                    ]),
+                                                  : (isDark
+                                                      ? [
+                                                          BoxShadow(
+                                                            color: Colors.black
+                                                                .withOpacity(
+                                                                    0.42),
+                                                            blurRadius: 18,
+                                                            offset:
+                                                                const Offset(
+                                                                    0, 6),
+                                                          ),
+                                                        ]
+                                                      : const [
+                                                          BoxShadow(
+                                                            color: Color(
+                                                                0x14000000),
+                                                            blurRadius: 12,
+                                                            offset:
+                                                                Offset(0, 4),
+                                                          ),
+                                                        ])),
                                         ),
                                         child: ClipRRect(
                                           borderRadius: BorderRadius.circular(
@@ -612,187 +645,275 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                           child: Row(
                                             children: [
                                               Expanded(
-                                                child: _QuickClusterButton(
-                                                  icon: pro != null
-                                                      ? LucideIcons.trendingDown
-                                                      : Icons
-                                                          .trending_down_rounded,
-                                                  label: 'expense'.tr(),
-                                                  accent: pro?.expense ??
-                                                      NotionColors.coral,
-                                                  onTap: () {
-                                                    HapticService.instance
-                                                        .play(Haptic.tap);
-                                                    Navigator.of(context).pop();
-                                                    showCategoryFirstPickerAndForm(
-                                                      widget.parentContext,
-                                                      isIncome: false,
-                                                      initialWalletPk:
-                                                          widget.initialWalletPk,
-                                                    );
-                                                  },
-                                                ),
-                                              ),
-                                              _ClusterDivider(isDark: isDark),
-                                              Expanded(
-                                                child: _QuickClusterButton(
-                                                  icon: pro != null
-                                                      ? LucideIcons.trendingUp
-                                                      : Icons
-                                                          .trending_up_rounded,
-                                                  label: 'income'.tr(),
-                                                  accent: pro?.income ??
-                                                      NotionColors.incomeGreen,
-                                                  onTap: () {
-                                                    HapticService.instance
-                                                        .play(Haptic.tap);
-                                                    Navigator.of(context).pop();
-                                                    showCategoryFirstPickerAndForm(
-                                                      widget.parentContext,
-                                                      isIncome: true,
-                                                      initialWalletPk:
-                                                          widget.initialWalletPk,
-                                                    );
-                                                  },
-                                                ),
-                                              ),
-                                              _ClusterDivider(isDark: isDark),
-                                              Expanded(
-                                                child: _QuickClusterButton(
-                                                  icon: pro != null
-                                                      ? LucideIcons
-                                                          .arrowLeftRight
-                                                      : Icons
-                                                          .swap_horiz_rounded,
-                                                  label: 'transfer'.tr(),
-                                                  accent: pro?.info ??
-                                                      NotionColors.notionBlue,
-                                                  onTap: () {
-                                                    HapticService.instance
-                                                        .play(Haptic.tap);
-                                                    Navigator.of(context).pop();
-                                                    _openTransferSheet(
-                                                        widget.parentContext);
-                                                  },
-                                                ),
-                                              ),
-                                              _ClusterDivider(isDark: isDark),
-                                              // Square Camera icon cell
-                                              SizedBox(
-                                                width: 54,
-                                                height: 64,
-                                                child: InkWell(
-                                                  onTap: () {
-                                                    HapticService.instance
-                                                        .play(Haptic.tap);
-                                                    Navigator.of(context).pop();
-                                                    _runReceiptScan(
-                                                      widget.parentContext,
-                                                      onScanCompleted: widget
-                                                          .onScanCompleted,
-                                                    );
-                                                  },
-                                                  child: Center(
-                                                    child: Container(
-                                                      width: 42,
-                                                      height: 42,
-                                                      decoration: BoxDecoration(
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                                NotionMetrics
-                                                                    .radiusButton),
-                                                        color: pro != null
-                                                            ? (pro.isDark
-                                                                ? pro
-                                                                    .brandLimeSoft
-                                                                : pro
-                                                                    .bgElevated)
-                                                            : (isDark
-                                                                ? primary
-                                                                    .withOpacity(
-                                                                        0.18)
-                                                                : NotionColors
-                                                                    .skyTint),
-                                                        border: Border.all(
-                                                          color: pro != null
-                                                              ? (pro.isDark
-                                                                  ? pro
-                                                                      .brandLime
-                                                                      .withOpacity(
-                                                                          0.32)
-                                                                  : pro
-                                                                      .borderSubtle)
-                                                              : (isDark
-                                                                  ? primary
-                                                                      .withOpacity(
-                                                                          0.32)
-                                                                  : NotionColors
-                                                                      .hairlineBorder),
+                                                child: AnimatedSwitcher(
+                                                  duration: const Duration(
+                                                      milliseconds: 180),
+                                                  switchInCurve:
+                                                      Curves.easeOutCubic,
+                                                  switchOutCurve:
+                                                      Curves.easeInCubic,
+                                                  child: isRecording
+                                                      ? VoiceInlineWaveformStrip(
+                                                          key: const ValueKey(
+                                                              'inline_wave'),
+                                                          amplitude: _stt
+                                                              .amplitudeNotifier,
+                                                          partialTranscript: _stt
+                                                              .partialTranscriptNotifier,
+                                                          elapsed: _elapsed,
+                                                        )
+                                                      : Row(
+                                                          key: const ValueKey(
+                                                              'idle_actions'),
+                                                          children: [
+                                                            Expanded(
+                                                              child:
+                                                                  _QuickClusterButton(
+                                                                icon: pro != null
+                                                                    ? LucideIcons
+                                                                        .trendingDown
+                                                                    : Icons
+                                                                        .trending_down_rounded,
+                                                                label: 'expense'
+                                                                    .tr(),
+                                                                accent: pro
+                                                                        ?.expense ??
+                                                                    NotionColors
+                                                                        .coral,
+                                                                onTap: () {
+                                                                  HapticService
+                                                                      .instance
+                                                                      .play(Haptic
+                                                                          .tap);
+                                                                  Navigator.of(
+                                                                          context)
+                                                                      .pop();
+                                                                  showCategoryFirstPickerAndForm(
+                                                                    widget
+                                                                        .parentContext,
+                                                                    isIncome:
+                                                                        false,
+                                                                    initialWalletPk:
+                                                                        widget
+                                                                            .initialWalletPk,
+                                                                  );
+                                                                },
+                                                              ),
+                                                            ),
+                                                            _ClusterDivider(
+                                                                isDark: isDark),
+                                                            Expanded(
+                                                              child:
+                                                                  _QuickClusterButton(
+                                                                icon: pro != null
+                                                                    ? LucideIcons
+                                                                        .trendingUp
+                                                                    : Icons
+                                                                        .trending_up_rounded,
+                                                                label: 'income'
+                                                                    .tr(),
+                                                                accent: pro
+                                                                        ?.income ??
+                                                                    NotionColors
+                                                                        .incomeGreen,
+                                                                onTap: () {
+                                                                  HapticService
+                                                                      .instance
+                                                                      .play(Haptic
+                                                                          .tap);
+                                                                  Navigator.of(
+                                                                          context)
+                                                                      .pop();
+                                                                  showCategoryFirstPickerAndForm(
+                                                                    widget
+                                                                        .parentContext,
+                                                                    isIncome:
+                                                                        true,
+                                                                    initialWalletPk:
+                                                                        widget
+                                                                            .initialWalletPk,
+                                                                  );
+                                                                },
+                                                              ),
+                                                            ),
+                                                            _ClusterDivider(
+                                                                isDark: isDark),
+                                                            Expanded(
+                                                              child:
+                                                                  _QuickClusterButton(
+                                                                icon: pro != null
+                                                                    ? LucideIcons
+                                                                        .arrowLeftRight
+                                                                    : Icons
+                                                                        .swap_horiz_rounded,
+                                                                label:
+                                                                    'transfer'
+                                                                        .tr(),
+                                                                accent: pro
+                                                                        ?.info ??
+                                                                    NotionColors
+                                                                        .notionBlue,
+                                                                onTap: () {
+                                                                  HapticService
+                                                                      .instance
+                                                                      .play(Haptic
+                                                                          .tap);
+                                                                  Navigator.of(
+                                                                          context)
+                                                                      .pop();
+                                                                  _openTransferSheet(
+                                                                      widget
+                                                                          .parentContext);
+                                                                },
+                                                              ),
+                                                            ),
+                                                            _ClusterDivider(
+                                                                isDark: isDark),
+                                                            SizedBox(
+                                                              width: 54,
+                                                              height: 64,
+                                                              child: InkWell(
+                                                                onTap: () {
+                                                                  HapticService
+                                                                      .instance
+                                                                      .play(Haptic
+                                                                          .tap);
+                                                                  Navigator.of(
+                                                                          context)
+                                                                      .pop();
+                                                                  _runReceiptScan(
+                                                                    widget
+                                                                        .parentContext,
+                                                                    onScanCompleted:
+                                                                        widget
+                                                                            .onScanCompleted,
+                                                                  );
+                                                                },
+                                                                child: Center(
+                                                                  child:
+                                                                      Container(
+                                                                    width: 42,
+                                                                    height: 42,
+                                                                    decoration:
+                                                                        BoxDecoration(
+                                                                      borderRadius:
+                                                                          BorderRadius.circular(
+                                                                              NotionMetrics.radiusButton),
+                                                                      color: pro !=
+                                                                              null
+                                                                          ? (pro.isDark
+                                                                              ? pro.brandLimeSoft
+                                                                              : pro.bgElevated)
+                                                                          : (isDark
+                                                                              ? primary.withOpacity(0.18)
+                                                                              : NotionColors.skyTint),
+                                                                      border: Border
+                                                                          .all(
+                                                                        color: pro !=
+                                                                                null
+                                                                            ? (pro.isDark
+                                                                                ? pro.brandLime.withOpacity(0.32)
+                                                                                : pro.borderSubtle)
+                                                                            : (isDark
+                                                                                ? primary.withOpacity(0.32)
+                                                                                : NotionColors.hairlineBorder),
+                                                                      ),
+                                                                    ),
+                                                                    child: Icon(
+                                                                      pro != null
+                                                                          ? LucideIcons
+                                                                              .camera
+                                                                          : Icons
+                                                                              .camera_alt_rounded,
+                                                                      size: 20,
+                                                                      color: pro !=
+                                                                              null
+                                                                          ? proIconColor(
+                                                                              context)
+                                                                          : (isDark
+                                                                              ? primary
+                                                                              : NotionColors.notionBlue),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
                                                         ),
-                                                      ),
-                                                      child: Icon(
-                                                        pro != null
-                                                            ? LucideIcons.camera
-                                                            : Icons
-                                                                .camera_alt_rounded,
-                                                        size: 20,
-                                                        color: pro != null
-                                                            ? proIconColor(
-                                                                context)
-                                                            : (isDark
-                                                                ? primary
-                                                                : NotionColors
-                                                                    .notionBlue),
-                                                      ),
-                                                    ),
-                                                  ),
                                                 ),
                                               ),
                                               _ClusterDivider(isDark: isDark),
-                                              // Hold-to-talk Mic cell
+                                              // Persistent Mic cell (zero-delay Listener for both Hold and Tap modes)
                                               SizedBox(
-                                                width: 54,
-                                                height: 64,
-                                                child: GestureDetector(
+                                                width: 58,
+                                                height: double.infinity,
+                                                child: Listener(
                                                   behavior:
                                                       HitTestBehavior.opaque,
-                                                  onTap: _onMicTap,
-                                                  onLongPressStart:
-                                                      _onMicLongPressStart,
-                                                  onLongPressMoveUpdate:
-                                                      _onMicLongPressMoveUpdate,
-                                                  onLongPressEnd:
-                                                      _onMicLongPressEnd,
-                                                  onLongPressCancel:
-                                                      _onMicLongPressCancel,
+                                                  onPointerDown:
+                                                      _onMicPointerDown,
+                                                  onPointerUp: _onMicPointerUp,
+                                                  onPointerCancel:
+                                                      _onMicPointerCancel,
                                                   child: Center(
-                                                    child: Container(
-                                                      width: 42,
-                                                      height: 42,
+                                                    child: AnimatedContainer(
+                                                      duration: const Duration(
+                                                          milliseconds: 160),
+                                                      curve:
+                                                          Curves.easeOutCubic,
+                                                      width:
+                                                          isRecording ? 46 : 42,
+                                                      height:
+                                                          isRecording ? 46 : 42,
                                                       decoration: BoxDecoration(
                                                         borderRadius:
                                                             BorderRadius.circular(
                                                                 NotionMetrics
                                                                     .radiusButton),
-                                                        color: VoiceRecordingBlock
-                                                            .swiftMemoRed
-                                                            .withOpacity(isDark
-                                                                ? 0.22
-                                                                : 0.12),
+                                                        color: isRecording
+                                                            ? VoiceRecordingBlock
+                                                                .swiftMemoRed
+                                                            : VoiceRecordingBlock
+                                                                .swiftMemoRed
+                                                                .withOpacity(
+                                                                    isDark
+                                                                        ? 0.22
+                                                                        : 0.12),
                                                         border: Border.all(
-                                                          color: VoiceRecordingBlock
-                                                              .swiftMemoRed
-                                                              .withOpacity(
-                                                                  0.42),
+                                                          color: isRecording
+                                                              ? VoiceRecordingBlock
+                                                                  .swiftMemoRed
+                                                              : VoiceRecordingBlock
+                                                                  .swiftMemoRed
+                                                                  .withOpacity(
+                                                                      0.42),
                                                         ),
+                                                        boxShadow: isRecording
+                                                            ? [
+                                                                BoxShadow(
+                                                                  color: VoiceRecordingBlock
+                                                                      .swiftMemoRed
+                                                                      .withOpacity(
+                                                                          0.40),
+                                                                  blurRadius:
+                                                                      12,
+                                                                ),
+                                                              ]
+                                                            : null,
                                                       ),
                                                       child: Icon(
-                                                        pro != null
-                                                            ? LucideIcons.mic
-                                                            : Icons.mic_rounded,
-                                                        size: 21,
-                                                        color:
-                                                            VoiceRecordingBlock
+                                                        isRecording
+                                                            ? Icons.stop_rounded
+                                                            : (pro != null
+                                                                ? LucideIcons
+                                                                    .mic
+                                                                : Icons
+                                                                    .mic_rounded),
+                                                        size:
+                                                            isRecording ? 24 : 21,
+                                                        color: isRecording
+                                                            ? Colors.white
+                                                            : VoiceRecordingBlock
                                                                 .swiftMemoRed,
                                                       ),
                                                     ),
@@ -814,6 +935,90 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
               ),
             ),
           ),
+          // Crisp in-overlay toast rendered ABOVE the dimmed barrier so it is never blurred/dimmed.
+          if (_overlayToastTitle != null)
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 12,
+              left: 16,
+              right: 16,
+              child: IgnorePointer(
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 11),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF1F1F1F)
+                          : const Color(0xFFFFFFFF),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: _overlayToastIsError
+                            ? VoiceRecordingBlock.swiftMemoRed.withOpacity(0.55)
+                            : (isDark
+                                ? Colors.white.withOpacity(0.16)
+                                : Colors.black.withOpacity(0.10)),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(isDark ? 0.45 : 0.14),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _overlayToastIcon,
+                          size: 20,
+                          color: _overlayToastIsError
+                              ? VoiceRecordingBlock.swiftMemoRed
+                              : (isDark
+                                  ? Colors.white
+                                  : NotionColors.notionBlue),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _overlayToastTitle!,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF111111),
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (_overlayToastDescription != null &&
+                                  _overlayToastDescription!.trim().isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    _overlayToastDescription!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white.withOpacity(0.76)
+                                          : const Color(0xFF555555),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

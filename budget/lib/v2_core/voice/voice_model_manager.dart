@@ -19,6 +19,13 @@ extension VoiceLanguageX on VoiceLanguage {
   String get fullName =>
       this == VoiceLanguage.vi ? 'Tiếng Việt (VI)' : 'English (EN)';
 
+  String get modelTitle =>
+      this == VoiceLanguage.vi ? 'Tiếng Việt' : 'English';
+
+  String get engineLabel => this == VoiceLanguage.vi
+      ? 'Zipformer 30M int8 • Sherpa-ONNX'
+      : 'Moonshine Tiny int8 • Sherpa-ONNX';
+
   String get archiveFileName => this == VoiceLanguage.vi
       ? 'sherpa-onnx-zipformer-vi-30M-int8-2026-02-09.tar.bz2'
       : 'sherpa-onnx-moonshine-tiny-en-int8.tar.bz2';
@@ -102,6 +109,7 @@ class VoiceModelManager {
 
   static const String prefDefaultLanguage = 'voice_default_language';
   static const String prefOfflineAutoApprove = 'voice_offline_auto_approve';
+  static const String prefOnboardingPrompted = 'voice_onboarding_prompted';
 
   static const String _vadFileName = 'silero_vad.onnx';
   static const String _vadUrl =
@@ -139,6 +147,19 @@ class VoiceModelManager {
   ]) async {
     final sp = prefs ?? await SharedPreferences.getInstance();
     await sp.setBool(prefOfflineAutoApprove, value);
+  }
+
+  Future<bool> hasPromptedOnboarding([SharedPreferences? prefs]) async {
+    final sp = prefs ?? await SharedPreferences.getInstance();
+    return sp.getBool(prefOnboardingPrompted) ?? false;
+  }
+
+  Future<void> setPromptedOnboarding(
+    bool value, [
+    SharedPreferences? prefs,
+  ]) async {
+    final sp = prefs ?? await SharedPreferences.getInstance();
+    await sp.setBool(prefOnboardingPrompted, value);
   }
 
   Future<Directory> _rootDir() async {
@@ -488,6 +509,46 @@ class VoiceModelManager {
       final outFile = File(normalizedOut);
       outFile.parent.createSync(recursive: true);
       outFile.writeAsBytesSync(entry.content as List<int>, flush: false);
+    }
+  }
+
+  Future<int> getLanguageSizeBytes(VoiceLanguage language) async {
+    final dir = await _langDir(language);
+    if (!await dir.exists()) return 0;
+    int total = 0;
+    await for (final entity in dir.list(recursive: true, followLinks: false)) {
+      if (entity is File) {
+        try {
+          total += await entity.length();
+        } catch (_) {}
+      }
+    }
+    return total;
+  }
+
+  Future<void> deleteLanguageModel(VoiceLanguage language) async {
+    if (downloadState.value.language == language && downloadState.value.isBusy) {
+      cancelDownload();
+    }
+    final dir = await _langDir(language);
+    if (await dir.exists()) {
+      await dir.delete(recursive: true);
+    }
+    // Clean up shared Silero VAD if no language models remain
+    final other =
+        language == VoiceLanguage.vi ? VoiceLanguage.en : VoiceLanguage.vi;
+    final otherDir = await _langDir(other);
+    if (!await otherDir.exists()) {
+      final vad = File(await _vadPath());
+      if (await vad.exists()) {
+        await vad.delete();
+      }
+    }
+    if (downloadState.value.language == language ||
+        !await otherDir.exists()) {
+      downloadState.value = const VoiceDownloadState(
+        phase: VoiceDownloadPhase.idle,
+      );
     }
   }
 

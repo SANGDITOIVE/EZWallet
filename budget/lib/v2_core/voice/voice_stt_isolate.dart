@@ -226,6 +226,10 @@ void _sttWorkerMain(SendPort mainSendPort) {
 /// Manages real-time PCM 16kHz microphone capture + background Isolate STT
 /// (Silero VAD + Zipformer VI / Moonshine EN).
 class VoiceSttController {
+  /// Shared warm controller so the background STT isolate and ONNX model stay
+  /// loaded across quick-add opens (zero cold-start lag on mic press).
+  static final VoiceSttController shared = VoiceSttController();
+
   final AudioRecorder _recorder = AudioRecorder();
   Isolate? _isolate;
   SendPort? _workerSendPort;
@@ -266,6 +270,14 @@ class VoiceSttController {
       );
     }
     _loadedLanguage = paths.language;
+  }
+
+  Future<void> prewarm(VoiceModelPaths paths) async {
+    try {
+      await ensureEngineLoaded(paths);
+    } catch (_) {
+      // Speculative prewarm — actual recording will retry/surface errors.
+    }
   }
 
   Future<void> _ensureIsolateSpawned() async {
@@ -431,7 +443,9 @@ class VoiceSttController {
     _workerSendPort?.send(_WorkerResetCmd());
   }
 
-  Future<void> dispose() async {
+  /// Releases the background isolate and ONNX recognizer to free RAM while
+  /// keeping ValueNotifiers alive so [shared] remains reusable.
+  Future<void> releaseEngine() async {
     await cancelRecording();
     try {
       if (_workerSendPort != null) {
@@ -450,6 +464,10 @@ class VoiceSttController {
     _workerSendPort = null;
     _loadedLanguage = null;
     _pending.clear();
+  }
+
+  Future<void> dispose() async {
+    await releaseEngine();
     try {
       await _recorder.dispose();
     } catch (_) {}
