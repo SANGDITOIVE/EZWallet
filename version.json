@@ -1,9 +1,9 @@
 {
-    "versionCode":  2451,
-    "versionName":  "5.9.9",
-    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.9+2451/ezwallet-5.9.9+2451.apk",
-    "sha256":  "08bbf6a57227619fef7cb31310c29019395c87612e4dd8b7a83e96891d9f269a",
-    "changelog":  "EZWallet v5.9.9+2451: - Thêm phong cách Pro thứ hai: Pocket Glass (cả Light \u0026 Dark chuyển thể, cùng tồn tại với OKX và Classic; người dùng đang dùng Pro tự động giữ nguyên OKX). - Thêm thẻ xem trước trực tiếp OKX | Pocket Glass trong Settings cùng công tắc Kính nhẹ (tắt blur) và Subscriptions thẻ treo. - Thêm CategoryIconResolver thống nhất (OKX giữ Lucide; Pocket Glass dùng Material Symbols Rounded Filled trắng trong chip tròn đen/đảo màu). - Thêm bộ component Pocket Glass (ProPillTabs, ProNotchedTab, ProHatchedProgressBar, ProDonutChart, ProBarChart, ProAmountText, ProIridescentOrb, ProFieldPill). - Làm mới màn Subscriptions dạng thẻ treo Cắt dây (quẹt ngang cắt dây, rơi theo trọng lực vào giỏ huỷ, chạm icon để trả về dây, sheet xác nhận Hôm nay / Khi gia hạn, hoàn tác an toàn không đổi schema DB, hỗ trợ nút về danh sách thường và phương án truy cập).",
-    "forceUpdate":  false,
-    "publishedAt":  "2026-12-20T07:49:43.6717604Z"
+  "versionCode": 2451,
+  "versionName": "5.9.9",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.9%2B2451/ezwallet-5.9.9.2451.apk",
+  "sha256": "08bbf6a57227619fef7cb31310c29019395c87612e4dd8b7a83e96891d9f269a",
+  "changelog": "EZWallet v5.9.9+2451: - Thêm phong cách Pro thứ hai: Pocket Glass (Light & Dark chuyển thể, cùng tồn tại với OKX và Classic; người dùng đang dùng Pro tự động giữ nguyên OKX). - Thêm thẻ xem trước trực tiếp OKX | Pocket Glass trong Settings cùng công tắc Kính nhẹ (tắt blur) và Subscriptions thẻ treo. - Thêm CategoryIconResolver thống nhất (OKX giữ Lucide; Pocket Glass dùng Material Symbols Rounded Filled trắng trong chip tròn đen/đảo màu). - Thêm bộ component Pocket Glass (ProPillTabs, ProNotchedTab, ProHatchedProgressBar, ProDonutChart, ProBarChart, ProAmountText, ProIridescentOrb, ProFieldPill). - Làm mới màn Subscriptions dạng thẻ treo Cắt dây (quẹt ngang cắt dây, rơi theo trọng lực vào giỏ huỷ, chạm icon để trả thẻ về dây, sheet xác nhận Hôm nay / Khi gia hạn, hoàn tác an toàn không đổi schema DB, hỗ trợ nút về danh sách thường và phương án truy cập).",
+  "forceUpdate": false,
+  "publishedAt": "2026-12-20T07:49:43.6717604Z"
 }
