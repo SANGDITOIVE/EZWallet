@@ -189,10 +189,12 @@ class _HangingCardState extends State<HangingCard>
     final int days = widget.item.daysUntilRenewal();
     final bool soon = days <= 5;
     final String dueLabel = days < 0
-        ? (widget.isVi ? '${days.abs()}ng quá hạn' : '${days.abs()}d late')
+        ? (widget.isVi
+            ? 'Quá hạn ${days.abs()} ngày'
+            : '${days.abs()}d overdue')
         : days == 0
             ? (widget.isVi ? 'Hôm nay' : 'Today')
-            : (widget.isVi ? '${days}d' : '${days}d');
+            : (widget.isVi ? 'Còn $days ngày' : 'In ${days}d');
 
     final badge = CategoryIconResolver.resolveSubscriptionBadge(
       widget.item.name,
@@ -401,14 +403,17 @@ class _HangingCardState extends State<HangingCard>
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
                                             color: t.textPrimary,
+                                            fontFamilyFallback: const <String>[
+                                              'Inter',
+                                            ],
                                           ),
                                         ),
                                         const SizedBox(height: 6),
                                         Row(
                                           children: <Widget>[
                                             Container(
-                                              width: 7,
-                                              height: 7,
+                                              width: 6.5,
+                                              height: 6.5,
                                               decoration: BoxDecoration(
                                                 color: soon
                                                     ? t.warning
@@ -417,17 +422,22 @@ class _HangingCardState extends State<HangingCard>
                                               ),
                                             ),
                                             const SizedBox(width: 5),
-                                            Text(
-                                              dueLabel,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w500,
-                                                color: soon
-                                                    ? t.warning
-                                                    : t.textSecondary,
+                                            Expanded(
+                                              child: Text(
+                                                dueLabel,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: soon
+                                                      ? t.warning
+                                                      : t.textSecondary,
+                                                  fontFamilyFallback:
+                                                      const <String>['Inter'],
+                                                ),
                                               ),
                                             ),
-                                            const Spacer(),
                                           ],
                                         ),
                                         const SizedBox(height: 10),
@@ -439,9 +449,11 @@ class _HangingCardState extends State<HangingCard>
                                               widget.formattedPrice,
                                               style: TextStyle(
                                                 fontSize: 15.5,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: -0.3,
+                                                fontWeight: FontWeight.w700,
+                                                letterSpacing: 0.0,
                                                 color: t.textPrimary,
+                                                fontFamilyFallback:
+                                                    const <String>['Inter'],
                                               ),
                                             ),
                                           ),

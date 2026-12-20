@@ -27,6 +27,7 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/ratingPopup.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
+import 'package:budget/v2_core/widgets/status_bar_progressive_blur.dart';
 import 'package:flutter/material.dart';
 
 /// Rebuilt "More" ("Tiện ích mở rộng") hub screen matching the exact visual
@@ -301,16 +302,14 @@ class ExtendedUtilitiesView extends StatelessWidget {
                 ),
               ),
             ),
-          SafeArea(
-            bottom: false,
-            child: SingleChildScrollView(
+          SingleChildScrollView(
           controller: scrollController,
           physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics(),
           ),
           padding: EdgeInsets.fromLTRB(
             16,
-            10,
+            MediaQuery.paddingOf(context).top + 10,
             16,
             hasSideNavigation ? 36 : 112,
           ),
@@ -642,7 +641,7 @@ class ExtendedUtilitiesView extends StatelessWidget {
             ),
           ),
         ),
-      ),
+          const StatusBarProgressiveBlur(),
         ],
       ),
     );
@@ -1121,29 +1120,36 @@ class _SettingsSystemCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 7),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final chip in chips)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 9, vertical: 3.5),
-                              decoration: BoxDecoration(
-                                color: chipBg,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: chipBorder, width: 1),
-                              ),
-                              child: Text(
-                                chip,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: chipText,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (int i = 0; i < chips.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8.5, vertical: 3.5),
+                                decoration: BoxDecoration(
+                                  color: chipBg,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: chipBorder, width: 1),
+                                ),
+                                child: Text(
+                                  chips[i],
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: chipText,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                            ],
+                          ],
+                        ),
                       ),
                     ],
                   ),

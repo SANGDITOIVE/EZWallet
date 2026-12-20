@@ -330,17 +330,19 @@ class BottomNavBarState extends State<BottomNavBar>
                                     final double rawWidth =
                                         lerpDouble(fromRect.width, toRect.width, t)!;
                                     if (isPocket) {
-                                      final double pillW = min(56.0, rawWidth - 8.0);
-                                      final double pillLeft = rawLeft + (rawWidth - pillW) / 2;
+                                      final double pillW =
+                                          (rawWidth - 4.0).clamp(52.0, 108.0);
+                                      final double pillLeft =
+                                          rawLeft + (rawWidth - pillW) / 2;
                                       return Positioned(
                                         left: pillLeft,
-                                        top: 6.0,
+                                        top: 5.0,
                                         width: pillW,
-                                        height: barHeight - 12.0,
+                                        height: barHeight - 10.0,
                                         child: IgnorePointer(
                                           child: DecoratedBox(
                                             decoration: BoxDecoration(
-                                              borderRadius: BorderRadius.circular(999),
+                                              borderRadius: BorderRadius.circular(18.0),
                                               color: pro.isDark
                                                   ? const Color(0x28FFFFFF)
                                                   : const Color(0xFFFFFFFF),
@@ -406,7 +408,7 @@ class BottomNavBarState extends State<BottomNavBar>
                                           iconData.iconData;
                                   final Widget baseItemWidget = Padding(
                                     padding:
-                                        const EdgeInsets.symmetric(horizontal: 5.0),
+                                        const EdgeInsets.symmetric(horizontal: 7.0),
                                     child: Column(
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       mainAxisSize: MainAxisSize.min,

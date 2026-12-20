@@ -5,6 +5,7 @@ import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/theme/pocket_components.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_core/widgets/status_bar_progressive_blur.dart';
 import 'package:flutter/material.dart';
 
 import 'cancel_basket.dart';
@@ -160,6 +161,9 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
         final List<SubscriptionVM> basket = _controller.basketItems;
         final double monthlyTotal = _controller.activeMonthlyTotal;
 
+        final double topInset = MediaQuery.paddingOf(context).top;
+        final double bottomInset = MediaQuery.paddingOf(context).bottom;
+
         return DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -168,21 +172,21 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
               colors: <Color>[t.bgBase, t.bgGradientBottom ?? t.bgBase],
             ),
           ),
-          child: SafeArea(
-            child: Stack(
-              children: <Widget>[
-                // Orb nhẹ tối đa 1 vị trí ở Pocket Glass
-                if (isPocket)
-                  const Positioned(
-                    top: -40,
-                    right: -50,
-                    child: ProIridescentOrb(size: 190),
-                  ),
+          child: Stack(
+            children: <Widget>[
+              // Orb nhẹ tối đa 1 vị trí ở Pocket Glass (full-bleed, không bị cắt ở thanh trạng thái)
+              if (isPocket)
+                Positioned(
+                  top: topInset - 54,
+                  right: -46,
+                  child: const ProIridescentOrb(size: 196),
+                ),
 
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    // Top header bar
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  SizedBox(height: topInset),
+                  // Top header bar
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                       child: Row(
@@ -253,29 +257,36 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
                           Text(
                             widget.isVi ? 'Gói đăng ký' : 'Subscriptions',
                             style: TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.9,
+                              fontSize: 30,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                              height: 1.15,
                               color: t.textPrimary,
+                              fontFamilyFallback: const <String>['Inter'],
                             ),
                           ),
                           const SizedBox(height: 6),
                           Row(
                             children: <Widget>[
-                              Text(
-                                widget.isVi
-                                    ? '${widget.formatMoney(monthlyTotal)} / tháng'
-                                    : '${widget.formatMoney(monthlyTotal)} a month',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: t.textSecondary,
+                              Flexible(
+                                child: Text(
+                                  widget.isVi
+                                      ? '${widget.formatMoney(monthlyTotal)} / tháng'
+                                      : '${widget.formatMoney(monthlyTotal)} a month',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: t.textSecondary,
+                                    fontFamilyFallback: const <String>['Inter'],
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Container(
-                                width: 7,
-                                height: 7,
+                                width: 6.5,
+                                height: 6.5,
                                 decoration: BoxDecoration(
                                   color: t.income,
                                   shape: BoxShape.circle,
@@ -286,10 +297,12 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
                                 widget.isVi
                                     ? '${hanging.length} đang hoạt động'
                                     : '${hanging.length} active',
+                                maxLines: 1,
                                 style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
                                   color: t.textSecondary,
+                                  fontFamilyFallback: const <String>['Inter'],
                                 ),
                               ),
                             ],
@@ -430,7 +443,7 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
                             ),
                     ),
 
-                    // Subtle swipe-to-cut hint when rack has items and basket is empty
+                    // Minimal swipe-to-cut hint when rack has items and basket is empty
                     if (hanging.isNotEmpty && basket.isEmpty)
                       Center(
                         child: Padding(
@@ -446,11 +459,13 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
                               const SizedBox(width: 5),
                               Text(
                                 widget.isVi
-                                    ? 'Quẹt ngang sợi dây để cắt · Giữ thẻ để bỏ vào giỏ'
-                                    : 'Swipe across a string to cut · Hold card to drop',
+                                    ? 'Quẹt cắt dây để huỷ'
+                                    : 'Swipe string to cancel',
                                 style: TextStyle(
                                   fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
                                   color: t.textTertiary,
+                                  fontFamilyFallback: const <String>['Inter'],
                                 ),
                               ),
                             ],
@@ -460,7 +475,7 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
 
                     // Cancel basket pinned cleanly above nav bar
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
+                      padding: EdgeInsets.only(bottom: bottomInset + 14),
                       child: CancelBasket(
                         items: basket,
                         formattedYearlySavings: widget
@@ -475,12 +490,15 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
                   ],
                 ),
 
+                // Progressive status-bar blur/fade so top orb & status bar blend seamlessly
+                StatusBarProgressiveBlur(baseColorOverride: t.bgBase),
+
                 // Floating confirmation toast with Undo
                 if (_toastResult != null)
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 92,
+                    bottom: bottomInset + 92,
                     child: Center(
                       child: SubscriptionToast(
                         count: _toastResult!.items.length,
@@ -495,7 +513,6 @@ class _SubscriptionStringScreenState extends State<SubscriptionStringScreen>
                   ),
               ],
             ),
-          ),
         );
       },
     );

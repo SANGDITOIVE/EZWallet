@@ -1068,8 +1068,8 @@ class _EzWalletPageRoute<T> extends PageRouteBuilder<T> {
   }) : super(
           opaque: true,
           settings: routeName != null ? RouteSettings(name: routeName) : null,
-          transitionDuration: const Duration(milliseconds: 280),
-          reverseTransitionDuration: const Duration(milliseconds: 220),
+          transitionDuration: const Duration(milliseconds: 240),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
           pageBuilder: (context, animation, secondaryAnimation) => page,
           transitionsBuilder:
               (context, animation, secondaryAnimation, child) {
@@ -1077,12 +1077,15 @@ class _EzWalletPageRoute<T> extends PageRouteBuilder<T> {
             final bool reduceMotion = appStateSettings["reduceMotion"] == true ||
                 MediaQuery.disableAnimationsOf(context);
             final Color backingColor =
-                pro?.bgBase ?? Theme.of(context).colorScheme.background;
+                (pro?.bgBase ?? Theme.of(context).colorScheme.background)
+                    .withOpacity(1.0);
             final bool isDark = pro?.isDark ??
                 Theme.of(context).brightness == Brightness.dark;
-            final Widget opaqueChild = ColoredBox(
-              color: backingColor,
-              child: child,
+            final Widget opaqueChild = RepaintBoundary(
+              child: ColoredBox(
+                color: backingColor,
+                child: child,
+              ),
             );
             if (reduceMotion) return opaqueChild;
 
@@ -1138,18 +1141,20 @@ class _EzWalletPageRoute<T> extends PageRouteBuilder<T> {
                 begin: const Offset(1.0, 0),
                 end: Offset.zero,
               ).animate(primary),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(isDark ? 96 : 28),
-                      blurRadius: 16,
-                      offset: const Offset(-4, 0),
+              child: animation.status == AnimationStatus.completed
+                  ? coveredChild
+                  : DecoratedBox(
+                      decoration: BoxDecoration(
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(isDark ? 96 : 28),
+                            blurRadius: 16,
+                            offset: const Offset(-4, 0),
+                          ),
+                        ],
+                      ),
+                      child: coveredChild,
                     ),
-                  ],
-                ),
-                child: coveredChild,
-              ),
             );
           },
         );

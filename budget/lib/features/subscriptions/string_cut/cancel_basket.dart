@@ -36,10 +36,10 @@ class CancelBasket extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       decoration: BoxDecoration(
         color: isPocket ? (t.isDark ? t.bgElevated2 : t.surface) : t.surface,
-        borderRadius: BorderRadius.circular(isPocket ? 26 : 20),
+        borderRadius: BorderRadius.circular(isPocket ? 22 : 18),
         border: Border.all(
           color: hasItems
               ? (isPocket ? t.pillSelectedBg.withOpacity(0.28) : t.borderStrong)
@@ -139,6 +139,7 @@ class CancelBasket extends StatelessWidget {
             const SizedBox(height: 10),
           ],
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Expanded(
                 child: Column(
@@ -149,25 +150,37 @@ class CancelBasket extends StatelessWidget {
                       hasItems
                           ? (isVi
                               ? '${items.length} gói chờ huỷ'
-                              : '${items.length} ${items.length == 1 ? 'app' : 'apps'} to cancel')
+                              : '${items.length} to cancel')
                           : (isVi ? 'Giỏ huỷ' : 'Cancel basket'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w700,
+                        height: 1.2,
                         color: t.textPrimary,
+                        fontFamilyFallback: const <String>['Inter'],
                       ),
                     ),
                     const SizedBox(height: 2),
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 220),
+                      layoutBuilder:
+                          (Widget? currentChild, List<Widget> previousChildren) {
+                        return Stack(
+                          alignment: Alignment.centerLeft,
+                          children: <Widget>[
+                            ...previousChildren,
+                            if (currentChild != null) currentChild,
+                          ],
+                        );
+                      },
                       child: Text(
                         hasItems
                             ? (isVi
-                                ? 'Tiết kiệm $formattedYearlySavings / năm'
-                                : 'Saves $formattedYearlySavings a year')
-                            : (isVi
-                                ? 'Cắt dây để thả gói đăng ký vào đây'
-                                : 'Cut a string to drop a subscription here'),
+                                ? 'Tiết kiệm $formattedYearlySavings/năm'
+                                : 'Saves $formattedYearlySavings/yr')
+                            : (isVi ? 'Trống' : 'Empty'),
                         key: ValueKey<String>(
                           hasItems ? formattedYearlySavings : 'empty',
                         ),
@@ -175,16 +188,18 @@ class CancelBasket extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12,
+                          height: 1.2,
                           color: hasItems ? t.income : t.textSecondary,
                           fontWeight:
-                              hasItems ? FontWeight.w600 : FontWeight.w400,
+                              hasItems ? FontWeight.w600 : FontWeight.w500,
+                          fontFamilyFallback: const <String>['Inter'],
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Semantics(
                 button: true,
                 enabled: hasItems,
@@ -193,10 +208,9 @@ class CancelBasket extends StatelessWidget {
                   onTap: hasItems ? onCancelAll : null,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 11,
-                    ),
+                    height: 38,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     decoration: BoxDecoration(
                       color: hasItems
                           ? (isPocket ? t.pillSelectedBg : t.brandLime)
@@ -208,12 +222,20 @@ class CancelBasket extends StatelessWidget {
                     ),
                     child: Text(
                       isVi ? 'Huỷ tất cả' : 'Cancel all',
+                      textAlign: TextAlign.center,
+                      strutStyle: const StrutStyle(
+                        fontSize: 13,
+                        height: 1.0,
+                        forceStrutHeight: true,
+                      ),
                       style: TextStyle(
                         fontSize: 13,
+                        height: 1.0,
                         fontWeight: FontWeight.w700,
                         color: hasItems
                             ? (isPocket ? t.pillSelectedFg : t.textOnAccent)
                             : t.textTertiary,
+                        fontFamilyFallback: const <String>['Inter'],
                       ),
                     ),
                   ),

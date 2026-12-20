@@ -1,5 +1,6 @@
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
@@ -817,50 +818,55 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       _titleInputController = new TextEditingController();
       _noteInputController = new LinkHighlighter();
 
-      Future.delayed(Duration(milliseconds: 0), () async {
-        if (widget.transferBalancePopup) {
-          openTransferBalancePopup();
-          return;
-        }
-        if (widget.openOcrOnLaunch) {
-          _scanReceiptAndPrefill();
-          return;
-        }
-        await premiumPopupAddTransaction(context);
-        if (widget.startInitialAddTransactionSequence == false) return;
-        if (appStateSettings["askForTransactionTitle"]) {
-          openBottomSheet(
-            context,
-            // Only allow full snap when entering a title
-            popupWithKeyboard: true,
-            SelectTitle(
-              selectedTitle: selectedTitle,
-              selectedBrandId: selectedBrandId,
-              onBrandChanged: (brandId) {
-                setState(() {
-                  selectedBrandId = brandId;
-                });
-              },
-              setSelectedNote: setSelectedNoteController,
-              setSelectedTitle: setSelectedTitleController,
-              setSelectedCategory: setSelectedCategory,
-              setSelectedSubCategory: setSelectedSubCategory,
-              next: () {
-                afterSetTitle();
-              },
-              noteInputController: _noteInputController,
-              setSelectedNoteController: setSelectedNoteController,
-              setSelectedDateTime: (DateTime date) {
-                setState(() {
-                  selectedDate = date;
-                });
-              },
-              selectedDate: widget.selectedDate,
-            ),
-          );
-        } else {
-          afterSetTitle();
-        }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _runAfterRouteTransition(() async {
+          if (!mounted) return;
+          if (widget.transferBalancePopup) {
+            openTransferBalancePopup();
+            return;
+          }
+          if (widget.openOcrOnLaunch) {
+            _scanReceiptAndPrefill();
+            return;
+          }
+          await premiumPopupAddTransaction(context);
+          if (!mounted) return;
+          if (widget.startInitialAddTransactionSequence == false) return;
+          if (appStateSettings["askForTransactionTitle"]) {
+            openBottomSheet(
+              context,
+              // Only allow full snap when entering a title
+              popupWithKeyboard: true,
+              SelectTitle(
+                selectedTitle: selectedTitle,
+                selectedBrandId: selectedBrandId,
+                onBrandChanged: (brandId) {
+                  setState(() {
+                    selectedBrandId = brandId;
+                  });
+                },
+                setSelectedNote: setSelectedNoteController,
+                setSelectedTitle: setSelectedTitleController,
+                setSelectedCategory: setSelectedCategory,
+                setSelectedSubCategory: setSelectedSubCategory,
+                next: () {
+                  afterSetTitle();
+                },
+                noteInputController: _noteInputController,
+                setSelectedNoteController: setSelectedNoteController,
+                setSelectedDateTime: (DateTime date) {
+                  setState(() {
+                    selectedDate = date;
+                  });
+                },
+                selectedDate: widget.selectedDate,
+              ),
+            );
+          } else {
+            afterSetTitle();
+          }
+        });
       });
     }
     if (widget.selectedBudget != null) {
@@ -915,8 +921,27 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     if (_hasActiveAdvancedOptions()) {
       showMoreOptions = true;
     }
+  }
 
-    setState(() {});
+  /// Defers heavy post-launch overlays (e.g. SelectTitle bottom sheet + keyboard)
+  /// until the incoming page route transition finishes so the slide animation
+  /// stays locked at 60/120fps without frame contention.
+  void _runAfterRouteTransition(VoidCallback action) {
+    final Animation<double>? routeAnim = ModalRoute.of(context)?.animation;
+    if (routeAnim == null || routeAnim.status == AnimationStatus.completed) {
+      action();
+      return;
+    }
+    void listener(AnimationStatus status) {
+      if (status == AnimationStatus.completed ||
+          status == AnimationStatus.dismissed) {
+        routeAnim.removeStatusListener(listener);
+        if (mounted && status == AnimationStatus.completed) {
+          action();
+        }
+      }
+    }
+    routeAnim.addStatusListener(listener);
   }
 
   updateInitial() async {
@@ -945,6 +970,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         }
       } catch (e) {}
 
+      if (!mounted) return;
       setState(() {
         selectedPaid = getSelectedPaid;
         selectedCategory = getSelectedCategory;
@@ -3539,6 +3565,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     final Widget advancedCard = _buildAdvancedOptionsCard(context);
     final Widget metadataFooter = _buildMetadataFooter(context);
 
+    final Color pageBgColor =
+        (context.maybePro?.bgBase ?? Theme.of(context).colorScheme.background)
+            .withOpacity(1.0);
+
     return WillPopScope(
       onWillPop: () async {
         await _handleBackOrDismiss();
@@ -3547,8 +3577,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       child: PageFramework(
         expandedHeight: 56,
         belowAppBarPaddingWhenCenteredTitleSmall: 0,
-        appBarBackgroundColor: Theme.of(context).colorScheme.background,
-        appBarBackgroundColorStart: Theme.of(context).colorScheme.background,
+        backgroundColor: pageBgColor,
+        appBarBackgroundColor: pageBgColor,
+        appBarBackgroundColorStart: pageBgColor,
         resizeToAvoidBottomInset: true,
         title: widget.transaction == null
             ? (isAddedToLoanObjective
