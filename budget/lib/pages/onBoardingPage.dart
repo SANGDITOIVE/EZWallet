@@ -24,6 +24,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
+import 'package:budget/v2_data/parsers/auto_rule_consent_prefs.dart';
 
 import 'package:budget/widgets/pageIndicator.dart';
 
@@ -69,6 +71,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
   DateTime? selectedEndDate;
   String selectedRecurrence = "Monthly";
   bool selectedIncludeIncome = false;
+  bool _autoRuleImprovementEnabled =
+      AutoRuleConsentPrefs.isEnabled(sharedPreferences);
 
   bool showImage = false;
   final Image imageLanding1 = Image(
@@ -556,9 +560,91 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                     maxLines: 5,
                   ),
                 ),
+          SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 22),
+            child: Builder(
+              builder: (ctx) {
+                final isVi = isVietnameseLocale(ctx);
+                return Container(
+                  padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(ctx)
+                        .colorScheme
+                        .secondaryContainer
+                        .withOpacity(0.35),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextFont(
+                              text: isVi
+                                  ? "Cải thiện độ chính xác nhận diện"
+                                  : "Improve recognition accuracy",
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              maxLines: 2,
+                            ),
+                            const SizedBox(height: 2),
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  isVi
+                                      ? "Sử dụng tín hiệu ẩn danh để tối ưu trải nghiệm ứng dụng. "
+                                      : "Use anonymous signals to improve app experience. ",
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Theme.of(ctx)
+                                        .colorScheme
+                                        .onSurface
+                                        .withOpacity(0.68),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () => showAutoRulePrivacyDetailsDialog(
+                                    ctx,
+                                    isVietnamese: isVi,
+                                  ),
+                                  child: Text(
+                                    isVi ? "Tìm hiểu thêm" : "Learn more",
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(ctx).colorScheme.primary,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Switch.adaptive(
+                        value: _autoRuleImprovementEnabled,
+                        onChanged: (value) async {
+                          setState(() => _autoRuleImprovementEnabled = value);
+                          await AutoRuleConsentPrefs.setEnabled(
+                            sharedPreferences,
+                            value,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
           getPlatform() == PlatformOS.isIOS
               ? SizedBox.shrink()
-              : SizedBox(height: 35),
+              : SizedBox(height: 20),
           getPlatform() == PlatformOS.isIOS
               ? SizedBox.shrink()
               : LowKeyButton(

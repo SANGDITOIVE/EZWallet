@@ -1,0 +1,33 @@
+name: Validate & Publish VN Bank Rules
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'vn_bank_rules.json'
+
+jobs:
+  validate-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate schema, ReDoS guard (<5ms), and generate manifest
+        run: |
+          python3 scripts/validate_and_sign_rules.py \
+            vn_bank_rules.json \
+            rules_manifest.json \
+            "${{ secrets.R2_PUBLIC_BASE_URL }}/vn_bank_rules.json"
+      - name: Upload static JSON files to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_S3_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET_NAME }}
+        run: |
+          aws s3 cp vn_bank_rules.json "s3://${R2_BUCKET}/vn_bank_rules.json" \
+            --endpoint-url "${R2_ENDPOINT}" --content-type "application/json"
+          aws s3 cp rules_manifest.json "s3://${R2_BUCKET}/rules_manifest.json" \
+            --endpoint-url "${R2_ENDPOINT}" --content-type "application/json"

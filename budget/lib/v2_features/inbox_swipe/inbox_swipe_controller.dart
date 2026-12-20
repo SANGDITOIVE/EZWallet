@@ -7,11 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
+import '../../struct/databaseGlobal.dart';
 import '../../v2_core/voice/voice_offline_sync_service.dart';
 import '../../v2_data/db/v2_db_provider.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import '../../v2_data/parsers/local_category_matcher.dart';
+import '../../v2_data/parsers/local_rule_learner.dart';
 import '../../v2_data/parsers/notification_sanitizer.dart';
+import '../../v2_data/parsers/rules_ota_updater.dart';
+import '../../v2_data/parsers/structural_fingerprint.dart';
 import '../../v2_data/sync/delta_sync_engine.dart';
 import '../../v2_data/sync/hlc_clock.dart';
 
@@ -736,6 +740,11 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
       opType: 'upsert',
       payload: _pendingToPayload(updated),
     );
+    await _recordNotificationCorrectionLearning(
+      original: item.primary,
+      correctedAmountMinor: amountMinor,
+      correctedDirection: effectiveDirection,
+    );
     await refresh();
     onLocalMutation?.call();
   }
@@ -781,11 +790,61 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
       suggestedCategoryId: Value(effectiveCategory),
       sanitizedSnippet: snippet,
     );
+    await _recordNotificationCorrectionLearning(
+      original: item.primary,
+      correctedAmountMinor: amountMinor,
+      correctedDirection: effectiveDirection,
+    );
     final updatedItem = InboxCardItem(
       primary: updatedPrimary,
       paired: item.paired,
     );
     return approveRight(updatedItem);
+  }
+
+  /// When a user corrects the parsed amount or direction of a bank notification,
+  /// reinforces local self-healing rules and (if enabled) dispatches a Zero-PII
+  /// structural signal in the background.
+  Future<void> _recordNotificationCorrectionLearning({
+    required PendingTransactionEntry original,
+    required int correctedAmountMinor,
+    required String correctedDirection,
+  }) async {
+    if (original.source != 'notification') return;
+    final amountChanged = correctedAmountMinor != original.amountMinor;
+    final directionChanged = correctedDirection != original.direction;
+    if (!amountChanged && !directionChanged) return;
+
+    final pkg = (original.rawAppPkg ?? '').trim();
+    if (pkg.isEmpty) return;
+
+    try {
+      await LocalRuleLearner.learnFromCorrection(
+        prefs: sharedPreferences,
+        packageName: pkg,
+        rawSnippet: original.sanitizedSnippet,
+        correctedAmountMinor: correctedAmountMinor,
+        correctedDirection: correctedDirection,
+      );
+
+      final payload = StructuralFingerprint.extract(
+        packageName: pkg,
+        rawSnippet: original.sanitizedSnippet,
+        direction: correctedDirection,
+        appBuild: 2459,
+        deviceSeed: deviceId,
+      );
+      if (payload != null) {
+        Future<void>.microtask(() {
+          SignalUploader.sendIfEligible(
+            prefs: sharedPreferences,
+            payload: payload,
+          );
+        });
+      }
+    } catch (_) {
+      // Fail-safe: never block user transaction editing or unit tests.
+    }
   }
 
   Map<String, dynamic> _pendingToPayload(

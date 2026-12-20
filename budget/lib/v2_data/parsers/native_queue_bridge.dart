@@ -8,7 +8,9 @@ import '../../database/tables.dart';
 import '../../v2_core/ai/ai_notification_reviewer.dart';
 import '../sync/v2_changelog_recorder.dart';
 import 'local_category_matcher.dart';
+import 'local_rule_learner.dart';
 import 'notification_sanitizer.dart';
+import 'rules_ota_updater.dart';
 import 'transfer_pair_detector.dart';
 import 'vn_bank_regex_parser.dart';
 
@@ -248,6 +250,9 @@ class NativeQueueBridge {
       } catch (_) {}
     }
 
+    await RulesOtaUpdater.initialize(prefs);
+    final localLearnedRules = LocalRuleLearner.loadRules(prefs);
+
     final drafts = <({
       NativeQueuedItem item,
       ParsedVnTransaction parsed,
@@ -261,6 +266,14 @@ class NativeQueueBridge {
         body: item.sanitizedBody,
         occurredAt: item.postedAt,
         extraIgnoreRegexes: ignoreRegexes,
+        localFallbackMatcher: localLearnedRules.isEmpty
+            ? null
+            : ({required String packageName, required String bodyWithoutBalance}) =>
+                LocalRuleLearner.matchFromRules(
+                  rules: localLearnedRules,
+                  packageName: packageName,
+                  bodyWithoutBalance: bodyWithoutBalance,
+                ),
       );
       if (parsed == null) continue;
       drafts.add((

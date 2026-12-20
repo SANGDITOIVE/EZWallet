@@ -1,0 +1,12 @@
+name = "ezwallet-rules-signals"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+QUORUM_THRESHOLD = "5"
+# Set via `wrangler secret put GITHUB_TOKEN` and `wrangler secret put GITHUB_RULES_REPO`
+# Example GITHUB_RULES_REPO: "SANGDITOIVE/ezwallet-rules"
+
+[[kv_namespaces]]
+binding = "RULES_QUORUM_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"

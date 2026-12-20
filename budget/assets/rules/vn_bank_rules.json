@@ -1,0 +1,224 @@
+{
+  "schemaVersion": 1,
+  "rulesVersion": 2026122001,
+  "minAppBuild": 2459,
+  "globalBalanceExcludePatterns": [
+    "(?:^|[.;,])\\s*(?:SD|Số dư cuối|So du cuoi|Số dư hiện tại|So du hien tai|SD hiện tại|SD cuối|Số dư|So du|Balance|Bal)\\s*:?\\s*[+-]?\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d+)\\s*(?:VNĐ|VND|đ|d)?"
+  ],
+  "globalSignedAmountRegex": "([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+  "globalUnsignedAmountRegex": "(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ)(?=\\s|$|[.,;!?])",
+  "globalExpenseVerbs": [
+    "thanh\\s*to[aá]n",
+    "chuy[eể]n\\s*ti[eề]n",
+    "chuy[eể]n\\s*kho[aả]n",
+    "r[uú]t\\s*ti[eề]n",
+    "tr[uừ]\\s*ti[eề]n",
+    "chi\\s*ti[eê]u",
+    "mua\\s*h[aà]ng",
+    "ghi\\s*n[oợ]",
+    "bi[eế]n\\s*[dđ][oộ]ng\\s*gi[aả]m",
+    "\\bdebited\\b",
+    "\\bspent\\b",
+    "\\bpurchase\\b",
+    "\\bpaid\\b"
+  ],
+  "globalIncomeVerbs": [
+    "nh[aậ]n\\s*[dđ][uư][oơợ]c",
+    "nh[aậ]n\\s*ti[eề]n",
+    "ho[aà]n\\s*ti[eề]n",
+    "c[oộ]ng\\s*ti[eề]n",
+    "ti[eề]n\\s*v[aà]o",
+    "ghi\\s*c[oó]",
+    "n[aạ]p\\s*ti[eề]n\\s*th[aà]nh\\s*c[oô]ng",
+    "\\bcredited\\b",
+    "\\breceived\\b",
+    "\\brefund(?:ed)?\\b"
+  ],
+  "globalMerchantPatterns": [
+    "(?:tại|tai|cho|ở|o|tới|toi|từ|tu|at|from|to)\\s+([A-Za-zÀ-ỹ0-9\\s&._-]{2,40})",
+    "(?:ND|Noi dung|Nội dung|Ref|Content)\\s*:?\\s*([A-Za-zÀ-ỹ0-9\\s&._-]{2,48})"
+  ],
+  "sources": [
+    {
+      "id": "bidv",
+      "displayName": "BIDV",
+      "packageNames": ["com.vnpay.bidv"],
+      "sourceHints": ["bidv"],
+      "templates": [
+        {
+          "templateId": "bidv_signed_v1",
+          "priority": 100,
+          "amountRegex": "([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+          "directionMode": "from_sign"
+        }
+      ]
+    },
+    {
+      "id": "vietcombank",
+      "displayName": "Vietcombank",
+      "packageNames": ["com.VCB", "com.vcb"],
+      "sourceHints": ["vietcombank", "vcb"],
+      "templates": [
+        {
+          "templateId": "vcb_signed_v1",
+          "priority": 100,
+          "amountRegex": "([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+          "directionMode": "from_sign"
+        }
+      ]
+    },
+    {
+      "id": "mbBank",
+      "displayName": "MB Bank",
+      "packageNames": ["com.mbmobile"],
+      "sourceHints": ["mb bank", "mbbank"],
+      "templates": [
+        {
+          "templateId": "mb_gd_signed_v1",
+          "priority": 100,
+          "amountRegex": "([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+          "directionMode": "from_sign"
+        }
+      ]
+    },
+    {
+      "id": "techcombank",
+      "displayName": "Techcombank",
+      "packageNames": ["vn.com.techcombank.bb.app", "com.techcombank.bb.app"],
+      "sourceHints": ["techcombank", "tcb"],
+      "templates": [
+        {
+          "templateId": "tcb_signed_v1",
+          "priority": 100,
+          "amountRegex": "([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+          "directionMode": "from_sign"
+        },
+        {
+          "templateId": "tcb_card_v1",
+          "priority": 90,
+          "amountRegex": "(?:số tiền|so tien|amount)\\s*:?\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ)",
+          "directionMode": "from_verbs"
+        }
+      ]
+    },
+    {
+      "id": "acb",
+      "displayName": "ACB",
+      "packageNames": ["mobile.acb.com.vn"],
+      "sourceHints": ["acb one", "ngân hàng á châu", "acb"],
+      "templates": [
+        {
+          "templateId": "acb_signed_v1",
+          "priority": 100,
+          "amountRegex": "([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+          "directionMode": "from_sign"
+        }
+      ]
+    },
+    {
+      "id": "vpbank",
+      "displayName": "VPBank",
+      "packageNames": ["com.vnpay.vpbankonline", "com.vpbank.neo"],
+      "sourceHints": ["vpbank", "vpbank neo"],
+      "templates": [
+        {
+          "templateId": "vpbank_signed_v1",
+          "priority": 100,
+          "amountRegex": "([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+          "directionMode": "from_sign"
+        }
+      ]
+    },
+    {
+      "id": "tpbank",
+      "displayName": "TPBank",
+      "packageNames": ["com.tpb.mb.gprsandroid"],
+      "sourceHints": ["tpbank", "tienphongbank"],
+      "templates": [
+        {
+          "templateId": "tpbank_ps_signed_v1",
+          "priority": 100,
+          "amountRegex": "(?:PS\\s*:?\\s*)?([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+          "directionMode": "from_sign"
+        }
+      ]
+    },
+    {
+      "id": "vietinbank",
+      "displayName": "VietinBank",
+      "packageNames": ["com.vietinbank.ipay"],
+      "sourceHints": ["vietinbank", "ipay"],
+      "templates": [
+        {
+          "templateId": "vietin_gd_signed_v1",
+          "priority": 100,
+          "amountRegex": "([+-])\\s*(\\d{1,3}(?:[.,]\\d{3})+|\\d{4,12})\\s*(?:VNĐ|VND|đ|d)(?=\\s|$|[.,;!?])",
+          "directionMode": "from_sign"
+        }
+      ]
+    },
+    {
+      "id": "agribank",
+      "displayName": "Agribank",
+      "packageNames": ["com.vnpay.Agribank3g"],
+      "sourceHints": ["agribank"],
+      "templates": []
+    },
+    {
+      "id": "sacombank",
+      "displayName": "Sacombank",
+      "packageNames": ["com.sacombank.ewallet", "com.sacombank.mbanking"],
+      "sourceHints": ["sacombank"],
+      "templates": []
+    },
+    {
+      "id": "cake",
+      "displayName": "Cake",
+      "packageNames": ["xyz.be.cake"],
+      "sourceHints": ["cake by vpbank", "ngân hàng số cake"],
+      "templates": []
+    },
+    {
+      "id": "timo",
+      "displayName": "Timo",
+      "packageNames": ["io.lifestyle.plus"],
+      "sourceHints": ["timo"],
+      "templates": []
+    },
+    {
+      "id": "momo",
+      "displayName": "MoMo",
+      "packageNames": ["com.mservice.momotransfer"],
+      "sourceHints": ["momo"],
+      "templates": []
+    },
+    {
+      "id": "vnpay",
+      "displayName": "VNPAY",
+      "packageNames": ["com.vnpay.wallet", "vn.com.vnpay.merchant"],
+      "sourceHints": ["vnpay"],
+      "templates": []
+    },
+    {
+      "id": "shopeePay",
+      "displayName": "ShopeePay",
+      "packageNames": ["com.airpay.vn", "com.shopeepay.vn"],
+      "sourceHints": ["shopeepay", "airpay"],
+      "templates": []
+    },
+    {
+      "id": "zaloPay",
+      "displayName": "ZaloPay",
+      "packageNames": ["vn.com.vng.zalopay"],
+      "sourceHints": ["zalopay"],
+      "templates": []
+    },
+    {
+      "id": "viettelMoney",
+      "displayName": "Viettel Money",
+      "packageNames": ["com.bplus.vtpay"],
+      "sourceHints": ["viettel money", "viettelpay"],
+      "templates": []
+    }
+  ]
+}

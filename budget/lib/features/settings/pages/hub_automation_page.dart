@@ -5,6 +5,8 @@ import 'package:budget/features/settings/components/settings_components.dart';
 import 'package:budget/features/settings/components/settings_tokens.dart';
 import 'package:budget/pages/activityPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
+import 'package:budget/v2_data/parsers/auto_rule_consent_prefs.dart';
 import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/settings_auto/android_permissions_page.dart';
@@ -34,6 +36,8 @@ class _AutomationHubPageState extends ConsumerState<AutomationHubPage>
     with WidgetsBindingObserver {
   bool _testExpanded = false;
   String? _simFeedback;
+  bool _autoRuleImprovementEnabled =
+      AutoRuleConsentPrefs.isEnabled(sharedPreferences);
 
   @override
   void initState() {
@@ -248,6 +252,29 @@ class _AutomationHubPageState extends ConsumerState<AutomationHubPage>
         SettingGroupCard(
           title: 'settings_v3.auto.group_diagnostics'.tr(),
           children: <Widget>[
+            SettingRow(
+              title: isVietnameseLocale(context)
+                  ? 'Cải thiện độ chính xác nhận diện'
+                  : 'Improve recognition accuracy',
+              description: isVietnameseLocale(context)
+                  ? 'Dùng tín hiệu ẩn danh để tối ưu nhận diện giao dịch (không gửi dữ liệu cá nhân)'
+                  : 'Use anonymous signals to improve transaction recognition (no personal data sent)',
+              icon: Icons.auto_fix_high_outlined,
+              onTap: () => showAutoRulePrivacyDetailsDialog(
+                context,
+                isVietnamese: isVietnameseLocale(context),
+              ),
+              trailing: Switch.adaptive(
+                value: _autoRuleImprovementEnabled,
+                onChanged: (bool value) async {
+                  setState(() => _autoRuleImprovementEnabled = value);
+                  await AutoRuleConsentPrefs.setEnabled(
+                    sharedPreferences,
+                    value,
+                  );
+                },
+              ),
+            ),
             SettingRow.nav(
               title: 'transaction-activity-log'.tr(),
               icon: Icons.ballot_outlined,
