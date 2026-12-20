@@ -1,9 +1,9 @@
 {
   "versionCode": 2455,
   "versionName": "5.11.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.11.0%2B2455/ezwallet-5.11.0.2455.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.11.0%2B2455/ezwallet-5.11.0%2B2455.apk",
   "sha256": "e2f07d1a8173d2ec0afa8b251f08372f6c704287b4285cd285c9f74586e81c0d",
   "changelog": "EZWallet v5.11.0+2455: Thêm tính năng nhập giao dịch nhanh bằng giọng nói offline (Sherpa-ONNX Silero VAD + Zipformer VI / Moonshine EN); giữ nút mic trong thanh thêm nhanh với giao diện SwiftMemo & hiệu ứng xử lý pixel mosaic; tự động gắn logo thương hiệu & mở popup nổi nền mờ (hỗ trợ Chi, Thu & Chuyển khoản); lưu nháp vào Tab Duyệt khi mất mạng và AI tự kiểm tra khi có mạng; thêm mục Cài đặt giọng nói (tự động duyệt, ngôn ngữ VI/EN, xóa model).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-20T10:43:20.000000Z"
+  "publishedAt": "2026-12-20T10:44:00.000000Z"
 }
