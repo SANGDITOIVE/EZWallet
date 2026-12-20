@@ -1,0 +1,593 @@
+import 'dart:async';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../database/tables.dart';
+import '../../v2_data/parsers/local_category_matcher.dart';
+import '../ai/multi_ai_client.dart';
+import '../brands/brand_catalog.dart';
+import 'voice_text_cleaner.dart';
+
+enum VoiceTxKind { expense, income, transfer }
+
+extension VoiceTxKindX on VoiceTxKind {
+  String get directionValue {
+    switch (this) {
+      case VoiceTxKind.expense:
+        return 'expense';
+      case VoiceTxKind.income:
+        return 'income';
+      case VoiceTxKind.transfer:
+        return 'transfer';
+    }
+  }
+}
+
+class VoiceParsedTransaction {
+  final VoiceTxKind kind;
+  final String title;
+  final int amountMinor;
+  final String? categoryId;
+  final String? walletId;
+  final String? toWalletId;
+  final String note;
+  final String? brandId;
+  final String rawTranscript;
+  final String cleanedTranscript;
+  final bool usedAi;
+
+  const VoiceParsedTransaction({
+    required this.kind,
+    required this.title,
+    required this.amountMinor,
+    this.categoryId,
+    this.walletId,
+    this.toWalletId,
+    this.note = '',
+    this.brandId,
+    required this.rawTranscript,
+    required this.cleanedTranscript,
+    this.usedAi = false,
+  });
+
+  bool get isTransfer => kind == VoiceTxKind.transfer;
+  bool get isIncome => kind == VoiceTxKind.income;
+}
+
+class VoiceTransactionParser {
+  const VoiceTransactionParser._();
+
+  static final RegExp _transferRegex = RegExp(
+    r'(?:^|[\s,.!?;:])(chuyển khoản|chuyển tiền|chuyển|ck|rút tiền|nạp tiền|transfer)(?=$|[\s,.!?;:])',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  static final RegExp _incomeRegex = RegExp(
+    r'(?:^|[\s,.!?;:])(nhận lương|lương về|tiền lương|được cho|được tặng|được trả|hoàn tiền|bán được|thu nhập|nhận được|tiền thưởng|lì xì|salary|received|refund|income)(?=$|[\s,.!?;:])',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// 0-token deterministic local parser used both as offline fallback and as
+  /// the pre-match hint passed to the online LLM.
+  static Future<VoiceParsedTransaction> parseLocal({
+    required String rawTranscript,
+    required List<TransactionCategory> categories,
+    required List<TransactionWallet> wallets,
+    required List<MerchantCategoryRuleEntry> learnedRules,
+    String? fallbackWalletPk,
+  }) async {
+    await BrandCatalogService.instance.ensureLoaded();
+    final cleaned = VoiceTextCleaner.clean(rawTranscript);
+    final lower = cleaned.toLowerCase();
+
+    // 1. Direction detection
+    final VoiceTxKind kind;
+    if (_transferRegex.hasMatch(lower) &&
+        RegExp(r'(?:^|[\s,.!?;:])(từ|sang|qua|vào|đến|to|from)(?=$|[\s,.!?;:])',
+                caseSensitive: false, unicode: true)
+            .hasMatch(lower)) {
+      kind = VoiceTxKind.transfer;
+    } else if (_incomeRegex.hasMatch(lower)) {
+      kind = VoiceTxKind.income;
+    } else {
+      kind = VoiceTxKind.expense;
+    }
+
+    // 2. Amount extraction
+    final amountMinor = VoiceTextCleaner.extractAmountVnd(cleaned) ?? 0;
+
+    // 3. Brand matching (0-token)
+    final matchedBrands = BrandCatalogService.instance.suggestForText(
+      cleaned,
+      preferBanks: false,
+      limit: 1,
+    );
+    BrandItem? brand;
+    if (matchedBrands.isNotEmpty) {
+      final candidate = matchedBrands.first;
+      final normClean = ' ${BrandCatalogService.normalize(cleaned)} ';
+      // Only auto-attach brand if it appears as a whole phrase or exact alias
+      final keys = [
+        candidate.normalizedName,
+        candidate.normalizedId,
+        ...candidate.normalizedAliases,
+      ];
+      final hasStrongMatch = keys.any(
+        (k) => k.length >= 2 && normClean.contains(' $k '),
+      );
+      if (hasStrongMatch) {
+        brand = candidate;
+      }
+    }
+
+    // 4. Wallet matching (source & optional destination for transfers)
+    String? walletId;
+    String? toWalletId;
+    if (kind == VoiceTxKind.transfer) {
+      final pair = _extractTransferWallets(lower, wallets, fallbackWalletPk);
+      walletId = pair.$1;
+      toWalletId = pair.$2;
+    } else {
+      walletId = _matchWalletFromText(lower, wallets, fallbackWalletPk);
+    }
+
+    // 5. Title & Note extraction
+    final titleAndNote = _extractTitleAndNote(
+      cleaned: cleaned,
+      brand: brand,
+      kind: kind,
+    );
+    final title = titleAndNote.$1;
+    final note = titleAndNote.$2;
+
+    // 6. Category matching (0-token)
+    String? categoryId;
+    if (kind != VoiceTxKind.transfer) {
+      final suggestion = LocalCategoryMatcher.suggest(
+        merchantOrTitle: title,
+        snippet: '$cleaned $note',
+        learnedRules: learnedRules,
+        userWallets: wallets,
+        fallbackWalletPk: walletId ?? fallbackWalletPk,
+      );
+      if (suggestion != null) {
+        categoryId = _mapCategoryHintToRealPk(
+          suggestion.categoryId,
+          categories,
+          isIncome: kind == VoiceTxKind.income,
+        );
+      }
+      categoryId ??= _pickDefaultCategoryPk(
+        categories,
+        isIncome: kind == VoiceTxKind.income,
+      );
+    }
+
+    return VoiceParsedTransaction(
+      kind: kind,
+      title: title,
+      amountMinor: amountMinor,
+      categoryId: categoryId,
+      walletId: walletId ?? fallbackWalletPk,
+      toWalletId: toWalletId,
+      note: note,
+      brandId: brand?.id,
+      rawTranscript: rawTranscript,
+      cleanedTranscript: cleaned,
+      usedAi: false,
+    );
+  }
+
+  /// Hybrid online parser: runs 0-token local pre-match first, then performs a
+  /// single compact JSON call with `maxTokens: 640, temperature: 0.05` so
+  /// reasoning/thinking models don't truncate before JSON output.
+  static Future<VoiceParsedTransaction> parseOnline({
+    required String rawTranscript,
+    required List<TransactionCategory> categories,
+    required List<TransactionWallet> wallets,
+    required List<MerchantCategoryRuleEntry> learnedRules,
+    SharedPreferences? prefs,
+    MultiAiClient? aiClient,
+    String? fallbackWalletPk,
+  }) async {
+    final local = await parseLocal(
+      rawTranscript: rawTranscript,
+      categories: categories,
+      wallets: wallets,
+      learnedRules: learnedRules,
+      fallbackWalletPk: fallbackWalletPk,
+    );
+
+    final sp = prefs ?? await SharedPreferences.getInstance();
+    final client = aiClient ??
+        MultiAiClient.fromPrefs(
+          sp,
+          timeout: const Duration(seconds: 12),
+        );
+
+    if (!client.isConfigured || local.cleanedTranscript.trim().isEmpty) {
+      return local;
+    }
+
+    final catNames = categories
+        .map((c) => '${c.name}${c.income ? "(thu)" : ""}')
+        .take(30)
+        .join(', ');
+    final walletNames = wallets.map((w) => w.name).take(15).join(', ');
+    final brandHint = local.brandId != null
+        ? (BrandCatalogService.instance.byId(local.brandId)?.name ??
+            local.brandId!)
+        : 'none';
+
+    const systemPrompt =
+        'You extract ONE Vietnamese personal finance transaction from a speech transcript. '
+        'Correct STT spelling errors (e.g. "circle k", "highlands", "phở"). '
+        'Reply strictly with a single JSON object with keys: '
+        '{"kind":"expense|income|transfer","title":"short clean title","amount":integer_vnd,'
+        '"category_name":"exact name from list","wallet_name":"exact name from list or empty",'
+        '"to_wallet_name":"exact name from list or empty","note":"item list or extra details",'
+        '"brand_query":"merchant brand name if any"}.';
+
+    final userPrompt =
+        'Text: "${local.cleanedTranscript}"\n'
+        'Categories: [$catNames]\n'
+        'Wallets: [$walletNames]\n'
+        'LocalBrandHint: $brandHint\n'
+        'LocalAmountHint: ${local.amountMinor}';
+
+    try {
+      final res = await client.postJsonCompletion(
+        systemPrompt: systemPrompt,
+        userPrompt: userPrompt,
+        temperature: 0.05,
+        // Keep >= 640 so default reasoning models (gpt-oss-120b, gemini-2.5-flash-lite)
+        // never truncate JSON before finishing thinking tokens.
+        maxTokens: 640,
+      );
+
+      final json = res.json;
+      final kindStr = (json['kind'] ?? '').toString().toLowerCase().trim();
+      final VoiceTxKind kind;
+      if (kindStr == 'transfer') {
+        kind = VoiceTxKind.transfer;
+      } else if (kindStr == 'income') {
+        kind = VoiceTxKind.income;
+      } else if (kindStr == 'expense') {
+        kind = VoiceTxKind.expense;
+      } else {
+        kind = local.kind;
+      }
+
+      final aiTitle = (json['title'] ?? '').toString().trim();
+      final aiNote = (json['note'] ?? '').toString().trim();
+      final aiAmount = _parseJsonInt(json['amount']);
+      final amountMinor = (aiAmount != null && aiAmount > 0)
+          ? aiAmount
+          : local.amountMinor;
+
+      final aiCatName = (json['category_name'] ?? '').toString().trim();
+      final aiWalletName = (json['wallet_name'] ?? '').toString().trim();
+      final aiToWalletName = (json['to_wallet_name'] ?? '').toString().trim();
+      final aiBrandQuery = (json['brand_query'] ?? '').toString().trim();
+
+      String? brandId = local.brandId;
+      if (aiBrandQuery.isNotEmpty) {
+        final suggested = BrandCatalogService.instance.suggestForText(
+          aiBrandQuery,
+          preferBanks: false,
+          limit: 1,
+        );
+        if (suggested.isNotEmpty) {
+          final normQ = BrandCatalogService.normalize(aiBrandQuery);
+          final b = suggested.first;
+          if (b.normalizedName.contains(normQ) ||
+              normQ.contains(b.normalizedName) ||
+              b.normalizedAliases.any((a) => a == normQ || normQ.contains(a))) {
+            brandId = b.id;
+          }
+        }
+      }
+
+      final resolvedWalletId = _matchWalletByName(aiWalletName, wallets) ??
+          local.walletId ??
+          fallbackWalletPk;
+      final resolvedToWalletId = kind == VoiceTxKind.transfer
+          ? (_matchWalletByName(aiToWalletName, wallets) ?? local.toWalletId)
+          : null;
+
+      String? resolvedCatId = local.categoryId;
+      if (kind != VoiceTxKind.transfer && aiCatName.isNotEmpty) {
+        resolvedCatId = _matchCategoryByName(
+              aiCatName,
+              categories,
+              isIncome: kind == VoiceTxKind.income,
+            ) ??
+            local.categoryId;
+      }
+
+      return VoiceParsedTransaction(
+        kind: kind,
+        title: aiTitle.isNotEmpty ? aiTitle : local.title,
+        amountMinor: amountMinor,
+        categoryId: resolvedCatId,
+        walletId: resolvedWalletId,
+        toWalletId: resolvedToWalletId,
+        note: aiNote.isNotEmpty ? aiNote : local.note,
+        brandId: brandId,
+        rawTranscript: rawTranscript,
+        cleanedTranscript: local.cleanedTranscript,
+        usedAi: true,
+      );
+    } catch (_) {
+      return local;
+    }
+  }
+
+  static int? _parseJsonInt(dynamic raw) {
+    if (raw is int) return raw.abs();
+    if (raw is double) return raw.abs().round();
+    if (raw is String) {
+      final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+      if (digits.isNotEmpty) return int.tryParse(digits);
+    }
+    return null;
+  }
+
+  static (String, String) _extractTitleAndNote({
+    required String cleaned,
+    required BrandItem? brand,
+    required VoiceTxKind kind,
+  }) {
+    if (cleaned.isEmpty) {
+      return (
+        kind == VoiceTxKind.transfer
+            ? 'Chuyển tiền'
+            : (kind == VoiceTxKind.income ? 'Khoản thu' : 'Giao dịch nhanh'),
+        '',
+      );
+    }
+
+    if (kind == VoiceTxKind.transfer) {
+      return ('Chuyển tiền', cleaned);
+    }
+
+    // Remove common leading phrasing and trailing amount/wallet hints for clean note
+    var working = cleaned
+        .replaceAll(
+          RegExp(
+            r'^(vừa tôi mới|tôi vừa mới|vừa mới|tôi mới|mình mới|mới|vừa)\s+',
+            caseSensitive: false,
+            unicode: true,
+          ),
+          '',
+        )
+        .replaceAll(
+          RegExp(
+            r'\s+(hết|tốn|mất|trả|thanh toán|bằng)\s+\d.*$',
+            caseSensitive: false,
+            unicode: true,
+          ),
+          '',
+        )
+        .replaceAll(
+          RegExp(
+            r'\s+(bằng tiền mặt|tiền mặt|chuyển khoản|bằng thẻ)\s*$',
+            caseSensitive: false,
+            unicode: true,
+          ),
+          '',
+        )
+        .trim();
+
+    if (brand != null) {
+      // Check if user mentioned items after the brand name (e.g. "đi circle K mua đồ bánh bao, trà sữa")
+      final normBrand = brand.normalizedName;
+      final brandPattern = RegExp(
+        '(?:đi|ở|tại|ghé|mua ở|mua tại)?\\s*${RegExp.escape(brand.name)}\\s*(?:mua đồ|mua|uống|ăn)?\\s*',
+        caseSensitive: false,
+        unicode: true,
+      );
+      var notePart = working.replaceFirst(brandPattern, '').trim();
+      if (notePart.toLowerCase() == working.toLowerCase()) {
+        // Fallback diacritic-insensitive split by brand name token
+        final lowerW = working.toLowerCase();
+        final idx = lowerW.indexOf(normBrand);
+        if (idx >= 0) {
+          notePart = working.substring(idx + normBrand.length).trim();
+          notePart = notePart
+              .replaceFirst(
+                RegExp(r'^(mua đồ|mua|uống|ăn)\s+',
+                    caseSensitive: false, unicode: true),
+                '',
+              )
+              .trim();
+        } else {
+          notePart = '';
+        }
+      }
+      // Clean trailing "hết ..." spoken words inside notePart
+      notePart = notePart
+          .replaceAll(
+            RegExp(r'\s*(hết|giá|tổng|hết khoảng).*$',
+                caseSensitive: false, unicode: true),
+            '',
+          )
+          .replaceAll(RegExp(r'^[,.\-\s]+|[,.\-\s]+$'), '')
+          .trim();
+
+      if (notePart.isNotEmpty) {
+        notePart = notePart[0].toUpperCase() + notePart.substring(1);
+      }
+      final verb = RegExp(r'(?:^|[\s,.!?;:])(uống|cafe|cà phê|trà)(?=$|[\s,.!?;:])',
+                  caseSensitive: false, unicode: true)
+              .hasMatch(working) &&
+          !working.toLowerCase().contains('mua đồ')
+          ? 'Mua tại ${brand.name}'
+          : 'Mua đồ ${brand.name}';
+      return (verb, notePart);
+    }
+
+    // No brand matched: use concise title & original cleaned transcript as note
+    var shortTitle = working
+        .replaceAll(
+          RegExp(r'\s*(hết|giá|tổng)\s+.*$',
+              caseSensitive: false, unicode: true),
+          '',
+        )
+        .trim();
+    if (shortTitle.isEmpty) shortTitle = cleaned;
+    if (shortTitle.length > 44) {
+      shortTitle = '${shortTitle.substring(0, 44).trim()}…';
+    } else {
+      shortTitle = shortTitle[0].toUpperCase() + shortTitle.substring(1);
+    }
+    return (shortTitle, shortTitle == cleaned ? '' : cleaned);
+  }
+
+  static (String?, String?) _extractTransferWallets(
+    String lower,
+    List<TransactionWallet> wallets,
+    String? fallbackWalletPk,
+  ) {
+    final match = RegExp(
+      r'từ\s+(.+?)\s+(?:sang|qua|đến|vào)\s+(.+)$',
+      caseSensitive: false,
+      unicode: true,
+    ).firstMatch(lower);
+    if (match != null) {
+      final fromHint = match.group(1)!.trim();
+      final toHint = match.group(2)!.trim();
+      final fromId = _matchWalletFromText(fromHint, wallets, fallbackWalletPk);
+      final toId = _matchWalletFromText(toHint, wallets, null);
+      if (fromId != null && toId != null && fromId != toId) {
+        return (fromId, toId);
+      }
+      return (fromId ?? fallbackWalletPk, toId);
+    }
+    final single = _matchWalletFromText(lower, wallets, fallbackWalletPk);
+    String? other;
+    if (wallets.length >= 2 && single != null) {
+      other = wallets.firstWhere((w) => w.walletPk != single).walletPk;
+    }
+    return (single, other);
+  }
+
+  static String? _matchWalletFromText(
+    String lower,
+    List<TransactionWallet> wallets,
+    String? fallbackWalletPk,
+  ) {
+    if (wallets.isEmpty) return fallbackWalletPk;
+
+    // 1. Direct cash keyword
+    if (RegExp(r'(?:^|[\s,.!?;:])(tiền mặt|tien mat|cash|ví mặt)(?=$|[\s,.!?;:])',
+            caseSensitive: false, unicode: true)
+        .hasMatch(lower)) {
+      for (final w in wallets) {
+        final wn = BrandCatalogService.normalize(w.name);
+        if (wn.contains('tien mat') || wn.contains('cash')) {
+          return w.walletPk;
+        }
+      }
+    }
+
+    // 2. Direct substring match on real wallet name
+    final normText = BrandCatalogService.normalize(lower);
+    for (final w in wallets) {
+      final wn = BrandCatalogService.normalize(w.name);
+      if (wn.length >= 2 && normText.contains(wn)) {
+        return w.walletPk;
+      }
+    }
+
+    // 3. Bank/e-wallet keyword match via LocalCategoryMatcher
+    final matched = LocalCategoryMatcher.matchExistingWalletPk(
+      rawWalletIdOrHint: lower,
+      userWallets: wallets,
+      fallbackWalletPk: fallbackWalletPk,
+    );
+    return matched ?? fallbackWalletPk ?? wallets.first.walletPk;
+  }
+
+  static String? _matchWalletByName(
+    String name,
+    List<TransactionWallet> wallets,
+  ) {
+    final clean = BrandCatalogService.normalize(name);
+    if (clean.isEmpty || wallets.isEmpty) return null;
+    for (final w in wallets) {
+      if (BrandCatalogService.normalize(w.name) == clean) return w.walletPk;
+    }
+    for (final w in wallets) {
+      final wn = BrandCatalogService.normalize(w.name);
+      if (wn.contains(clean) || clean.contains(wn)) return w.walletPk;
+    }
+    return null;
+  }
+
+  static String? _matchCategoryByName(
+    String name,
+    List<TransactionCategory> categories, {
+    required bool isIncome,
+  }) {
+    final clean = BrandCatalogService.normalize(
+      name.replaceAll('(thu)', ''),
+    );
+    if (clean.isEmpty || categories.isEmpty) return null;
+    for (final c in categories) {
+      if (BrandCatalogService.normalize(c.name) == clean) return c.categoryPk;
+    }
+    for (final c in categories) {
+      final cn = BrandCatalogService.normalize(c.name);
+      if ((cn.contains(clean) || clean.contains(cn)) && c.income == isIncome) {
+        return c.categoryPk;
+      }
+    }
+    for (final c in categories) {
+      final cn = BrandCatalogService.normalize(c.name);
+      if (cn.contains(clean) || clean.contains(cn)) return c.categoryPk;
+    }
+    return null;
+  }
+
+  static String? _mapCategoryHintToRealPk(
+    String hint,
+    List<TransactionCategory> categories, {
+    required bool isIncome,
+  }) {
+    if (categories.isEmpty) return hint;
+    // Exact pk match
+    for (final c in categories) {
+      if (c.categoryPk == hint) return c.categoryPk;
+    }
+    final keywordsByHint = <String, List<String>>{
+      'groceries': ['mua sam', 'shopping', 'tap hoa', 'groceries', 'sieu thi'],
+      'food': ['an uong', 'food', 'dining', 'nha hang'],
+      'coffee': ['ca phe', 'coffee', 'do uong', 'drink', 'tra sua'],
+      'transport': ['di chuyen', 'giao thong', 'transport', 'xang'],
+      'bills': ['hoa don', 'bill', 'tien dien', 'utilities'],
+      'refund': ['hoan tien', 'refund'],
+      'other': ['khac', 'other'],
+    };
+    final kws = keywordsByHint[hint] ?? [hint];
+    for (final c in categories) {
+      if (c.income != isIncome) continue;
+      final cn = BrandCatalogService.normalize(c.name);
+      if (kws.any((k) => cn.contains(k))) {
+        return c.categoryPk;
+      }
+    }
+    return null;
+  }
+
+  static String? _pickDefaultCategoryPk(
+    List<TransactionCategory> categories, {
+    required bool isIncome,
+  }) {
+    final matching = categories.where((c) => c.income == isIncome).toList();
+    if (matching.isNotEmpty) return matching.first.categoryPk;
+    return categories.isNotEmpty ? categories.first.categoryPk : null;
+  }
+}

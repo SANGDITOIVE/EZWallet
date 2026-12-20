@@ -12,6 +12,7 @@ import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_core/update/in_app_update_controller.dart';
 import '../../v2_core/update/in_app_update_dialog.dart';
 import '../../v2_core/update/in_app_update_models.dart';
+import '../../v2_core/voice/voice_model_manager.dart';
 import '../../v2_data/parsers/native_queue_bridge.dart';
 import '../../v2_data/sync/delta_sync_engine.dart';
 import '../inbox_swipe/inbox_swipe_controller.dart';
@@ -58,6 +59,10 @@ class _AndroidPermissionsAndSyncPageState
     with WidgetsBindingObserver {
   String? _simFeedback;
   bool _checkingPermissions = false;
+  bool _voiceAutoApprove = false;
+  VoiceLanguage _voiceDefaultLang = VoiceLanguage.vi;
+  int _voiceCacheBytes = 0;
+  bool _clearingVoiceCache = false;
 
   @override
   void initState() {
@@ -65,9 +70,24 @@ class _AndroidPermissionsAndSyncPageState
     WidgetsBinding.instance.addObserver(this);
     Future.microtask(() async {
       await _refreshPermissions();
+      await _loadVoiceSettings();
       if (mounted) {
         await ref.read(inAppUpdateControllerProvider.notifier).initialize();
       }
+    });
+  }
+
+  Future<void> _loadVoiceSettings() async {
+    final autoApprove =
+        await VoiceModelManager.instance.getOfflineAutoApprove();
+    final defaultLang = await VoiceModelManager.instance.getDefaultLanguage();
+    final cacheBytes =
+        await VoiceModelManager.instance.getTotalCacheSizeBytes();
+    if (!mounted) return;
+    setState(() {
+      _voiceAutoApprove = autoApprove;
+      _voiceDefaultLang = defaultLang;
+      _voiceCacheBytes = cacheBytes;
     });
   }
 
@@ -369,6 +389,8 @@ class _AndroidPermissionsAndSyncPageState
       const SizedBox(height: 12),
       _buildMultiAiSection(context),
       const SizedBox(height: 12),
+      _buildVoiceSection(context),
+      const SizedBox(height: 12),
       _SectionCard(
         title: 'v2.auto.sim_title'.tr(),
         subtitle: 'v2.auto.sim_desc'.tr(),
@@ -438,6 +460,108 @@ class _AndroidPermissionsAndSyncPageState
       label: 'v2.auto.drive_signed_out'.tr(),
       color: c.textSecondary,
       icon: Icons.cloud_queue_rounded,
+    );
+  }
+
+  Widget _buildVoiceSection(BuildContext context) {
+    final c = context.v2Colors;
+    final cacheMb = (_voiceCacheBytes / (1024 * 1024)).toStringAsFixed(1);
+    return _SectionCard(
+      title: 'Nhập giao dịch giọng nói',
+      subtitle:
+          'Nhận diện offline trên máy bằng Sherpa-ONNX (Silero VAD + Zipformer/Moonshine), tự kiểm tra bằng AI khi có mạng.',
+      actions: [
+        OutlinedButton.icon(
+          onPressed: (_voiceCacheBytes <= 0 || _clearingVoiceCache)
+              ? null
+              : () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (dlgCtx) => AlertDialog(
+                      title: const Text('Xóa model giọng nói?'),
+                      content: Text(
+                        'Sẽ xóa $cacheMb MB dữ liệu model đã tải. Lần tới giữ nút mic ứng dụng sẽ tải lại.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dlgCtx).pop(false),
+                          child: const Text('Hủy'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.of(dlgCtx).pop(true),
+                          child: const Text('Xóa'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed != true || !mounted) return;
+                  setState(() => _clearingVoiceCache = true);
+                  try {
+                    await VoiceModelManager.instance.clearAllModels();
+                    await _loadVoiceSettings();
+                  } finally {
+                    if (mounted) setState(() => _clearingVoiceCache = false);
+                  }
+                },
+          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+          label: Text(
+            _clearingVoiceCache
+                ? 'Đang xóa...'
+                : 'Xóa model đã tải ($cacheMb MB)',
+          ),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            value: _voiceAutoApprove,
+            onChanged: (val) async {
+              setState(() => _voiceAutoApprove = val);
+              await VoiceModelManager.instance.setOfflineAutoApprove(val);
+            },
+            title: const Text('Tự động duyệt giao dịch giọng nói khi có mạng'),
+            subtitle: Text(
+              _voiceAutoApprove
+                  ? 'Khi có mạng, AI tự duyệt và ghi thẳng vào sổ giao dịch.'
+                  : 'Khi có mạng, AI chỉ cập nhật thẻ trong Tab Duyệt để bạn duyệt thủ công.',
+              style: TextStyle(color: c.textSecondary, fontSize: 12),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Ngôn ngữ mặc định',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              SegmentedButton<VoiceLanguage>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment<VoiceLanguage>(
+                    value: VoiceLanguage.vi,
+                    label: Text('VI'),
+                  ),
+                  ButtonSegment<VoiceLanguage>(
+                    value: VoiceLanguage.en,
+                    label: Text('EN'),
+                  ),
+                ],
+                selected: {_voiceDefaultLang},
+                onSelectionChanged: (sel) async {
+                  final next = sel.first;
+                  setState(() => _voiceDefaultLang = next);
+                  await VoiceModelManager.instance.setDefaultLanguage(next);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

@@ -4,6 +4,8 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../v2_core/brands/brand_catalog.dart';
+import '../../v2_core/brands/brand_widgets.dart';
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_data/parsers/local_category_matcher.dart';
@@ -219,6 +221,64 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (BrandTagCodec.extractBrandIdFromNote(
+                                widget.item.primary.sanitizedSnippet) !=
+                            null ||
+                        BrandTagCodec.stripBrandTagFromNote(
+                          widget.item.primary.sanitizedSnippet,
+                        ).isNotEmpty) ...[
+                      Builder(builder: (_) {
+                        final bId = BrandTagCodec.extractBrandIdFromNote(
+                          widget.item.primary.sanitizedSnippet,
+                        );
+                        final cleanSnippet =
+                            BrandTagCodec.stripBrandTagFromNote(
+                          widget.item.primary.sanitizedSnippet,
+                        );
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: fieldBg,
+                              borderRadius: BorderRadius.circular(
+                                  NotionMetrics.radiusButton),
+                              border: Border.all(color: borderColor, width: 1),
+                            ),
+                            child: Row(
+                              children: [
+                                if (bId != null) ...[
+                                  BrandIconWidget(brandId: bId, size: 24),
+                                  const SizedBox(width: 8),
+                                ] else ...[
+                                  Icon(
+                                    Icons.notes_rounded,
+                                    size: 16,
+                                    color: bodyColor,
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    cleanSnippet.isNotEmpty
+                                        ? cleanSnippet
+                                        : (BrandCatalogService.instance
+                                                .byId(bId)
+                                                ?.name ??
+                                            bId!),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: NotionTypography.bodySm(
+                                        color: bodyColor),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
                     TextField(
                       controller: _titleCtrl,
                       decoration: notionFieldDecoration(

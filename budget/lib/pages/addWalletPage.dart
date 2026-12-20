@@ -1118,6 +1118,7 @@ class TransferBalancePopup extends StatefulWidget {
     this.initialTitle,
     this.initialObjectiveLoanPk,
     this.initialIsNegative,
+    this.initialToWallet,
     super.key,
   });
   final TransactionWallet? wallet;
@@ -1128,6 +1129,7 @@ class TransferBalancePopup extends StatefulWidget {
   final String? initialTitle;
   final String? initialObjectiveLoanPk;
   final bool? initialIsNegative;
+  final TransactionWallet? initialToWallet;
 
   @override
   State<TransferBalancePopup> createState() => _TransferBalancePopupState();
@@ -1138,7 +1140,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
   late double enteredAmount = widget.initialAmount ?? 0;
   late bool isNegative = widget.initialIsNegative ?? false;
   late TransactionWallet? walletFrom = widget.wallet;
-  TransactionWallet? walletTo;
+  late TransactionWallet? walletTo = widget.initialToWallet;
   late TimeOfDay? selectedTime = widget.initialDate != null
       ? TimeOfDay(
           hour: widget.initialDate!.hour, minute: widget.initialDate!.minute)

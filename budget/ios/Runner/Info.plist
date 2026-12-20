@@ -12,6 +12,8 @@
   <string>EZwallet uses photos to attach to a transaction entry</string>
   <key>NSCameraUsageDescription</key>
   <string>EZwallet uses the camera to capture a photo to be used as a transaction attachment</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>EZWallet cần quyền micro để ghi âm và nhận diện giao dịch bằng giọng nói.</string>
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

@@ -1,9 +1,9 @@
 {
-  "versionCode": 2454,
-  "versionName": "5.10.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.10.1%2B2454/ezwallet-5.10.1%2B2454.apk",
-  "sha256": "d4feaea19e07c6255b9853f811c5bb9afcf2ead1ee7fc1497d6a1379635e617a",
-  "changelog": "EZWallet v5.10.1+2454: Thêm hiệu ứng blur dần thanh trạng thái ở tab Thêm & Gói đăng ký; mở rộng highlight thanh điều hướng che trọn nhãn; cố định 3 tag thẻ Tiện ích trên 1 hàng; sửa font/nhãn ngày quá hạn & tối giản căn giữa Giỏ huỷ ở Gói đăng ký; sửa dứt điểm lỗi lag khựng FPS và nền trong suốt nảy sang solid khi mở chi tiết hoặc thêm giao dịch.",
+  "versionCode": 2455,
+  "versionName": "5.11.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.11.0%2B2455/ezwallet-5.11.0.2455.apk",
+  "sha256": "e2f07d1a8173d2ec0afa8b251f08372f6c704287b4285cd285c9f74586e81c0d",
+  "changelog": "EZWallet v5.11.0+2455: Thêm tính năng nhập giao dịch nhanh bằng giọng nói offline (Sherpa-ONNX Silero VAD + Zipformer VI / Moonshine EN); giữ nút mic trong thanh thêm nhanh với giao diện SwiftMemo & hiệu ứng xử lý pixel mosaic; tự động gắn logo thương hiệu & mở popup nổi nền mờ (hỗ trợ Chi, Thu & Chuyển khoản); lưu nháp vào Tab Duyệt khi mất mạng và AI tự kiểm tra khi có mạng; thêm mục Cài đặt giọng nói (tự động duyệt, ngôn ngữ VI/EN, xóa model).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-20T09:40:00.000000Z"
+  "publishedAt": "2026-12-20T10:43:20.000000Z"
 }

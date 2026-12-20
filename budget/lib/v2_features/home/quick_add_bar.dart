@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
 
@@ -18,6 +19,11 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
+import 'package:budget/v2_core/voice/voice_model_manager.dart';
+import 'package:budget/v2_core/voice/voice_offline_sync_service.dart';
+import 'package:budget/v2_core/voice/voice_stt_isolate.dart';
+import 'package:budget/v2_core/voice/voice_transaction_parser.dart';
+import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -65,7 +71,9 @@ Future<void> showQuickAddFromBottomBar(
   );
 }
 
-class _QuickAddBottomOverlay extends StatelessWidget {
+enum _QuickVoicePhase { idle, downloading, recording, processing }
+
+class _QuickAddBottomOverlay extends StatefulWidget {
   final double bottomOffset;
   final BuildContext parentContext;
   final Animation<double> animation;
@@ -81,24 +89,383 @@ class _QuickAddBottomOverlay extends StatelessWidget {
   });
 
   @override
+  State<_QuickAddBottomOverlay> createState() => _QuickAddBottomOverlayState();
+}
+
+class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
+  final VoiceSttController _stt = VoiceSttController();
+  _QuickVoicePhase _voicePhase = _QuickVoicePhase.idle;
+  VoiceLanguage _voiceLang = VoiceLanguage.vi;
+  bool _isHoldingMic = false;
+  bool _cancelArmed = false;
+  double _cancelDragProgress = 0.0;
+  double _longPressStartX = 0.0;
+  Duration _elapsed = Duration.zero;
+  Timer? _elapsedTimer;
+  String? _processingSubtitle;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDefaultLang();
+  }
+
+  Future<void> _loadDefaultLang() async {
+    final lang = await VoiceModelManager.instance.getDefaultLanguage();
+    if (mounted) {
+      setState(() => _voiceLang = lang);
+    }
+  }
+
+  @override
+  void dispose() {
+    _elapsedTimer?.cancel();
+    _stt.dispose();
+    super.dispose();
+  }
+
+  void _startElapsedTimer() {
+    _elapsedTimer?.cancel();
+    _elapsed = Duration.zero;
+    final startedAt = DateTime.now();
+    _elapsedTimer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+      if (!mounted || _voicePhase != _QuickVoicePhase.recording) return;
+      setState(() {
+        _elapsed = DateTime.now().difference(startedAt);
+      });
+    });
+  }
+
+  void _stopElapsedTimer() {
+    _elapsedTimer?.cancel();
+    _elapsedTimer = null;
+  }
+
+  Future<void> _ensureModelAndMaybeRecord({required bool startIfHeld}) async {
+    final ready = await VoiceModelManager.instance.isLanguageReady(_voiceLang);
+    if (!ready) {
+      if (!mounted) return;
+      setState(() => _voicePhase = _QuickVoicePhase.downloading);
+      final paths =
+          await VoiceModelManager.instance.ensureLanguageReady(_voiceLang);
+      if (!mounted) return;
+      if (paths == null) {
+        final st = VoiceModelManager.instance.downloadState.value;
+        setState(() => _voicePhase = _QuickVoicePhase.idle);
+        if (st.phase == VoiceDownloadPhase.error) {
+          openSnackbar(
+            SnackbarMessage(
+              icon: Icons.error_outline_rounded,
+              title: 'Không thể tải model giọng nói',
+              description: st.errorMessage ?? 'Vui lòng kiểm tra kết nối mạng.',
+            ),
+          );
+        }
+        return;
+      }
+      if (startIfHeld && _isHoldingMic) {
+        await _beginRecordingWithPaths(paths);
+      } else {
+        setState(() => _voicePhase = _QuickVoicePhase.idle);
+        openSnackbar(
+          SnackbarMessage(
+            icon: Icons.check_circle_rounded,
+            title: 'Đã sẵn sàng nhận diện giọng nói',
+            description: 'Giữ nút mic để nói giao dịch.',
+          ),
+        );
+      }
+      return;
+    }
+
+    final paths = await VoiceModelManager.instance.resolveModelPaths(_voiceLang);
+    if (paths == null || !mounted) return;
+    if (startIfHeld) {
+      await _beginRecordingWithPaths(paths);
+    }
+  }
+
+  Future<void> _beginRecordingWithPaths(VoiceModelPaths paths) async {
+    try {
+      final started = await _stt.startRecording(paths);
+      if (!mounted) return;
+      if (!started) {
+        setState(() => _voicePhase = _QuickVoicePhase.idle);
+        openSnackbar(
+          SnackbarMessage(
+            icon: Icons.mic_off_rounded,
+            title: 'Cần quyền truy cập Micro',
+            description: 'Hãy cấp quyền Micro để nhập giao dịch bằng giọng nói.',
+          ),
+        );
+        return;
+      }
+      HapticService.instance.play(Haptic.select);
+      setState(() {
+        _voicePhase = _QuickVoicePhase.recording;
+        _cancelArmed = false;
+        _cancelDragProgress = 0.0;
+      });
+      _startElapsedTimer();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _voicePhase = _QuickVoicePhase.idle);
+      openSnackbar(
+        SnackbarMessage(
+          icon: Icons.error_outline_rounded,
+          title: 'Không thể mở Micro',
+          description: e.toString(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onMicTap() async {
+    if (_voicePhase != _QuickVoicePhase.idle) return;
+    HapticService.instance.play(Haptic.tap);
+    final ready = await VoiceModelManager.instance.isLanguageReady(_voiceLang);
+    if (!ready) {
+      await _ensureModelAndMaybeRecord(startIfHeld: false);
+      return;
+    }
+    openSnackbar(
+      SnackbarMessage(
+        icon: Icons.mic_rounded,
+        title: 'Giữ nút mic để nói',
+        description: 'Thả tay để tự động phân tích giao dịch.',
+      ),
+    );
+  }
+
+  Future<void> _onMicLongPressStart(LongPressStartDetails details) async {
+    if (_voicePhase != _QuickVoicePhase.idle) return;
+    _isHoldingMic = true;
+    _longPressStartX = details.globalPosition.dx;
+    _cancelArmed = false;
+    _cancelDragProgress = 0.0;
+    HapticService.instance.play(Haptic.tap);
+    await _ensureModelAndMaybeRecord(startIfHeld: true);
+  }
+
+  void _onMicLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
+    if (_voicePhase != _QuickVoicePhase.recording) return;
+    final dx = _longPressStartX - details.globalPosition.dx;
+    final progress = (dx / 110.0).clamp(0.0, 1.0);
+    final armed = dx > 78.0;
+    if (armed != _cancelArmed) {
+      HapticService.instance.play(Haptic.warning);
+    }
+    setState(() {
+      _cancelDragProgress = progress;
+      _cancelArmed = armed;
+    });
+  }
+
+  Future<void> _onMicLongPressEnd(LongPressEndDetails details) async {
+    _isHoldingMic = false;
+    if (_voicePhase != _QuickVoicePhase.recording) return;
+
+    _stopElapsedTimer();
+    if (_cancelArmed) {
+      await _stt.cancelRecording();
+      if (!mounted) return;
+      setState(() {
+        _voicePhase = _QuickVoicePhase.idle;
+        _cancelArmed = false;
+        _cancelDragProgress = 0.0;
+      });
+      return;
+    }
+
+    await _finalizeAndProcessVoice();
+  }
+
+  Future<void> _onMicLongPressCancel() async {
+    _isHoldingMic = false;
+    if (_voicePhase == _QuickVoicePhase.recording) {
+      _stopElapsedTimer();
+      await _stt.cancelRecording();
+      if (!mounted) return;
+      setState(() {
+        _voicePhase = _QuickVoicePhase.idle;
+        _cancelArmed = false;
+        _cancelDragProgress = 0.0;
+      });
+    }
+  }
+
+  Future<void> _toggleVoiceLanguage() async {
+    final next =
+        _voiceLang == VoiceLanguage.vi ? VoiceLanguage.en : VoiceLanguage.vi;
+    HapticService.instance.play(Haptic.select);
+    final wasRecording = _voicePhase == _QuickVoicePhase.recording;
+    if (wasRecording) {
+      _stopElapsedTimer();
+      await _stt.cancelRecording();
+    }
+    setState(() => _voiceLang = next);
+    await VoiceModelManager.instance.setDefaultLanguage(next);
+    final ready = await VoiceModelManager.instance.isLanguageReady(next);
+    if (!ready) {
+      await _ensureModelAndMaybeRecord(startIfHeld: false);
+    } else if (wasRecording && _isHoldingMic) {
+      final paths = await VoiceModelManager.instance.resolveModelPaths(next);
+      if (paths != null && mounted) {
+        await _beginRecordingWithPaths(paths);
+      }
+    }
+  }
+
+  Future<void> _finalizeAndProcessVoice() async {
+    HapticService.instance.play(Haptic.select);
+    setState(() {
+      _voicePhase = _QuickVoicePhase.processing;
+      _processingSubtitle = 'Đang chuyển giọng nói thành văn bản...';
+    });
+
+    final transcript = (await _stt.stopAndFinalize()).trim();
+    if (!mounted) return;
+
+    if (transcript.isEmpty) {
+      setState(() => _voicePhase = _QuickVoicePhase.idle);
+      openSnackbar(
+        SnackbarMessage(
+          icon: Icons.mic_none_rounded,
+          title: 'Không nghe rõ giọng nói',
+          description: 'Hãy giữ mic lâu hơn và nói rõ số tiền.',
+        ),
+      );
+      return;
+    }
+
+    final categories = await database.getAllCategories(includeSubCategories: false);
+    final wallets = await database.getAllWallets();
+    final rules = await database.select(database.merchantCategoryRules).get();
+    final fallbackWalletPk = widget.initialWalletPk ??
+        (appStateSettings["selectedWalletPk"]?.toString()) ??
+        (wallets.isNotEmpty ? wallets.first.walletPk : null);
+
+    final online = await VoiceOfflineSyncService.hasInternetConnection();
+    if (!mounted) return;
+
+    if (!online) {
+      setState(() => _processingSubtitle = 'Đang lưu tạm vào Tab Duyệt...');
+      final localParsed = await VoiceTransactionParser.parseLocal(
+        rawTranscript: transcript,
+        categories: categories,
+        wallets: wallets,
+        learnedRules: rules,
+        fallbackWalletPk: fallbackWalletPk,
+      );
+      await VoiceOfflineSyncService.saveOfflineDraft(
+        db: database,
+        parsed: localParsed,
+        rawTranscriptOverride: transcript,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      openSnackbar(
+        SnackbarMessage(
+          icon: Icons.cloud_off_rounded,
+          title: 'Đã lưu vào Tab Duyệt',
+          description: 'AI sẽ tự kiểm tra khi có mạng.',
+        ),
+      );
+      widget.onScanCompleted?.call();
+      return;
+    }
+
+    setState(() => _processingSubtitle = 'AI đang kiểm tra & điền giao dịch...');
+    final parsed = await VoiceTransactionParser.parseOnline(
+      rawTranscript: transcript,
+      categories: categories,
+      wallets: wallets,
+      learnedRules: rules,
+      fallbackWalletPk: fallbackWalletPk,
+    );
+    if (!mounted) return;
+
+    final parentCtx = widget.parentContext;
+    Navigator.of(context).pop();
+    if (!parentCtx.mounted) return;
+
+    if (parsed.isTransfer) {
+      final allWallets = Provider.of<AllWallets>(parentCtx, listen: false);
+      final fromWallet =
+          allWallets.indexedByPk[parsed.walletId ?? fallbackWalletPk] ??
+              (allWallets.list.isNotEmpty ? allWallets.list.first : null);
+      final toWallet = parsed.toWalletId != null
+          ? allWallets.indexedByPk[parsed.toWalletId]
+          : null;
+      if (fromWallet == null) return;
+      openBottomSheet(
+        parentCtx,
+        fullSnap: true,
+        TransferBalancePopup(
+          allowEditWallet: true,
+          wallet: fromWallet,
+          initialToWallet: toWallet,
+          initialAmount:
+              parsed.amountMinor > 0 ? parsed.amountMinor.toDouble() : null,
+          initialTitle: parsed.title,
+        ),
+      );
+      return;
+    }
+
+    TransactionCategory? matchedCategory;
+    if (parsed.categoryId != null) {
+      for (final c in categories) {
+        if (c.categoryPk == parsed.categoryId) {
+          matchedCategory = c;
+          break;
+        }
+      }
+    }
+    matchedCategory ??= categories.firstWhere(
+      (c) => c.income == parsed.isIncome,
+      orElse: () => categories.first,
+    );
+
+    await showCategoryFirstTransactionPopup(
+      parentCtx,
+      initialCategory: matchedCategory,
+      initialIsIncome: parsed.isIncome,
+      initialWalletPk: parsed.walletId ?? fallbackWalletPk,
+      initialAmount: parsed.amountMinor > 0 ? parsed.amountMinor : null,
+      initialTitle: parsed.title,
+      initialNotes: parsed.note,
+      initialBrandId: parsed.brandId,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
     final curved = CurvedAnimation(
-      parent: animation,
+      parent: widget.animation,
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
+    final isVoiceActive = _voicePhase != _QuickVoicePhase.idle;
 
     return Material(
       type: MaterialType.transparency,
       child: Stack(
         children: [
-          // Tap outside to dismiss
+          // Tap outside to dismiss (blocked while actively processing)
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () => Navigator.of(context).pop(),
+              onTap: _voicePhase == _QuickVoicePhase.processing
+                  ? null
+                  : () {
+                      if (_voicePhase == _QuickVoicePhase.downloading) {
+                        VoiceModelManager.instance.cancelDownload();
+                      }
+                      Navigator.of(context).pop();
+                    },
               child: const SizedBox.expand(),
             ),
           ),
@@ -106,7 +473,7 @@ class _QuickAddBottomOverlay extends StatelessWidget {
             top: 0,
             left: 0,
             right: 0,
-            bottom: bottomOffset,
+            bottom: widget.bottomOffset,
             child: ClipRect(
               child: Align(
                 alignment: Alignment.bottomCenter,
@@ -124,194 +491,322 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                // Top curved, edge-faded horizontal category suggestion strip
-                FutureBuilder<List<TransactionCategory>>(
-                  future: database.getAllCategories(includeSubCategories: false),
-                  builder: (ctx, snap) {
-                    final cats = (snap.data ?? const <TransactionCategory>[])
-                        .take(10)
-                        .toList();
-                    if (cats.isEmpty) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _CurvedFocusCategoryStrip(
-                        categories: cats,
-                        isDark: isDark,
-                        onSelect: (cat) {
-                          HapticService.instance.play(Haptic.select);
-                          Navigator.of(context).pop();
-                          showCategoryFirstTransactionForm(
-                            parentContext,
-                            initialCategory: cat,
-                            initialIsIncome: cat.income,
-                            initialWalletPk: initialWalletPk,
-                          );
-                        },
-                      ),
-                    );
-                  },
-                ),
-
-                // Horizontal rectangular cluster: Spend | Income | Transfer | Camera (no title)
-                Builder(builder: (context) {
-                  final ProTokens? pro = context.maybePro;
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: NotionMetrics.screenPadding),
-                    child: Container(
-                      height: 64,
-                      decoration: BoxDecoration(
-                        borderRadius:
-                            BorderRadius.circular(NotionMetrics.radiusCard),
-                        gradient: pro?.gradCard,
-                        color: pro != null
-                            ? null
-                            : (isDark
-                                ? const Color(0xFF161616)
-                                : NotionColors.pureWhite),
-                        border: Border.all(
-                          width: 1,
-                          color: pro != null
-                              ? pro.borderSubtle
-                              : (isDark
-                                  ? Colors.white.withOpacity(0.14)
-                                  : NotionColors.hairlineBorder),
-                        ),
-                        boxShadow: pro != null
-                            ? [pro.shadowAmbient, pro.shadowKey]
-                            : (isDark
-                                ? [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.42),
-                                      blurRadius: 18,
-                                      offset: const Offset(0, 6),
-                                    ),
-                                  ]
-                                : const [
-                                    BoxShadow(
-                                      color: Color(0x14000000),
-                                      blurRadius: 12,
-                                      offset: Offset(0, 4),
-                                    ),
-                                  ]),
-                      ),
-                      child: ClipRRect(
-                        borderRadius:
-                            BorderRadius.circular(NotionMetrics.radiusCard),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _QuickClusterButton(
-                                icon: pro != null
-                                    ? LucideIcons.trendingDown
-                                    : Icons.trending_down_rounded,
-                                label: 'expense'.tr(),
-                                accent: pro?.expense ?? NotionColors.coral,
-                                onTap: () {
-                                  HapticService.instance.play(Haptic.tap);
-                                  Navigator.of(context).pop();
-                                  showCategoryFirstPickerAndForm(
-                                    parentContext,
-                                    isIncome: false,
-                                    initialWalletPk: initialWalletPk,
-                                  );
-                                },
-                              ),
-                            ),
-                            _ClusterDivider(isDark: isDark),
-                            Expanded(
-                              child: _QuickClusterButton(
-                                icon: pro != null
-                                    ? LucideIcons.trendingUp
-                                    : Icons.trending_up_rounded,
-                                label: 'income'.tr(),
-                                accent: pro?.income ?? NotionColors.incomeGreen,
-                                onTap: () {
-                                  HapticService.instance.play(Haptic.tap);
-                                  Navigator.of(context).pop();
-                                  showCategoryFirstPickerAndForm(
-                                    parentContext,
-                                    isIncome: true,
-                                    initialWalletPk: initialWalletPk,
-                                  );
-                                },
-                              ),
-                            ),
-                            _ClusterDivider(isDark: isDark),
-                            Expanded(
-                              child: _QuickClusterButton(
-                                icon: pro != null
-                                    ? LucideIcons.arrowLeftRight
-                                    : Icons.swap_horiz_rounded,
-                                label: 'transfer'.tr(),
-                                accent: pro?.info ?? NotionColors.notionBlue,
-                                onTap: () {
-                                  HapticService.instance.play(Haptic.tap);
-                                  Navigator.of(context).pop();
-                                  _openTransferSheet(parentContext);
-                                },
-                              ),
-                            ),
-                          _ClusterDivider(isDark: isDark),
-                          // Square Camera icon cell (no title)
-                          SizedBox(
-                            width: 64,
-                            height: 64,
-                            child: InkWell(
-                              onTap: () {
-                                HapticService.instance.play(Haptic.tap);
-                                Navigator.of(context).pop();
-                                _runReceiptScan(
-                                  parentContext,
-                                  onScanCompleted: onScanCompleted,
+                          // Top curved, edge-faded horizontal category suggestion strip
+                          if (!isVoiceActive)
+                            FutureBuilder<List<TransactionCategory>>(
+                              future: database.getAllCategories(
+                                  includeSubCategories: false),
+                              builder: (ctx, snap) {
+                                final cats = (snap.data ??
+                                        const <TransactionCategory>[])
+                                    .take(10)
+                                    .toList();
+                                if (cats.isEmpty) return const SizedBox.shrink();
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: _CurvedFocusCategoryStrip(
+                                    categories: cats,
+                                    isDark: isDark,
+                                    onSelect: (cat) {
+                                      HapticService.instance
+                                          .play(Haptic.select);
+                                      Navigator.of(context).pop();
+                                      showCategoryFirstTransactionForm(
+                                        widget.parentContext,
+                                        initialCategory: cat,
+                                        initialIsIncome: cat.income,
+                                        initialWalletPk: widget.initialWalletPk,
+                                      );
+                                    },
+                                  ),
                                 );
                               },
-                              child: Center(
-                                child: Container(
-                                  width: NotionMetrics.minTapTarget,
-                                  height: NotionMetrics.minTapTarget,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(
-                                        NotionMetrics.radiusButton),
-                                    color: pro != null
-                                        ? (pro.isDark
-                                            ? pro.brandLimeSoft
-                                            : pro.bgElevated)
-                                        : (isDark
-                                            ? primary.withOpacity(0.18)
-                                            : NotionColors.skyTint),
-                                    border: Border.all(
-                                      color: pro != null
-                                          ? (pro.isDark
-                                              ? pro.brandLime.withOpacity(0.32)
-                                              : pro.borderSubtle)
-                                          : (isDark
-                                              ? primary.withOpacity(0.32)
-                                              : NotionColors.hairlineBorder),
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    pro != null
-                                        ? LucideIcons.camera
-                                        : Icons.camera_alt_rounded,
-                                    size: 22,
-                                    color: pro != null
-                                        ? proIconColor(context)
-                                        : (isDark
-                                            ? primary
-                                            : NotionColors.notionBlue),
-                                  ),
-                                ),
-                              ),
+                            ),
+
+                          // Morphed cluster: [ Spend | Income | Transfer | Camera | Mic ]
+                          // <-> SwiftMemo VoiceRecordingBlock (downloading / recording / processing)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: NotionMetrics.screenPadding),
+                            child: AnimatedSize(
+                              duration: const Duration(milliseconds: 240),
+                              curve: Curves.easeOutCubic,
+                              alignment: Alignment.bottomCenter,
+                              child: isVoiceActive
+                                  ? VoiceRecordingBlock(
+                                      mode: _voicePhase ==
+                                              _QuickVoicePhase.downloading
+                                          ? VoiceBlockMode.downloading
+                                          : (_voicePhase ==
+                                                  _QuickVoicePhase.recording
+                                              ? VoiceBlockMode.recording
+                                              : VoiceBlockMode.processing),
+                                      language: _voiceLang,
+                                      amplitude: _stt.amplitudeNotifier,
+                                      partialTranscript:
+                                          _stt.partialTranscriptNotifier,
+                                      downloadState: VoiceModelManager
+                                          .instance.downloadState,
+                                      elapsed: _elapsed,
+                                      cancelDragProgress: _cancelDragProgress,
+                                      isCancelArmed: _cancelArmed,
+                                      onToggleLanguage: _toggleVoiceLanguage,
+                                      onCancelDownload: () {
+                                        VoiceModelManager.instance
+                                            .cancelDownload();
+                                        setState(() =>
+                                            _voicePhase = _QuickVoicePhase.idle);
+                                      },
+                                      processingSubtitle: _processingSubtitle,
+                                    )
+                                  : Builder(builder: (context) {
+                                      final ProTokens? pro = context.maybePro;
+                                      return Container(
+                                        height: 64,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                              NotionMetrics.radiusCard),
+                                          gradient: pro?.gradCard,
+                                          color: pro != null
+                                              ? null
+                                              : (isDark
+                                                  ? const Color(0xFF161616)
+                                                  : NotionColors.pureWhite),
+                                          border: Border.all(
+                                            width: 1,
+                                            color: pro != null
+                                                ? pro.borderSubtle
+                                                : (isDark
+                                                    ? Colors.white
+                                                        .withOpacity(0.14)
+                                                    : NotionColors
+                                                        .hairlineBorder),
+                                          ),
+                                          boxShadow: pro != null
+                                              ? [
+                                                  pro.shadowAmbient,
+                                                  pro.shadowKey
+                                                ]
+                                              : (isDark
+                                                  ? [
+                                                      BoxShadow(
+                                                        color: Colors.black
+                                                            .withOpacity(0.42),
+                                                        blurRadius: 18,
+                                                        offset:
+                                                            const Offset(0, 6),
+                                                      ),
+                                                    ]
+                                                  : const [
+                                                      BoxShadow(
+                                                        color:
+                                                            Color(0x14000000),
+                                                        blurRadius: 12,
+                                                        offset: Offset(0, 4),
+                                                      ),
+                                                    ]),
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                              NotionMetrics.radiusCard),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: _QuickClusterButton(
+                                                  icon: pro != null
+                                                      ? LucideIcons.trendingDown
+                                                      : Icons
+                                                          .trending_down_rounded,
+                                                  label: 'expense'.tr(),
+                                                  accent: pro?.expense ??
+                                                      NotionColors.coral,
+                                                  onTap: () {
+                                                    HapticService.instance
+                                                        .play(Haptic.tap);
+                                                    Navigator.of(context).pop();
+                                                    showCategoryFirstPickerAndForm(
+                                                      widget.parentContext,
+                                                      isIncome: false,
+                                                      initialWalletPk:
+                                                          widget.initialWalletPk,
+                                                    );
+                                                  },
+                                                ),
+                                              ),
+                                              _ClusterDivider(isDark: isDark),
+                                              Expanded(
+                                                child: _QuickClusterButton(
+                                                  icon: pro != null
+                                                      ? LucideIcons.trendingUp
+                                                      : Icons
+                                                          .trending_up_rounded,
+                                                  label: 'income'.tr(),
+                                                  accent: pro?.income ??
+                                                      NotionColors.incomeGreen,
+                                                  onTap: () {
+                                                    HapticService.instance
+                                                        .play(Haptic.tap);
+                                                    Navigator.of(context).pop();
+                                                    showCategoryFirstPickerAndForm(
+                                                      widget.parentContext,
+                                                      isIncome: true,
+                                                      initialWalletPk:
+                                                          widget.initialWalletPk,
+                                                    );
+                                                  },
+                                                ),
+                                              ),
+                                              _ClusterDivider(isDark: isDark),
+                                              Expanded(
+                                                child: _QuickClusterButton(
+                                                  icon: pro != null
+                                                      ? LucideIcons
+                                                          .arrowLeftRight
+                                                      : Icons
+                                                          .swap_horiz_rounded,
+                                                  label: 'transfer'.tr(),
+                                                  accent: pro?.info ??
+                                                      NotionColors.notionBlue,
+                                                  onTap: () {
+                                                    HapticService.instance
+                                                        .play(Haptic.tap);
+                                                    Navigator.of(context).pop();
+                                                    _openTransferSheet(
+                                                        widget.parentContext);
+                                                  },
+                                                ),
+                                              ),
+                                              _ClusterDivider(isDark: isDark),
+                                              // Square Camera icon cell
+                                              SizedBox(
+                                                width: 54,
+                                                height: 64,
+                                                child: InkWell(
+                                                  onTap: () {
+                                                    HapticService.instance
+                                                        .play(Haptic.tap);
+                                                    Navigator.of(context).pop();
+                                                    _runReceiptScan(
+                                                      widget.parentContext,
+                                                      onScanCompleted: widget
+                                                          .onScanCompleted,
+                                                    );
+                                                  },
+                                                  child: Center(
+                                                    child: Container(
+                                                      width: 42,
+                                                      height: 42,
+                                                      decoration: BoxDecoration(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                                NotionMetrics
+                                                                    .radiusButton),
+                                                        color: pro != null
+                                                            ? (pro.isDark
+                                                                ? pro
+                                                                    .brandLimeSoft
+                                                                : pro
+                                                                    .bgElevated)
+                                                            : (isDark
+                                                                ? primary
+                                                                    .withOpacity(
+                                                                        0.18)
+                                                                : NotionColors
+                                                                    .skyTint),
+                                                        border: Border.all(
+                                                          color: pro != null
+                                                              ? (pro.isDark
+                                                                  ? pro
+                                                                      .brandLime
+                                                                      .withOpacity(
+                                                                          0.32)
+                                                                  : pro
+                                                                      .borderSubtle)
+                                                              : (isDark
+                                                                  ? primary
+                                                                      .withOpacity(
+                                                                          0.32)
+                                                                  : NotionColors
+                                                                      .hairlineBorder),
+                                                        ),
+                                                      ),
+                                                      child: Icon(
+                                                        pro != null
+                                                            ? LucideIcons.camera
+                                                            : Icons
+                                                                .camera_alt_rounded,
+                                                        size: 20,
+                                                        color: pro != null
+                                                            ? proIconColor(
+                                                                context)
+                                                            : (isDark
+                                                                ? primary
+                                                                : NotionColors
+                                                                    .notionBlue),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              _ClusterDivider(isDark: isDark),
+                                              // Hold-to-talk Mic cell
+                                              SizedBox(
+                                                width: 54,
+                                                height: 64,
+                                                child: GestureDetector(
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
+                                                  onTap: _onMicTap,
+                                                  onLongPressStart:
+                                                      _onMicLongPressStart,
+                                                  onLongPressMoveUpdate:
+                                                      _onMicLongPressMoveUpdate,
+                                                  onLongPressEnd:
+                                                      _onMicLongPressEnd,
+                                                  onLongPressCancel:
+                                                      _onMicLongPressCancel,
+                                                  child: Center(
+                                                    child: Container(
+                                                      width: 42,
+                                                      height: 42,
+                                                      decoration: BoxDecoration(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                                NotionMetrics
+                                                                    .radiusButton),
+                                                        color: VoiceRecordingBlock
+                                                            .swiftMemoRed
+                                                            .withOpacity(isDark
+                                                                ? 0.22
+                                                                : 0.12),
+                                                        border: Border.all(
+                                                          color: VoiceRecordingBlock
+                                                              .swiftMemoRed
+                                                              .withOpacity(
+                                                                  0.42),
+                                                        ),
+                                                      ),
+                                                      child: Icon(
+                                                        pro != null
+                                                            ? LucideIcons.mic
+                                                            : Icons.mic_rounded,
+                                                        size: 21,
+                                                        color:
+                                                            VoiceRecordingBlock
+                                                                .swiftMemoRed,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }),
                             ),
                           ),
                         ],
-                      ),
-                    ),
-                  ),
-                );
-                }),
-              ],
                       ),
                     ),
                   ),
@@ -1120,15 +1615,126 @@ Future<void> showCategoryFirstTransactionForm(
   );
 }
 
+Future<void> showCategoryFirstTransactionPopup(
+  BuildContext context, {
+  required TransactionCategory initialCategory,
+  required bool initialIsIncome,
+  String? initialWalletPk,
+  int? initialAmount,
+  String? initialTitle,
+  String? initialNotes,
+  String? initialBrandId,
+}) async {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'VoiceTransactionPopup',
+    barrierColor: Colors.black.withOpacity(isDark ? 0.48 : 0.28),
+    transitionDuration: const Duration(milliseconds: 240),
+    pageBuilder: (dialogCtx, anim, secondaryAnim) {
+      final bottomInset = MediaQuery.viewInsetsOf(dialogCtx).bottom;
+      final maxHeight = MediaQuery.sizeOf(dialogCtx).height * 0.84;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(dialogCtx).pop(),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Center(
+              child: AnimatedPadding(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    constraints: BoxConstraints(
+                      maxWidth: 460,
+                      maxHeight: maxHeight,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF161618)
+                          : NotionColors.pureWhite,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withOpacity(0.14)
+                            : Colors.black.withOpacity(0.08),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(isDark ? 0.55 : 0.18),
+                          blurRadius: 32,
+                          offset: const Offset(0, 12),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(23),
+                      child: _CategoryFirstTransactionFormPage(
+                        initialCategory: initialCategory,
+                        initialIsIncome: initialIsIncome,
+                        initialWalletPk: initialWalletPk,
+                        isPopupMode: true,
+                        initialAmount: initialAmount,
+                        initialTitle: initialTitle,
+                        initialNotes: initialNotes,
+                        initialBrandId: initialBrandId,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+    transitionBuilder: (ctx, anim, secondaryAnim, child) {
+      final curved = CurvedAnimation(
+        parent: anim,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.92, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 class _CategoryFirstTransactionFormPage extends StatefulWidget {
   final TransactionCategory initialCategory;
   final bool initialIsIncome;
   final String? initialWalletPk;
+  final bool isPopupMode;
+  final int? initialAmount;
+  final String? initialTitle;
+  final String? initialNotes;
+  final String? initialBrandId;
 
   const _CategoryFirstTransactionFormPage({
     required this.initialCategory,
     required this.initialIsIncome,
     this.initialWalletPk,
+    this.isPopupMode = false,
+    this.initialAmount,
+    this.initialTitle,
+    this.initialNotes,
+    this.initialBrandId,
   });
 
   @override
@@ -1164,6 +1770,21 @@ class _CategoryFirstTransactionFormPageState
     _isIncome = widget.initialIsIncome;
     _selectedWalletPk =
         widget.initialWalletPk ?? appStateSettings["selectedWalletPk"] ?? "0";
+    if (widget.initialAmount != null && widget.initialAmount! > 0) {
+      _amountCtrl.text = _ThousandsDotInputFormatter.formatDigits(
+        widget.initialAmount!.toString(),
+      );
+    }
+    if ((widget.initialTitle ?? '').trim().isNotEmpty) {
+      _nameCtrl.text = widget.initialTitle!.trim();
+    }
+    if ((widget.initialNotes ?? '').trim().isNotEmpty) {
+      _notesCtrl.text = widget.initialNotes!.trim();
+      _showMore = true;
+    }
+    if ((widget.initialBrandId ?? '').trim().isNotEmpty) {
+      _selectedBrandId = widget.initialBrandId!.trim().toLowerCase();
+    }
   }
 
   @override
@@ -1347,23 +1968,38 @@ class _CategoryFirstTransactionFormPageState
         ? Colors.white.withOpacity(0.14)
         : Colors.black.withOpacity(0.12);
 
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          _isIncome ? 'add-income'.tr() : 'add-expense'.tr(),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+    final formBody = Column(
+      mainAxisSize: widget.isPopupMode ? MainAxisSize.min : MainAxisSize.max,
+      children: [
+        if (widget.isPopupMode)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 10, 6),
+            child: Row(
               children: [
+                if (_selectedBrandId != null) ...[
+                  BrandIconWidget(brandId: _selectedBrandId!, size: 28),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    _isIncome ? 'add-income'.tr() : 'add-expense'.tr(),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+            children: [
                 // 1. Category selector
                 _LabeledBox(
                   label: 'category'.tr(),
@@ -1439,7 +2075,7 @@ class _CategoryFirstTransactionFormPageState
                           inputFormatters: [
                             _ThousandsDotInputFormatter(),
                           ],
-                          autofocus: true,
+                          autofocus: !widget.isPopupMode,
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -1755,7 +2391,22 @@ class _CategoryFirstTransactionFormPageState
             ),
           ),
         ],
+      );
+    if (widget.isPopupMode) {
+      return formBody;
+    }
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          _isIncome ? 'add-income'.tr() : 'add-expense'.tr(),
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
+      body: formBody,
     );
   }
 }

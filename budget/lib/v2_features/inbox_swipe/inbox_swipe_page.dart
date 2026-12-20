@@ -4,6 +4,8 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../v2_core/brands/brand_catalog.dart';
+import '../../v2_core/brands/brand_widgets.dart';
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_core/widgets/v2_shimmer_and_empty.dart';
@@ -677,6 +679,9 @@ class _NotionCompactReviewTile extends StatelessWidget {
     final borderColor = isDark
         ? Colors.white.withOpacity(0.10)
         : NotionColors.hairlineBorder;
+    final brandId = BrandTagCodec.extractBrandIdFromNote(p.sanitizedSnippet);
+    final isVoice =
+        p.source == 'voice' || p.source == 'voice_pending_ai';
 
     return Container(
       padding: const EdgeInsets.all(NotionMetrics.cardPadding),
@@ -692,23 +697,27 @@ class _NotionCompactReviewTile extends StatelessWidget {
               InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: onTap,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: accentColor.withOpacity(isDark ? 0.18 : 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    isTransfer
-                        ? Icons.swap_horiz_rounded
-                        : (isExpense
-                            ? Icons.arrow_upward_rounded
-                            : Icons.arrow_downward_rounded),
-                    size: 19,
-                    color: accentColor,
-                  ),
-                ),
+                child: brandId != null
+                    ? BrandIconWidget(brandId: brandId, size: 40)
+                    : Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: accentColor.withOpacity(isDark ? 0.18 : 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          isTransfer
+                              ? Icons.swap_horiz_rounded
+                              : (isVoice
+                                  ? Icons.mic_rounded
+                                  : (isExpense
+                                      ? Icons.arrow_upward_rounded
+                                      : Icons.arrow_downward_rounded)),
+                          size: 19,
+                          color: accentColor,
+                        ),
+                      ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -729,6 +738,14 @@ class _NotionCompactReviewTile extends StatelessWidget {
                         spacing: 6,
                         runSpacing: 4,
                         children: [
+                          if (isVoice)
+                            _MiniTag(
+                              label: p.source == 'voice_pending_ai'
+                                  ? 'Chờ AI'
+                                  : 'Giọng nói',
+                              isDark: isDark,
+                              tintedBlue: true,
+                            ),
                           _MiniTag(
                             label: walletLabel,
                             isDark: isDark,

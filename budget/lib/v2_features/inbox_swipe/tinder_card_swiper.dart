@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 
+import '../../v2_core/brands/brand_catalog.dart';
+import '../../v2_core/brands/brand_widgets.dart';
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
@@ -181,9 +183,12 @@ class _PendingCardView extends StatelessWidget {
     final calloutBg =
         isDark ? Colors.white.withOpacity(0.05) : NotionColors.paperWarmth;
 
-    final snippet = p.sanitizedSnippet.trim();
+    final brandId = BrandTagCodec.extractBrandIdFromNote(p.sanitizedSnippet);
+    final snippet = BrandTagCodec.stripBrandTagFromNote(p.sanitizedSnippet);
     final showSnippet = snippet.isNotEmpty &&
         snippet.toLowerCase() != p.merchantOrTitle.trim().toLowerCase();
+    final isVoice =
+        p.source == 'voice' || p.source == 'voice_pending_ai';
 
     return Container(
       decoration: BoxDecoration(
@@ -232,10 +237,12 @@ class _PendingCardView extends StatelessWidget {
                                         Icon(
                                           isTransfer
                                               ? Icons.swap_horiz_rounded
-                                              : (isRefund
-                                                  ? Icons.replay_rounded
-                                                  : Icons
-                                                      .account_balance_outlined),
+                                              : (isVoice
+                                                  ? Icons.mic_rounded
+                                                  : (isRefund
+                                                      ? Icons.replay_rounded
+                                                      : Icons
+                                                          .account_balance_outlined)),
                                           size: 13,
                                           color: accentColor,
                                         ),
@@ -309,13 +316,24 @@ class _PendingCardView extends StatelessWidget {
                             const SizedBox(height: 14),
                             Divider(height: 1, thickness: 1, color: baseBorder),
                             const SizedBox(height: 14),
-                            // Merchant title
-                            Text(
-                              p.merchantOrTitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: NotionTypography.sectionTitle(
-                                  color: titleColor),
+                            // Merchant title + optional brand logo
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                if (brandId != null) ...[
+                                  BrandIconWidget(brandId: brandId, size: 28),
+                                  const SizedBox(width: 10),
+                                ],
+                                Expanded(
+                                  child: Text(
+                                    p.merchantOrTitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: NotionTypography.sectionTitle(
+                                        color: titleColor),
+                                  ),
+                                ),
+                              ],
                             ),
                             if (showSnippet) ...[
                               const SizedBox(height: 10),

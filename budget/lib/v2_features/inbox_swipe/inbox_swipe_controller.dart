@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
+import '../../v2_core/voice/voice_offline_sync_service.dart';
 import '../../v2_data/db/v2_db_provider.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import '../../v2_data/parsers/local_category_matcher.dart';
@@ -44,6 +45,10 @@ class InboxCardItem {
         return 'v2.inbox.source_ocr'.tr();
       case 'mcp':
         return 'v2.inbox.source_mcp'.tr();
+      case 'voice':
+        return 'Giọng nói';
+      case 'voice_pending_ai':
+        return 'Giọng nói • Chờ AI';
       case 'notification':
       default:
         return 'v2.inbox.source_bank'.tr();
@@ -108,8 +113,12 @@ class InboxSwipeState {
       return walletNamesByPk[walletId]!;
     }
     if (walletNamesByPk.isNotEmpty) {
+      final safePkg =
+          (packageName != null && packageName.startsWith('voice_raw:'))
+              ? null
+              : packageName;
       final keywords = <String>{
-        ...LocalCategoryMatcher.bankKeywordsForHint(packageName),
+        ...LocalCategoryMatcher.bankKeywordsForHint(safePkg),
         ...LocalCategoryMatcher.bankKeywordsForHint(walletId),
       };
       for (final entry in walletNamesByPk.entries) {
@@ -163,6 +172,7 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
   final String deviceId;
   final VoidCallback? onLocalMutation;
   final Map<String, int> _dismissCounts = {};
+  bool _isTriggeringVoiceSync = false;
 
   InboxSwipeController({
     required this.db,
@@ -172,7 +182,22 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
   })  : clock = clock ?? HlcClock(deviceId: deviceId),
         super(const InboxSwipeState());
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool skipVoiceSync = false}) async {
+    if (!skipVoiceSync && !_isTriggeringVoiceSync) {
+      _isTriggeringVoiceSync = true;
+      Future.microtask(() async {
+        try {
+          final updated =
+              await VoiceOfflineSyncService.syncPendingIfOnline(db);
+          if (updated > 0 && mounted) {
+            await refresh(skipVoiceSync: true);
+          }
+        } catch (_) {
+        } finally {
+          _isTriggeringVoiceSync = false;
+        }
+      });
+    }
     final rows = await (db.select(db.pendingTransactions)
           ..where((t) => t.status.equals('pending'))
           ..orderBy([(t) => OrderingTerm.desc(t.occurredAt)]))
