@@ -5,7 +5,7 @@ import '../haptics/haptic_service.dart';
 
 /// Hai phong cách giao diện độc lập của EZWallet.
 /// - [classic]: giữ nguyên toàn bộ 5 theme nền + màu tĩnh hiện có.
-/// - [pro]: diện mạo OKX Dark / Light đơn sắc, tách biệt khỏi 5 nền Classic.
+/// - [pro]: diện mạo Pro (OKX hoặc Pocket Glass), tách biệt khỏi 5 nền Classic.
 enum AppStyle {
   classic('classic'),
   pro('pro');
@@ -16,6 +16,24 @@ enum AppStyle {
   static AppStyle parse(Object? raw) {
     final String value = raw?.toString() ?? '';
     return value == pro.storageKey ? AppStyle.pro : AppStyle.classic;
+  }
+}
+
+/// Phong cách con bên trong Pro Theme.
+/// - [okx]: mặc định hiện hành (đen sâu + Electric Lime).
+/// - [pocketGlass]: phong cách kính mờ pastel ấm + điểm nhấn đen pill.
+enum ProStyle {
+  okx('okx'),
+  pocketGlass('pocketGlass');
+
+  const ProStyle(this.storageKey);
+  final String storageKey;
+
+  static ProStyle parse(Object? raw) {
+    final String value = raw?.toString() ?? '';
+    return value == pocketGlass.storageKey
+        ? ProStyle.pocketGlass
+        : ProStyle.okx;
   }
 }
 
@@ -55,7 +73,10 @@ enum AppBrightness {
 /// Không đụng schema Drift DB chính.
 abstract final class ProSettingKeys {
   static const String appStyle = 'appStyle';
+  static const String proStyle = 'proStyle';
   static const String appBrightness = 'appBrightness';
+  static const String proLightGlass = 'proLightGlass';
+  static const String subscriptionsStringCut = 'subscriptionsStringCut';
   static const String motionEnabled = 'proMotionEnabled';
   static const String hapticsEnabled = 'proHapticsEnabled';
   static const String hapticIntensity = 'proHapticIntensity';

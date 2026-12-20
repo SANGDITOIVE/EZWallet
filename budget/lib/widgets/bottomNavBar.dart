@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/motion/pressable.dart';
+import 'package:budget/core/theme/app_style.dart';
+import 'package:budget/core/theme/category_icon_resolver.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
@@ -198,11 +200,14 @@ class BottomNavBarState extends State<BottomNavBar>
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final ProTokens? pro = context.maybePro;
 
-    // Pro Theme: Electric Lime (#C3FF26) in dark mode, Carbon Black (#0D0E12) in light mode.
+    // Pro Theme: OKX = Lime/Carbon; Pocket Glass = monochrome pill (black on Light, white on Dark).
+    final bool isPocket = pro?.isPocket == true;
     final Color primaryAccent =
         pro?.accent ?? Theme.of(context).colorScheme.primary;
     final Color selectedAccentColor = pro != null
-        ? (pro.isDark ? pro.brandLime : pro.textPrimary)
+        ? (isPocket
+            ? pro.textPrimary
+            : (pro.isDark ? pro.brandLime : pro.textPrimary))
         : primaryAccent;
     final Color inactiveColor = pro?.textTertiary ??
         (isDark ? Colors.white.withOpacity(0.86) : const Color(0xFF1A1A1A));
@@ -269,31 +274,39 @@ class BottomNavBarState extends State<BottomNavBar>
                     ),
                     child: pro != null
                         ? _ProNavBackdropWrapper(
-                            enableBlur: false,
+                            enableBlur: isPocket && allowProBackdropBlur(),
                             child: Stack(
                               children: [
-                                // OKX solid dock surface (zero text bleed-through)
+                                // Dock surface (zero text bleed-through in both OKX and Pocket)
                                 Positioned.fill(
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: pro.isDark
-                                          ? const Color(0xFA09090B)
-                                          : const Color(0xFAFFFFFF),
+                                      color: isPocket
+                                          ? (pro.isDark
+                                              ? const Color(0xF0181620)
+                                              : const Color(0xF2F7F3F5))
+                                          : (pro.isDark
+                                              ? const Color(0xFA09090B)
+                                              : const Color(0xFAFFFFFF)),
                                     ),
                                   ),
                                 ),
-                                // Razor-thin top borderSubtle hairline
+                                // Razor-thin top hairline
                                 Positioned(
                                   left: 0,
                                   right: 0,
                                   top: 0,
                                   height: 0.75,
                                   child: IgnorePointer(
-                                    child: ColoredBox(color: pro.borderSubtle),
+                                    child: ColoredBox(
+                                      color: isPocket
+                                          ? pro.glassBorder
+                                          : pro.borderSubtle,
+                                    ),
                                   ),
                                 ),
 
-                                // Pro active underline indicator (Electric Lime bar)
+                                // Active indicator: OKX lime bar | Pocket crisp circular/pill chip
                                 AnimatedBuilder(
                                   animation: _pillAnimation,
                                   builder: (context, _) {
@@ -316,6 +329,31 @@ class BottomNavBarState extends State<BottomNavBar>
                                         lerpDouble(fromRect.left, toRect.left, t)!;
                                     final double rawWidth =
                                         lerpDouble(fromRect.width, toRect.width, t)!;
+                                    if (isPocket) {
+                                      final double pillW = min(56.0, rawWidth - 8.0);
+                                      final double pillLeft = rawLeft + (rawWidth - pillW) / 2;
+                                      return Positioned(
+                                        left: pillLeft,
+                                        top: 6.0,
+                                        width: pillW,
+                                        height: barHeight - 12.0,
+                                        child: IgnorePointer(
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(999),
+                                              color: pro.isDark
+                                                  ? const Color(0x28FFFFFF)
+                                                  : const Color(0xFFFFFFFF),
+                                              border: Border.all(
+                                                color: pro.glassBorder,
+                                                width: 1.0,
+                                              ),
+                                              boxShadow: <BoxShadow>[pro.shadowAmbient],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }
                                     final double barW = min(22.0, rawWidth * 0.42);
                                     final double barLeft = rawLeft + (rawWidth - barW) / 2;
 
@@ -358,7 +396,13 @@ class BottomNavBarState extends State<BottomNavBar>
                                       ? _activeTabKeys[slotIndex]
                                       : 'more';
                                   final IconData resolvedNavIcon =
-                                      lucideNavIconForKey(navKey) ??
+                                      CategoryIconResolver.navIconForKey(
+                                            navKey,
+                                            style: isPocket
+                                                ? ProStyle.pocketGlass
+                                                : ProStyle.okx,
+                                          ) ??
+                                          lucideNavIconForKey(navKey) ??
                                           iconData.iconData;
                                   final Widget baseItemWidget = Padding(
                                     padding:
@@ -719,18 +763,22 @@ class BottomNavBarState extends State<BottomNavBar>
                                 height: fabDiameter,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: pro.brandLime,
-                                  border: pro.isDark
+                                  color: isPocket
+                                      ? pro.pillSelectedBg
+                                      : pro.brandLime,
+                                  border: pro.isDark && !isPocket
                                       ? null
                                       : Border.all(
-                                          color: const Color(0xFF0D0E12)
-                                              .withOpacity(0.10),
+                                          color: isPocket
+                                              ? pro.glassBorder
+                                              : const Color(0xFF0D0E12)
+                                                  .withOpacity(0.10),
                                           width: 1.0,
                                         ),
                                   boxShadow: [
                                     pro.shadowAmbient,
                                     if (!_isPlusPressed) pro.shadowKey,
-                                    if (pro.isDark)
+                                    if (pro.isDark && !isPocket)
                                       BoxShadow(
                                         color: pro.brandLime.withOpacity(0.32),
                                         blurRadius: 18,
@@ -738,11 +786,13 @@ class BottomNavBarState extends State<BottomNavBar>
                                       ),
                                   ],
                                 ),
-                                child: const Center(
+                                child: Center(
                                   child: Icon(
                                     Icons.add_rounded,
                                     size: 28,
-                                    color: Color(0xFF0A0B0D),
+                                    color: isPocket
+                                        ? pro.pillSelectedFg
+                                        : const Color(0xFF0A0B0D),
                                   ),
                                 ),
                               )

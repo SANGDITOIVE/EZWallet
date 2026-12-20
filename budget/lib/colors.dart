@@ -1,4 +1,5 @@
 import 'package:budget/core/theme/app_style.dart';
+import 'package:budget/core/theme/pro_style_spec.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
@@ -356,23 +357,49 @@ bool isProStyleActive() {
       AppStyle.pro;
 }
 
+/// Trả về phong cách con Pro hiện hành (mặc định OKX để giữ nguyên trải nghiệm cũ).
+ProStyle getActiveProStyle() {
+  return ProStyle.parse(appStateSettings[ProSettingKeys.proStyle]);
+}
+
+/// Đặc tả không phụ thuộc Brightness cho phong cách con Pro hiện hành.
+ProStyleSpec getActiveProStyleSpec() {
+  return ProStyleSpec.forStyle(getActiveProStyle());
+}
+
+/// True khi người dùng đang ở Pro · Pocket Glass.
+bool isPocketGlassActive() {
+  return isProStyleActive() && getActiveProStyle() == ProStyle.pocketGlass;
+}
+
+/// True khi công tắc "Subscriptions thẻ treo" đang bật trong Pro.
+bool isSubscriptionsStringCutEnabled() {
+  return isProStyleActive() &&
+      appStateSettings[ProSettingKeys.subscriptionsStringCut] != false;
+}
+
 /// Kiểm tra có được phép bật BackdropFilter blur nhẹ (sigma 8–12) hay không:
-/// chỉ bật cho Pro Bottom Nav & Bottom Sheet, tự động tắt khi Battery Saver bật.
+/// chỉ bật cho Pro Bottom Nav & Bottom Sheet, tự động tắt khi Battery Saver hoặc "Kính nhẹ" bật.
 bool allowProBackdropBlur() {
-  return isProStyleActive() && appStateSettings['batterySaver'] != true;
+  return isProStyleActive() &&
+      appStateSettings['batterySaver'] != true &&
+      appStateSettings[ProSettingKeys.proLightGlass] != true;
 }
 
 ProTokens getActiveProTokens(Brightness brightness) {
-  return brightness == Brightness.dark ? ProTokens.dark : ProTokens.light;
+  return ProTokens.resolve(getActiveProStyle(), brightness);
 }
 
 /// Cầu nối một chiều từ [ProTokens] sang [AppThemeTokens] để mọi widget cũ
-/// và [AppBackground] render nền OKX đơn sắc đồng bộ mà không cần sửa Classic.
+/// và [AppBackground] render nền đồng bộ (OKX đơn sắc, Pocket gradient ấm nhẹ)
+/// mà không cần sửa Classic.
 AppThemeTokens proTokensToAppThemeTokens(ProTokens t) {
   return AppThemeTokens(
     bgBase: t.bgBase,
-    bgGradientStops: <Color>[t.bgBase, t.bgBase],
-    blobColors: const <Color>[],
+    bgGradientStops: <Color>[t.bgBase, t.bgGradientBottom ?? t.bgBase],
+    blobColors: t.isPocket
+        ? <Color>[t.ambientGlowColor]
+        : const <Color>[],
     surface: t.surface,
     surfaceAlt: t.surfaceHigh,
     textPrimary: t.textPrimary,
@@ -859,7 +886,9 @@ ThemeData getLightTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: isProStyleActive() ? ProTokens.light.bgElevated : tokens.surface,
+      fillColor: isProStyleActive()
+          ? getActiveProTokens(brightness).bgElevated
+          : tokens.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
@@ -969,7 +998,9 @@ ThemeData getDarkTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: isProStyleActive() ? ProTokens.dark.bgElevated : tokens.surface,
+      fillColor: isProStyleActive()
+          ? getActiveProTokens(brightness).bgElevated
+          : tokens.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),

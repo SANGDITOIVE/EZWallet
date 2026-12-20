@@ -235,6 +235,12 @@ const Set<String> _widgetRelevantSettingKeys = <String>{
 /// Preserves Classic as default and enables Haptics at `light` intensity if the
 /// user had explicitly enabled any of the 4 legacy haptic toggles.
 void attemptToMigrateProExperienceSettings() {
+  // Always ensure newly introduced Pro style keys have safe defaults for both
+  // fresh installs and existing users (without overwriting saved choices).
+  appStateSettings[ProSettingKeys.proStyle] ??= ProStyle.okx.storageKey;
+  appStateSettings[ProSettingKeys.proLightGlass] ??= false;
+  appStateSettings[ProSettingKeys.subscriptionsStringCut] ??= true;
+
   if (appStateSettings[ProSettingKeys.hapticsMigratedV1] == true) return;
   appStateSettings[ProSettingKeys.appStyle] ??= AppStyle.classic.storageKey;
   appStateSettings[ProSettingKeys.appBrightness] ??=

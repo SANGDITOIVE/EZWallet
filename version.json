@@ -1,9 +1,9 @@
 {
-    "versionCode": 2450,
-    "versionName": "5.9.8",
-    "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.8%2B2450/ezwallet-5.9.8%2B2450.apk",
-    "sha256": "f85c3f2c0efe2e6c850fc157a726da046685aa0980970cc397fbf08484e71d9e",
-    "changelog": "EZWallet v5.9.8+2450: - Áp dụng bộ icon Lucide (lucide_icons_flutter) cho toàn bộ Pro Theme: màu xanh nõn chuối (#C3FF26) ở bản Dark, màu đen (#0D0E12) ở bản Light. - Sửa lỗi gốc khiến toàn bộ icon danh mục biến mất và hiển thị chữ dọc (F-o-o-d) trong màn thêm thu nhập/chi tiêu (thiếu kiểu BuildContext ở CategoryIcon + xử lý emoji rỗng + chuẩn hóa lại picker danh mục). - Sửa lỗi mất gói đăng ký (Subscriptions) và giao dịch định kỳ sau khi thoát app mở lại (lỗi createdAnotherFutureTransaction == null, quick-add repeat lưu paid=true, guard reoccurrence custom/null, bổ sung trường lịch vào Delta Sync payload). - Sửa lỗi thanh ngang highlight tháng bị lệch trái trong màn Transactions. - Cải thiện bảng màu biểu đồ tròn 3D Pro Light giúp phân biệt rõ ràng từng danh mục. - Thêm dấu . phân cách hàng nghìn trực tiếp khi nhập số tiền (ví dụ 10.000) trong biểu mẫu thêm nhanh. - Cải thiện bố cục bộ lọc (Filters) gọn gàng hơn với tiêu đề từng nhóm. - Thêm haptic feedback (rung nhẹ từng nấc + rung mạnh khi chạm min/max) cho thanh kéo khoảng tiền và thanh vuốt chọn danh mục nhanh.",
-    "forceUpdate": false,
-    "publishedAt": "2026-12-20T04:51:14.936240Z"
+    "versionCode":  2451,
+    "versionName":  "5.9.9",
+    "apkUrl":  "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.9.9+2451/ezwallet-5.9.9+2451.apk",
+    "sha256":  "08bbf6a57227619fef7cb31310c29019395c87612e4dd8b7a83e96891d9f269a",
+    "changelog":  "EZWallet v5.9.9+2451: - Thêm phong cách Pro thứ hai: Pocket Glass (cả Light \u0026 Dark chuyển thể, cùng tồn tại với OKX và Classic; người dùng đang dùng Pro tự động giữ nguyên OKX). - Thêm thẻ xem trước trực tiếp OKX | Pocket Glass trong Settings cùng công tắc Kính nhẹ (tắt blur) và Subscriptions thẻ treo. - Thêm CategoryIconResolver thống nhất (OKX giữ Lucide; Pocket Glass dùng Material Symbols Rounded Filled trắng trong chip tròn đen/đảo màu). - Thêm bộ component Pocket Glass (ProPillTabs, ProNotchedTab, ProHatchedProgressBar, ProDonutChart, ProBarChart, ProAmountText, ProIridescentOrb, ProFieldPill). - Làm mới màn Subscriptions dạng thẻ treo Cắt dây (quẹt ngang cắt dây, rơi theo trọng lực vào giỏ huỷ, chạm icon để trả về dây, sheet xác nhận Hôm nay / Khi gia hạn, hoàn tác an toàn không đổi schema DB, hỗ trợ nút về danh sách thường và phương án truy cập).",
+    "forceUpdate":  false,
+    "publishedAt":  "2026-12-20T07:49:43.6717604Z"
 }

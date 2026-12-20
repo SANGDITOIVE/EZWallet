@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/app_style.dart';
+import 'package:budget/core/theme/category_icon_resolver.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
@@ -65,14 +67,17 @@ class CategoryIcon extends StatelessWidget {
       category != null ? category.colour : "FFFFFFF",
       defaultColor: Theme.of(context).colorScheme.primary,
     );
+    final bool isPocket = pro?.isPocket == true;
     final Color containerColor = noBackground && category != null
         ? Colors.transparent
         : pro != null
             ? (noBackground
                 ? Colors.transparent
-                : (pro.isDark
-                    ? pro.brandLimeSoft
-                    : pro.bgElevated))
+                : isPocket
+                    ? pro.pillSelectedBg
+                    : (pro.isDark
+                        ? pro.brandLimeSoft
+                        : pro.bgElevated))
             : category != null
                 ? appStateSettings["colorTintCategoryIcon"] == true &&
                         tintEnabled
@@ -89,7 +94,9 @@ class CategoryIcon extends StatelessWidget {
                       )
                 : getColor(context, "canvasContainer");
     final Color vectorIconColor = pro != null
-        ? proIconColor(context)
+        ? (isPocket
+            ? (noBackground ? pro.textPrimary : pro.pillSelectedFg)
+            : proIconColor(context))
         : resolveCategoryVectorIconColor(
             context,
             categoryColor: categoryColor,
@@ -101,22 +108,27 @@ class CategoryIcon extends StatelessWidget {
     final bool renderAsVector = category != null &&
         (isVectorIconName(category.iconName) ||
             isPlaceholderOrEmptyIcon(category.iconName));
-    final bool useProLucide = pro != null;
+    final bool useProResolved = pro != null;
 
     final bool showProRing = pro != null && !outline && !noBackground;
+    final double effectiveRadius = isPocket ? 999.0 : borderRadius;
     final bool hasInteraction =
         onTap != null || onLongPress != null || canEditByLongPress;
 
     Widget buildGraphic() {
       if (hasEmoji) return const SizedBox.shrink();
-      if (useProLucide) {
+      if (useProResolved) {
+        final ResolvedCategoryIcon resolved = CategoryIconResolver.resolve(
+          style: isPocket ? ProStyle.pocketGlass : ProStyle.okx,
+          iconName: category?.iconName,
+          categoryName: category?.name,
+          isIncome: category?.income ?? false,
+        );
         return Icon(
-          lucideCategoryIconFor(
-            category?.iconName,
-            categoryName: category?.name,
-            isIncome: category?.income ?? false,
-          ),
+          resolved.icon,
           size: size,
+          fill: resolved.fill,
+          weight: resolved.weight,
           color: vectorIconColor,
         );
       }
@@ -182,7 +194,7 @@ class CategoryIcon extends StatelessWidget {
                         ),
                       );
                   },
-            borderRadius: (borderRadius - 3).clamp(0.0, 999.0),
+            borderRadius: (effectiveRadius - (isPocket ? 0 : 3)).clamp(0.0, 999.0),
             child: iconInner,
           );
 
@@ -203,7 +215,7 @@ class CategoryIcon extends StatelessWidget {
                   ? BoxDecoration(
                       border: Border.all(
                         color: pro != null
-                            ? proIconColor(context)
+                            ? (isPocket ? pro.pillSelectedBg : proIconColor(context))
                             : dynamicPastel(
                                 context,
                                 categoryColor,
@@ -213,7 +225,7 @@ class CategoryIcon extends StatelessWidget {
                         width: pro != null ? 2.2 : 3,
                       ),
                       borderRadius: BorderRadiusDirectional.all(
-                          Radius.circular(borderRadius)),
+                          Radius.circular(effectiveRadius)),
                       boxShadow: pro != null &&
                               appStateSettings["disableShadows"] != true
                           ? [pro.shadowAmbient]
@@ -222,14 +234,16 @@ class CategoryIcon extends StatelessWidget {
                   : BoxDecoration(
                       border: Border.all(
                         color: showProRing
-                            ? (pro.isDark
-                                ? pro.brandLime.withOpacity(0.22)
-                                : pro.borderSubtle)
+                            ? (isPocket
+                                ? pro.glassBorder
+                                : (pro.isDark
+                                    ? pro.brandLime.withOpacity(0.22)
+                                    : pro.borderSubtle))
                             : Colors.transparent,
                         width: showProRing ? 1.0 : 0,
                       ),
                       borderRadius: BorderRadiusDirectional.all(
-                          Radius.circular(borderRadius)),
+                          Radius.circular(effectiveRadius)),
                       boxShadow: showProRing &&
                               appStateSettings["disableShadows"] != true
                           ? [pro.shadowAmbient]

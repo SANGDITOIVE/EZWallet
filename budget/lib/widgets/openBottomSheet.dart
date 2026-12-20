@@ -152,7 +152,9 @@ Future openBottomSheet(
       final bool useProBlur = isPro && allowProBackdropBlur();
       final ProTokens? proTokens =
           isPro ? getActiveProTokens(Theme.of(effectiveThemeCtx).brightness) : null;
-      final double cornerRadius = getPlatform() == PlatformOS.isIOS ? 10 : 20;
+      final double cornerRadius = proTokens?.isPocket == true
+          ? 28
+          : (getPlatform() == PlatformOS.isIOS ? 10 : 20);
       Color bottomPaddingColor = getPopupBackgroundColor(effectiveThemeCtx);
       final Duration sheetDuration = ProExperienceScope.motionOf(context)
           .resolveDuration(context, const Duration(milliseconds: 300));

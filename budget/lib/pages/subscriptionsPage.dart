@@ -1,6 +1,8 @@
 import 'package:budget/colors.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
+import 'package:budget/features/subscriptions/string_cut/subscription_string_screen.dart';
+import 'package:budget/features/subscriptions/string_cut/subscription_vm.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
@@ -23,6 +25,7 @@ import 'package:budget/widgets/settingsContainers.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/transactionEntry/incomeAmountArrow.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -46,14 +49,169 @@ class SubscriptionsPageState extends State<SubscriptionsPage> {
   SelectedSubscriptionsType selectedType = SelectedSubscriptionsType
       .values[appStateSettings["selectedSubscriptionType"]];
   GlobalKey<PageFrameworkState> pageState = GlobalKey();
+  bool _forceListView = false;
+  bool _demoStringCutMode = false;
+  final Map<String, ({bool skipPaid, DateTime? endDate})> _undoSnapshots = {};
 
   void scrollToTop() {
     pageState.currentState?.scrollToTop();
   }
 
+  SubscriptionCycle _mapCycle(BudgetReoccurence? r) {
+    switch (r) {
+      case BudgetReoccurence.daily:
+        return SubscriptionCycle.daily;
+      case BudgetReoccurence.weekly:
+        return SubscriptionCycle.weekly;
+      case BudgetReoccurence.yearly:
+        return SubscriptionCycle.yearly;
+      case BudgetReoccurence.monthly:
+      case BudgetReoccurence.custom:
+      case null:
+        return SubscriptionCycle.monthly;
+    }
+  }
+
+  SubscriptionVM _toVm(Transaction tx) {
+    return SubscriptionVM(
+      id: tx.transactionPk,
+      name: tx.name.trim().isEmpty ? "subscriptions".tr() : tx.name.trim(),
+      price: tx.amount.abs(),
+      cycle: _mapCycle(tx.reoccurrence),
+      periodLength: (tx.periodLength ?? 1) <= 0 ? 1 : tx.periodLength!,
+      nextRenewal: tx.dateCreated,
+      payload: tx,
+    );
+  }
+
+  Future<void> _confirmCancelTransactions(
+    List<SubscriptionVM> items,
+    CancelTiming timing,
+  ) async {
+    for (final SubscriptionVM vm in items) {
+      final Object? raw = vm.payload;
+      if (raw is! Transaction) continue;
+      _undoSnapshots[raw.transactionPk] = (
+        skipPaid: raw.skipPaid,
+        endDate: raw.endDate,
+      );
+      final Transaction updated = timing == CancelTiming.today
+          ? raw.copyWith(
+              skipPaid: true,
+              endDate: Value(DateTime.now()),
+              dateTimeModified: Value(DateTime.now()),
+            )
+          : raw.copyWith(
+              endDate: Value(raw.dateCreated),
+              dateTimeModified: Value(DateTime.now()),
+            );
+      await database.createOrUpdateTransaction(updated, updateSharedEntry: false);
+    }
+  }
+
+  Future<void> _undoCancelTransactions(
+    List<SubscriptionVM> items,
+    CancelTiming timing,
+  ) async {
+    for (final SubscriptionVM vm in items) {
+      final Object? raw = vm.payload;
+      if (raw is! Transaction) continue;
+      final snap = _undoSnapshots.remove(raw.transactionPk);
+      if (snap == null) continue;
+      final Transaction restored = raw.copyWith(
+        skipPaid: snap.skipPaid,
+        endDate: Value(snap.endDate),
+        dateTimeModified: Value(DateTime.now()),
+      );
+      await database.createOrUpdateTransaction(restored, updateSharedEntry: false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     String pageId = "Subscriptions";
+    final bool isVi = context.locale.languageCode == 'vi';
+    final bool showStringCut =
+        isSubscriptionsStringCutEnabled() && !_forceListView;
+
+    if (showStringCut) {
+      final allWalletsIndexed = Provider.of<AllWallets>(context);
+      final TransactionWallet? primaryWallet =
+          allWalletsIndexed.indexedByPk[appStateSettings["selectedWalletPk"]] ??
+              (allWalletsIndexed.list.isNotEmpty
+                  ? allWalletsIndexed.list.first
+                  : null);
+      String formatMoney(double amount) => convertToMoney(
+            allWalletsIndexed,
+            amount,
+            currencyKey: primaryWallet?.currency,
+          );
+
+      if (_demoStringCutMode) {
+        return Scaffold(
+          backgroundColor: context.pro.bgBase,
+          body: SubscriptionStringScreen(
+            items: SubscriptionVM.sampleData(),
+            formatMoney: formatMoney,
+            isVi: isVi,
+            accountName: isVi ? 'Dữ liệu thử nghiệm' : 'Demo preview',
+            accountBalanceText: formatMoney(12500000),
+            onSwitchToListView: () => setState(() {
+              _demoStringCutMode = false;
+              _forceListView = true;
+            }),
+            onConfirmCancel: (_, __) async {},
+            onUndoCancel: (_, __) async {},
+          ),
+        );
+      }
+
+      return Scaffold(
+        backgroundColor: context.pro.bgBase,
+        body: StreamBuilder<List<Transaction>>(
+          stream: database.getAllSubscriptions().$1,
+          builder: (context, snapshot) {
+            final List<Transaction> rawSubs = snapshot.data ?? const [];
+            final List<Transaction> activeSubs = rawSubs
+                .where((tx) =>
+                    tx.endDate == null || tx.endDate!.isAfter(tx.dateCreated))
+                .toList(growable: false);
+            final List<SubscriptionVM> vms =
+                activeSubs.map(_toVm).toList(growable: false);
+
+            return SubscriptionStringScreen(
+              items: vms,
+              formatMoney: formatMoney,
+              isVi: isVi,
+              accountName: primaryWallet?.name,
+              onSwitchToListView: () => setState(() => _forceListView = true),
+              onAddSubscription: () {
+                pushRoute(
+                  context,
+                  AddTransactionPage(
+                    selectedType: TransactionSpecialType.subscription,
+                    routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+                  ),
+                );
+              },
+              onViewDetails: (SubscriptionVM vm) {
+                if (vm.payload is Transaction) {
+                  pushRoute(
+                    context,
+                    AddTransactionPage(
+                      transaction: vm.payload as Transaction,
+                      routesToPopAfterDelete: RoutesToPopAfterDelete.One,
+                    ),
+                  );
+                }
+              },
+              onConfirmCancel: _confirmCancelTransactions,
+              onUndoCancel: _undoCancelTransactions,
+            );
+          },
+        ),
+      );
+    }
 
     return WillPopScope(
       onWillPop: () async {
@@ -83,6 +241,17 @@ class SubscriptionsPageState extends State<SubscriptionsPage> {
         dragDownToDismiss: true,
         title: "subscriptions".tr(),
         actions: [
+          if (isProStyleActive())
+            IconButton(
+              tooltip: isVi ? 'Chế độ thẻ treo' : 'String-cut view',
+              icon: const Icon(Icons.content_cut_rounded),
+              onPressed: () {
+                setState(() {
+                  _forceListView = false;
+                  _demoStringCutMode = false;
+                });
+              },
+            ),
           CustomPopupMenuButton(
             showButtons: enableDoubleColumn(context),
             keepOutFirst: true,

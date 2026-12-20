@@ -72,6 +72,49 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
     }
   }
 
+  void _selectProStyle(ProStyle proStyle) {
+    final ProStyle current =
+        ProStyle.parse(appStateSettings[ProSettingKeys.proStyle]);
+    if (current == proStyle) return;
+    ProExperienceScope.hapticsOf(context).play(Haptic.select);
+    updateSettings(
+      ProSettingKeys.proStyle,
+      proStyle.storageKey,
+      updateGlobalState: true,
+      forceGlobalStateUpdate: true,
+    );
+    updateWidgetColorsAndText(context);
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _toggleProLightGlass(bool enabled) {
+    ProExperienceScope.hapticsOf(context).play(Haptic.toggle);
+    updateSettings(
+      ProSettingKeys.proLightGlass,
+      enabled,
+      updateGlobalState: true,
+      forceGlobalStateUpdate: true,
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _toggleSubscriptionsStringCut(bool enabled) {
+    ProExperienceScope.hapticsOf(context).play(Haptic.toggle);
+    updateSettings(
+      ProSettingKeys.subscriptionsStringCut,
+      enabled,
+      updateGlobalState: true,
+      forceGlobalStateUpdate: true,
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
   void _selectProBrightness(AppBrightness brightness) {
     ProExperienceScope.hapticsOf(context).play(Haptic.select);
     updateSettings(
@@ -263,6 +306,12 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
 
     final AppThemeTokens tokens = context.appTokens;
     final bool isPro = isProStyleActive();
+    final ProStyle activeProStyle =
+        ProStyle.parse(appStateSettings[ProSettingKeys.proStyle]);
+    final bool lightGlassEnabled =
+        appStateSettings[ProSettingKeys.proLightGlass] == true;
+    final bool stringCutEnabled =
+        appStateSettings[ProSettingKeys.subscriptionsStringCut] != false;
     final AppBrightness proBrightness =
         AppBrightness.parse(appStateSettings[ProSettingKeys.appBrightness]);
     final bool motionEnabled =
@@ -319,7 +368,9 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                 Expanded(
                   child: _StylePreviewCard(
                     label: 'Pro',
-                    subtitle: isVi ? 'OKX tối giản' : 'OKX minimal',
+                    subtitle: activeProStyle == ProStyle.pocketGlass
+                        ? (isVi ? 'Pocket Glass' : 'Pocket Glass')
+                        : (isVi ? 'OKX tối giản' : 'OKX minimal'),
                     selected: isPro,
                     isDark: isDark,
                     accentColor: scheme.primary,
@@ -396,6 +447,46 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
 
             if (isPro) ...[
               Text(
+                isVi ? 'Phong cách Pro' : 'Pro style',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: titleColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _ProVariantPreviewCard(
+                      label: 'OKX',
+                      subtitle: isVi ? 'Đen · Lime' : 'Obsidian · Lime',
+                      selected: activeProStyle == ProStyle.okx,
+                      isDark: isDark,
+                      darkTokens: ProTokens.okxDark,
+                      lightTokens: ProTokens.okxLight,
+                      accentColor: scheme.primary,
+                      onTap: () => _selectProStyle(ProStyle.okx),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _ProVariantPreviewCard(
+                      label: 'Pocket Glass',
+                      subtitle: isVi ? 'Kính mờ · Pastel' : 'Soft Glass · Pastel',
+                      selected: activeProStyle == ProStyle.pocketGlass,
+                      isDark: isDark,
+                      darkTokens: ProTokens.pocketDark,
+                      lightTokens: ProTokens.pocketLight,
+                      accentColor: scheme.primary,
+                      isPocket: true,
+                      onTap: () => _selectProStyle(ProStyle.pocketGlass),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
                 isVi ? 'Chế độ hiển thị Pro' : 'Pro brightness',
                 style: TextStyle(
                   fontSize: 13.5,
@@ -447,11 +538,41 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                   ],
                 ),
               ),
+              const SizedBox(height: 10),
+              _ProOptionToggleRow(
+                icon: Icons.blur_off_rounded,
+                title: isVi ? 'Kính nhẹ' : 'Light glass',
+                subtitle: isVi
+                    ? 'Tắt hiệu ứng mờ nền (tăng độ mượt & tiết kiệm pin)'
+                    : 'Disable backdrop blur for smoother performance',
+                value: lightGlassEnabled,
+                onChanged: _toggleProLightGlass,
+                titleColor: titleColor,
+                subtitleColor: subtitleColor,
+                accentColor: scheme.primary,
+              ),
+              const SizedBox(height: 4),
+              _ProOptionToggleRow(
+                icon: Icons.content_cut_rounded,
+                title: isVi ? 'Subscriptions thẻ treo' : 'Hanging subscriptions',
+                subtitle: isVi
+                    ? 'Kéo cắt dây để đưa gói vào giỏ huỷ'
+                    : 'Swipe across a string to drop into cancel basket',
+                value: stringCutEnabled,
+                onChanged: _toggleSubscriptionsStringCut,
+                titleColor: titleColor,
+                subtitleColor: subtitleColor,
+                accentColor: scheme.primary,
+              ),
               const SizedBox(height: 8),
               Text(
-                isVi
-                    ? 'Pro dùng nền đơn sắc độc lập (tắt khi quay lại Classic sẽ khôi phục nền & màu cũ).'
-                    : 'Pro uses a clean monochrome canvas (switching back to Classic restores your saved theme).',
+                activeProStyle == ProStyle.pocketGlass && isDark
+                    ? (isVi
+                        ? 'Pocket Glass Dark là bản chuyển thể tối (tăng độ tương phản, giữ dải màu tím → san hô).'
+                        : 'Pocket Glass Dark is an adapted dark palette with boosted contrast.')
+                    : (isVi
+                        ? 'Pro tách biệt hoàn toàn khỏi Classic (quay lại Classic sẽ khôi phục nền & màu cũ).'
+                        : 'Pro is independent from Classic (switching back restores your saved theme).'),
                 style: TextStyle(fontSize: 11.5, color: subtitleColor),
               ),
             ] else ...[
@@ -1398,6 +1519,237 @@ class _ExperienceToggleRow extends StatelessWidget {
                 subtitle,
                 style: TextStyle(
                   fontSize: 11.5,
+                  color: subtitleColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Switch.adaptive(
+          value: value,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
+}
+
+class _ProVariantPreviewCard extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final bool isDark;
+  final ProTokens darkTokens;
+  final ProTokens lightTokens;
+  final Color accentColor;
+  final bool isPocket;
+  final VoidCallback onTap;
+
+  const _ProVariantPreviewCard({
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.isDark,
+    required this.darkTokens,
+    required this.lightTokens,
+    required this.accentColor,
+    required this.onTap,
+    this.isPocket = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color borderColor = selected
+        ? accentColor
+        : (isDark ? Colors.white12 : Colors.black12);
+    final Color bg = isDark
+        ? Colors.white.withOpacity(selected ? 0.08 : 0.03)
+        : Colors.black.withOpacity(selected ? 0.04 : 0.02);
+
+    Widget buildMiniHalf(ProTokens t) {
+      return Expanded(
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[t.bgBase, t.bgGradientBottom ?? t.bgBase],
+            ),
+          ),
+          padding: const EdgeInsets.all(6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Accent / progress bar miniature
+              Container(
+                height: 6,
+                width: 28,
+                decoration: BoxDecoration(
+                  gradient: isPocket ? t.gradProgress : null,
+                  color: isPocket ? null : t.brandLime,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(height: 5),
+              // Card miniature
+              Container(
+                height: 15,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: t.surface,
+                  borderRadius: BorderRadius.circular(isPocket ? 7 : 4),
+                  border: Border.all(
+                    color: isPocket ? t.glassBorder : t.borderSubtle,
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: isPocket ? t.pillSelectedBg : t.brandLime,
+                        shape: isPocket ? BoxShape.circle : BoxShape.rectangle,
+                        borderRadius: isPocket ? null : BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Container(
+                        height: 3.5,
+                        decoration: BoxDecoration(
+                          color: t.textSecondary.withOpacity(0.55),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label — $subtitle',
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(isPocket ? 18 : 14),
+            border: Border.all(
+              color: borderColor,
+              width: selected ? 1.8 : 1.0,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 46,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(isPocket ? 12 : 9),
+                  child: Row(
+                    children: [
+                      buildMiniHalf(lightTokens),
+                      buildMiniHalf(darkTokens),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF111114),
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    Icon(
+                      Icons.check_circle_rounded,
+                      size: 16,
+                      color: accentColor,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 1),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: isDark ? Colors.white60 : Colors.black54,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProOptionToggleRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final Color titleColor;
+  final Color subtitleColor;
+  final Color accentColor;
+
+  const _ProOptionToggleRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    required this.titleColor,
+    required this.subtitleColor,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: value ? accentColor : subtitleColor),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: titleColor,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 11,
                   color: subtitleColor,
                 ),
               ),

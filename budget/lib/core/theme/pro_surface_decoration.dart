@@ -45,10 +45,14 @@ class ProElevatedSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ProTokens t = context.pro;
+    final BorderRadius effectiveRadius = t.isPocket &&
+            borderRadius == const BorderRadius.all(Radius.circular(16))
+        ? BorderRadius.all(Radius.circular(isHero ? t.cardRadius : t.smallCardRadius))
+        : borderRadius;
     final List<BoxShadow> shadows = <BoxShadow>[
       t.shadowAmbient,
       if (!pressed) t.shadowKey,
-      if (enableFocalGlow && t.isDark)
+      if (enableFocalGlow && t.isDark && !t.isPocket)
         BoxShadow(
           color: t.accentGlow,
           blurRadius: 22,
@@ -63,7 +67,7 @@ class ProElevatedSurface extends StatelessWidget {
 
     if (backgroundArtwork != null) {
       content = ClipRRect(
-        borderRadius: borderRadius,
+        borderRadius: effectiveRadius,
         child: Stack(
           children: <Widget>[
             Positioned.fill(
@@ -106,14 +110,14 @@ class ProElevatedSurface extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: pressed ? null : (isHero ? t.gradHero : t.gradCard),
         color: pressed ? t.surfacePressed : null,
-        borderRadius: borderRadius,
+        borderRadius: effectiveRadius,
         boxShadow: shadows,
       ),
       child: CustomPaint(
         foregroundPainter: _TopEdgeBorderPainter(
-          borderRadius: borderRadius,
-          topColor: t.borderGlow,
-          baseColor: t.borderSubtle,
+          borderRadius: effectiveRadius,
+          topColor: t.isPocket ? t.glassHighlight : t.borderGlow,
+          baseColor: t.isPocket ? t.glassBorder : t.borderSubtle,
           strokeWidth: 1.0,
         ),
         child: content,
