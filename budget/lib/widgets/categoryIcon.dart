@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -57,42 +58,136 @@ class CategoryIcon extends StatelessWidget {
   final double? emojiSize;
   final double emojiScale;
 
-  Widget categoryIconWidget(context, TransactionCategory? category) {
+  Widget categoryIconWidget(BuildContext context, TransactionCategory? category) {
+    final ProTokens? pro = context.maybePro;
+    final bool hasEmoji = (category?.emojiIconName ?? "").trim().isNotEmpty;
     final Color categoryColor = HexColor(
       category != null ? category.colour : "FFFFFFF",
       defaultColor: Theme.of(context).colorScheme.primary,
     );
     final Color containerColor = noBackground && category != null
         ? Colors.transparent
-        : category != null
-            ? appStateSettings["colorTintCategoryIcon"] == true && tintEnabled
-                ? dynamicPastel(
-                    context,
-                    tintColor ?? Theme.of(context).colorScheme.primary,
-                    amount: 0.5,
-                  )
-                : dynamicPastel(
-                    context,
-                    categoryColor,
-                    amountLight: 0.55,
-                    amountDark: 0.35,
-                  )
-            : getColor(context, "canvasContainer");
-    final Color vectorIconColor = resolveCategoryVectorIconColor(
-      context,
-      categoryColor: categoryColor,
-      containerBackgroundColor: containerColor,
-      noBackground: noBackground,
-      tintColor: tintColor,
-      tintEnabled: tintEnabled,
-    );
+        : pro != null
+            ? (noBackground
+                ? Colors.transparent
+                : (pro.isDark
+                    ? pro.brandLimeSoft
+                    : pro.bgElevated))
+            : category != null
+                ? appStateSettings["colorTintCategoryIcon"] == true &&
+                        tintEnabled
+                    ? dynamicPastel(
+                        context,
+                        tintColor ?? Theme.of(context).colorScheme.primary,
+                        amount: 0.5,
+                      )
+                    : dynamicPastel(
+                        context,
+                        categoryColor,
+                        amountLight: 0.55,
+                        amountDark: 0.35,
+                      )
+                : getColor(context, "canvasContainer");
+    final Color vectorIconColor = pro != null
+        ? proIconColor(context)
+        : resolveCategoryVectorIconColor(
+            context,
+            categoryColor: categoryColor,
+            containerBackgroundColor: containerColor,
+            noBackground: noBackground,
+            tintColor: tintColor,
+            tintEnabled: tintEnabled,
+          );
     final bool renderAsVector = category != null &&
         (isVectorIconName(category.iconName) ||
             isPlaceholderOrEmptyIcon(category.iconName));
+    final bool useProLucide = pro != null;
 
-    final ProTokens? pro = context.maybePro;
     final bool showProRing = pro != null && !outline && !noBackground;
+    final bool hasInteraction =
+        onTap != null || onLongPress != null || canEditByLongPress;
+
+    Widget buildGraphic() {
+      if (hasEmoji) return const SizedBox.shrink();
+      if (useProLucide) {
+        return Icon(
+          lucideCategoryIconFor(
+            category?.iconName,
+            categoryName: category?.name,
+            isIncome: category?.income ?? false,
+          ),
+          size: size,
+          color: vectorIconColor,
+        );
+      }
+      if (category == null) return const SizedBox.shrink();
+      if (renderAsVector) {
+        return buildCategoryIconGraphic(
+          iconName: category.iconName,
+          categoryName: category.name,
+          isIncome: category.income,
+          size: size,
+          color: vectorIconColor,
+        );
+      }
+      if (!appStateSettings["colorTintCategoryIcon"] || !tintEnabled) {
+        return CacheCategoryIcon(
+          iconName: category.iconName ?? "",
+          size: size,
+          categoryName: category.name,
+          isIncome: category.income,
+          color: vectorIconColor,
+        );
+      }
+      return ColorFiltered(
+        colorFilter: ColorFilter.mode(
+          tintColor ?? Theme.of(context).colorScheme.primary.withOpacity(0.7),
+          BlendMode.srcATop,
+        ),
+        child: ColorFiltered(
+          colorFilter: greyScale,
+          child: Opacity(
+            opacity: 1,
+            child: CacheCategoryIcon(
+              iconName: category.iconName ?? "",
+              size: size,
+              categoryName: category.name,
+              isIncome: category.income,
+              color: vectorIconColor,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final Widget iconInner = Center(child: buildGraphic());
+    final Widget interactiveBody = !hasInteraction && noBackground
+        ? iconInner
+        : Tappable(
+            color: containerColor,
+            type: containerColor == Colors.transparent
+                ? MaterialType.transparency
+                : MaterialType.canvas,
+            onTap: onTap,
+            onLongPress: canEditByLongPress == false && onLongPress == null
+                ? null
+                : () {
+                    if (onLongPress != null) onLongPress!();
+                    if (canEditByLongPress)
+                      pushRoute(
+                        context,
+                        AddCategoryPage(
+                          category: category,
+                          routesToPopAfterDelete: RoutesToPopAfterDelete.One,
+                        ),
+                      );
+                  },
+            borderRadius: (borderRadius - 3).clamp(0.0, 999.0),
+            child: iconInner,
+          );
+
     Widget child = Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Stack(
           alignment: AlignmentDirectional.center,
@@ -107,13 +202,15 @@ class CategoryIcon extends StatelessWidget {
               decoration: outline
                   ? BoxDecoration(
                       border: Border.all(
-                        color: dynamicPastel(
-                            context,
-                            categoryColor,
-                            amountLight: 0.5,
-                            amountDark: 0.4,
-                            inverse: true),
-                        width: 3,
+                        color: pro != null
+                            ? proIconColor(context)
+                            : dynamicPastel(
+                                context,
+                                categoryColor,
+                                amountLight: 0.5,
+                                amountDark: 0.4,
+                                inverse: true),
+                        width: pro != null ? 2.2 : 3,
                       ),
                       borderRadius: BorderRadiusDirectional.all(
                           Radius.circular(borderRadius)),
@@ -124,7 +221,11 @@ class CategoryIcon extends StatelessWidget {
                     )
                   : BoxDecoration(
                       border: Border.all(
-                        color: showProRing ? pro.borderGlow : Colors.transparent,
+                        color: showProRing
+                            ? (pro.isDark
+                                ? pro.brandLime.withOpacity(0.22)
+                                : pro.borderSubtle)
+                            : Colors.transparent,
                         width: showProRing ? 1.0 : 0,
                       ),
                       borderRadius: BorderRadiusDirectional.all(
@@ -134,71 +235,9 @@ class CategoryIcon extends StatelessWidget {
                           ? [pro.shadowAmbient]
                           : null,
                     ),
-              child: Tappable(
-                color: containerColor,
-                onTap: onTap,
-                onLongPress: canEditByLongPress == false && onLongPress == null
-                    ? null
-                    : () {
-                        if (onLongPress != null) onLongPress!();
-                        if (canEditByLongPress)
-                          pushRoute(
-                            context,
-                            AddCategoryPage(
-                              category: category,
-                              routesToPopAfterDelete:
-                                  RoutesToPopAfterDelete.One,
-                            ),
-                          );
-                      },
-                borderRadius: borderRadius - 3,
-                child: Center(
-                  child: (category?.emojiIconName == null && category != null
-                      ? renderAsVector
-                          ? buildCategoryIconGraphic(
-                              iconName: category.iconName,
-                              categoryName: category.name,
-                              isIncome: category.income,
-                              size: size,
-                              color: vectorIconColor,
-                            )
-                          : !appStateSettings["colorTintCategoryIcon"] ||
-                                  !tintEnabled
-                              ? CacheCategoryIcon(
-                                  iconName: category.iconName ?? "",
-                                  size: size,
-                                  categoryName: category.name,
-                                  isIncome: category.income,
-                                  color: vectorIconColor,
-                                )
-                              : ColorFiltered(
-                                  colorFilter: ColorFilter.mode(
-                                    tintColor ??
-                                        Theme.of(context)
-                                            .colorScheme
-                                            .primary
-                                            .withOpacity(0.7),
-                                    BlendMode.srcATop,
-                                  ),
-                                  child: ColorFiltered(
-                                    colorFilter: greyScale,
-                                    child: Opacity(
-                                      opacity: 1,
-                                      child: CacheCategoryIcon(
-                                        iconName: category.iconName ?? "",
-                                        size: size,
-                                        categoryName: category.name,
-                                        isIncome: category.income,
-                                        color: vectorIconColor,
-                                      ),
-                                    ),
-                                  ),
-                                )
-                      : Container()),
-                ),
-              ),
+              child: interactiveBody,
             ),
-            category?.emojiIconName != null
+            hasEmoji
                 ? EmojiIcon(
                     emojiIconName: category?.emojiIconName,
                     size: emojiSize ?? size,
@@ -221,9 +260,7 @@ class CategoryIcon extends StatelessWidget {
                   ),
                 ),
               )
-            : Container(
-                width: size + sizePadding,
-              ),
+            : SizedBox(width: size + sizePadding),
       ],
     );
     if (enableTooltip == true && category?.name != null) {

@@ -657,7 +657,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   Transaction createTransaction({bool removeShared = false}) {
     bool? createdAnotherFutureTransaction = widget.transaction != null
         ? widget.transaction!.createdAnotherFutureTransaction
-        : null;
+        : (selectedType == TransactionSpecialType.subscription ||
+                selectedType == TransactionSpecialType.repetitive
+            ? false
+            : null);
     bool paid = widget.transaction != null
         ? widget.transaction!.paid
         : selectedType == null;

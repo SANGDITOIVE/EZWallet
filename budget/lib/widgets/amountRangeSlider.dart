@@ -1,3 +1,5 @@
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/widgets/button.dart';
@@ -37,15 +39,72 @@ class AmountRangeSlider extends StatefulWidget {
 
 class _AmountSlideRangerState extends State<AmountRangeSlider> {
   late RangeValues _currentRangeValues;
+  int _lastStartStep = -1;
+  int _lastEndStep = -1;
+  bool _wasStartAtMin = true;
+  bool _wasEndAtMax = true;
+  DateTime _lastTickAt = DateTime.fromMillisecondsSinceEpoch(0);
+  static const int _hapticSteps = 24;
 
   @override
   void initState() {
     _currentRangeValues = widget.initialRange ??
         RangeValues(widget.rangeLimit.start, widget.rangeLimit.end);
+    _wasStartAtMin = (_currentRangeValues.start - widget.rangeLimit.start).abs() < 0.001;
+    _wasEndAtMax = (_currentRangeValues.end - widget.rangeLimit.end).abs() < 0.001;
+    _lastStartStep = _stepFor(_currentRangeValues.start);
+    _lastEndStep = _stepFor(_currentRangeValues.end);
     super.initState();
   }
 
-  updateRange(RangeValues range) {
+  int _stepFor(double value) {
+    final double span = widget.rangeLimit.end - widget.rangeLimit.start;
+    if (span <= 0) return 0;
+    return (((value - widget.rangeLimit.start) / span) * _hapticSteps)
+        .clamp(0, _hapticSteps)
+        .round();
+  }
+
+  void _playSliderHaptics(RangeValues range) {
+    final double minVal = widget.rangeLimit.start;
+    final double maxVal = widget.rangeLimit.end;
+    final double eps = (maxVal - minVal) * 0.005;
+    if (eps <= 0) return;
+
+    final bool startAtMin = range.start <= minVal + eps;
+    final bool endAtMax = range.end >= maxVal - eps;
+    final int startStep = _stepFor(range.start);
+    final int endStep = _stepFor(range.end);
+
+    final bool hitStartMin = startAtMin && !_wasStartAtMin;
+    final bool hitEndMax = endAtMax && !_wasEndAtMax;
+    _wasStartAtMin = startAtMin;
+    _wasEndAtMax = endAtMax;
+
+    if (hitStartMin || hitEndMax) {
+      _lastStartStep = startStep;
+      _lastEndStep = endStep;
+      // Stronger haptic when reaching min or max boundary
+      HapticService.instance.play(Haptic.snap);
+      return;
+    }
+
+    if (startStep != _lastStartStep || endStep != _lastEndStep) {
+      final DateTime now = DateTime.now();
+      if (now.difference(_lastTickAt).inMilliseconds >= 45) {
+        _lastStartStep = startStep;
+        _lastEndStep = endStep;
+        _lastTickAt = now;
+        // Crisp tick feedback while sliding across steps
+        HapticService.instance.play(Haptic.select);
+      }
+    }
+  }
+
+  updateRange(RangeValues range, {bool playHaptics = false}) {
+    if (playHaptics) {
+      _playSliderHaptics(range);
+    }
     widget.onChange(range);
     setState(() {
       _currentRangeValues = range;
@@ -175,60 +234,89 @@ class _AmountSlideRangerState extends State<AmountRangeSlider> {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final Color activeTrack = pro != null
+        ? (pro.isDark ? pro.brandLime : pro.textPrimary)
+        : Theme.of(context).colorScheme.primary;
+    final Color inactiveTrack =
+        pro?.borderStrong ?? Theme.of(context).colorScheme.secondaryContainer;
+    final Color pillBg =
+        pro?.surfaceHigh ?? Theme.of(context).colorScheme.secondaryContainer;
+
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 8, end: 8, bottom: 5),
-      child: Stack(
+      padding: const EdgeInsetsDirectional.only(start: 6, end: 6, bottom: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Align(
-            alignment: AlignmentDirectional.topCenter,
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: activeTrack,
+              inactiveTrackColor: inactiveTrack,
+              thumbColor: activeTrack,
+              overlayColor: activeTrack.withOpacity(0.16),
+              trackHeight: 4,
+              rangeThumbShape:
+                  const RoundRangeSliderThumbShape(enabledThumbRadius: 9),
+            ),
             child: RangeSlider(
               values: _currentRangeValues,
               max: widget.rangeLimit.end,
               min: widget.rangeLimit.start,
-              onChanged: updateRange,
+              onChanged: (RangeValues v) => updateRange(v, playHaptics: true),
             ),
           ),
-          Align(
-            alignment: AlignmentDirectional.bottomCenter,
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(start: 20, end: 20, top: 40),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Tappable(
-                    onLongPress: resetRange,
-                    color: Theme.of(context).colorScheme.secondaryContainer,
-                    borderRadius: 7,
-                    onTap: setLowerRangePopup,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                          horizontal: 8, vertical: 6),
-                      child: TextFont(
-                        text: convertToMoney(Provider.of<AllWallets>(context),
-                            _currentRangeValues.start),
-                        fontSize: 14,
-                      ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 14, end: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Tappable(
+                  onLongPress: resetRange,
+                  color: pillBg,
+                  borderRadius: 10,
+                  onTap: setLowerRangePopup,
+                  child: Container(
+                    decoration: pro != null
+                        ? BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: pro.borderSubtle),
+                          )
+                        : null,
+                    padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 10, vertical: 6),
+                    child: TextFont(
+                      text: convertToMoney(Provider.of<AllWallets>(context),
+                          _currentRangeValues.start),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Tappable(
-                    onLongPress: resetRange,
-                    color: Theme.of(context).colorScheme.secondaryContainer,
-                    borderRadius: 7,
-                    onTap: setUpperRangePopup,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.symmetric(
-                          horizontal: 8, vertical: 6),
-                      child: TextFont(
-                        text: convertToMoney(Provider.of<AllWallets>(context),
-                            _currentRangeValues.end),
-                        fontSize: 14,
-                      ),
+                ),
+                Tappable(
+                  onLongPress: resetRange,
+                  color: pillBg,
+                  borderRadius: 10,
+                  onTap: setUpperRangePopup,
+                  child: Container(
+                    decoration: pro != null
+                        ? BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: pro.borderSubtle),
+                          )
+                        : null,
+                    padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 10, vertical: 6),
+                    child: TextFont(
+                      text: convertToMoney(Provider.of<AllWallets>(context),
+                          _currentRangeValues.end),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
-                  )
-                ],
-              ),
+                  ),
+                ),
+              ],
             ),
-          )
+          ),
         ],
       ),
     );

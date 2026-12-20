@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/pro_lucide_icons.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:flutter/material.dart';
 
@@ -1612,6 +1614,20 @@ class CategoryVectorOrAssetIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    if (pro != null) {
+      return Icon(
+        lucideCategoryIconFor(
+          iconName,
+          categoryName: categoryName,
+          isIncome: isIncome,
+          isLoan: isLoan,
+          isGoal: isGoal,
+        ),
+        size: size,
+        color: color ?? proIconColor(context),
+      );
+    }
     return buildCategoryIconGraphic(
       iconName: iconName,
       categoryName: categoryName,

@@ -21,20 +21,26 @@ import 'package:provider/provider.dart';
 Future createNewSubscriptionTransaction(
     BuildContext context, Transaction transaction,
     {String? closelyRelatedPairedTransactionFk}) async {
-  if (transaction.createdAnotherFutureTransaction == false) {
+  if (transaction.createdAnotherFutureTransaction != true) {
     if (transaction.type == TransactionSpecialType.subscription ||
         transaction.type == TransactionSpecialType.repetitive) {
+      final int periodLen = (transaction.periodLength ?? 1) <= 0
+          ? 1
+          : (transaction.periodLength ?? 1);
       int yearOffset = 0;
       int monthOffset = 0;
       int dayOffset = 0;
       if (transaction.reoccurrence == BudgetReoccurence.yearly) {
-        yearOffset = transaction.periodLength ?? 0;
+        yearOffset = periodLen;
       } else if (transaction.reoccurrence == BudgetReoccurence.monthly) {
-        monthOffset = transaction.periodLength ?? 0;
+        monthOffset = periodLen;
       } else if (transaction.reoccurrence == BudgetReoccurence.weekly) {
-        dayOffset = (transaction.periodLength ?? 0) * 7;
+        dayOffset = periodLen * 7;
       } else if (transaction.reoccurrence == BudgetReoccurence.daily) {
-        dayOffset = transaction.periodLength ?? 0;
+        dayOffset = periodLen;
+      } else {
+        // Avoid infinite loop if reoccurrence is custom/null
+        return;
       }
       DateTime newDate = DateTime(
         transaction.dateCreated.year + yearOffset,
@@ -625,9 +631,15 @@ Future<bool> markSubscriptionsAsPaid(BuildContext context,
 
     bool hasUpdatedASubscription = false;
     for (Transaction transaction in subscriptions) {
-      // Only mark it as paid if it was not marked as unpaid at any point (createdAnotherFutureTransaction == false)
-      // Add one minute so that if a notification is tapped right away, it will automatically be marked as paid since it will be overdue
-      if (transaction.createdAnotherFutureTransaction != true &&
+      // Only mark it as paid if it was not marked as unpaid at any point (createdAnotherFutureTransaction != true)
+      // and it has a valid recurrence interval so a future entry can safely be scheduled.
+      final bool hasValidRecurrence =
+          transaction.reoccurrence == BudgetReoccurence.daily ||
+              transaction.reoccurrence == BudgetReoccurence.weekly ||
+              transaction.reoccurrence == BudgetReoccurence.monthly ||
+              transaction.reoccurrence == BudgetReoccurence.yearly;
+      if (hasValidRecurrence &&
+          transaction.createdAnotherFutureTransaction != true &&
           transaction.dateCreated
               .isBefore(DateTime.now().add(Duration(minutes: 1)))) {
         hasUpdatedASubscription = true;
@@ -664,8 +676,7 @@ Future<bool> markUpcomingAsPaid() async {
     List<Transaction> upcoming =
         await database.getAllOverdueUpcomingTransactions().$2;
     for (Transaction transaction in upcoming) {
-      // Only mark it as paid if it was not marked as unpaid at any point (createdAnotherFutureTransaction == false)
-      // Add one minute so that if a notification is tapped right away, it will automatically be marked as paid since it will be overdue
+      // Only mark it as paid if it was not marked as unpaid at any point (createdAnotherFutureTransaction != true)
       if (transaction.createdAnotherFutureTransaction != true &&
           transaction.dateCreated
               .isBefore(DateTime.now().add(Duration(minutes: 1)))) {

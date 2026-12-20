@@ -291,29 +291,33 @@ class MonthSelectorState extends State<MonthSelector> {
                                   : getColor(context, "lightDarkAccent"),
                             ),
                           ),
-                          Align(
-                            alignment: AlignmentDirectional.bottomCenter,
-                            child: AnimatedScaleOpacity(
-                              duration: Duration(milliseconds: 500),
-                              durationOpacity:
-                                  const Duration(milliseconds: 300),
-                              animateIn: isSelected,
-                              curve: isSelected
-                                  ? Curves.decelerate
-                                  : Curves.easeOutQuart,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: context.maybePro != null
-                                      ? BorderRadius.circular(999)
-                                      : const BorderRadiusDirectional.only(
-                                          topEnd: Radius.circular(40),
-                                          topStart: Radius.circular(40),
-                                        ),
-                                  color: context.maybePro?.brandLimeText ??
-                                      getColor(context, "black"),
+                          PositionedDirectional(
+                            start: 0,
+                            end: 0,
+                            bottom: 0,
+                            child: Center(
+                              child: AnimatedScaleOpacity(
+                                duration: Duration(milliseconds: 500),
+                                durationOpacity:
+                                    const Duration(milliseconds: 300),
+                                animateIn: isSelected,
+                                curve: isSelected
+                                    ? Curves.decelerate
+                                    : Curves.easeOutQuart,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: context.maybePro != null
+                                        ? BorderRadius.circular(999)
+                                        : const BorderRadiusDirectional.only(
+                                            topEnd: Radius.circular(40),
+                                            topStart: Radius.circular(40),
+                                          ),
+                                    color: context.maybePro?.brandLimeText ??
+                                        getColor(context, "black"),
+                                  ),
+                                  width: context.maybePro != null ? 44 : 100,
+                                  height: context.maybePro != null ? 3 : 4,
                                 ),
-                                width: context.maybePro != null ? 44 : 100,
-                                height: context.maybePro != null ? 3 : 4,
                               ),
                             ),
                           ),

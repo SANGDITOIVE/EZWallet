@@ -242,18 +242,19 @@ class ProTokens extends ThemeExtension<ProTokens> {
     warningSoft: Color(0x1AA35200),
     info: Color(0xFF0369A1),
     infoSoft: Color(0x1A0369A1),
-    // Cohesive OKX Light palette anchored on Carbon + Lime-Olive + Cool Slate
+    // High-contrast Pro Light palette: preserves the refined editorial vibe while
+    // ensuring every adjacent pie slice & legend dot is immediately distinguishable.
     categoryPalette: <Color>[
-      Color(0xFF0D0E12), // Carbon
-      Color(0xFF3F6212), // Lime Olive
-      Color(0xFF0A7848), // Emerald
-      Color(0xFF64748B), // Slate
-      Color(0xFF65A30D), // Fresh Lime
-      Color(0xFF0369A1), // Steel Blue
-      Color(0xFF94A3B8), // Cool Silver
-      Color(0xFF15803D), // Forest Green
-      Color(0xFF475569), // Graphite
-      Color(0xFFCBD5E1), // Mist
+      Color(0xFF111827), // Deep Carbon
+      Color(0xFF65A30D), // Electric Olive Lime
+      Color(0xFF0284C7), // Clear Ocean Blue
+      Color(0xFFD97706), // Warm Amber
+      Color(0xFF0D9488), // Crisp Teal
+      Color(0xFFE11D48), // Coral Rose
+      Color(0xFF4F46E5), // Royal Indigo
+      Color(0xFF16A34A), // Emerald Green
+      Color(0xFF9333EA), // Deep Violet
+      Color(0xFF64748B), // Cool Slate
     ],
     shadowAmbient: BoxShadow(
       color: Color(0x0F101828), // rgba(16, 24, 40, .06)

@@ -1,4 +1,7 @@
+import 'package:budget/core/theme/pro_lucide_icons.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/pages/transactionFilters.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
@@ -139,9 +142,11 @@ class TransactionsListPageState extends State<TransactionsListPage>
           },
           padding: EdgeInsetsDirectional.all(15 - 8),
           icon: SelectedIconForIconButton(
-            iconData: appStateSettings["outlinedIcons"]
-                ? Icons.filter_alt_outlined
-                : Icons.filter_alt_rounded,
+            iconData: context.maybePro != null
+                ? LucideIcons.slidersHorizontal
+                : (appStateSettings["outlinedIcons"]
+                    ? Icons.filter_alt_outlined
+                    : Icons.filter_alt_rounded),
             isSelected: searchFilters.isClear() == false,
           ),
         ),
@@ -152,9 +157,12 @@ class TransactionsListPageState extends State<TransactionsListPage>
             pushRoute(context, TransactionsSearchPage());
           },
           icon: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.search_outlined
-                : Icons.search_rounded,
+            context.maybePro != null
+                ? LucideIcons.search
+                : (appStateSettings["outlinedIcons"]
+                    ? Icons.search_outlined
+                    : Icons.search_rounded),
+            color: context.maybePro != null ? proIconColor(context) : null,
           ),
         ),
       ],

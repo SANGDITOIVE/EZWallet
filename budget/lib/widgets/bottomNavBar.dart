@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/motion/pressable.dart';
+import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
@@ -197,10 +198,12 @@ class BottomNavBarState extends State<BottomNavBar>
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final ProTokens? pro = context.maybePro;
 
-    // Liquid Glass tokens (keeping exact Menu bar shape & proportions)
+    // Pro Theme: Electric Lime (#C3FF26) in dark mode, Carbon Black (#0D0E12) in light mode.
     final Color primaryAccent =
         pro?.accent ?? Theme.of(context).colorScheme.primary;
-    final Color selectedAccentColor = pro?.textPrimary ?? primaryAccent;
+    final Color selectedAccentColor = pro != null
+        ? (pro.isDark ? pro.brandLime : pro.textPrimary)
+        : primaryAccent;
     final Color inactiveColor = pro?.textTertiary ??
         (isDark ? Colors.white.withOpacity(0.86) : const Color(0xFF1A1A1A));
 
@@ -351,6 +354,12 @@ class BottomNavBarState extends State<BottomNavBar>
                                   final Color itemColor =
                                       isSelected ? selectedAccentColor : inactiveColor;
 
+                                  final String navKey = slotIndex < _activeTabKeys.length
+                                      ? _activeTabKeys[slotIndex]
+                                      : 'more';
+                                  final IconData resolvedNavIcon =
+                                      lucideNavIconForKey(navKey) ??
+                                          iconData.iconData;
                                   final Widget baseItemWidget = Padding(
                                     padding:
                                         const EdgeInsets.symmetric(horizontal: 5.0),
@@ -361,7 +370,7 @@ class BottomNavBarState extends State<BottomNavBar>
                                         Transform.scale(
                                           scale: iconData.iconScale,
                                           child: Icon(
-                                            iconData.iconData,
+                                            resolvedNavIcon,
                                             size: 20,
                                             color: itemColor,
                                           ),

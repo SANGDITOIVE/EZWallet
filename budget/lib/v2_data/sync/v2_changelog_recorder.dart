@@ -116,6 +116,12 @@ class V2ChangelogRecorder {
       'date_time_modified':
           (tx.dateTimeModified ?? DateTime.now()).toUtc().toIso8601String(),
       'paid': tx.paid,
+      'skip_paid': tx.skipPaid,
+      'type': tx.type?.index,
+      'reoccurrence': tx.reoccurrence?.index,
+      'period_length': tx.periodLength,
+      'end_date': tx.endDate?.toUtc().toIso8601String(),
+      'created_another_future_transaction': tx.createdAnotherFutureTransaction,
       'objective_fk': tx.objectiveFk,
       'objective_loan_fk': tx.objectiveLoanFk,
       'budget_fks_exclude': tx.budgetFksExclude,

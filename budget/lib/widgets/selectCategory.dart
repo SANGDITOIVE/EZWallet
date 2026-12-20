@@ -19,6 +19,9 @@ import 'package:reorderable_grid_view/reorderable_grid_view.dart';
 
 import 'package:budget/pages/addButton.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_lucide_icons.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 class SelectCategory extends StatefulWidget {
   SelectCategory({
@@ -207,9 +210,11 @@ class _SelectCategoryState extends State<SelectCategory> {
                         : 1,
                     child: CategoryIcon(
                       enableTooltip: category.name.length > 10,
+                      category: category,
                       categoryPk: category.categoryPk,
-                      size: 42,
-                      sizePadding: 28,
+                      size: context.maybePro != null ? 24 : 42,
+                      sizePadding: context.maybePro != null ? 30 : 28,
+                      borderRadius: context.maybePro != null ? 16 : 18,
                       correctionEmojiPaddingBottom: 5,
                       label: widget.labelIcon,
                       onTap: () {
@@ -278,9 +283,11 @@ class _SelectCategoryState extends State<SelectCategory> {
                           isOutlined: widget.forceSelectAllToFalse == true
                               ? false
                               : selectedCategories.isEmpty,
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.category_outlined
-                              : Icons.category_rounded,
+                          icon: context.maybePro != null
+                              ? LucideIcons.layoutGrid
+                              : (appStateSettings["outlinedIcons"]
+                                  ? Icons.category_outlined
+                                  : Icons.category_rounded),
                         ),
                       if (widget.header != null) ...widget.header!,
                       ...children,
@@ -349,9 +356,10 @@ class _SelectCategoryState extends State<SelectCategory> {
                   child: CategoryIcon(
                     enableTooltip: category.name.length > 10,
                     canEditByLongPress: dragEnabled == false,
+                    category: category,
                     categoryPk: category.categoryPk,
-                    size: size,
-                    sizePadding: 24,
+                    size: context.maybePro != null ? (size * 0.68).clamp(22.0, 28.0) : size,
+                    sizePadding: context.maybePro != null ? 30 : 24,
                     margin: EdgeInsetsDirectional.zero,
                     label: widget.labelIcon,
                     onTap: () {
@@ -607,59 +615,70 @@ class SelectedCategoryHorizontalExtraButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final double boxSize = pro != null ? 54 : 70;
+    final double iconSize = pro != null ? 24 : 35;
+    final double radius = pro != null ? 16 : 18;
     return Padding(
       key: ValueKey(1),
       padding: EdgeInsetsDirectional.only(
-        top: 8,
-        start: 8,
-        end: 8,
+        top: 6,
+        start: 6,
+        end: 6,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Tappable(
-            color: Theme.of(context).colorScheme.secondaryContainer,
+            color: pro != null
+                ? (pro.isDark ? pro.brandLimeSoft : pro.bgElevated)
+                : Theme.of(context).colorScheme.secondaryContainer,
             onTap: onTap,
-            borderRadius: 18,
+            borderRadius: radius,
             child: AnimatedContainer(
-              duration: Duration(milliseconds: 250),
+              duration: Duration(milliseconds: 220),
               decoration: isOutlined
                   ? BoxDecoration(
                       border: Border.all(
-                        color: dynamicPastel(
-                            context, Theme.of(context).colorScheme.primary,
-                            amountLight: 0.5, amountDark: 0.4, inverse: true),
-                        width: 3,
+                        color: pro != null
+                            ? proIconColor(context)
+                            : dynamicPastel(
+                                context, Theme.of(context).colorScheme.primary,
+                                amountLight: 0.5, amountDark: 0.4, inverse: true),
+                        width: pro != null ? 2.0 : 3,
                       ),
                       borderRadius:
-                          BorderRadiusDirectional.all(Radius.circular(18)),
+                          BorderRadiusDirectional.all(Radius.circular(radius)),
                     )
                   : BoxDecoration(
                       border: Border.all(
-                        color: Colors.transparent,
-                        width: 0,
+                        color: pro != null ? pro.borderSubtle : Colors.transparent,
+                        width: pro != null ? 1.0 : 0,
                       ),
                       borderRadius:
-                          BorderRadiusDirectional.all(Radius.circular(15)),
+                          BorderRadiusDirectional.all(Radius.circular(radius)),
                     ),
-              width: 70,
-              height: 70,
+              width: boxSize,
+              height: boxSize,
               child: Center(
                 child: Icon(
                   icon,
-                  size: 35,
+                  size: iconSize,
+                  color: pro != null ? proIconColor(context) : null,
                 ),
               ),
             ),
           ),
           Container(
             margin: EdgeInsetsDirectional.only(top: 4),
-            width: 60,
+            width: boxSize + 6,
             child: Center(
               child: TextFont(
                 textAlign: TextAlign.center,
                 text: label,
-                fontSize: 10,
+                fontSize: 10.5,
                 maxLines: 1,
+                fontWeight: isOutlined ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           )

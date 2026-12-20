@@ -1,9 +1,12 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:budget/colors.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
@@ -29,7 +32,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
 import 'package:math_expressions/math_expressions.dart';
 import 'package:provider/provider.dart';
-import 'package:budget/core/haptics/haptic_service.dart';
 
 /// Shows the horizontal quick-add bar sliding up from the bottom menu bar:
 /// - Optional horizontal category suggestion bubbles on top
@@ -200,7 +202,9 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                           children: [
                             Expanded(
                               child: _QuickClusterButton(
-                                icon: Icons.trending_down_rounded,
+                                icon: pro != null
+                                    ? LucideIcons.trendingDown
+                                    : Icons.trending_down_rounded,
                                 label: 'expense'.tr(),
                                 accent: pro?.expense ?? NotionColors.coral,
                                 onTap: () {
@@ -217,7 +221,9 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                             _ClusterDivider(isDark: isDark),
                             Expanded(
                               child: _QuickClusterButton(
-                                icon: Icons.trending_up_rounded,
+                                icon: pro != null
+                                    ? LucideIcons.trendingUp
+                                    : Icons.trending_up_rounded,
                                 label: 'income'.tr(),
                                 accent: pro?.income ?? NotionColors.incomeGreen,
                                 onTap: () {
@@ -234,7 +240,9 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                             _ClusterDivider(isDark: isDark),
                             Expanded(
                               child: _QuickClusterButton(
-                                icon: Icons.swap_horiz_rounded,
+                                icon: pro != null
+                                    ? LucideIcons.arrowLeftRight
+                                    : Icons.swap_horiz_rounded,
                                 label: 'transfer'.tr(),
                                 accent: pro?.info ?? NotionColors.notionBlue,
                                 onTap: () {
@@ -265,21 +273,33 @@ class _QuickAddBottomOverlay extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(
                                         NotionMetrics.radiusButton),
-                                    color: isDark
-                                        ? primary.withOpacity(0.18)
-                                        : NotionColors.skyTint,
+                                    color: pro != null
+                                        ? (pro.isDark
+                                            ? pro.brandLimeSoft
+                                            : pro.bgElevated)
+                                        : (isDark
+                                            ? primary.withOpacity(0.18)
+                                            : NotionColors.skyTint),
                                     border: Border.all(
-                                      color: isDark
-                                          ? primary.withOpacity(0.32)
-                                          : NotionColors.hairlineBorder,
+                                      color: pro != null
+                                          ? (pro.isDark
+                                              ? pro.brandLime.withOpacity(0.32)
+                                              : pro.borderSubtle)
+                                          : (isDark
+                                              ? primary.withOpacity(0.32)
+                                              : NotionColors.hairlineBorder),
                                     ),
                                   ),
                                   child: Icon(
-                                    Icons.camera_alt_rounded,
+                                    pro != null
+                                        ? LucideIcons.camera
+                                        : Icons.camera_alt_rounded,
                                     size: 22,
-                                    color: isDark
-                                        ? primary
-                                        : NotionColors.notionBlue,
+                                    color: pro != null
+                                        ? proIconColor(context)
+                                        : (isDark
+                                            ? primary
+                                            : NotionColors.notionBlue),
                                   ),
                                 ),
                               ),
@@ -324,6 +344,10 @@ class _CurvedFocusCategoryStrip extends StatefulWidget {
 class _CurvedFocusCategoryStripState extends State<_CurvedFocusCategoryStrip> {
   final ScrollController _scrollController = ScrollController();
   late final List<GlobalKey> _itemKeys;
+  int _lastHapticStep = -1;
+  bool _wasAtMin = true;
+  bool _wasAtMax = false;
+  DateTime _lastTickAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -332,13 +356,54 @@ class _CurvedFocusCategoryStripState extends State<_CurvedFocusCategoryStrip> {
       widget.categories.length,
       (_) => GlobalKey(),
     );
+    _scrollController.addListener(_handleScrollHaptics);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
   }
 
+  void _handleScrollHaptics() {
+    if (!_scrollController.hasClients) return;
+    final ScrollPosition pos = _scrollController.position;
+    final double px = pos.pixels;
+    final double minPx = pos.minScrollExtent;
+    final double maxPx = pos.maxScrollExtent;
+    if (maxPx <= minPx) return;
+
+    // Stronger haptic when hitting min/start or max/end edge
+    final bool atMin = px <= minPx + 1.0;
+    final bool atMax = px >= maxPx - 1.0;
+    if (atMin && !_wasAtMin) {
+      _wasAtMin = true;
+      HapticService.instance.play(Haptic.snap);
+      return;
+    } else if (!atMin) {
+      _wasAtMin = false;
+    }
+    if (atMax && !_wasAtMax) {
+      _wasAtMax = true;
+      HapticService.instance.play(Haptic.snap);
+      return;
+    } else if (!atMax) {
+      _wasAtMax = false;
+    }
+
+    // Subtle tick as each category pill passes across the viewport
+    const double approxItemWidth = 96.0;
+    final int step = ((px - minPx) / approxItemWidth).round();
+    if (step != _lastHapticStep) {
+      final DateTime now = DateTime.now();
+      if (now.difference(_lastTickAt).inMilliseconds >= 55) {
+        _lastHapticStep = step;
+        _lastTickAt = now;
+        HapticService.instance.play(Haptic.select);
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _scrollController.removeListener(_handleScrollHaptics);
     _scrollController.dispose();
     super.dispose();
   }
@@ -451,15 +516,11 @@ class _CurvedFocusCategoryStripState extends State<_CurvedFocusCategoryStrip> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      CategoryIcon(
-                                        categoryPk: cat.categoryPk,
+                                      _CategoryPickerGlyph(
                                         category: cat,
-                                        size: 20,
-                                        sizePadding: 4,
-                                        noBackground: true,
-                                        canEditByLongPress: false,
+                                        size: 18,
                                       ),
-                                      const SizedBox(width: 6),
+                                      const SizedBox(width: 7),
                                       Text(
                                         cat.name,
                                         style: TextStyle(
@@ -613,27 +674,26 @@ Future<void> _runReceiptScan(
   onScanCompleted?.call();
 }
 
-/// Step 1 of category-first transaction entry: pick Category first.
-/// Stays live-synced with [EditCategoriesPage] via `database.watchAllCategories`
-/// and lets the user toggle between Expense / Income / All directly.
-Future<void> showCategoryFirstPickerAndForm(
+Future<TransactionCategory?> _showCategoryPickerSheet(
   BuildContext context, {
-  required bool isIncome,
-  String? initialWalletPk,
-}) async {
+  required int initialFilterMode,
+}) {
   // 0 = Expense, 1 = Income, 2 = All
-  int filterMode = isIncome ? 1 : 0;
+  int filterMode = initialFilterMode;
 
-  final selectedCategory = await showModalBottomSheet<TransactionCategory>(
+  return showModalBottomSheet<TransactionCategory>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (sheetCtx) {
+      final ProTokens? pro = sheetCtx.maybePro;
       final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
-      final bg = isDark ? const Color(0xFF1A1C24) : Colors.white;
-      final cardBg =
-          isDark ? const Color(0xFF232632) : const Color(0xFFF3F5F9);
-      final accent = Theme.of(sheetCtx).colorScheme.primary;
+      final bg = pro?.bgElevated2 ?? (isDark ? const Color(0xFF1A1C24) : Colors.white);
+      final cardBg = pro?.surfaceHigh ??
+          (isDark ? const Color(0xFF232632) : const Color(0xFFF3F5F9));
+      final accent = pro != null
+          ? proIconColor(sheetCtx)
+          : Theme.of(sheetCtx).colorScheme.primary;
       return StatefulBuilder(
         builder: (modalCtx, setModalState) {
           final bool? selectedIncome =
@@ -649,6 +709,9 @@ Future<void> showCategoryFirstPickerAndForm(
                   color: bg,
                   borderRadius:
                       const BorderRadius.vertical(top: Radius.circular(28)),
+                  border: pro != null
+                      ? Border(top: BorderSide(color: pro.borderSubtle, width: 1))
+                      : null,
                 ),
                 child: Column(
                   children: [
@@ -657,7 +720,7 @@ Future<void> showCategoryFirstPickerAndForm(
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: Colors.grey.withOpacity(0.35),
+                        color: pro?.borderStrong ?? Colors.grey.withOpacity(0.35),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -682,8 +745,12 @@ Future<void> showCategoryFirstPickerAndForm(
                             },
                             style: TextButton.styleFrom(
                               backgroundColor: cardBg,
+                              foregroundColor: pro?.textPrimary,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(20),
+                                side: pro != null
+                                    ? BorderSide(color: pro.borderSubtle)
+                                    : BorderSide.none,
                               ),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 8),
@@ -698,7 +765,7 @@ Future<void> showCategoryFirstPickerAndForm(
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: cardBg,
+                          color: pro?.bgElevated ?? cardBg,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Row(
@@ -710,19 +777,29 @@ Future<void> showCategoryFirstPickerAndForm(
                             ])
                               Expanded(
                                 child: GestureDetector(
-                                  onTap: () => setModalState(
-                                    () => filterMode = entry.$1,
-                                  ),
+                                  onTap: () {
+                                    HapticService.instance.play(Haptic.select);
+                                    setModalState(() => filterMode = entry.$1);
+                                  },
                                   child: AnimatedContainer(
                                     duration: const Duration(milliseconds: 160),
                                     padding:
                                         const EdgeInsets.symmetric(vertical: 8),
                                     decoration: BoxDecoration(
                                       color: filterMode == entry.$1
-                                          ? accent.withOpacity(
-                                              isDark ? 0.24 : 0.14)
+                                          ? (pro != null
+                                              ? (pro.isDark
+                                                  ? pro.brandLimeSoft
+                                                  : pro.surface)
+                                              : accent.withOpacity(
+                                                  isDark ? 0.24 : 0.14))
                                           : Colors.transparent,
                                       borderRadius: BorderRadius.circular(10),
+                                      border: filterMode == entry.$1 &&
+                                              pro != null &&
+                                              !pro.isDark
+                                          ? Border.all(color: pro.borderSubtle)
+                                          : null,
                                     ),
                                     alignment: Alignment.center,
                                     child: Text(
@@ -734,9 +811,10 @@ Future<void> showCategoryFirstPickerAndForm(
                                             : FontWeight.w500,
                                         color: filterMode == entry.$1
                                             ? accent
-                                            : (isDark
-                                                ? Colors.white70
-                                                : Colors.black54),
+                                            : (pro?.textTertiary ??
+                                                (isDark
+                                                    ? Colors.white70
+                                                    : Colors.black54)),
                                       ),
                                     ),
                                   ),
@@ -776,42 +854,69 @@ Future<void> showCategoryFirstPickerAndForm(
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                             itemCount: displayCats.length,
                             separatorBuilder: (_, __) =>
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 8),
                             itemBuilder: (_, i) {
                               final cat = displayCats[i];
                               return Tappable(
                                 color: cardBg,
                                 borderRadius: 16,
-                                onTap: () => Navigator.of(sheetCtx).pop(cat),
-                                child: Padding(
+                                onTap: () {
+                                  HapticService.instance.play(Haptic.select);
+                                  Navigator.of(sheetCtx).pop(cat);
+                                },
+                                child: Container(
+                                  decoration: pro != null
+                                      ? BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(16),
+                                          border: Border.all(
+                                            color: pro.borderSubtle,
+                                            width: 0.75,
+                                          ),
+                                        )
+                                      : null,
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 14),
+                                      horizontal: 14, vertical: 11),
                                   child: Row(
                                     children: [
-                                      CategoryIcon(
-                                        categoryPk: cat.categoryPk,
-                                        category: cat,
-                                        size: 28,
-                                        sizePadding: 8,
-                                        noBackground: true,
-                                        canEditByLongPress: false,
+                                      Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: BoxDecoration(
+                                          color: pro != null
+                                              ? (pro.isDark
+                                                  ? pro.brandLimeSoft
+                                                  : pro.bgElevated)
+                                              : accent.withOpacity(
+                                                  isDark ? 0.16 : 0.10),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: _CategoryPickerGlyph(
+                                          category: cat,
+                                          size: 20,
+                                        ),
                                       ),
                                       const SizedBox(width: 14),
                                       Expanded(
                                         child: TextFont(
                                           text: cat.name,
-                                          fontSize: 16,
+                                          fontSize: 15.5,
                                           fontWeight: FontWeight.w600,
+                                          maxLines: 1,
                                         ),
                                       ),
                                       if (filterMode == 2)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 3),
+                                              horizontal: 9, vertical: 4),
                                           decoration: BoxDecoration(
                                             color: (cat.income
-                                                    ? Colors.green
-                                                    : Colors.redAccent)
+                                                    ? (pro?.income ??
+                                                        Colors.green)
+                                                    : (pro?.expense ??
+                                                        Colors.redAccent))
                                                 .withOpacity(0.14),
                                             borderRadius:
                                                 BorderRadius.circular(8),
@@ -824,8 +929,10 @@ Future<void> showCategoryFirstPickerAndForm(
                                               fontSize: 11,
                                               fontWeight: FontWeight.w600,
                                               color: cat.income
-                                                  ? Colors.green
-                                                  : Colors.redAccent,
+                                                  ? (pro?.income ??
+                                                      Colors.green)
+                                                  : (pro?.expense ??
+                                                      Colors.redAccent),
                                             ),
                                           ),
                                         ),
@@ -847,7 +954,143 @@ Future<void> showCategoryFirstPickerAndForm(
       );
     },
   );
+}
 
+class _CategoryPickerGlyph extends StatelessWidget {
+  const _CategoryPickerGlyph({
+    required this.category,
+    required this.size,
+  });
+
+  final TransactionCategory category;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final String emoji = (category.emojiIconName ?? '').trim();
+    if (emoji.isNotEmpty) {
+      return Text(
+        emoji,
+        style: TextStyle(fontSize: size * 0.95, height: 1.0),
+      );
+    }
+    final ProTokens? pro = context.maybePro;
+    if (pro != null) {
+      return Icon(
+        lucideCategoryIconFor(
+          category.iconName,
+          categoryName: category.name,
+          isIncome: category.income,
+        ),
+        size: size,
+        color: proIconColor(context),
+      );
+    }
+    final Color catColor = HexColor(
+      category.colour,
+      defaultColor: Theme.of(context).colorScheme.primary,
+    );
+    return CategoryIcon(
+      category: category,
+      categoryPk: category.categoryPk,
+      size: size,
+      sizePadding: 0,
+      margin: EdgeInsetsDirectional.zero,
+      noBackground: true,
+      canEditByLongPress: false,
+      tintColor: catColor,
+    );
+  }
+}
+
+class _ThousandsDotInputFormatter extends TextInputFormatter {
+  static String formatDigits(String raw) {
+    if (raw.isEmpty) return '';
+    // Keep math operators intact while formatting every integer segment with `.`
+    final buffer = StringBuffer();
+    final digitBuf = StringBuffer();
+    void flushDigits() {
+      if (digitBuf.isEmpty) return;
+      String digits = digitBuf.toString();
+      digitBuf.clear();
+      // Preserve leading single zero only if entire token is zeros
+      final trimmed = digits.replaceFirst(RegExp(r'^0+(?=\d)'), '');
+      final chars = trimmed.split('');
+      for (int i = 0; i < chars.length; i++) {
+        if (i > 0 && (chars.length - i) % 3 == 0) {
+          buffer.write('.');
+        }
+        buffer.write(chars[i]);
+      }
+    }
+
+    for (int i = 0; i < raw.length; i++) {
+      final ch = raw[i];
+      if (ch.codeUnitAt(0) >= 48 && ch.codeUnitAt(0) <= 57) {
+        digitBuf.write(ch);
+      } else if (ch == '.' || ch == ' ') {
+        // Ignore existing thousand dots and spaces while re-grouping
+        continue;
+      } else {
+        flushDigits();
+        buffer.write(ch);
+      }
+    }
+    flushDigits();
+    return buffer.toString();
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    // Allow digits, math operators, dots, commas
+    final sanitized = newValue.text.replaceAll(',', '.');
+    final filtered = sanitized.replaceAll(RegExp(r'[^0-9+\-*/().]'), '');
+    final formatted = formatDigits(filtered);
+
+    // Compute adjusted cursor based on number of significant chars before cursor
+    final beforeCursor = newValue.text
+        .substring(0, newValue.selection.end.clamp(0, newValue.text.length))
+        .replaceAll(RegExp(r'[.,\s]'), '');
+    int targetOffset = formatted.length;
+    if (beforeCursor.isEmpty) {
+      targetOffset = 0;
+    } else {
+      int seen = 0;
+      for (int i = 0; i < formatted.length; i++) {
+        if (formatted[i] != '.') {
+          seen++;
+        }
+        if (seen >= beforeCursor.length) {
+          targetOffset = i + 1;
+          break;
+        }
+      }
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(
+        offset: targetOffset.clamp(0, formatted.length),
+      ),
+    );
+  }
+}
+
+/// Step 1 of category-first transaction entry: pick Category first.
+/// Stays live-synced with [EditCategoriesPage] via `database.watchAllCategories`
+/// and lets the user toggle between Expense / Income / All directly.
+Future<void> showCategoryFirstPickerAndForm(
+  BuildContext context, {
+  required bool isIncome,
+  String? initialWalletPk,
+}) async {
+  final selectedCategory = await _showCategoryPickerSheet(
+    context,
+    initialFilterMode: isIncome ? 1 : 0,
+  );
   if (selectedCategory == null || !context.mounted) return;
   await showCategoryFirstTransactionForm(
     context,
@@ -933,7 +1176,7 @@ class _CategoryFirstTransactionFormPageState
   }
 
   double? _evaluateAmount(String raw) {
-    final cleaned = raw.replaceAll(',', '').trim();
+    final cleaned = raw.replaceAll('.', '').replaceAll(',', '').trim();
     if (cleaned.isEmpty) return null;
     final direct = double.tryParse(cleaned);
     if (direct != null) return direct;
@@ -947,31 +1190,15 @@ class _CategoryFirstTransactionFormPageState
   }
 
   Future<void> _pickCategory() async {
-    final cats = await database.getAllCategories(includeSubCategories: false);
-    if (!mounted) return;
-    final picked = await showModalBottomSheet<TransactionCategory>(
-      context: context,
-      builder: (ctx) => ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: cats.length,
-        itemBuilder: (_, i) {
-          final c = cats[i];
-          return ListTile(
-            leading: CategoryIcon(
-              categoryPk: c.categoryPk,
-              category: c,
-              size: 26,
-              noBackground: true,
-              canEditByLongPress: false,
-            ),
-            title: Text(c.name),
-            onTap: () => Navigator.of(ctx).pop(c),
-          );
-        },
-      ),
+    final picked = await _showCategoryPickerSheet(
+      context,
+      initialFilterMode: _isIncome ? 1 : 0,
     );
     if (picked != null && mounted) {
-      setState(() => _selectedCategory = picked);
+      setState(() {
+        _selectedCategory = picked;
+        _isIncome = picked.income;
+      });
     }
   }
 
@@ -1042,7 +1269,7 @@ class _CategoryFirstTransactionFormPageState
         dateTimeModified: null,
         income: _isIncome,
         walletFk: _selectedWalletPk,
-        paid: _isPaid,
+        paid: _doesRepeat ? false : _isPaid,
         skipPaid: false,
         type: _doesRepeat ? TransactionSpecialType.subscription : null,
         reoccurrence: _doesRepeat ? _reoccurrence : null,
@@ -1144,12 +1371,9 @@ class _CategoryFirstTransactionFormPageState
                   onTap: _pickCategory,
                   child: Row(
                     children: [
-                      CategoryIcon(
-                        categoryPk: _selectedCategory.categoryPk,
+                      _CategoryPickerGlyph(
                         category: _selectedCategory,
-                        size: 24,
-                        noBackground: true,
-                        canEditByLongPress: false,
+                        size: 22,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1184,13 +1408,26 @@ class _CategoryFirstTransactionFormPageState
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 6),
                           suffixIcon: IconButton(
-                            icon: const Icon(Icons.calculate_outlined),
+                            icon: Icon(
+                              context.maybePro != null
+                                  ? LucideIcons.calculator
+                                  : Icons.calculate_outlined,
+                              color: context.maybePro != null
+                                  ? proIconColor(context)
+                                  : null,
+                            ),
                             onPressed: () {
                               final evaluated =
                                   _evaluateAmount(_amountCtrl.text);
                               if (evaluated != null) {
-                                _amountCtrl.text =
-                                    evaluated.toStringAsFixed(0);
+                                final formatted = _ThousandsDotInputFormatter
+                                    .formatDigits(evaluated.round().toString());
+                                _amountCtrl.value = TextEditingValue(
+                                  text: formatted,
+                                  selection: TextSelection.collapsed(
+                                    offset: formatted.length,
+                                  ),
+                                );
                               }
                             },
                           ),
@@ -1199,6 +1436,9 @@ class _CategoryFirstTransactionFormPageState
                           controller: _amountCtrl,
                           keyboardType: const TextInputType.numberWithOptions(
                               decimal: true),
+                          inputFormatters: [
+                            _ThousandsDotInputFormatter(),
+                          ],
                           autofocus: true,
                           style: const TextStyle(
                             fontSize: 18,
@@ -1207,6 +1447,7 @@ class _CategoryFirstTransactionFormPageState
                           decoration: const InputDecoration(
                             border: InputBorder.none,
                             isDense: true,
+                            hintText: '10.000',
                           ),
                         ),
                       ),
