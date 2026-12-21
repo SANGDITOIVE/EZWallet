@@ -214,7 +214,8 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     final bool shouldAnimate = ProExperienceScope.shouldAnimate(context);
     final double leftGutter =
         showTabletNav ? (NavTokens.tabletContentLeftGutter + insets.left) : 0.0;
-    final bool isVi = context.locale.languageCode == 'vi';
+    final bool isVi =
+        (EasyLocalization.of(context)?.locale.languageCode ?? 'vi') == 'vi';
     final String navGroupLabel =
         isVi ? 'Điều hướng chính' : 'Main navigation';
     final String addTooltip = 'add-transaction'.tr();
