@@ -1960,5 +1960,6 @@
   "settings_v3.danger.title": "Vùng nguy hiểm",
   "settings_v3.danger.subtitle": "Các thao tác không thể hoàn tác với dữ liệu cục bộ",
   "settings_v3.footer.version": "Phiên bản {}",
-  "settings_v3.footer.check_update": "Kiểm tra cập nhật"
+  "settings_v3.footer.check_update": "Kiểm tra cập nhật",
+  "currency.unconverted": "chưa quy đổi"
 }
