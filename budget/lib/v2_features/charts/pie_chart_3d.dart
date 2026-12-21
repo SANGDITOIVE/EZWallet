@@ -101,6 +101,12 @@ class _Interactive3DPieChartState extends State<Interactive3DPieChart> {
                 isDark: Theme.of(context).brightness == Brightness.dark,
                 isPro: pro != null,
                 groundShadowColor: pro?.shadowKey.color,
+                selectedSeamColor: pro != null
+                    ? (pro.isDark ? pro.brandLime : pro.textPrimary)
+                    : null,
+                seamColorOverride: pro != null
+                    ? (pro.isDark ? pro.bgBase : pro.borderSubtle)
+                    : null,
               ),
             ),
           );
@@ -134,6 +140,8 @@ class _Pie3DPainter extends CustomPainter {
   final bool isDark;
   final bool isPro;
   final Color? groundShadowColor;
+  final Color? selectedSeamColor;
+  final Color? seamColorOverride;
 
   _Pie3DPainter({
     required this.slices,
@@ -143,6 +151,8 @@ class _Pie3DPainter extends CustomPainter {
     required this.isDark,
     this.isPro = false,
     this.groundShadowColor,
+    this.selectedSeamColor,
+    this.seamColorOverride,
   });
 
   @override
@@ -261,10 +271,16 @@ class _Pie3DPainter extends CustomPainter {
       );
 
       final rect = Rect.fromCenter(center: c, width: rx * 2, height: ry * 2);
-      final path = Path()
-        ..moveTo(c.dx, c.dy)
-        ..arcTo(rect, arc.startAngle, arc.sweepAngle, false)
-        ..close();
+      // T6: When there is only a single 100% slice, use addOval instead of
+      // moveTo(center)+arcTo so no white radial seam line cuts vertically.
+      final bool isSingleFullSlice =
+          arcs.length == 1 || arc.sweepAngle >= (2 * pi - 0.001);
+      final Path path = isSingleFullSlice
+          ? (Path()..addOval(rect))
+          : (Path()
+            ..moveTo(c.dx, c.dy)
+            ..arcTo(rect, arc.startAngle, arc.sweepAngle, false)
+            ..close());
 
       final Color topHighlight = Color.lerp(
         arc.color,
@@ -281,23 +297,23 @@ class _Pie3DPainter extends CustomPainter {
 
       canvas.drawPath(path, topPaint);
 
-      // Crisp separator: dark recessed seams in Pro Dark (no harsh white edges)
-      final Color seamColor = isSelected
-          ? (isPro && isDark
-              ? const Color(0xFFC3FF26).withOpacity(0.90)
-              : Colors.white.withOpacity(0.88))
-          : (isPro
-              ? (isDark
-                  ? const Color(0xFF09090B).withOpacity(0.75)
-                  : Colors.white.withOpacity(0.60))
-              : Colors.white.withOpacity(0.22));
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = seamColor
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = isSelected ? 1.6 : (isPro ? 1.1 : 0.8),
-      );
+      // Token-driven separator (T10); omit radial seam when single 100% slice (T6).
+      if (!isSingleFullSlice || isSelected) {
+        final Color seamColor = isSelected
+            ? (selectedSeamColor ??
+                (isPro && isDark
+                    ? Colors.white.withOpacity(0.88)
+                    : Colors.white.withOpacity(0.88)))
+            : (seamColorOverride?.withOpacity(isDark ? 0.75 : 0.60) ??
+                Colors.white.withOpacity(0.22));
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = seamColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = isSelected ? 1.6 : (isPro ? 1.1 : 0.8),
+        );
+      }
     }
   }
 
@@ -309,6 +325,8 @@ class _Pie3DPainter extends CustomPainter {
         oldDelegate.tilt != tilt ||
         oldDelegate.isDark != isDark ||
         oldDelegate.isPro != isPro ||
-        oldDelegate.groundShadowColor != groundShadowColor;
+        oldDelegate.groundShadowColor != groundShadowColor ||
+        oldDelegate.selectedSeamColor != selectedSeamColor ||
+        oldDelegate.seamColorOverride != seamColorOverride;
   }
 }

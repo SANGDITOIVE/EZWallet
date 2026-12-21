@@ -1961,5 +1961,6 @@
   "settings_v3.danger.subtitle": "Irreversible actions for your local data",
   "settings_v3.footer.version": "Version {}",
   "settings_v3.footer.check_update": "Check update",
-  "currency.unconverted": "unconverted"
+  "currency.unconverted": "unconverted",
+  "auto.notif_alerts_off_note": "Note: App alert notifications are currently Off, but auto-capture still runs in the background."
 }

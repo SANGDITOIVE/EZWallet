@@ -61,13 +61,29 @@ class EZwalletAutoSyncPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isTablet = MediaQuery.sizeOf(context).width >= 600.0;
+    final Widget body =
+        const AndroidPermissionsAndSyncPage(embeddedInCashew: true);
     return PageFramework(
       title: 'v2.tabs.auto_sync_title'.tr(),
       backButton: showBackButton,
       dragDownToDismiss: showBackButton,
-      horizontalPaddingConstrained: true,
+      // T7: Avoid ultra-narrow 1/5 column on wide tablets; keep phone unchanged.
+      horizontalPaddingConstrained: !isTablet,
       listWidgets: [
-        const AndroidPermissionsAndSyncPage(embeddedInCashew: true),
+        if (isTablet)
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 840.0),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                child: body,
+              ),
+            ),
+          )
+        else
+          body,
         SizedBox(
           height: getPlatform() == PlatformOS.isIOS ? 24 : 40,
         ),
