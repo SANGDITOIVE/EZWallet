@@ -126,34 +126,58 @@ extension StockDatabaseDao on FinanceDatabase {
     return query.get();
   }
 
+  /// Strips Vietnamese diacritics (`à->a`, `đ->d`, ...) and lowercases for
+  /// reliable accent-insensitive company/symbol search.
+  static String normalizeSearchText(String input) {
+    var s = input.toLowerCase();
+    const groups = <String, String>{
+      'a': 'àáạảãâầấậẩẫăằắặẳẵ',
+      'e': 'èéẹẻẽêềếệểễ',
+      'i': 'ìíịỉĩ',
+      'o': 'òóọỏõôồốộổỗơờớợởỡ',
+      'u': 'ùúụủũưừứựửữ',
+      'y': 'ỳýỵỷỹ',
+      'd': 'đ',
+    };
+    groups.forEach((ascii, chars) {
+      for (var i = 0; i < chars.length; i++) {
+        s = s.replaceAll(chars[i], ascii);
+      }
+    });
+    return s.trim();
+  }
+
   /// Fast offline search over `stock_symbols_cache` prioritizing exact ticker
-  /// match, ticker prefix, then company name substring (Vietnamese or English).
+  /// match, ticker prefix, then accent-insensitive company name substring.
   Future<List<StockSymbolCacheEntry>> searchStockSymbolsOffline(
     String rawQuery, {
     int limit = 25,
   }) async {
-    final q = rawQuery.trim().toUpperCase();
-    if (q.isEmpty) {
+    final qRaw = rawQuery.trim();
+    if (qRaw.isEmpty) {
       return (select(stockSymbolsCache)
             ..where((t) => t.stockType.equals('STOCK'))
             ..orderBy([(t) => OrderingTerm.asc(t.symbol)])
             ..limit(limit))
           .get();
     }
-    final rows = await (select(stockSymbolsCache)
-          ..where((t) =>
-              t.symbol.upper().like('%$q%') |
-              t.organName.upper().like('%$q%') |
-              t.organShortName.upper().like('%$q%') |
-              t.enOrganName.upper().like('%$q%')))
-        .get();
+    final q = normalizeSearchText(qRaw);
+    final qUpper = qRaw.toUpperCase();
+    final allRows = await select(stockSymbolsCache).get();
+    final rows = allRows.where((e) {
+      if (e.symbol.toUpperCase().contains(qUpper)) return true;
+      if (normalizeSearchText(e.organShortName).contains(q)) return true;
+      if (normalizeSearchText(e.organName).contains(q)) return true;
+      if (normalizeSearchText(e.enOrganName).contains(q)) return true;
+      return false;
+    }).toList();
 
     int rank(StockSymbolCacheEntry e) {
       final sym = e.symbol.toUpperCase();
-      if (sym == q) return 0;
-      if (sym.startsWith(q)) return e.stockType == 'STOCK' ? 1 : 2;
-      if (sym.contains(q)) return e.stockType == 'STOCK' ? 3 : 4;
-      if (e.organShortName.toUpperCase().contains(q)) return 5;
+      if (sym == qUpper) return 0;
+      if (sym.startsWith(qUpper)) return e.stockType == 'STOCK' ? 1 : 2;
+      if (sym.contains(qUpper)) return e.stockType == 'STOCK' ? 3 : 4;
+      if (normalizeSearchText(e.organShortName).contains(q)) return 5;
       return 6;
     }
 

@@ -207,6 +207,29 @@ class VnTradingCalendar {
     return !now.toUtc().isBefore(settleAt.toUtc());
   }
 
+  /// True when a cached quote is older than 1 full Vietnam trading day
+  /// (ignoring weekends & VN exchange holidays), so UI can show a subtle
+  /// "Dữ liệu cũ" warning badge.
+  static bool isQuoteStale(DateTime? fetchedAt, DateTime now) {
+    if (fetchedAt == null) return true;
+    final startIct = toIctWallClock(fetchedAt);
+    final endIct = toIctWallClock(now);
+    var cursor = DateTime.utc(startIct.year, startIct.month, startIct.day);
+    final target = DateTime.utc(endIct.year, endIct.month, endIct.day);
+    if (!cursor.isBefore(target)) return false;
+    var missedTradingDays = 0;
+    while (cursor.isBefore(target)) {
+      cursor = cursor.add(const Duration(days: 1));
+      if (cursor.weekday != DateTime.saturday &&
+          cursor.weekday != DateTime.sunday &&
+          !isHolidayIctDate(cursor)) {
+        missedTradingDays++;
+        if (missedTradingDays > 1) return true;
+      }
+    }
+    return false;
+  }
+
   /// Counts whole calendar-trading days remaining until settlement (`0` if settled).
   static int remainingTradingDaysToSettle(DateTime? settleAt, DateTime now) {
     if (settleAt == null || isShareSettled(settleAt, now)) return 0;

@@ -86,6 +86,8 @@ class OcrScannerPage extends ConsumerStatefulWidget {
   final ReceiptScanHint initialHint;
   final SharedPreferences? prefs;
   final ImageGenerationPreset preset;
+  final String? initialGalleryPath;
+  final Uint8List? initialGalleryBytes;
   final void Function(BuildContext context, ParsedStockOrder order)?
       onOpenStockOrderPrefill;
 
@@ -95,6 +97,8 @@ class OcrScannerPage extends ConsumerStatefulWidget {
     this.initialHint = ReceiptScanHint.auto,
     this.prefs,
     this.preset = ImageGenerationPreset.pixelsOrganic,
+    this.initialGalleryPath,
+    this.initialGalleryBytes,
     this.onOpenStockOrderPrefill,
   });
 
@@ -104,6 +108,8 @@ class OcrScannerPage extends ConsumerStatefulWidget {
     ReceiptScanHint initialHint = ReceiptScanHint.auto,
     SharedPreferences? prefs,
     ImageGenerationPreset preset = ImageGenerationPreset.pixelsOrganic,
+    String? initialGalleryPath,
+    Uint8List? initialGalleryBytes,
     void Function(BuildContext context, ParsedStockOrder order)?
         onOpenStockOrderPrefill,
   }) {
@@ -116,6 +122,8 @@ class OcrScannerPage extends ConsumerStatefulWidget {
           initialHint: initialHint,
           prefs: prefs,
           preset: preset,
+          initialGalleryPath: initialGalleryPath,
+          initialGalleryBytes: initialGalleryBytes,
           onOpenStockOrderPrefill: onOpenStockOrderPrefill,
         ),
         transitionsBuilder: (_, animation, __, child) {
@@ -189,11 +197,40 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       _cameraFrame = ScanFramePresets.stockOrder;
     }
     WidgetsBinding.instance.addObserver(this);
-    if (_supportsCameraPlatform) {
+    if (widget.initialGalleryBytes != null &&
+        widget.initialGalleryBytes!.isNotEmpty) {
+      unawaited(
+        _enterGalleryCropStage(
+          widget.initialGalleryPath ?? '',
+          widget.initialGalleryBytes!,
+        ),
+      );
+    } else if ((widget.initialGalleryPath ?? '').isNotEmpty) {
+      unawaited(_loadInitialGalleryPath(widget.initialGalleryPath!));
+    } else if (_supportsCameraPlatform) {
       unawaited(_recoverLostPickerImageAndInitCamera());
     } else {
       _cameraError =
           'Thiết bị không hỗ trợ camera trực tiếp. Vui lòng chọn ảnh từ thư viện.';
+    }
+  }
+
+  Future<void> _loadInitialGalleryPath(String rawPath) async {
+    try {
+      final bytes = await _readSafeBytes(rawPath);
+      if (bytes != null && bytes.isNotEmpty && mounted && !_disposed) {
+        final safePath =
+            await _writeTempImage(bytes, ext: _safeExt(rawPath)) ?? rawPath;
+        await _enterGalleryCropStage(safePath, bytes);
+        return;
+      }
+    } catch (_) {}
+    if (_supportsCameraPlatform && mounted && !_disposed) {
+      await _initCamera();
+    } else if (mounted && !_disposed) {
+      setState(() {
+        _cameraError = 'Không đọc được ảnh từ thư viện. Vui lòng chọn lại.';
+      });
     }
   }
 
@@ -1268,6 +1305,38 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (hasLivePreview) ...[
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _HintPill(
+                        label: isVi ? 'Bill dọc' : 'Bill vertical',
+                        selected: _cameraFrame == ScanFramePresets.billVertical,
+                        onTap: () => setState(
+                          () => _cameraFrame = ScanFramePresets.billVertical,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      _HintPill(
+                        label: isVi ? 'Lệnh CK ngang' : 'Order wide',
+                        selected: _cameraFrame == ScanFramePresets.stockOrder,
+                        onTap: () => setState(() {
+                          _cameraFrame = ScanFramePresets.stockOrder;
+                          _scanHint = ReceiptScanHint.stockTradeOrder;
+                        }),
+                      ),
+                      const SizedBox(width: 6),
+                      _HintPill(
+                        label: isVi ? 'Đặt lại' : 'Reset',
+                        selected: _cameraFrame == ScanFramePresets.full,
+                        onTap: () => setState(
+                          () => _cameraFrame = ScanFramePresets.full,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 _buildHintSelectorRow(isVi),
                 const SizedBox(height: 10),
                 if (hasLivePreview && _maxZoom > _minZoom + 0.1)

@@ -148,23 +148,30 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                       .where((d) => walletPks.contains(d.wallet.walletPk))
                       .toList();
 
+              final double vndToPrimary =
+                  amountRatioToPrimaryCurrency(allWallets, 'vnd');
               double nonCashDeltaForPrimary = 0;
               for (final entry in stockValuation.byWalletPk.entries) {
                 if (walletPks != null && !walletPks.contains(entry.key)) {
                   continue;
                 }
-                final walletCurrency =
-                    allWallets.indexedByPk[entry.key]?.currency;
-                final ratio =
-                    amountRatioToPrimaryCurrency(allWallets, walletCurrency);
                 nonCashDeltaForPrimary +=
-                    entry.value.netWorthNonCashDeltaVnd.toDouble() * ratio;
+                    entry.value.netWorthNonCashDeltaVnd.toDouble() *
+                        vndToPrimary;
               }
 
               double effectiveWalletTotal(WalletWithDetails d) {
                 final stock = stockValuation.byWalletPk[d.wallet.walletPk];
-                final delta = stock?.netWorthNonCashDeltaVnd.toDouble() ?? 0;
-                return (d.totalSpent ?? 0) + delta;
+                final deltaVnd = stock?.netWorthNonCashDeltaVnd.toDouble() ?? 0;
+                if (deltaVnd == 0) return d.totalSpent ?? 0;
+                final currency = (d.wallet.currency ?? 'vnd').toLowerCase();
+                if (currency == 'vnd') return (d.totalSpent ?? 0) + deltaVnd;
+                final walletToPrimary =
+                    amountRatioToPrimaryCurrency(allWallets, currency);
+                final deltaInWallet = walletToPrimary > 0
+                    ? deltaVnd * (vndToPrimary / walletToPrimary)
+                    : deltaVnd;
+                return (d.totalSpent ?? 0) + deltaInWallet;
               }
 
               final positiveWallets = filteredDetails

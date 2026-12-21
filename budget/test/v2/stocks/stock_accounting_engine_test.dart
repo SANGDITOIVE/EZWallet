@@ -306,5 +306,104 @@ void main() {
         isNull,
       );
     });
+
+    test('adjust resets qty/cost basis and consolidate merges across wallets', () {
+      final t1 = VnTradingCalendar.fromIctWallClock(2026, 6, 1, 10, 0);
+      final w1 = StockAccountingEngine.computeWalletSummary(
+        config: const StockWalletConfigModel(
+          walletPk: 'vps',
+          countDividendAsIncome: false,
+        ),
+        cashVnd: 10000000,
+        trades: [
+          StockTradeRecord(
+            id: 'a1',
+            walletFk: 'vps',
+            symbol: 'FPT',
+            side: StockTradeSide.buy,
+            quantity: 100,
+            priceVnd: 100000,
+            grossAmountVnd: 10000000,
+            feeVnd: 0,
+            taxVnd: 0,
+            syncCash: true,
+            executedAt: t1,
+            createdAt: t1,
+          ),
+          StockTradeRecord(
+            id: 'a2',
+            walletFk: 'vps',
+            symbol: 'FPT',
+            side: StockTradeSide.adjust,
+            quantity: 120,
+            priceVnd: 95000,
+            grossAmountVnd: 0,
+            feeVnd: 0,
+            taxVnd: 0,
+            syncCash: false,
+            executedAt: t1.add(const Duration(days: 1)),
+            createdAt: t1.add(const Duration(days: 1)),
+          ),
+        ],
+        quotesBySymbol: const {
+          'FPT': StockQuoteSnapshot(symbol: 'FPT', priceVnd: 110000),
+        },
+      );
+      expect(w1.holdings.single.totalQty, 120);
+      expect(w1.holdings.single.avgCostVnd, 95000);
+
+      final divExcluded = StockAccountingEngine.buildCashTxSpec(
+        trade: StockTradeRecord(
+          id: 'd_ex',
+          walletFk: 'vps',
+          symbol: 'FPT',
+          side: StockTradeSide.cashDividend,
+          quantity: 0,
+          priceVnd: 0,
+          grossAmountVnd: 1000000,
+          feeVnd: 0,
+          taxVnd: 50000,
+          syncCash: true,
+          executedAt: t1,
+          createdAt: t1,
+        ),
+        config: const StockWalletConfigModel(
+          walletPk: 'vps',
+          countDividendAsIncome: false,
+        ),
+      );
+      expect(divExcluded!.excludeFromCashflow, isTrue);
+
+      final w2 = StockAccountingEngine.computeWalletSummary(
+        config: const StockWalletConfigModel(walletPk: 'tcbs'),
+        cashVnd: 5000000,
+        trades: [
+          StockTradeRecord(
+            id: 'b_w2',
+            walletFk: 'tcbs',
+            symbol: 'FPT',
+            side: StockTradeSide.buy,
+            quantity: 80,
+            priceVnd: 120000,
+            grossAmountVnd: 9600000,
+            feeVnd: 0,
+            taxVnd: 0,
+            syncCash: true,
+            executedAt: t1,
+            createdAt: t1,
+          ),
+        ],
+        quotesBySymbol: const {
+          'FPT': StockQuoteSnapshot(symbol: 'FPT', priceVnd: 110000),
+        },
+      );
+      final all = StockAccountingEngine.consolidate([w1, w2]);
+      expect(all.cashVnd, 15000000);
+      expect(all.holdings.single.totalQty, 200);
+      expect(
+        all.holdings.single.avgCostVnd,
+        closeTo((120 * 95000 + 80 * 120000) / 200, 0.01),
+      );
+    });
   });
 }

@@ -160,6 +160,60 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         payload: payload,
       );
     }
+
+    // Backfill securities wallet configs & stock trade ledger (never cache tables).
+    final stockConfigs = await db.select(db.walletStockConfigs).get();
+    for (final cfg in stockConfigs) {
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'wallet_stock_config',
+        entityId: cfg.walletPk,
+        payload: <String, dynamic>{
+          'wallet_pk': cfg.walletPk,
+          'account_type': cfg.accountType,
+          'broker_brand_id': cfg.brokerBrandId,
+          'buy_fee_rate_pct': cfg.buyFeeRatePct,
+          'sell_fee_rate_pct': cfg.sellFeeRatePct,
+          'sell_tax_rate_pct': cfg.sellTaxRatePct,
+          'dividend_tax_rate_pct': cfg.dividendTaxRatePct,
+          'margin_interest_rate_pct': cfg.marginInterestRatePct,
+          'exclude_trades_from_spending': cfg.excludeTradesFromSpending,
+          'count_dividend_as_income': cfg.countDividendAsIncome,
+          'deleted': cfg.deleted,
+          'updated_at': cfg.updatedAt.toUtc().toIso8601String(),
+        },
+      );
+    }
+
+    final stockTrades = await db.select(db.stockTrades).get();
+    for (final t in stockTrades) {
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'stock_trade',
+        entityId: t.id,
+        payload: <String, dynamic>{
+          'id': t.id,
+          'wallet_fk': t.walletFk,
+          'symbol': t.symbol,
+          'side': t.side,
+          'quantity': t.quantity,
+          'price_vnd': t.priceVnd,
+          'gross_amount_vnd': t.grossAmountVnd,
+          'fee_vnd': t.feeVnd,
+          'tax_vnd': t.taxVnd,
+          'sync_cash': t.syncCash,
+          'linked_transaction_fk': t.linkedTransactionFk,
+          'executed_at': t.executedAt.toUtc().toIso8601String(),
+          'settle_at': t.settleAt?.toUtc().toIso8601String(),
+          'note': t.note,
+          'deleted': t.deleted,
+          'created_at': t.createdAt.toUtc().toIso8601String(),
+          'updated_at': t.updatedAt.toUtc().toIso8601String(),
+        },
+      );
+    }
   }
 
   Future<void> _appendIfCatalogChanged({

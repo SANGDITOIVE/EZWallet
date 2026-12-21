@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
+import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
 import 'package:budget/v2_core/stocks/vn_trading_calendar.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_data/stocks/stock_market_models.dart';
@@ -50,8 +51,18 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
       StatefulBuilder(
         builder: (ctx, setSheetState) {
           return PopupFramework(
-            title: 'Chọn chỉ số thị trường',
-            subtitle: 'Mặc định chỉ bật VN-Index; bật thêm chỉ số bạn muốn theo dõi',
+            title: stockTr(
+              context,
+              'v2.stocks.choose_indices_title',
+              vi: 'Chọn chỉ số thị trường',
+              en: 'Choose market indices',
+            ),
+            subtitle: stockTr(
+              context,
+              'v2.stocks.choose_indices_subtitle',
+              vi: 'Mặc định chỉ bật VN-Index; bật thêm chỉ số bạn muốn theo dõi',
+              en: 'VN-Index is enabled by default; toggle more indices to track',
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -85,6 +96,13 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
                         unawaited(ref
                             .read(stockMarketSyncControllerProvider.notifier)
                             .refreshAll(force: true));
+                        ref.invalidate(
+                          stockCandlesProvider((
+                            symbol: _selectedIndex.cacheSymbol,
+                            isIndex: true,
+                            range: _selectedRange,
+                          )),
+                        );
                       }
                     },
                   ),
@@ -146,6 +164,8 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
       DateTime.now(),
     );
     final updatedTime = quote?.fetchedAt ?? candlesAsync.valueOrNull?.fetchedAt;
+    final isStale = updatedTime != null &&
+        VnTradingCalendar.isQuoteStale(updatedTime, DateTime.now());
 
     return KeepAliveClientMixin(
       child: Padding(
@@ -264,6 +284,30 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
                       ),
                       const SizedBox(width: 4),
                       InkWell(
+                        onTap: () {
+                          unawaited(ref
+                              .read(stockMarketSyncControllerProvider.notifier)
+                              .refreshAll(force: true));
+                          ref.invalidate(
+                            stockCandlesProvider((
+                              symbol: activeIndex.cacheSymbol,
+                              isIndex: true,
+                              range: _selectedRange,
+                            )),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(999),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.refresh_rounded,
+                            size: 16,
+                            color: textSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      InkWell(
                         onTap: _openIndicesConfigSheet,
                         borderRadius: BorderRadius.circular(999),
                         child: Padding(
@@ -334,7 +378,12 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
                                     child: CircularProgressIndicator(strokeWidth: 2),
                                   )
                                 : Text(
-                                    'Chưa có dữ liệu biểu đồ (kiểm tra mạng)',
+                                    stockTr(
+                                      context,
+                                      'v2.stocks.no_chart_data',
+                                      vi: 'Chưa có dữ liệu biểu đồ (kiểm tra mạng)',
+                                      en: 'No chart data yet (check network)',
+                                    ),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: textSecondary,
@@ -386,14 +435,45 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
                         ),
                       const Spacer(),
                       if (updatedTime != null)
-                        Text(
-                          DateFormat('HH:mm dd/MM').format(
-                            VnTradingCalendar.toIctWallClock(updatedTime),
-                          ),
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: textSecondary.withOpacity(0.8),
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isStale) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.amber.withOpacity(0.18),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  stockTr(
+                                    context,
+                                    'v2.stocks.stale_data',
+                                    vi: 'Dữ liệu cũ',
+                                    en: 'Stale data',
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.amber,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Text(
+                              DateFormat('HH:mm dd/MM').format(
+                                VnTradingCalendar.toIctWallClock(updatedTime),
+                              ),
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: textSecondary.withOpacity(0.8),
+                              ),
+                            ),
+                          ],
                         ),
                     ],
                   ),

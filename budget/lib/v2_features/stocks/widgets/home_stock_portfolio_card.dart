@@ -10,11 +10,13 @@ import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
+import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_data/stocks/stock_market_models.dart';
 import 'package:budget/v2_features/stocks/pages/securities_wallet_detail_page.dart';
 import 'package:budget/v2_features/stocks/pages/stock_ticker_detail_page.dart';
+import 'package:budget/v2_features/stocks/sheets/add_stock_trade_sheet.dart';
 import 'package:budget/v2_features/stocks/stock_providers.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/tappable.dart';
@@ -111,7 +113,12 @@ class _HomeStockPortfolioCardState
                         Row(
                           children: [
                             Text(
-                              'Danh mục cổ phiếu',
+                              stockTr(
+                                context,
+                                'v2.stocks.portfolio_title',
+                                vi: 'Danh mục cổ phiếu',
+                                en: 'Stock Portfolio',
+                              ),
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -133,7 +140,12 @@ class _HomeStockPortfolioCardState
                             child: Row(
                               children: [
                                 _FilterChip(
-                                  label: 'Tất cả',
+                                  label: stockTr(
+                                    context,
+                                    'v2.stocks.all_wallets',
+                                    vi: 'Tất cả',
+                                    en: 'All',
+                                  ),
                                   selected: effectiveFilter == null,
                                   accent: accent,
                                   onTap: () => setState(() => _selectedWalletPk = null),
@@ -229,9 +241,39 @@ class _HomeStockPortfolioCardState
                         if (summary.holdings.isEmpty)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
-                            child: Text(
-                              'Chưa có mã cổ phiếu nào. Nhấn để thêm lệnh mua hoặc nhập vị thế đang có sẵn.',
-                              style: TextStyle(fontSize: 12, color: textSecondary),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  stockTr(
+                                    context,
+                                    'v2.stocks.empty_holdings_msg',
+                                    vi: 'Chưa có mã cổ phiếu nào trong danh mục.',
+                                    en: 'No stock holdings yet in this portfolio.',
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                FilledButton.tonalIcon(
+                                  onPressed: () => showAddStockTradeSheet(
+                                    context,
+                                    walletPk: effectiveFilter,
+                                    initialSide: StockTradeSide.buy,
+                                  ),
+                                  icon: const Icon(Icons.add_rounded, size: 16),
+                                  label: Text(
+                                    stockTr(
+                                      context,
+                                      'v2.stocks.add_first_stock',
+                                      vi: 'Thêm cổ phiếu đầu tiên',
+                                      en: 'Add first stock',
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           )
                         else ...[
@@ -294,7 +336,12 @@ class _HomeStockPortfolioCardState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Theo dõi cổ phiếu VN',
+                stockTr(
+                  context,
+                  'v2.stocks.empty_onboarding_title',
+                  vi: 'Theo dõi cổ phiếu VN',
+                  en: 'Track VN stocks',
+                ),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -302,7 +349,12 @@ class _HomeStockPortfolioCardState
                 ),
               ),
               Text(
-                'Tạo ví chứng khoán để tách riêng tiền mặt & cổ phiếu.',
+                stockTr(
+                  context,
+                  'v2.stocks.empty_onboarding_desc',
+                  vi: 'Tạo ví chứng khoán để tách riêng tiền mặt & cổ phiếu.',
+                  en: 'Create a securities wallet to separate cash & stocks.',
+                ),
                 style: TextStyle(fontSize: 11.5, color: textSecondary),
               ),
             ],
@@ -316,7 +368,14 @@ class _HomeStockPortfolioCardState
               initialIsSecurities: true,
             ),
           ),
-          child: const Text('Tạo ví'),
+          child: Text(
+            stockTr(
+              context,
+              'v2.stocks.create_wallet_cta',
+              vi: 'Tạo ví',
+              en: 'Create wallet',
+            ),
+          ),
         ),
       ],
     );
@@ -327,7 +386,7 @@ class _HomeStockPortfolioCardState
     final sign = vnd < 0 ? '-' : '';
     if (abs >= 1000000) return '$sign${(abs / 1000000).toStringAsFixed(1)}tr';
     if (abs >= 1000) return '$sign${(abs / 1000).toStringAsFixed(0)}k';
-    return '$sign${abs}₫';
+    return '$sign$abs₫';
   }
 }
 

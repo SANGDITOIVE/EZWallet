@@ -20,28 +20,49 @@ class _FakeProvider implements StockMarketDataProvider {
   @override
   final bool supportsSymbolListing;
   int quoteCalls = 0;
+  int indexCalls = 0;
+  int candleCalls = 0;
+  int symbolCalls = 0;
   MarketProviderException? errorToThrow;
   List<StockQuote> quotesToReturn;
+  List<StockSymbolInfo> symbolsToReturn;
+  List<StockCandle> candlesToReturn;
+  StockQuote? indexQuoteToReturn;
 
   _FakeProvider({
     required this.id,
+    this.supportsSymbolListing = false,
     this.errorToThrow,
     this.quotesToReturn = const [],
-  }) : supportsSymbolListing = false;
+    this.symbolsToReturn = const [],
+    this.candlesToReturn = const [],
+    this.indexQuoteToReturn,
+  });
 
   @override
-  Future<List<StockSymbolInfo>> fetchAllSymbols() async => const [];
+  Future<List<StockSymbolInfo>> fetchAllSymbols() async {
+    symbolCalls++;
+    if (errorToThrow != null) throw errorToThrow!;
+    return symbolsToReturn;
+  }
 
   @override
   Future<List<StockCandle>> fetchCandles({
     required String symbol,
     required bool isIndex,
     required StockChartRange range,
-  }) async =>
-      const [];
+  }) async {
+    candleCalls++;
+    if (errorToThrow != null) throw errorToThrow!;
+    return candlesToReturn;
+  }
 
   @override
-  Future<StockQuote?> fetchIndexQuote(MarketIndexCode index) async => null;
+  Future<StockQuote?> fetchIndexQuote(MarketIndexCode index) async {
+    indexCalls++;
+    if (errorToThrow != null) throw errorToThrow!;
+    return indexQuoteToReturn;
+  }
 
   @override
   Future<List<StockQuote>> fetchQuotes(List<String> symbols) async {
@@ -183,6 +204,131 @@ void main() {
       expect(repo.isCoolingDown('entrade'), isTrue); // 300s cooldown
       // Offline / all providers down => SQLite stale cache preserved (never 0đ!)
       expect(q2['FPT']?.price, 123000);
+
+      // Vietnamese diacritic-insensitive offline symbol search + real count
+      final symProvider = _FakeProvider(
+        id: 'sym',
+        supportsSymbolListing: true,
+        symbolsToReturn: const [
+          StockSymbolInfo(
+            symbol: 'HPG',
+            organName: 'Tập đoàn Hòa Phát',
+            organShortName: 'Hòa Phát',
+            enOrganName: 'Hoa Phat Group',
+            board: 'HSX',
+            stockType: 'STOCK',
+          ),
+          StockSymbolInfo(
+            symbol: 'VCB',
+            organName: 'Ngân hàng Ngoại thương Việt Nam',
+            organShortName: 'Vietcombank',
+            enOrganName: 'Vietcombank',
+            board: 'HSX',
+            stockType: 'STOCK',
+          ),
+          StockSymbolInfo(
+            symbol: 'DXG',
+            organName: 'Tập đoàn Đất Xanh',
+            organShortName: 'Đất Xanh',
+            enOrganName: 'Dat Xanh Group',
+            board: 'HSX',
+            stockType: 'STOCK',
+          ),
+        ],
+      );
+      final symRepo = StockMarketRepository(
+        db: db,
+        providers: [symProvider],
+        now: () => clock,
+      );
+      expect(await symRepo.ensureSymbolsSynced(), 3);
+      // Cached second call still returns REAL total count (3, not 1!)
+      expect(await symRepo.ensureSymbolsSynced(), 3);
+      expect(symProvider.symbolCalls, 1);
+
+      expect(
+        (await db.searchStockSymbolsOffline('hoa phat')).first.symbol,
+        'HPG',
+      );
+      expect(
+        (await db.searchStockSymbolsOffline('dat xanh')).first.symbol,
+        'DXG',
+      );
+      expect(
+        (await db.searchStockSymbolsOffline('ngan hang')).first.symbol,
+        'VCB',
+      );
+
+      // Per-channel 5s debounce for refreshIndices + getCandles fallback
+      final cVci = _FakeProvider(
+        id: 'vci',
+        errorToThrow: const MarketProviderException(
+          providerId: 'vci',
+          statusCode: 503,
+          message: 'Unavailable',
+        ),
+      );
+      final cEntrade = _FakeProvider(
+        id: 'entrade',
+        indexQuoteToReturn: StockQuote(
+          symbol: 'VNINDEX',
+          isIndex: true,
+          price: 1620.5,
+          refPrice: 1615.0,
+          source: 'entrade',
+          fetchedAt: clock,
+        ),
+        candlesToReturn: [
+          StockCandle(
+            time: clock,
+            open: 1615,
+            high: 1625,
+            low: 1610,
+            close: 1620.5,
+            volume: 1000000,
+          ),
+        ],
+      );
+      final repo2 = StockMarketRepository(
+        db: db,
+        providers: [cVci, cEntrade],
+        now: () => clock,
+      );
+      // Simultaneous quotes + indices force refresh must NOT block indices!
+      final idxRes = await repo2.refreshIndices(
+        const [MarketIndexCode.vnindex],
+        force: true,
+      );
+      expect(idxRes['VNINDEX']?.price, 1620.5);
+      // Immediate second forced call within 5s is debounced
+      await repo2.refreshIndices(
+        const [MarketIndexCode.vnindex],
+        force: true,
+      );
+      expect(cEntrade.indexCalls, 1);
+
+      final candleRes = await repo2.getCandles(
+        symbol: 'VNINDEX',
+        isIndex: true,
+        range: StockChartRange.m1,
+        force: true,
+      );
+      expect(candleRes.source, 'entrade');
+      expect(candleRes.candles.single.close, 1620.5);
+
+      // Offline fallback returns cached candles
+      cEntrade.errorToThrow = const MarketProviderException(
+        providerId: 'entrade',
+        statusCode: 500,
+        message: 'Down',
+      );
+      final cachedCandles = await repo2.getCandles(
+        symbol: 'VNINDEX',
+        isIndex: true,
+        range: StockChartRange.m1,
+        force: true,
+      );
+      expect(cachedCandles.candles.single.close, 1620.5);
 
       await db.close();
     });

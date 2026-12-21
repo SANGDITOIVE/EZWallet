@@ -116,5 +116,23 @@ void main() {
         isTrue,
       );
     });
+
+    test('detects stale cached quotes older than 1 trading day', () {
+      // Friday close viewed on Sunday is NOT stale (0 trading days missed)
+      final friClose = VnTradingCalendar.fromIctWallClock(2026, 6, 12, 15, 0);
+      final sun = VnTradingCalendar.fromIctWallClock(2026, 6, 14, 18, 0);
+      expect(VnTradingCalendar.isQuoteStale(friClose, sun), isFalse);
+
+      // Friday close viewed on Monday is NOT stale (1 trading day elapsed)
+      final mon = VnTradingCalendar.fromIctWallClock(2026, 6, 15, 10, 0);
+      expect(VnTradingCalendar.isQuoteStale(friClose, mon), isFalse);
+
+      // Friday close viewed on Tuesday IS stale (> 1 trading day missed)
+      final tue = VnTradingCalendar.fromIctWallClock(2026, 6, 16, 10, 0);
+      expect(VnTradingCalendar.isQuoteStale(friClose, tue), isTrue);
+
+      // Null fetchedAt is always stale
+      expect(VnTradingCalendar.isQuoteStale(null, tue), isTrue);
+    });
   });
 }

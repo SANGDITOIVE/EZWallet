@@ -100,6 +100,11 @@ class WidgetSnapshotBuilder {
           for (final e in quoteRows.entries)
             e.key: StockDatabaseDao.quoteEntryToSnapshot(e.value),
         };
+        final vndToPrimary = amountRatioToPrimaryCurrency(
+          allWallets,
+          'vnd',
+          appStateSettingsPassed: resolvedSettings,
+        );
         for (final cfg in stockConfigs) {
           if (netWorthWalletPks != null &&
               !netWorthWalletPks.contains(cfg.walletPk)) {
@@ -115,14 +120,8 @@ class WidgetSnapshotBuilder {
             trades: walletTrades,
             quotesBySymbol: quoteSnaps,
           );
-          final walletCurrency =
-              allWallets.indexedByPk[cfg.walletPk]?.currency;
-          final ratio = amountRatioToPrimaryCurrency(
-            allWallets,
-            walletCurrency,
-            appStateSettingsPassed: resolvedSettings,
-          );
-          netWorthTotal += summary.netWorthNonCashDeltaVnd.toDouble() * ratio;
+          netWorthTotal +=
+              summary.netWorthNonCashDeltaVnd.toDouble() * vndToPrimary;
         }
       }
     }

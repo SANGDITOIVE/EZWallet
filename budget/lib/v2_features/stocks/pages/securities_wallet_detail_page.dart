@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,15 +9,18 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
+import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
+import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
 import 'package:budget/v2_core/stocks/vn_trading_calendar.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
+import 'package:budget/v2_features/charts/charts_providers.dart';
 import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
 import 'package:budget/v2_features/stocks/pages/stock_ticker_detail_page.dart';
 import 'package:budget/v2_features/stocks/sheets/add_stock_trade_sheet.dart';
@@ -104,6 +109,9 @@ class _SecuritiesWalletDetailPageState
 
     final totalReturn = summary.totalReturnVnd;
     final returnColor = VnBoardColors.colorForDelta(totalReturn.toDouble(), brightness);
+    final hasStaleQuote = summary.holdings.any(
+      (h) => VnTradingCalendar.isQuoteStale(h.quoteFetchedAt, DateTime.now()),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -153,7 +161,14 @@ class _SecuritiesWalletDetailPageState
           walletPk: widget.walletPk,
         ),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Thêm lệnh'),
+        label: Text(
+          stockTr(
+            context,
+            'v2.stocks.add_trade',
+            vi: 'Thêm lệnh',
+            en: 'Add order',
+          ),
+        ),
       ),
       body: NestedScrollView(
         headerSliverBuilder: (_, __) => [
@@ -179,9 +194,40 @@ class _SecuritiesWalletDetailPageState
                         Row(
                           children: [
                             Text(
-                              'Tổng tài sản ròng',
+                              stockTr(
+                                context,
+                                'v2.stocks.net_worth_total',
+                                vi: 'Tổng tài sản ròng',
+                                en: 'Net asset value',
+                              ),
                               style: TextStyle(fontSize: 12.5, color: textSecondary),
                             ),
+                            if (hasStaleQuote) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.amber.withOpacity(0.18),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  stockTr(
+                                    context,
+                                    'v2.stocks.stale_data',
+                                    vi: 'Dữ liệu cũ',
+                                    en: 'Stale data',
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.amber,
+                                  ),
+                                ),
+                              ),
+                            ],
                             const Spacer(),
                             if (syncState.isRefreshing)
                               const SizedBox(
@@ -220,12 +266,25 @@ class _SecuritiesWalletDetailPageState
                           ),
                         ),
                         const SizedBox(height: 12),
+                        // Visual 3-part allocation bar: Cash | Stocks | Margin Debt
+                        _AllocationBar(
+                          cashVnd: summary.cashVnd,
+                          stocksVnd: summary.stockMarketValueVnd,
+                          marginDebtVnd: summary.marginDebtVnd,
+                          brightness: brightness,
+                        ),
+                        const SizedBox(height: 10),
                         // 3-part breakdown: Cash | Stocks | Margin Debt
                         Row(
                           children: [
                             Expanded(
                               child: _BreakdownBox(
-                                'Tiền khả dụng',
+                                stockTr(
+                                  context,
+                                  'v2.stocks.cash_available',
+                                  vi: 'Tiền khả dụng',
+                                  en: 'Available cash',
+                                ),
                                 VndAmountMapper.formatVnd(summary.cashVnd),
                                 Colors.blue,
                               ),
@@ -233,7 +292,12 @@ class _SecuritiesWalletDetailPageState
                             const SizedBox(width: 8),
                             Expanded(
                               child: _BreakdownBox(
-                                'Cổ phiếu',
+                                stockTr(
+                                  context,
+                                  'v2.stocks.stocks_value',
+                                  vi: 'Cổ phiếu',
+                                  en: 'Stocks',
+                                ),
                                 VndAmountMapper.formatVnd(summary.stockMarketValueVnd),
                                 VnBoardColors.gain(brightness),
                               ),
@@ -241,7 +305,12 @@ class _SecuritiesWalletDetailPageState
                             const SizedBox(width: 8),
                             Expanded(
                               child: _BreakdownBox(
-                                'Dư nợ Margin',
+                                stockTr(
+                                  context,
+                                  'v2.stocks.margin_debt',
+                                  vi: 'Dư nợ Margin',
+                                  en: 'Margin debt',
+                                ),
                                 summary.marginDebtVnd > 0
                                     ? '-${VndAmountMapper.formatVnd(summary.marginDebtVnd)}'
                                     : '0 ₫',
@@ -254,30 +323,60 @@ class _SecuritiesWalletDetailPageState
                             summary.estimatedDailyMarginInterestVnd > 0) ...[
                           const SizedBox(height: 8),
                           Text(
-                            'Ước tính lãi Margin: ~${VndAmountMapper.formatVnd(summary.estimatedDailyMarginInterestVnd)}/ngày (ghi nhận thực tế bằng lệnh "Lãi Margin").',
+                            '${stockTr(context, 'v2.stocks.margin_est_daily', vi: 'Ước tính lãi Margin', en: 'Est. margin interest')}: ~${VndAmountMapper.formatVnd(summary.estimatedDailyMarginInterestVnd)}/ngày (ghi nhận thực tế bằng lệnh "Lãi Margin").',
                             style: TextStyle(fontSize: 10.5, color: textSecondary),
                           ),
                         ],
                         const SizedBox(height: 10),
-                        Row(
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _refresh,
-                                icon: const Icon(Icons.sync_rounded, size: 16),
-                                label: const Text('Cập nhật giá'),
+                            OutlinedButton.icon(
+                              onPressed: _refresh,
+                              icon: const Icon(Icons.sync_rounded, size: 16),
+                              label: Text(
+                                stockTr(
+                                  context,
+                                  'v2.stocks.refresh_prices',
+                                  vi: 'Cập nhật giá',
+                                  en: 'Refresh prices',
+                                ),
                               ),
                             ),
                             if (wallet != null) ...[
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () => pushRoute(
-                                    context,
-                                    WalletDetailsPage(wallet: wallet),
+                              OutlinedButton.icon(
+                                onPressed: () => openBottomSheet(
+                                  context,
+                                  fullSnap: true,
+                                  TransferBalancePopup(
+                                    wallet: wallet,
+                                    allowEditWallet: false,
                                   ),
-                                  icon: const Icon(Icons.account_balance_wallet_rounded, size: 16),
-                                  label: const Text('Sổ tiền mặt'),
+                                ),
+                                icon: const Icon(Icons.compare_arrows_rounded, size: 16),
+                                label: Text(
+                                  stockTr(
+                                    context,
+                                    'v2.stocks.transfer_cash',
+                                    vi: 'Nạp / Rút tiền',
+                                    en: 'Deposit / Withdraw',
+                                  ),
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => pushRoute(
+                                  context,
+                                  WalletDetailsPage(wallet: wallet),
+                                ),
+                                icon: const Icon(Icons.account_balance_wallet_rounded, size: 16),
+                                label: Text(
+                                  stockTr(
+                                    context,
+                                    'v2.stocks.cash_ledger',
+                                    vi: 'Sổ tiền mặt',
+                                    en: 'Cash ledger',
+                                  ),
                                 ),
                               ),
                             ],
@@ -296,9 +395,22 @@ class _SecuritiesWalletDetailPageState
               TabBar(
                 controller: _tabCtrl,
                 tabs: [
-                  Tab(text: 'Nắm giữ (${summary.holdings.length})'),
-                  Tab(text: 'Sổ lệnh (${filteredTrades.length})'),
-                  const Tab(text: 'Biểu đồ'),
+                  Tab(
+                    text:
+                        '${stockTr(context, 'v2.stocks.tab_holdings', vi: 'Nắm giữ', en: 'Holdings')} (${summary.holdings.length})',
+                  ),
+                  Tab(
+                    text:
+                        '${stockTr(context, 'v2.stocks.tab_trades', vi: 'Sổ lệnh', en: 'Orders')} (${filteredTrades.length})',
+                  ),
+                  Tab(
+                    text: stockTr(
+                      context,
+                      'v2.stocks.tab_charts',
+                      vi: 'Biểu đồ',
+                      en: 'Charts',
+                    ),
+                  ),
                 ],
               ),
               isDark ? const Color(0xFF0E1015) : const Color(0xFFF8FAFC),
@@ -463,6 +575,33 @@ class _SecuritiesWalletDetailPageState
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      _QuickActionPill(
+                        label: stockTr(context, 'v2.stocks.buy', vi: 'Mua', en: 'Buy'),
+                        color: VnBoardColors.gain(brightness),
+                        onTap: () => showAddStockTradeSheet(
+                          context,
+                          walletPk: widget.walletPk,
+                          initialSide: StockTradeSide.buy,
+                          initialSymbol: h.symbol,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _QuickActionPill(
+                        label: stockTr(context, 'v2.stocks.sell', vi: 'Bán', en: 'Sell'),
+                        color: VnBoardColors.loss(brightness),
+                        onTap: () => showAddStockTradeSheet(
+                          context,
+                          walletPk: widget.walletPk,
+                          initialSide: StockTradeSide.sell,
+                          initialSymbol: h.symbol,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -577,6 +716,15 @@ class _SecuritiesWalletDetailPageState
 
   Widget _buildChartsTab(WalletPortfolioSummary summary, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
+    final allSnapshots =
+        ref.watch(portfolioSnapshotsStreamProvider).valueOrNull ?? const [];
+    final dailyTotals = <String, int>{};
+    for (final snap in allSnapshots) {
+      if (widget.walletPk != null && snap.walletPk != widget.walletPk) continue;
+      final net = snap.cashVnd + snap.stockMarketValueVnd - snap.marginDebtVnd;
+      dailyTotals[snap.dateIso] = (dailyTotals[snap.dateIso] ?? 0) + net;
+    }
+    final sortedDays = dailyTotals.keys.toList()..sort();
     const palette = [
       Color(0xFF22C55E),
       Color(0xFF3B82F6),
@@ -590,9 +738,63 @@ class _SecuritiesWalletDetailPageState
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1A1D24) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                stockTr(
+                  context,
+                  'v2.stocks.growth_chart_title',
+                  vi: 'Tăng trưởng tài sản ví',
+                  en: 'Portfolio value trend',
+                ),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              if (sortedDays.length < 2)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    stockTr(
+                      context,
+                      'v2.stocks.growth_chart_empty',
+                      vi: 'Cần ít nhất 2 ngày dữ liệu snapshot để vẽ đường tăng trưởng.',
+                      en: 'At least 2 days of snapshots are needed to draw the growth curve.',
+                    ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.white60 : Colors.black54,
+                    ),
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 160,
+                  child: _buildPortfolioGrowthChart(
+                    sortedDays,
+                    dailyTotals,
+                    brightness,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
         if (summary.holdings.isNotEmpty) ...[
           Text(
-            'Phân bổ tỷ trọng cổ phiếu',
+            stockTr(
+              context,
+              'v2.stocks.allocation_title',
+              vi: 'Phân bổ tỷ trọng cổ phiếu',
+              en: 'Stock allocation',
+            ),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w800,
@@ -635,19 +837,101 @@ class _SecuritiesWalletDetailPageState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Tổng kết lợi nhuận',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+              Text(
+                stockTr(
+                  context,
+                  'v2.stocks.profit_summary_title',
+                  vi: 'Tổng kết lợi nhuận',
+                  en: 'Return summary',
+                ),
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
-              _SummaryLine('Lãi/lỗ tạm tính', summary.unrealizedPnlVnd, brightness),
-              _SummaryLine('Lãi/lỗ đã chốt', summary.realizedPnlVnd, brightness),
-              _SummaryLine('Cổ tức tiền ròng', summary.dividendsNetVnd, brightness),
-              _SummaryLine('Lãi Margin đã trả', -summary.marginInterestPaidVnd, brightness),
+              _SummaryLine(
+                stockTr(context, 'v2.stocks.unrealized_pnl', vi: 'Lãi/lỗ tạm tính', en: 'Unrealized P&L'),
+                summary.unrealizedPnlVnd,
+                brightness,
+              ),
+              _SummaryLine(
+                stockTr(context, 'v2.stocks.realized_pnl', vi: 'Lãi/lỗ đã chốt', en: 'Realized P&L'),
+                summary.realizedPnlVnd,
+                brightness,
+              ),
+              _SummaryLine(
+                stockTr(context, 'v2.stocks.net_dividends', vi: 'Cổ tức tiền ròng', en: 'Net cash dividends'),
+                summary.dividendsNetVnd,
+                brightness,
+              ),
+              _SummaryLine(
+                stockTr(context, 'v2.stocks.margin_interest_paid', vi: 'Lãi Margin đã trả', en: 'Margin interest paid'),
+                -summary.marginInterestPaidVnd,
+                brightness,
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildPortfolioGrowthChart(
+    List<String> sortedDays,
+    Map<String, int> dailyTotals,
+    Brightness brightness,
+  ) {
+    final values = sortedDays.map((d) => (dailyTotals[d] ?? 0).toDouble()).toList();
+    final minY = values.reduce(math.min);
+    final maxY = values.reduce(math.max);
+    final pad = math.max(100000.0, (maxY - minY) * 0.14);
+    final color = values.last >= values.first
+        ? VnBoardColors.gain(brightness)
+        : VnBoardColors.loss(brightness);
+    return LineChart(
+      LineChartData(
+        minY: minY - pad,
+        maxY: maxY + pad,
+        gridData: const FlGridData(show: true, drawVerticalLine: false),
+        borderData: FlBorderData(show: false),
+        titlesData: const FlTitlesData(show: false),
+        lineTouchData: LineTouchData(
+          touchTooltipData: LineTouchTooltipData(
+            fitInsideHorizontally: true,
+            fitInsideVertically: true,
+            getTooltipItems: (spots) => spots.map((s) {
+              final idx = s.x.round().clamp(0, sortedDays.length - 1);
+              return LineTooltipItem(
+                '${sortedDays[idx]}\n${VndAmountMapper.formatVnd(s.y.round())}',
+                const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        lineBarsData: [
+          LineChartBarData(
+            spots: [
+              for (var i = 0; i < values.length; i++)
+                FlSpot(i.toDouble(), values[i]),
+            ],
+            isCurved: true,
+            preventCurveOverShooting: true,
+            color: color,
+            barWidth: 2.2,
+            dotData: const FlDotData(show: false),
+            belowBarData: BarAreaData(
+              show: true,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [color.withOpacity(0.24), color.withOpacity(0.0)],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -728,6 +1012,90 @@ class _SummaryLine extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AllocationBar extends StatelessWidget {
+  final int cashVnd;
+  final int stocksVnd;
+  final int marginDebtVnd;
+  final Brightness brightness;
+
+  const _AllocationBar({
+    required this.cashVnd,
+    required this.stocksVnd,
+    required this.marginDebtVnd,
+    required this.brightness,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = math.max(0, cashVnd);
+    final s = math.max(0, stocksVnd);
+    final m = math.max(0, marginDebtVnd);
+    final total = c + s + m;
+    if (total <= 0) return const SizedBox.shrink();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 8,
+        child: Row(
+          children: [
+            if (c > 0)
+              Expanded(
+                flex: math.max(1, (c * 1000 / total).round()),
+                child: Container(color: Colors.blue),
+              ),
+            if (s > 0)
+              Expanded(
+                flex: math.max(1, (s * 1000 / total).round()),
+                child: Container(color: VnBoardColors.gain(brightness)),
+              ),
+            if (m > 0)
+              Expanded(
+                flex: math.max(1, (m * 1000 / total).round()),
+                child: Container(color: VnBoardColors.loss(brightness)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionPill extends StatelessWidget {
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _QuickActionPill({
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.14),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: color.withOpacity(0.4)),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
+        ),
       ),
     );
   }

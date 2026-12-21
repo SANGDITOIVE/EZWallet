@@ -25,7 +25,9 @@ import 'package:budget/v2_core/voice/voice_offline_sync_service.dart';
 import 'package:budget/v2_core/voice/voice_stt_isolate.dart';
 import 'package:budget/v2_core/voice/voice_transaction_parser.dart';
 import 'package:budget/v2_features/home/voice_recording_block.dart';
+import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
 import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
+import 'package:budget/v2_features/stocks/sheets/add_stock_trade_sheet.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -1360,8 +1362,15 @@ Future<void> _runReceiptScan(
     context,
     returnParsedOnly: false,
     prefs: sharedPreferences,
+    onOpenStockOrderPrefill: (navCtx, order) {
+      showAddStockTradeSheet(navCtx, prefillOrder: order);
+    },
   );
   if (outcome == null || !context.mounted) return;
+  if (outcome.scanResult.documentKind == ReceiptDocumentKind.stockTradeOrder) {
+    onScanCompleted?.call();
+    return;
+  }
 
   final res = outcome.ingestionResult;
   if (res != null) {

@@ -22,7 +22,9 @@ import '../charts/charts_providers.dart';
 import '../charts/v2_accounting_engine.dart';
 import '../inbox_swipe/inbox_swipe_controller.dart';
 import '../inbox_swipe/inbox_swipe_page.dart';
+import '../../v2_core/ai/ai_receipt_scanner.dart';
 import '../receipt_ocr/ocr_scanner_page.dart';
+import '../stocks/sheets/add_stock_trade_sheet.dart';
 import '../receipt_ocr/share_intent_bridge.dart';
 import '../settings_auto/android_permissions_page.dart';
 
@@ -179,7 +181,6 @@ class V2ShellScreen extends ConsumerWidget {
     final ocrProvider = ref.read(receiptOcrProvider);
     final supportsOfflineOcr = ocrProvider.supportsOfflineOcr;
     String direction = 'expense';
-    bool processingOcr = false;
 
     Future<void> runOcrFromSource(
       BuildContext ctx,
@@ -193,36 +194,44 @@ class V2ShellScreen extends ConsumerWidget {
           context,
           returnParsedOnly: false,
           prefs: sharedPreferences,
+          onOpenStockOrderPrefill: (navCtx, order) {
+            showAddStockTradeSheet(navCtx, prefillOrder: order);
+          },
         );
-        if (outcome != null && context.mounted) {
+        if (outcome != null &&
+            context.mounted &&
+            outcome.scanResult.documentKind !=
+                ReceiptDocumentKind.stockTradeOrder) {
           ref.read(v2SelectedTabProvider.notifier).state = 1;
         }
         return;
       }
       final picker = ImagePicker();
-      final picked = await picker.pickImage(source: source, imageQuality: 85);
+      final picked = await picker.pickImage(
+        source: source,
+        imageQuality: 90,
+        maxWidth: 1800,
+      );
       if (picked == null || !ctx.mounted) return;
-      setSheetState(() => processingOcr = true);
-      try {
-        final pipeline = ReceiptOcrPipeline(
-          db: db,
-          provider: ocrProvider,
-          prefs: sharedPreferences,
-          onLocalMutation: () =>
-              ref.read(syncControllerProvider.notifier).notifyLocalMutation(),
-        );
-        final res = await pipeline.processImageToPending(picked.path);
-        await ref.read(inboxSwipeControllerProvider.notifier).refresh();
-        if (!ctx.mounted) return;
-        Navigator.of(ctx).pop();
+      final pickedBytes = await picked.readAsBytes();
+      if (!ctx.mounted) return;
+      Navigator.of(ctx).pop();
+      if (!context.mounted) return;
+      final outcome = await OcrScannerPage.open(
+        context,
+        returnParsedOnly: false,
+        prefs: sharedPreferences,
+        initialGalleryPath: picked.path,
+        initialGalleryBytes: pickedBytes.isNotEmpty ? pickedBytes : null,
+        onOpenStockOrderPrefill: (navCtx, order) {
+          showAddStockTradeSheet(navCtx, prefillOrder: order);
+        },
+      );
+      if (outcome != null &&
+          context.mounted &&
+          outcome.scanResult.documentKind !=
+              ReceiptDocumentKind.stockTradeOrder) {
         ref.read(v2SelectedTabProvider.notifier).state = 1;
-        if (res != null) {
-          ref.read(v2LastOcrResultProvider.notifier).state = res;
-        }
-      } finally {
-        if (ctx.mounted) {
-          setSheetState(() => processingOcr = false);
-        }
       }
     }
 
@@ -249,12 +258,7 @@ class V2ShellScreen extends ConsumerWidget {
                     style: Theme.of(ctx).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 12),
-                  if (processingOcr)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: LinearProgressIndicator(),
-                    )
-                  else if (supportsOfflineOcr)
+                  if (supportsOfflineOcr)
                     Row(
                       children: [
                         Expanded(
@@ -326,9 +330,7 @@ class V2ShellScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    onPressed: processingOcr
-                        ? null
-                        : () async {
+                    onPressed: () async {
                             final amount = int.tryParse(amountCtrl.text
                                     .replaceAll(RegExp(r'[^0-9]'), '')) ??
                                 0;

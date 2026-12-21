@@ -25,6 +25,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' as riverpod;
 import 'package:budget/pages/walletDetailsPage.dart';
+import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/colors.dart';
 import 'package:provider/provider.dart';
 import 'package:budget/widgets/countNumber.dart';
@@ -52,9 +53,26 @@ class WalletEntry extends StatelessWidget {
         final stockSummary =
             valuation.byWalletPk[walletWithDetails.wallet.walletPk];
         final isSecurities = stockSummary != null;
+        double deltaInWalletCurrency = 0;
+        if (isSecurities) {
+          final deltaVnd = stockSummary.netWorthNonCashDeltaVnd.toDouble();
+          final walletCurrency =
+              (walletWithDetails.wallet.currency ?? 'vnd').toLowerCase();
+          if (walletCurrency == 'vnd' || deltaVnd == 0) {
+            deltaInWalletCurrency = deltaVnd;
+          } else {
+            final allWallets = Provider.of<AllWallets>(context, listen: false);
+            final vndToPrimary =
+                amountRatioToPrimaryCurrency(allWallets, 'vnd');
+            final walletToPrimary =
+                amountRatioToPrimaryCurrency(allWallets, walletCurrency);
+            deltaInWalletCurrency = walletToPrimary > 0
+                ? deltaVnd * (vndToPrimary / walletToPrimary)
+                : deltaVnd;
+          }
+        }
         final double? overrideAmount = isSecurities
-            ? (walletWithDetails.totalSpent ?? 0) +
-                stockSummary.netWorthNonCashDeltaVnd.toDouble()
+            ? (walletWithDetails.totalSpent ?? 0) + deltaInWalletCurrency
             : null;
         final String subtitleText = isSecurities
             ? "Tiền ${VndAmountMapper.formatCompactVnd((walletWithDetails.totalSpent ?? 0).round())} · CP ${VndAmountMapper.formatCompactVnd(stockSummary.stockMarketValueVnd)}"
@@ -232,9 +250,26 @@ class WalletEntryRow extends StatelessWidget {
             ? valuation.byWalletPk[walletWithDetails.wallet.walletPk]
             : null;
         final isSecurities = stockSummary != null;
+        double deltaInWalletCurrency = 0;
+        if (isSecurities) {
+          final deltaVnd = stockSummary.netWorthNonCashDeltaVnd.toDouble();
+          final walletCurrency =
+              (walletWithDetails.wallet.currency ?? 'vnd').toLowerCase();
+          if (walletCurrency == 'vnd' || deltaVnd == 0) {
+            deltaInWalletCurrency = deltaVnd;
+          } else {
+            final allWallets = Provider.of<AllWallets>(context, listen: false);
+            final vndToPrimary =
+                amountRatioToPrimaryCurrency(allWallets, 'vnd');
+            final walletToPrimary =
+                amountRatioToPrimaryCurrency(allWallets, walletCurrency);
+            deltaInWalletCurrency = walletToPrimary > 0
+                ? deltaVnd * (vndToPrimary / walletToPrimary)
+                : deltaVnd;
+          }
+        }
         final double? overrideAmount = isSecurities
-            ? (walletWithDetails.totalSpent ?? 0) +
-                stockSummary.netWorthNonCashDeltaVnd.toDouble()
+            ? (walletWithDetails.totalSpent ?? 0) + deltaInWalletCurrency
             : null;
 
         return OpenContainerNavigation(

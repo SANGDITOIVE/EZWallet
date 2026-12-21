@@ -16,7 +16,8 @@ class StockMarketRepository {
   final DateTime Function() _now;
 
   final Map<String, DateTime> _cooldownUntil = {};
-  DateTime? _lastForcedRefreshAt;
+  DateTime? _lastForcedQuotesRefreshAt;
+  DateTime? _lastForcedIndicesRefreshAt;
 
   StockMarketRepository({
     required this.db,
@@ -46,11 +47,17 @@ class StockMarketRepository {
   Future<int> ensureSymbolsSynced({bool force = false}) async {
     final nowUtc = _now().toUtc();
     if (!force) {
-      final sample = await (db.select(db.stockSymbolsCache)..limit(1)).get();
-      if (sample.isNotEmpty) {
-        final age = nowUtc.difference(sample.first.updatedAt.toUtc());
+      final countExpr = db.stockSymbolsCache.symbol.count();
+      final newestExpr = db.stockSymbolsCache.updatedAt.max();
+      final row = await (db.selectOnly(db.stockSymbolsCache)
+            ..addColumns([countExpr, newestExpr]))
+          .getSingle();
+      final totalCount = row.read(countExpr) ?? 0;
+      final newestAt = row.read(newestExpr);
+      if (totalCount > 0 && newestAt != null) {
+        final age = nowUtc.difference(newestAt.toUtc());
         if (age < const Duration(hours: 24)) {
-          return sample.length;
+          return totalCount;
         }
       }
     }
@@ -87,18 +94,21 @@ class StockMarketRepository {
     return 0;
   }
 
-  bool _canRefreshForced(bool force) {
+  bool _canRefreshForcedChannel(String channel, bool force) {
     if (!force) return true;
-    final last = _lastForcedRefreshAt;
-    if (last == null) {
-      _lastForcedRefreshAt = _now().toUtc();
-      return true;
+    final nowUtc = _now().toUtc();
+    final last = channel == 'indices'
+        ? _lastForcedIndicesRefreshAt
+        : _lastForcedQuotesRefreshAt;
+    if (last != null && nowUtc.difference(last) < const Duration(seconds: 5)) {
+      return false;
     }
-    if (_now().toUtc().difference(last) >= const Duration(seconds: 5)) {
-      _lastForcedRefreshAt = _now().toUtc();
-      return true;
+    if (channel == 'indices') {
+      _lastForcedIndicesRefreshAt = nowUtc;
+    } else {
+      _lastForcedQuotesRefreshAt = nowUtc;
     }
-    return false;
+    return true;
   }
 
   /// Refreshes stock quotes for [symbols] with fallback to Entrade & SQLite cache.
@@ -131,7 +141,7 @@ class StockMarketRepository {
         return q != null && nowUtc.difference(q.fetchedAt.toUtc()) < ttl;
       });
       if (allFresh) return cachedMap;
-    } else if (!_canRefreshForced(true)) {
+    } else if (!_canRefreshForcedChannel('quotes', true)) {
       return cachedMap;
     }
 
@@ -173,6 +183,10 @@ class StockMarketRepository {
     final updated = {
       for (final row in cachedRows) row.symbol: _rowToQuote(row),
     };
+
+    if (force && !_canRefreshForcedChannel('indices', true)) {
+      return updated;
+    }
 
     for (final idx in indices) {
       final cached = updated[idx.cacheSymbol];

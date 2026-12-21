@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
+import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
 import 'package:budget/v2_core/stocks/vn_trading_calendar.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_data/stocks/stock_market_models.dart';
@@ -59,6 +60,9 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
     final quotes = ref.watch(stockQuotesMapProvider).valueOrNull ?? const {};
     final quote = quotes[sym];
     final valuation = ref.watch(portfolioValuationProvider);
+    final allWallets =
+        ref.watch(allWalletsStreamForStocksProvider).valueOrNull ?? const [];
+    final walletNames = {for (final w in allWallets) w.walletPk: w.name};
     final summary = (widget.walletPk != null &&
             valuation.byWalletPk.containsKey(widget.walletPk))
         ? valuation.byWalletPk[widget.walletPk]!
@@ -68,6 +72,18 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
       if (h.symbol == sym) {
         holding = h;
         break;
+      }
+    }
+    final perWalletHoldings = <({String name, HoldingPosition pos})>[];
+    if (widget.walletPk == null) {
+      for (final entry in valuation.byWalletPk.entries) {
+        for (final h in entry.value.holdings) {
+          if (h.symbol == sym) {
+            perWalletHoldings.add(
+              (name: walletNames[entry.key] ?? 'Ví CK', pos: h),
+            );
+          }
+        }
       }
     }
 
@@ -156,12 +172,35 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
             ),
             if (quote != null) ...[
               const SizedBox(height: 6),
-              Text(
-                'Nguồn: ${quote.source.toUpperCase()} · ${DateFormat('HH:mm dd/MM').format(VnTradingCalendar.toIctWallClock(quote.fetchedAt))} · Dữ liệu tham khảo',
-                style: TextStyle(fontSize: 11, color: textSecondary),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'Nguồn: ${quote.source.toUpperCase()} · ${DateFormat('HH:mm dd/MM').format(VnTradingCalendar.toIctWallClock(quote.fetchedAt))} · ${stockTr(context, 'v2.stocks.reference_disclaimer', vi: 'Dữ liệu tham khảo, có thể trễ vài giây', en: 'Reference data, may be delayed a few seconds')}',
+                    style: TextStyle(fontSize: 11, color: textSecondary),
+                  ),
+                  if (VnTradingCalendar.isQuoteStale(quote.fetchedAt, DateTime.now()))
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.amber.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        stockTr(context, 'v2.stocks.stale_data', vi: 'Dữ liệu cũ', en: 'Stale data'),
+                        style: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.amber,
+                        ),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
-              // Quick board metrics strip
+              // Quick board metrics strip (incl. foreign buy/sell/net flow)
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -173,6 +212,29 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                   _MetricPill('Cao', VndAmountMapper.formatVnd(quote.highPrice.round(), suffix: ''), VnBoardColors.gain(brightness)),
                   _MetricPill('Thấp', VndAmountMapper.formatVnd(quote.lowPrice.round(), suffix: ''), VnBoardColors.loss(brightness)),
                   _MetricPill('KL', _fmtVol(quote.volume), textPrimary),
+                  if (quote.foreignBuyVolume > 0 || quote.foreignSellVolume > 0) ...[
+                    _MetricPill(
+                      stockTr(context, 'v2.stocks.foreign_buy', vi: 'NN Mua', en: 'Foreign Buy'),
+                      _fmtVol(quote.foreignBuyVolume.round()),
+                      VnBoardColors.gain(brightness),
+                    ),
+                    _MetricPill(
+                      stockTr(context, 'v2.stocks.foreign_sell', vi: 'NN Bán', en: 'Foreign Sell'),
+                      _fmtVol(quote.foreignSellVolume.round()),
+                      VnBoardColors.loss(brightness),
+                    ),
+                    Builder(
+                      builder: (_) {
+                        final net =
+                            (quote.foreignBuyVolume - quote.foreignSellVolume).round();
+                        return _MetricPill(
+                          stockTr(context, 'v2.stocks.foreign_net', vi: 'NN Ròng', en: 'Foreign Net'),
+                          '${net > 0 ? '+' : ''}${_fmtVol(net)}',
+                          VnBoardColors.colorForDelta(net.toDouble(), brightness),
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
             ],
@@ -338,10 +400,36 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                       ),
                     if (holding.cashDividendsNetVnd > 0)
                       _KvRow(
-                        'Cổ tức tiền ròng',
+                        stockTr(context, 'v2.stocks.net_dividends', vi: 'Cổ tức tiền ròng', en: 'Net cash dividends'),
                         '+${VndAmountMapper.formatVnd(holding.cashDividendsNetVnd)}',
                         valueColor: VnBoardColors.gain(brightness),
                       ),
+                    if (perWalletHoldings.length > 1) ...[
+                      const Divider(height: 18),
+                      Text(
+                        stockTr(
+                          context,
+                          'v2.stocks.by_wallet_breakdown',
+                          vi: 'Chi tiết theo từng ví CK',
+                          en: 'Breakdown by wallet',
+                        ),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      for (final item in perWalletHoldings)
+                        _KvRow(
+                          '${item.name} (${item.pos.totalQty} cp)',
+                          '${item.pos.unrealizedPnlVnd >= 0 ? '+' : ''}${VndAmountMapper.formatVnd(item.pos.unrealizedPnlVnd)}',
+                          valueColor: VnBoardColors.colorForDelta(
+                            item.pos.unrealizedPnlVnd.toDouble(),
+                            brightness,
+                          ),
+                        ),
+                    ],
                   ],
                 ),
               ),
@@ -367,10 +455,13 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                     initialSide: StockTradeSide.buy,
                     initialSymbol: sym,
                   ),
-                  child: const Text('Mua thêm', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    stockTr(context, 'v2.stocks.buy_more', vi: 'Mua thêm', en: 'Buy more'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
@@ -384,7 +475,28 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                     initialSide: StockTradeSide.sell,
                     initialSymbol: sym,
                   ),
-                  child: const Text('Bán', style: TextStyle(fontWeight: FontWeight.w700)),
+                  child: Text(
+                    stockTr(context, 'v2.stocks.sell', vi: 'Bán', en: 'Sell'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  onPressed: () => showAddStockTradeSheet(
+                    context,
+                    walletPk: widget.walletPk,
+                    initialSide: StockTradeSide.cashDividend,
+                    initialSymbol: sym,
+                  ),
+                  child: Text(
+                    stockTr(context, 'v2.stocks.dividend', vi: 'Cổ tức', en: 'Dividend'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
             ],
