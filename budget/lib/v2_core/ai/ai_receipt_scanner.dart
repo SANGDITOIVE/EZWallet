@@ -7,13 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../v2_data/parsers/notification_sanitizer.dart';
 import '../../v2_features/receipt_ocr/receipt_ocr_provider.dart';
 import '../../v2_features/receipt_ocr/vn_receipt_post_processor.dart';
+import '../../v2_features/receipt_ocr/vn_stock_order_post_processor.dart';
 import 'ai_provider_config.dart';
 import 'multi_ai_client.dart';
 
-/// Recognized bill/receipt category for OCR scanning.
+/// Recognized bill/receipt/stock-order category for OCR scanning.
 enum ReceiptDocumentKind {
   transferBill,
   shoppingReceipt,
+  stockTradeOrder,
   unknown,
 }
 
@@ -24,6 +26,8 @@ extension ReceiptDocumentKindX on ReceiptDocumentKind {
         return 'transfer_bill';
       case ReceiptDocumentKind.shoppingReceipt:
         return 'shopping_receipt';
+      case ReceiptDocumentKind.stockTradeOrder:
+        return 'stock_trade_order';
       case ReceiptDocumentKind.unknown:
         return 'unknown';
     }
@@ -35,6 +39,8 @@ extension ReceiptDocumentKindX on ReceiptDocumentKind {
         return 'Bill chuyển khoản';
       case ReceiptDocumentKind.shoppingReceipt:
         return 'Hóa đơn mua sắm';
+      case ReceiptDocumentKind.stockTradeOrder:
+        return 'Lệnh CK đã khớp';
       case ReceiptDocumentKind.unknown:
         return 'Hóa đơn';
     }
@@ -46,6 +52,8 @@ extension ReceiptDocumentKindX on ReceiptDocumentKind {
         return 'Transfer Bill';
       case ReceiptDocumentKind.shoppingReceipt:
         return 'Shopping Receipt';
+      case ReceiptDocumentKind.stockTradeOrder:
+        return 'Matched Stock Order';
       case ReceiptDocumentKind.unknown:
         return 'Receipt';
     }
@@ -53,6 +61,12 @@ extension ReceiptDocumentKindX on ReceiptDocumentKind {
 
   static ReceiptDocumentKind fromWire(String? raw) {
     final lower = (raw ?? '').trim().toLowerCase();
+    if (lower.contains('stock') ||
+        lower.contains('order') ||
+        lower.contains('khop') ||
+        lower.contains('chung_khoan')) {
+      return ReceiptDocumentKind.stockTradeOrder;
+    }
     if (lower.contains('transfer') ||
         lower.contains('chuyen') ||
         lower.contains('bank') ||
@@ -75,6 +89,7 @@ enum ReceiptScanHint {
   auto,
   transferBill,
   shoppingReceipt,
+  stockTradeOrder,
 }
 
 /// Result produced by the AI-first (80% AI + 20% local safeguard) OCR pipeline.
@@ -88,6 +103,7 @@ class AiReceiptScanResult {
   final String? providerLabel;
   final String? modelUsed;
   final String? rawOcrText;
+  final ParsedStockOrder? stockOrder;
 
   const AiReceiptScanResult({
     required this.parsed,
@@ -99,6 +115,7 @@ class AiReceiptScanResult {
     this.providerLabel,
     this.modelUsed,
     this.rawOcrText,
+    this.stockOrder,
   });
 
   String get displayNote {
@@ -142,20 +159,55 @@ class AiReceiptScanner {
     ReceiptScanHint hint = ReceiptScanHint.auto,
     List<String> categoryNames = const [],
     List<String> walletNames = const [],
+    Set<String>? knownStockSymbols,
     Uint8List? preloadedImageBytes,
     void Function(String statusLabel)? onStage,
   }) async {
     final localNow = _now().toLocal();
 
     // Local 20% baseline (also serves as fallback & sanity cross-check).
-    onStage?.call('Đang đọc văn bản trên hóa đơn...');
+    onStage?.call('Đang đọc văn bản trên ảnh...');
     final localParsed = VnReceiptPostProcessor.parse(
       localOcrRaw,
       now: localNow,
     );
+    final looksLikeOrder = hint == ReceiptScanHint.stockTradeOrder ||
+        (hint == ReceiptScanHint.auto &&
+            VnStockOrderPostProcessor.looksLikeStockOrder(localOcrRaw.fullText));
+    final localStockOrder = looksLikeOrder
+        ? VnStockOrderPostProcessor.parse(
+            localOcrRaw,
+            now: localNow,
+            knownSymbols: knownStockSymbols,
+          )
+        : null;
 
     final client = aiClient;
     if (client == null || !client.isConfigured) {
+      if (localStockOrder != null) {
+        return AiReceiptScanResult(
+          parsed: ParsedReceiptResult(
+            merchantOrTitle:
+                '${localStockOrder.side == 'sell' ? 'Bán' : 'Mua'} ${localStockOrder.quantity ?? '?'} ${localStockOrder.symbol ?? 'CP'}',
+            amountMinor: localStockOrder.grossAmountVnd,
+            occurredAt: localStockOrder.occurredAt,
+            confidence: localStockOrder.confidence,
+            needsManualReview: localStockOrder.needsManualReview,
+            sanitizedSnippet: localStockOrder.evidenceSnippet,
+            matchedKeyword: 'Lệnh CK đã khớp',
+            warningMessage: localStockOrder.needsManualReview
+                ? 'Vui lòng kiểm tra lại mã, số lượng và giá khớp.'
+                : null,
+            documentKind: ReceiptDocumentKind.stockTradeOrder,
+            direction: localStockOrder.side == 'sell' ? 'income' : 'expense',
+          ),
+          documentKind: ReceiptDocumentKind.stockTradeOrder,
+          direction: localStockOrder.side == 'sell' ? 'income' : 'expense',
+          usedAi: false,
+          rawOcrText: localOcrRaw.fullText,
+          stockOrder: localStockOrder,
+        );
+      }
       return AiReceiptScanResult(
         parsed: localParsed,
         documentKind: localParsed.documentKind,
@@ -184,23 +236,28 @@ class AiReceiptScanner {
         ? 'transfer_bill (người dùng chọn bill chuyển khoản)'
         : (hint == ReceiptScanHint.shoppingReceipt
             ? 'shopping_receipt (người dùng chọn hóa đơn mua sắm)'
-            : 'auto (tự nhận diện bill chuyển khoản hoặc hóa đơn mua sắm)');
+            : (hint == ReceiptScanHint.stockTradeOrder
+                ? 'stock_trade_order (người dùng chọn lệnh chứng khoán đã khớp)'
+                : 'auto (tự nhận diện bill CK, hóa đơn mua sắm, hoặc lệnh chứng khoán đã khớp)'));
 
     const systemPrompt =
-        'Bạn là bộ máy AI nhận diện hóa đơn và bill chuyển khoản chuyên nghiệp cho ứng dụng tài chính Việt Nam EZWallet. '
-        'Nhiệm vụ: đọc chính xác CẢ HAI loại chứng từ:\n'
+        'Bạn là bộ máy AI nhận diện chứng từ tài chính cho ứng dụng Việt Nam EZWallet. '
+        'Nhiệm vụ: đọc chính xác BA loại chứng từ:\n'
         '1. "transfer_bill" (bill chuyển khoản ngân hàng/ví điện tử: Vietcombank, BIDV, MB, Techcombank, ACB, TPBank, VPBank, Agribank, Sacombank, MoMo, ZaloPay, VNPay, ShopeePay...):\n'
-        '   - direction: "expense" nếu chuyển tiền đi / thanh toán thành công; "income" nếu nhận được tiền / hoàn tiền.\n'
-        '   - amount: số tiền giao dịch chính (VNĐ số nguyên dương). TUYỆT ĐỐI bỏ qua số dư còn lại, phí 0đ, mã giao dịch, số tài khoản.\n'
-        '   - title: ngắn gọn, rõ nghĩa (vd: tên người nhận/người gửi hoặc cửa hàng; nếu có nội dung CK rõ thì gộp ngắn).\n'
-        '   - note: tóm tắt ngân hàng + nội dung chuyển khoản (KHÔNG đưa OTP hay số TK đầy đủ).\n'
-        '2. "shopping_receipt" (bill mua sắm, siêu thị, quán ăn, cà phê, nhà hàng, sàn TMĐT):\n'
+        '   - direction: "expense" nếu chuyển đi; "income" nếu nhận tiền / hoàn tiền.\n'
+        '   - amount: số tiền giao dịch chính (VNĐ số nguyên dương). Bỏ qua số dư, phí 0đ, mã GD, số TK.\n'
+        '   - title: ngắn gọn, rõ nghĩa; note: tóm tắt ngân hàng + nội dung CK (không đưa OTP/số TK đầy đủ).\n'
+        '2. "shopping_receipt" (bill mua sắm, siêu thị, quán ăn, cà phê, sàn TMĐT):\n'
         '   - direction: "expense".\n'
-        '   - amount: Tổng thanh toán / Khách phải trả cuối cùng (VNĐ số nguyên dương). TUYỆT ĐỐI bỏ qua tiền khách đưa, tiền thừa/thối lại, VAT tách rời, điểm tích lũy.\n'
-        '   - title: tên cửa hàng / thương hiệu sạch (vd: "Highlands Coffee", "WinMart", "Circle K").\n'
-        '   - note: tóm tắt ngắn các mặt hàng chính nếu đọc được (vd: "2 Cà phê sữa, 1 Bánh mì • Giảm 10k").\n'
+        '   - amount: Tổng thanh toán / Khách phải trả cuối cùng (VNĐ số nguyên dương). Bỏ qua tiền khách đưa/thối lại.\n'
+        '   - title: tên cửa hàng; note: tóm tắt ngắn các mặt hàng.\n'
+        '3. "stock_trade_order" (ảnh xác nhận/sổ lệnh chứng khoán đã khớp từ VPS, TCBS, SSI, DNSE, VNDIRECT, MBS, Vietcap, HSC, FPTS...):\n'
+        '   - direction: "expense" nếu MUA, "income" nếu BÁN.\n'
+        '   - stockOrder: {"side":"buy|sell","symbol":"FPT","quantity":100,"priceVnd":47050,"feeVnd":null,"taxVnd":null,"broker":"vps|tcbs|ssi|dnse|vndirect|mbs|vietcap|hsc|fpts|null","occurredAt":"YYYY-MM-DDTHH:mm:ss"|null}\n'
+        '   - LƯU Ý GIÁ CỔ PHIẾU VN: nhiều app hiển thị theo nghìn đồng (vd 47.05 => priceVnd = 47050). Luôn quy đổi priceVnd sang ĐỒNG (VND) nguyên!\n'
+        '   - amount: tổng giá trị khớp lệnh (quantity * priceVnd, VND nguyên).\n'
         'Trả về DUY NHẤT JSON hợp lệ theo schema:\n'
-        '{"documentType":"transfer_bill|shopping_receipt|unknown","direction":"expense|income","amount":number|null,"title":string,"note":string,"occurredAt":"YYYY-MM-DDTHH:mm:ss"|null,"category":string,"confidence":number}';
+        '{"documentType":"transfer_bill|shopping_receipt|stock_trade_order|unknown","direction":"expense|income","amount":number|null,"title":string,"note":string,"occurredAt":"YYYY-MM-DDTHH:mm:ss"|null,"category":string,"confidence":number,"stockOrder":object|null}';
 
     final userPrompt = '''
 Loại gợi ý: $hintLabel
@@ -255,6 +312,30 @@ ${localOcrRaw.fullText.trim().isEmpty ? '(Không đọc được chữ cục b�
     }
 
     if (aiRes == null) {
+      if (localStockOrder != null) {
+        return AiReceiptScanResult(
+          parsed: ParsedReceiptResult(
+            merchantOrTitle:
+                '${localStockOrder.side == 'sell' ? 'Bán' : 'Mua'} ${localStockOrder.quantity ?? '?'} ${localStockOrder.symbol ?? 'CP'}',
+            amountMinor: localStockOrder.grossAmountVnd,
+            occurredAt: localStockOrder.occurredAt,
+            confidence: localStockOrder.confidence,
+            needsManualReview: localStockOrder.needsManualReview,
+            sanitizedSnippet: localStockOrder.evidenceSnippet,
+            matchedKeyword: 'Lệnh CK đã khớp',
+            warningMessage: aiWarning != null
+                ? 'AI tạm bận, đã dùng kết quả cục bộ.'
+                : null,
+            documentKind: ReceiptDocumentKind.stockTradeOrder,
+            direction: localStockOrder.side == 'sell' ? 'income' : 'expense',
+          ),
+          documentKind: ReceiptDocumentKind.stockTradeOrder,
+          direction: localStockOrder.side == 'sell' ? 'income' : 'expense',
+          usedAi: false,
+          rawOcrText: localOcrRaw.fullText,
+          stockOrder: localStockOrder,
+        );
+      }
       return AiReceiptScanResult(
         parsed: ParsedReceiptResult(
           merchantOrTitle: localParsed.merchantOrTitle,
@@ -284,13 +365,81 @@ ${localOcrRaw.fullText.trim().isEmpty ? '(Không đọc được chữ cục b�
     var docKind =
         ReceiptDocumentKindX.fromWire(json['documentType']?.toString());
     if (docKind == ReceiptDocumentKind.unknown) {
-      if (hint == ReceiptScanHint.transferBill) {
+      if (hint == ReceiptScanHint.stockTradeOrder) {
+        docKind = ReceiptDocumentKind.stockTradeOrder;
+      } else if (hint == ReceiptScanHint.transferBill) {
         docKind = ReceiptDocumentKind.transferBill;
       } else if (hint == ReceiptScanHint.shoppingReceipt) {
         docKind = ReceiptDocumentKind.shoppingReceipt;
+      } else if (localStockOrder != null) {
+        docKind = ReceiptDocumentKind.stockTradeOrder;
       } else {
         docKind = localParsed.documentKind;
       }
+    }
+
+    ParsedStockOrder? parsedStockOrder;
+    if (docKind == ReceiptDocumentKind.stockTradeOrder || json['stockOrder'] is Map) {
+      final rawOrd = json['stockOrder'] is Map ? json['stockOrder'] as Map : const {};
+      final rawSide = (rawOrd['side'] ?? '').toString().trim().toLowerCase();
+      final side = (rawSide == 'sell' || rawSide == 'ban' || rawSide == 'bán')
+          ? 'sell'
+          : (rawSide == 'buy' || rawSide == 'mua'
+              ? 'buy'
+              : (localStockOrder?.side ?? 'buy'));
+      final rawSym = (rawOrd['symbol'] ?? '').toString().trim().toUpperCase();
+      final sym = rawSym.isNotEmpty && rawSym != 'NULL'
+          ? rawSym
+          : localStockOrder?.symbol;
+      final qty = (rawOrd['quantity'] is num
+              ? (rawOrd['quantity'] as num).round()
+              : int.tryParse('${rawOrd['quantity'] ?? ''}')) ??
+          localStockOrder?.quantity;
+      int? priceVnd;
+      final rawPrice = rawOrd['priceVnd'];
+      if (rawPrice is num && rawPrice > 0) {
+        priceVnd = rawPrice < 500
+            ? (rawPrice * 1000).round()
+            : rawPrice.round();
+      } else if (rawPrice != null) {
+        priceVnd = VnStockOrderPostProcessor.normalizeStockPriceToVnd('$rawPrice');
+      }
+      priceVnd ??= localStockOrder?.priceVnd;
+      final feeVnd = (rawOrd['feeVnd'] is num
+              ? (rawOrd['feeVnd'] as num).round()
+              : null) ??
+          localStockOrder?.feeVnd;
+      final taxVnd = (rawOrd['taxVnd'] is num
+              ? (rawOrd['taxVnd'] as num).round()
+              : null) ??
+          localStockOrder?.taxVnd;
+      final rawBroker = (rawOrd['broker'] ?? '').toString().trim().toLowerCase();
+      final broker = (rawBroker.isNotEmpty && rawBroker != 'null')
+          ? rawBroker
+          : localStockOrder?.brokerBrandId;
+      final orderTime = _parseDateTime(
+        rawOrd['occurredAt'] ?? json['occurredAt'],
+        localStockOrder?.occurredAt ?? localParsed.occurredAt,
+      );
+      final grossVnd = (qty != null && qty > 0 && priceVnd != null && priceVnd > 0)
+          ? qty * priceVnd
+          : localStockOrder?.grossAmountVnd;
+      final complete = (sym ?? '').isNotEmpty && (qty ?? 0) > 0 && (priceVnd ?? 0) > 0;
+      parsedStockOrder = ParsedStockOrder(
+        side: side,
+        symbol: sym,
+        quantity: qty,
+        priceVnd: priceVnd,
+        grossAmountVnd: grossVnd,
+        feeVnd: feeVnd,
+        taxVnd: taxVnd,
+        brokerBrandId: broker,
+        occurredAt: orderTime,
+        confidence: complete ? 0.92 : 0.55,
+        needsManualReview: !complete,
+        evidenceSnippet: '${side == 'sell' ? 'Bán' : 'Mua'} ${qty ?? '?'} ${sym ?? '?'} @ ${priceVnd ?? '?'}đ',
+      );
+      docKind = ReceiptDocumentKind.stockTradeOrder;
     }
 
     var direction = (json['direction'] ?? '').toString().trim().toLowerCase();
@@ -337,27 +486,34 @@ ${localOcrRaw.fullText.trim().isEmpty ? '(Không đọc được chữ cục b�
       confidence: confidence,
       needsManualReview: needsReview,
       sanitizedSnippet: cleanNote,
-      matchedKeyword: docKind == ReceiptDocumentKind.transferBill
-          ? 'Bill chuyển khoản (${aiRes.providerLabel})'
-          : (docKind == ReceiptDocumentKind.shoppingReceipt
-              ? 'Hóa đơn mua sắm (${aiRes.providerLabel})'
-              : 'AI (${aiRes.providerLabel})'),
+      matchedKeyword: docKind == ReceiptDocumentKind.stockTradeOrder
+          ? 'Lệnh CK đã khớp (${aiRes.providerLabel})'
+          : (docKind == ReceiptDocumentKind.transferBill
+              ? 'Bill chuyển khoản (${aiRes.providerLabel})'
+              : (docKind == ReceiptDocumentKind.shoppingReceipt
+                  ? 'Hóa đơn mua sắm (${aiRes.providerLabel})'
+                  : 'AI (${aiRes.providerLabel})')),
       warningMessage:
           needsReview ? 'Vui lòng kiểm tra lại số tiền trước khi lưu.' : null,
       documentKind: docKind,
-      direction: direction,
+      direction: parsedStockOrder != null
+          ? (parsedStockOrder.side == 'sell' ? 'income' : 'expense')
+          : direction,
     );
 
     return AiReceiptScanResult(
       parsed: mergedParsed,
       documentKind: docKind,
-      direction: direction,
+      direction: parsedStockOrder != null
+          ? (parsedStockOrder.side == 'sell' ? 'income' : 'expense')
+          : direction,
       suggestedCategoryHint: categoryHint,
       cleanNote: cleanNote,
       usedAi: true,
       providerLabel: aiRes.providerLabel,
       modelUsed: aiRes.model,
       rawOcrText: localOcrRaw.fullText,
+      stockOrder: parsedStockOrder,
     );
   }
 

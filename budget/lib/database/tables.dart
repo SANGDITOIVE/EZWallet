@@ -23,12 +23,13 @@ import 'schema_versions.dart';
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:budget/pages/activityPage.dart';
 import 'package:budget/v2_data/db/v2_tables.dart';
+import 'package:budget/v2_data/stocks/stock_tables.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 47;
+int schemaVersionGlobal = 48;
 
 // To update and migrate the database, check the README
 
@@ -694,6 +695,12 @@ class CategoryWithTotal {
   MerchantCategoryRules,
   IgnoreRules,
   SyncChangelog,
+  WalletStockConfigs,
+  StockTrades,
+  StockSymbolsCache,
+  StockQuotesCache,
+  StockOhlcvCache,
+  PortfolioDailySnapshots,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1175,6 +1182,14 @@ class FinanceDatabase extends _$FinanceDatabase {
               await m.createTable(schema.merchantCategoryRules);
               await m.createTable(schema.ignoreRules);
               await m.createTable(schema.syncChangelog);
+            },
+            from47To48: (m, schema) async {
+              await m.createTable(schema.walletStockConfigs);
+              await m.createTable(schema.stockTrades);
+              await m.createTable(schema.stockSymbolsCache);
+              await m.createTable(schema.stockQuotesCache);
+              await m.createTable(schema.stockOhlcvCache);
+              await m.createTable(schema.portfolioDailySnapshots);
             },
           ),
         );

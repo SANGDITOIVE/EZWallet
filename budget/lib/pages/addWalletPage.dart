@@ -2,6 +2,8 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
+import 'package:budget/v2_data/stocks/stock_dao.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/settingsPage.dart';
@@ -43,12 +45,14 @@ class AddWalletPage extends StatefulWidget {
     this.wallet,
     required this.routesToPopAfterDelete,
     this.runWhenOpen,
+    this.initialIsSecurities = false,
   }) : super(key: key);
 
   //When a wallet is passed in, we are editing that wallet
   final TransactionWallet? wallet;
   final RoutesToPopAfterDelete routesToPopAfterDelete;
   final VoidCallback? runWhenOpen;
+  final bool initialIsSecurities;
 
   @override
   _AddWalletPageState createState() => _AddWalletPageState();
@@ -68,6 +72,31 @@ class _AddWalletPageState extends State<AddWalletPage> {
       getDevicesDefaultCurrencyCode(); //if no currency selected use empty string
   int selectedDecimals = 2;
   FocusNode _titleFocusNode = FocusNode();
+
+  // Securities / stock account configuration (stored in 1:1 `wallet_stock_configs`)
+  bool _isSecurities = false;
+  bool _wasSecuritiesInitially = false;
+  bool _showStockConfigAdvanced = false;
+  bool _excludeTradesFromSpending = true;
+  bool _countDividendAsIncome = true;
+  final TextEditingController _buyFeeCtrl = TextEditingController(text: "0.15");
+  final TextEditingController _sellFeeCtrl = TextEditingController(text: "0.15");
+  final TextEditingController _sellTaxCtrl = TextEditingController(text: "0.10");
+  final TextEditingController _divTaxCtrl = TextEditingController(text: "5.0");
+  final TextEditingController _marginRateCtrl =
+      TextEditingController(text: "12.0");
+
+  double _parseRate(TextEditingController ctrl, double fallback) {
+    final cleaned = ctrl.text.trim().replaceAll(',', '.');
+    final parsed = double.tryParse(cleaned);
+    if (parsed == null || parsed < 0 || parsed > 100) return fallback;
+    return parsed;
+  }
+
+  String _formatRate(double value) {
+    if (value == value.roundToDouble()) return value.toStringAsFixed(1);
+    return value.toString();
+  }
 
   void setSelectedTitle(String title) {
     setState(() {
@@ -98,8 +127,9 @@ class _AddWalletPageState extends State<AddWalletPage> {
     final res = await showBrandPickerSheet(
       context,
       initialBrandId: currentBrandId,
-      preferBanks: true,
+      preferBanks: !_isSecurities,
       initialQuery: currentBrandId == null ? selectedTitle : null,
+      initialCategory: _isSecurities ? 'Securities' : null,
     );
     if (!mounted || res == null) return;
     if (res == kBrandPickerCleared) {
@@ -122,14 +152,40 @@ class _AddWalletPageState extends State<AddWalletPage> {
     final int? rowId = await database.createOrUpdateWallet(
         insert: widget.wallet == null, await createTransactionWallet());
 
-    // set initial amount
-    if (widget.wallet == null && initialBalance != 0) {
-      if (rowId != null) {
-        final TransactionWallet walletJustAdded =
-            await database.getWalletFromRowId(rowId);
-        await correctWalletBalance(context, initialBalance, initialBalance,
-            walletJustAdded, DateTime.now(), "");
+    String? resolvedWalletPk = widget.wallet?.walletPk;
+    TransactionWallet? walletJustAdded;
+    if (widget.wallet == null && rowId != null) {
+      walletJustAdded = await database.getWalletFromRowId(rowId);
+      resolvedWalletPk = walletJustAdded.walletPk;
+    }
+
+    // Save or soft-delete 1:1 securities metadata
+    if (resolvedWalletPk != null && resolvedWalletPk != "-1") {
+      if (_isSecurities) {
+        final cfg = StockWalletConfigModel(
+          walletPk: resolvedWalletPk,
+          brokerBrandId: BrandTagCodec.decodeWalletIcon(selectedIconName),
+          buyFeeRatePct: _parseRate(_buyFeeCtrl, 0.15),
+          sellFeeRatePct: _parseRate(_sellFeeCtrl, 0.15),
+          sellTaxRatePct: _parseRate(_sellTaxCtrl, 0.10),
+          dividendTaxRatePct: _parseRate(_divTaxCtrl, 5.0),
+          marginInterestRatePct: _parseRate(_marginRateCtrl, 12.0),
+          excludeTradesFromSpending: _excludeTradesFromSpending,
+          countDividendAsIncome: _countDividendAsIncome,
+        );
+        await database.upsertWalletStockConfig(cfg);
+      } else if (_wasSecuritiesInitially) {
+        await database.upsertWalletStockConfig(
+          StockWalletConfigModel(walletPk: resolvedWalletPk),
+          deleted: true,
+        );
       }
+    }
+
+    // set initial amount
+    if (widget.wallet == null && initialBalance != 0 && walletJustAdded != null) {
+      await correctWalletBalance(context, initialBalance, initialBalance,
+          walletJustAdded, DateTime.now(), "");
     }
 
     if (popContext) {
@@ -137,6 +193,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
       popRoute(context);
     } else {
       walletInitial = await createTransactionWallet();
+      _wasSecuritiesInitially = _isSecurities;
     }
   }
 
@@ -196,6 +253,11 @@ class _AddWalletPageState extends State<AddWalletPage> {
       selectedIconName = widget.wallet!.iconName;
       selectedCurrency = widget.wallet!.currency ?? "usd";
       selectedDecimals = widget.wallet!.decimals;
+      _loadExistingStockConfig(widget.wallet!.walletPk);
+    } else if (widget.initialIsSecurities) {
+      _isSecurities = true;
+      selectedCurrency = "vnd";
+      selectedDecimals = 0;
     }
     populateCurrencies();
     Future.delayed(Duration.zero, () async {
@@ -204,8 +266,30 @@ class _AddWalletPageState extends State<AddWalletPage> {
     });
   }
 
+  Future<void> _loadExistingStockConfig(String walletPk) async {
+    final existing = await database.getWalletStockConfig(walletPk);
+    if (!mounted || existing == null) return;
+    setState(() {
+      _isSecurities = true;
+      _wasSecuritiesInitially = true;
+      _buyFeeCtrl.text = _formatRate(existing.buyFeeRatePct);
+      _sellFeeCtrl.text = _formatRate(existing.sellFeeRatePct);
+      _sellTaxCtrl.text = _formatRate(existing.sellTaxRatePct);
+      _divTaxCtrl.text = _formatRate(existing.dividendTaxRatePct);
+      _marginRateCtrl.text = _formatRate(existing.marginInterestRatePct);
+      _excludeTradesFromSpending = existing.excludeTradesFromSpending;
+      _countDividendAsIncome = existing.countDividendAsIncome;
+    });
+    determineBottomButton();
+  }
+
   @override
   void dispose() {
+    _buyFeeCtrl.dispose();
+    _sellFeeCtrl.dispose();
+    _sellTaxCtrl.dispose();
+    _divTaxCtrl.dispose();
+    _marginRateCtrl.dispose();
     super.dispose();
   }
 
@@ -532,10 +616,23 @@ class _AddWalletPageState extends State<AddWalletPage> {
             ),
           ),
           SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 4),
+              child: _buildAccountTypeSelector(context),
+            ),
+          ),
+          if (_isSecurities)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 4),
+                child: _buildSecuritiesConfigCard(context),
+              ),
+            ),
+          SliverToBoxAdapter(
             child: BrandSuggestionStrip(
               queryText: selectedTitle ?? "",
               selectedBrandId: BrandTagCodec.decodeWalletIcon(selectedIconName),
-              preferBanks: true,
+              preferBanks: !_isSecurities,
               padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 4),
               onSelect: (brand) => setSelectedBrand(brand),
               onClear: () => setSelectedBrand(null),
@@ -787,6 +884,233 @@ class _AddWalletPageState extends State<AddWalletPage> {
           // SliverToBoxAdapter(
           //   child: KeyboardHeightAreaAnimated(),
           // ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountTypeSelector(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final cardBg = getColor(context, "lightDarkAccent");
+
+    Widget option({
+      required bool securities,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+    }) {
+      final selected = _isSecurities == securities;
+      return Expanded(
+        child: Tappable(
+          borderRadius: 14,
+          color: selected ? primary.withOpacity(isDark ? 0.22 : 0.12) : cardBg,
+          onTap: () {
+            setState(() {
+              _isSecurities = securities;
+              if (securities && widget.wallet == null) {
+                selectedCurrency = "vnd";
+                selectedDecimals = 0;
+              }
+            });
+            determineBottomButton();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: selected
+                    ? primary
+                    : (isDark ? Colors.white12 : Colors.black12),
+                width: selected ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(icon, size: 18, color: selected ? primary : null),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextFont(
+                        text: title,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        maxLines: 1,
+                      ),
+                      TextFont(
+                        text: subtitle,
+                        fontSize: 10.5,
+                        textColor: getColor(context, "textLight"),
+                        maxLines: 1,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        option(
+          securities: false,
+          icon: Icons.account_balance_wallet_rounded,
+          title: "Ví thường",
+          subtitle: "Tiền mặt / NH",
+        ),
+        const SizedBox(width: 8),
+        option(
+          securities: true,
+          icon: Icons.candlestick_chart_rounded,
+          title: "Chứng khoán",
+          subtitle: "Tiền + CP + Margin",
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSecuritiesConfigCard(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+
+    Widget rateField(String label, TextEditingController ctrl) {
+      return Expanded(
+        child: TextField(
+          controller: ctrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => determineBottomButton(),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          decoration: InputDecoration(
+            labelText: label,
+            labelStyle: const TextStyle(fontSize: 11.5),
+            isDense: true,
+            suffixText: '%',
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: getColor(context, "lightDarkAccent"),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: primary.withOpacity(isDark ? 0.35 : 0.25),
+        ),
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => setState(
+              () => _showStockConfigAdvanced = !_showStockConfigAdvanced,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(Icons.tune_rounded, size: 18, color: primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const TextFont(
+                          text: "Cấu hình phí, thuế & Margin",
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        TextFont(
+                          text:
+                              "Mua ${_buyFeeCtrl.text}% · Bán ${_sellFeeCtrl.text}% + ${_sellTaxCtrl.text}% · Cổ tức ${_divTaxCtrl.text}%",
+                          fontSize: 11,
+                          textColor: getColor(context, "textLight"),
+                          maxLines: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    _showStockConfigAdvanced
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_showStockConfigAdvanced)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: Column(
+                children: [
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      rateField("Phí mua", _buyFeeCtrl),
+                      const SizedBox(width: 8),
+                      rateField("Phí bán", _sellFeeCtrl),
+                      const SizedBox(width: 8),
+                      rateField("Thuế bán", _sellTaxCtrl),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      rateField("Thuế cổ tức", _divTaxCtrl),
+                      const SizedBox(width: 8),
+                      rateField("Lãi Margin/năm", _marginRateCtrl),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      "Tính cổ tức tiền là thu nhập",
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      "Sau khấu trừ thuế TNCN tại nguồn (mặc định 5%)",
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    value: _countDividendAsIncome,
+                    onChanged: (v) {
+                      setState(() => _countDividendAsIncome = v);
+                      determineBottomButton();
+                    },
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text(
+                      "Loại tiền mua/bán CP khỏi chi tiêu",
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: const Text(
+                      "Khuyến nghị bật để ngân sách không bị đội ảo",
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    value: _excludeTradesFromSpending,
+                    onChanged: (v) {
+                      setState(() => _excludeTradesFromSpending = v);
+                      determineBottomButton();
+                    },
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

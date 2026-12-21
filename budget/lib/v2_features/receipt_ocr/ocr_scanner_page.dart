@@ -8,8 +8,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import '../../struct/databaseGlobal.dart';
 import '../../v2_core/ai/ai_provider_config.dart';
 import '../../v2_core/ai/ai_receipt_scanner.dart';
@@ -19,12 +22,13 @@ import '../../v2_core/widgets/image_generation_effect.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import '../../v2_data/sync/delta_sync_engine.dart';
 import '../inbox_swipe/inbox_swipe_controller.dart';
+import 'adjustable_scan_frame.dart';
+import 'ocr_image_cropper.dart';
 import 'receipt_ocr_factory.dart';
 import 'receipt_ocr_provider.dart';
 import 'share_intent_bridge.dart';
 import 'vn_receipt_post_processor.dart';
-import 'package:budget/core/haptics/haptic_service.dart';
-import 'package:budget/core/theme/pro_tokens.dart';
+import 'vn_stock_order_post_processor.dart';
 
 Color _scannerAccent(BuildContext context) {
   final ProTokens? pro = context.maybePro;
@@ -46,7 +50,7 @@ Color _scannerSurfaceBg(BuildContext context) {
 }
 
 /// Returned when [OcrScannerPage] runs in `returnParsedOnly` mode (e.g. from
-/// AddTransactionPage) so the caller can populate its transaction form directly.
+/// AddTransactionPage or AddStockTradeSheet) so callers can prefill forms directly.
 class OcrScanOutcome {
   final AiReceiptScanResult scanResult;
   final String imagePath;
@@ -61,32 +65,29 @@ class OcrScanOutcome {
 
 enum _ScannerStage {
   viewfinder,
+  galleryCrop,
   processing,
   result,
 }
 
-/// Custom in-app camera scanner for both bank transfer bills and shopping receipts.
+/// Custom in-app camera scanner for bank transfer bills, shopping receipts,
+/// AND Vietnam matched stock order screenshots.
 ///
-/// Uses an embedded `CameraController` (flash, pinch/slider zoom, tap-to-focus)
-/// instead of spawning the external OS camera app, avoiding crashes, lag, and
-/// activity reloads on Android.
-///
-/// After capture (or gallery pick), plays the **reversed** Libraries.dev `img-fx`
-/// `ImageGeneration` shader cycle:
-///   Captured Photo -> churning pixel-mosaic shader -> recognized transaction card.
+/// Fixes included (v5.14):
+/// 1. Gallery import reliability (`singleTop` launchMode in AndroidManifest +
+///    `_pickingFromGallery` lifecycle guard + temp file materialization +
+///    `retrieveLostData()` recovery).
+/// 2. Single Flash button in top bar (duplicate bottom-right button removed and
+///    replaced with frame reset).
+/// 3. Interactive draggable & resizable [AdjustableScanFrame] with real
+///    `dart:ui` image cropping for both camera captures and gallery screenshots.
 class OcrScannerPage extends ConsumerStatefulWidget {
-  /// When true, the page returns an [OcrScanOutcome] without inserting into
-  /// `pending_transactions` (used by AddTransactionPage).
   final bool returnParsedOnly;
-
-  /// Optional hint preselected on open.
   final ReceiptScanHint initialHint;
-
-  /// Optional SharedPreferences override (defaults to global `sharedPreferences`).
   final SharedPreferences? prefs;
-
-  /// Visual shader preset for the processing effect.
   final ImageGenerationPreset preset;
+  final void Function(BuildContext context, ParsedStockOrder order)?
+      onOpenStockOrderPrefill;
 
   const OcrScannerPage({
     super.key,
@@ -94,6 +95,7 @@ class OcrScannerPage extends ConsumerStatefulWidget {
     this.initialHint = ReceiptScanHint.auto,
     this.prefs,
     this.preset = ImageGenerationPreset.pixelsOrganic,
+    this.onOpenStockOrderPrefill,
   });
 
   static Future<OcrScanOutcome?> open(
@@ -102,6 +104,8 @@ class OcrScannerPage extends ConsumerStatefulWidget {
     ReceiptScanHint initialHint = ReceiptScanHint.auto,
     SharedPreferences? prefs,
     ImageGenerationPreset preset = ImageGenerationPreset.pixelsOrganic,
+    void Function(BuildContext context, ParsedStockOrder order)?
+        onOpenStockOrderPrefill,
   }) {
     return Navigator.of(context).push<OcrScanOutcome>(
       PageRouteBuilder(
@@ -112,6 +116,7 @@ class OcrScannerPage extends ConsumerStatefulWidget {
           initialHint: initialHint,
           prefs: prefs,
           preset: preset,
+          onOpenStockOrderPrefill: onOpenStockOrderPrefill,
         ),
         transitionsBuilder: (_, animation, __, child) {
           return FadeTransition(opacity: animation, child: child);
@@ -139,13 +144,24 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
   Offset? _focusPoint;
   Timer? _focusHideTimer;
 
+  // Interactive scan/crop frame in normalized [0..1] coordinates.
+  Rect _cameraFrame = ScanFramePresets.billVertical;
+  Rect _galleryCropFrame = ScanFramePresets.full;
+  Size _viewfinderSize = Size.zero;
+  Size _galleryPreviewSize = Size.zero;
+
   _ScannerStage _stage = _ScannerStage.viewfinder;
   ImageGenerationPhase _fxPhase = ImageGenerationPhase.photo;
   ReceiptScanHint _scanHint = ReceiptScanHint.auto;
 
+  String? _galleryRawPath;
+  Uint8List? _galleryRawBytes;
+  Size? _galleryImageSize;
+
   String? _capturedPath;
   Uint8List? _capturedBytes;
   bool _isCapturing = false;
+  bool _pickingFromGallery = false;
   bool _disposed = false;
 
   AiReceiptScanResult? _scanResult;
@@ -169,16 +185,38 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
   void initState() {
     super.initState();
     _scanHint = widget.initialHint;
+    if (_scanHint == ReceiptScanHint.stockTradeOrder) {
+      _cameraFrame = ScanFramePresets.stockOrder;
+    }
     WidgetsBinding.instance.addObserver(this);
     if (_supportsCameraPlatform) {
-      unawaited(_initCamera());
+      unawaited(_recoverLostPickerImageAndInitCamera());
     } else {
-      _cameraError = 'Thiết bị không hỗ trợ camera trực tiếp. Vui lòng chọn ảnh từ thư viện.';
+      _cameraError =
+          'Thiết bị không hỗ trợ camera trực tiếp. Vui lòng chọn ảnh từ thư viện.';
     }
+  }
+
+  Future<void> _recoverLostPickerImageAndInitCamera() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final lost = await ImagePicker().retrieveLostData();
+        if (!lost.isEmpty && lost.file != null && mounted && !_disposed) {
+          final bytes = await _readSafeBytes(lost.file!.path, xfile: lost.file);
+          if (bytes != null && bytes.isNotEmpty) {
+            await _enterGalleryCropStage(lost.file!.path, bytes);
+            return;
+          }
+        }
+      } catch (_) {}
+    }
+    await _initCamera();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Do NOT tear down or race-reinit camera while system gallery picker is open.
+    if (_pickingFromGallery) return;
     final controller = _cameraController;
     if (!_supportsCameraPlatform || _stage != _ScannerStage.viewfinder) {
       return;
@@ -198,6 +236,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
 
   Future<void> _initCamera() async {
     if (_cameraInitializing || _disposed || !_supportsCameraPlatform) return;
+    if (_pickingFromGallery || _stage != _ScannerStage.viewfinder) return;
     setState(() {
       _cameraInitializing = true;
       _cameraError = null;
@@ -251,7 +290,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
         maxZ = await controller.getMaxZoomLevel();
       } catch (_) {}
 
-      if (!mounted || _disposed) {
+      if (!mounted || _disposed || _stage != _ScannerStage.viewfinder) {
         await controller.dispose();
         return;
       }
@@ -263,7 +302,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
         _currentZoom = minZ;
         _cameraInitializing = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted || _disposed) return;
       setState(() {
         _cameraInitializing = false;
@@ -325,6 +364,15 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     } catch (_) {}
   }
 
+  void _resetFramePreset() {
+    HapticService.instance.play(Haptic.tap);
+    setState(() {
+      _cameraFrame = _scanHint == ReceiptScanHint.stockTradeOrder
+          ? ScanFramePresets.stockOrder
+          : ScanFramePresets.billVertical;
+    });
+  }
+
   Future<void> _handleTapToFocus(TapUpDetails details, BoxConstraints box) async {
     final ctrl = _cameraController;
     if (ctrl == null || !ctrl.value.isInitialized) return;
@@ -357,9 +405,43 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
         } catch (_) {}
       }
       if (!mounted) return;
-      final bytes = await _readSafeBytes(file.path);
-      await _startProcessingImage(file.path, bytes: bytes);
-    } catch (_) {
+
+      final rawBytes = await _readSafeBytes(file.path, xfile: file);
+      Uint8List? finalBytes = rawBytes;
+      String finalPath = file.path;
+
+      // Apply exact interactive frame crop onto the captured camera photo.
+      if (rawBytes != null &&
+          rawBytes.isNotEmpty &&
+          _viewfinderSize.width > 0 &&
+          _viewfinderSize.height > 0) {
+        final imgSize = await decodeImageSize(rawBytes);
+        if (imgSize != null) {
+          final viewportPx = Rect.fromLTWH(
+            _cameraFrame.left * _viewfinderSize.width,
+            _cameraFrame.top * _viewfinderSize.height,
+            _cameraFrame.width * _viewfinderSize.width,
+            _cameraFrame.height * _viewfinderSize.height,
+          );
+          final normCrop = mapViewportRectToCoverImageNormalized(
+            viewportFrame: viewportPx,
+            viewportSize: _viewfinderSize,
+            imageSize: imgSize,
+          );
+          final cropped = await cropImageBytesNormalized(
+            sourceBytes: rawBytes,
+            normalizedRect: normCrop,
+          );
+          if (cropped != null && cropped.isNotEmpty) {
+            finalBytes = cropped;
+            finalPath = await _writeTempImage(cropped, ext: 'png') ?? file.path;
+          }
+        }
+      }
+
+      if (!mounted) return;
+      await _startProcessingImage(finalPath, bytes: finalBytes);
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -373,34 +455,109 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
   }
 
   Future<void> _pickFromGallery() async {
-    if (_isCapturing) return;
+    if (_isCapturing || _pickingFromGallery) return;
     _isCapturing = true;
+    _pickingFromGallery = true;
     try {
+      // Release camera before spawning system gallery picker to avoid RAM pressure.
+      await _disposeCameraSafely();
       final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        imageQuality: 88,
-        maxWidth: 1600,
+        imageQuality: 90,
+        maxWidth: 1800,
       );
-      if (picked == null || !mounted) return;
+      if (picked == null) {
+        // User cancelled gallery picker — re-open camera cleanly.
+        if (mounted && _stage == _ScannerStage.viewfinder && _supportsCameraPlatform) {
+          _pickingFromGallery = false;
+          unawaited(_initCamera());
+        }
+        return;
+      }
+
       final bytes = await _readSafeBytes(picked.path, xfile: picked);
-      await _startProcessingImage(picked.path, bytes: bytes);
-    } catch (_) {
+      if (bytes == null || bytes.isEmpty) {
+        throw StateError('Empty image bytes from gallery');
+      }
+      // Materialize into a guaranteed readable temp path for ML Kit OCR.
+      final safePath =
+          await _writeTempImage(bytes, ext: _safeExt(picked.path)) ?? picked.path;
+
+      if (!mounted) return;
+      await _enterGalleryCropStage(safePath, bytes);
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Không mở được thư viện ảnh.'),
+          SnackBar(
+            content: Text('Không thể mở hoặc đọc ảnh từ thư viện ($e).'),
           ),
         );
+        if (_stage == _ScannerStage.viewfinder && _supportsCameraPlatform) {
+          _pickingFromGallery = false;
+          unawaited(_initCamera());
+        }
       }
     } finally {
+      _pickingFromGallery = false;
       _isCapturing = false;
     }
+  }
+
+  Future<void> _enterGalleryCropStage(String path, Uint8List bytes) async {
+    final sz = await decodeImageSize(bytes);
+    if (!mounted) return;
+    setState(() {
+      _galleryRawPath = path;
+      _galleryRawBytes = bytes;
+      _galleryImageSize = sz;
+      _galleryCropFrame = _scanHint == ReceiptScanHint.stockTradeOrder
+          ? ScanFramePresets.stockOrder
+          : ScanFramePresets.full;
+      _stage = _ScannerStage.galleryCrop;
+    });
+  }
+
+  Future<void> _confirmGalleryCrop({bool useFullImage = false}) async {
+    final rawBytes = _galleryRawBytes;
+    final rawPath = _galleryRawPath;
+    if (rawBytes == null || rawPath == null) return;
+
+    Uint8List finalBytes = rawBytes;
+    String finalPath = rawPath;
+
+    if (!useFullImage &&
+        _galleryImageSize != null &&
+        _galleryPreviewSize.width > 0 &&
+        _galleryPreviewSize.height > 0) {
+      final viewportPx = Rect.fromLTWH(
+        _galleryCropFrame.left * _galleryPreviewSize.width,
+        _galleryCropFrame.top * _galleryPreviewSize.height,
+        _galleryCropFrame.width * _galleryPreviewSize.width,
+        _galleryCropFrame.height * _galleryPreviewSize.height,
+      );
+      final normCrop = mapViewportRectToContainImageNormalized(
+        viewportFrame: viewportPx,
+        viewportSize: _galleryPreviewSize,
+        imageSize: _galleryImageSize!,
+      );
+      final cropped = await cropImageBytesNormalized(
+        sourceBytes: rawBytes,
+        normalizedRect: normCrop,
+      );
+      if (cropped != null && cropped.isNotEmpty) {
+        finalBytes = cropped;
+        finalPath = await _writeTempImage(cropped, ext: 'png') ?? rawPath;
+      }
+    }
+    if (!mounted) return;
+    await _startProcessingImage(finalPath, bytes: finalBytes);
   }
 
   Future<Uint8List?> _readSafeBytes(String path, {XFile? xfile}) async {
     try {
       if (xfile != null) {
-        return await xfile.readAsBytes();
+        final data = await xfile.readAsBytes();
+        if (data.isNotEmpty) return data;
       }
       if (!kIsWeb && path.isNotEmpty) {
         final f = File(path);
@@ -412,8 +569,28 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     return null;
   }
 
+  Future<String?> _writeTempImage(Uint8List bytes, {String ext = 'png'}) async {
+    if (kIsWeb) return null;
+    try {
+      final dir = await getTemporaryDirectory();
+      final out = File(
+        '${dir.path}/ezwallet_ocr_${DateTime.now().microsecondsSinceEpoch}.$ext',
+      );
+      await out.writeAsBytes(bytes, flush: true);
+      return out.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _safeExt(String path) {
+    final lower = path.toLowerCase();
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'jpg';
+    if (lower.endsWith('.webp')) return 'webp';
+    return 'png';
+  }
+
   Future<void> _startProcessingImage(String path, {Uint8List? bytes}) async {
-    // Step 1: Show crisp captured photo immediately.
     setState(() {
       _capturedPath = path;
       _capturedBytes = bytes;
@@ -423,11 +600,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       _ingestionResult = null;
     });
 
-    // Free camera hardware promptly during processing to minimize RAM & prevent lag.
     unawaited(_disposeCameraSafely());
-
-    // Brief beat on the crisp captured photo so user clearly sees the reversed transition:
-    // Captured Photo -> ImageGeneration pixel-mosaic -> recognized transaction.
     await Future<void>.delayed(const Duration(milliseconds: 220));
     if (!mounted) return;
 
@@ -446,37 +619,84 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       OcrIngestionResult? ingestion;
 
       final db = _safeReadV2Db();
-      if (!widget.returnParsedOnly && db != null) {
-        final pipeline = ReceiptOcrPipeline(
-          db: db,
-          provider: ocrProvider,
-          prefs: _prefs,
-          onLocalMutation: () {
-            try {
-              ref.read(syncControllerProvider.notifier).notifyLocalMutation();
-            } catch (_) {}
-          },
-        );
-        ingestion = await pipeline.processImageToPending(
-          path,
-          hint: _scanHint,
-          preloadedImageBytes: bytes,
-        );
-        if (ingestion != null) {
-          finalScan = AiReceiptScanResult(
-            parsed: ingestion.parsed,
-            documentKind: ingestion.documentKind,
-            direction: ingestion.direction,
-            cleanNote: ingestion.entry.sanitizedSnippet,
-            usedAi: ingestion.usedAi,
-            providerLabel: ingestion.providerLabel,
-          );
+      Set<String>? knownSymbols;
+      if (db != null) {
+        try {
+          final rows = await db.select(db.stockSymbolsCache).get();
+          if (rows.isNotEmpty) {
+            knownSymbols = rows.map<String>((r) => r.symbol.toUpperCase()).toSet();
+          }
+        } catch (_) {}
+      }
+
+      // Matched stock orders shouldn't be silently shoved into shopping pending inbox.
+      final shouldUseDirectScan = widget.returnParsedOnly ||
+          _scanHint == ReceiptScanHint.stockTradeOrder ||
+          db == null;
+
+      if (!shouldUseDirectScan) {
+        final rawOcr = ocrProvider.supportsOfflineOcr
+            ? await ocrProvider.recognizeImage(path)
+            : ReceiptOcrRawResult(
+                fullText: '',
+                lines: const [],
+                requiresManualEntry: false,
+                imagePath: path,
+              );
+        final looksLikeStockOrder =
+            VnStockOrderPostProcessor.looksLikeStockOrder(rawOcr.fullText);
+
+        if (looksLikeStockOrder) {
+          List<String> catNames = const [];
+          List<String> walletNames = const [];
           try {
-            await ref.read(inboxSwipeControllerProvider.notifier).refresh();
-            ref.read(v2LastOcrResultProvider.notifier).state = ingestion;
+            final cats = await db.select(db.categories).get();
+            final wallets = await db.select(db.wallets).get();
+            catNames = cats.map<String>((c) => c.name).toList();
+            walletNames = wallets.map<String>((w) => w.name).toList();
           } catch (_) {}
+          final scanner = AiReceiptScanner.fromPrefs(_prefs);
+          finalScan = await scanner.scan(
+            imagePath: path,
+            localOcrRaw: rawOcr,
+            hint: _scanHint,
+            categoryNames: catNames,
+            walletNames: walletNames,
+            knownStockSymbols: knownSymbols,
+            preloadedImageBytes: bytes,
+          );
         } else {
-          finalScan = _fallbackErrorScan('Không thể lưu kết quả quét.');
+          final pipeline = ReceiptOcrPipeline(
+            db: db,
+            provider: ocrProvider,
+            prefs: _prefs,
+            onLocalMutation: () {
+              try {
+                ref.read(syncControllerProvider.notifier).notifyLocalMutation();
+              } catch (_) {}
+            },
+          );
+          ingestion = await pipeline.processImageToPending(
+            path,
+            hint: _scanHint,
+            preloadedImageBytes: bytes,
+          );
+          if (ingestion != null) {
+            finalScan = AiReceiptScanResult(
+              parsed: ingestion.parsed,
+              documentKind: ingestion.documentKind,
+              direction: ingestion.direction,
+              cleanNote: ingestion.entry.sanitizedSnippet,
+              usedAi: ingestion.usedAi,
+              providerLabel: ingestion.providerLabel,
+            );
+            try {
+              await ref.read(inboxSwipeControllerProvider.notifier).refresh();
+              ref.read(v2LastOcrResultProvider.notifier).state = ingestion;
+            } catch (_) {}
+          } else {
+            finalScan = _fallbackErrorScan('Không thể lưu kết quả quét.');
+          }
         }
       } else {
         final rawOcr = ocrProvider.supportsOfflineOcr
@@ -493,8 +713,8 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
           try {
             final cats = await db.select(db.categories).get();
             final wallets = await db.select(db.wallets).get();
-            catNames = cats.map((c) => c.name).toList();
-            walletNames = wallets.map((w) => w.name).toList();
+            catNames = cats.map<String>((c) => c.name).toList();
+            walletNames = wallets.map<String>((w) => w.name).toList();
           } catch (_) {}
         }
         final scanner = AiReceiptScanner.fromPrefs(_prefs);
@@ -504,13 +724,13 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
           hint: _scanHint,
           categoryNames: catNames,
           walletNames: walletNames,
+          knownStockSymbols: knownSymbols,
           preloadedImageBytes: bytes,
         );
       }
 
-      // Ensure the ImageGeneration effect plays smoothly for at least ~1.15s
       final elapsed = DateTime.now().difference(minAnimStart);
-      const minDuration = Duration(milliseconds: 1150);
+      const minDuration = Duration(milliseconds: 1100);
       if (elapsed < minDuration) {
         await Future<void>.delayed(minDuration - elapsed);
       }
@@ -522,10 +742,10 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
         _ingestionResult = ingestion;
         _fxPhase = ImageGenerationPhase.revealing;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
-        _scanResult = _fallbackErrorScan('Không đọc được ảnh hóa đơn. Vui lòng thử lại.');
+        _scanResult = _fallbackErrorScan('Không đọc được ảnh. Vui lòng thử lại.');
         _fxPhase = ImageGenerationPhase.revealing;
       });
     } finally {
@@ -554,7 +774,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
   AiReceiptScanResult _fallbackErrorScan(String message) {
     return AiReceiptScanResult(
       parsed: ParsedReceiptResult(
-        merchantOrTitle: 'Hóa đơn cần kiểm tra',
+        merchantOrTitle: 'Chứng từ cần kiểm tra',
         amountMinor: null,
         occurredAt: DateTime.now(),
         confidence: 0.0,
@@ -574,6 +794,8 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       _fxPhase = ImageGenerationPhase.photo;
       _capturedPath = null;
       _capturedBytes = null;
+      _galleryRawPath = null;
+      _galleryRawBytes = null;
       _scanResult = null;
       _ingestionResult = null;
     });
@@ -587,6 +809,23 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     final path = _capturedPath;
     if (res == null || path == null) {
       Navigator.of(context).pop();
+      return;
+    }
+    if (!widget.returnParsedOnly &&
+        res.documentKind == ReceiptDocumentKind.stockTradeOrder &&
+        res.stockOrder != null &&
+        widget.onOpenStockOrderPrefill != null) {
+      final order = res.stockOrder!;
+      final nav = Navigator.of(context);
+      final ctx = nav.context;
+      nav.pop(
+        OcrScanOutcome(
+          scanResult: res,
+          imagePath: path,
+          ingestionResult: _ingestionResult,
+        ),
+      );
+      widget.onOpenStockOrderPrefill!(ctx, order);
       return;
     }
     showDistortionWaveOverlay(
@@ -612,8 +851,193 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       body: SafeArea(
         child: _stage == _ScannerStage.viewfinder
             ? _buildViewfinder(context, isVi)
-            : _buildProcessingAndReveal(context, isVi),
+            : (_stage == _ScannerStage.galleryCrop
+                ? _buildGalleryCropStage(context, isVi)
+                : _buildProcessingAndReveal(context, isVi)),
       ),
+    );
+  }
+
+  Widget _buildGalleryCropStage(BuildContext context, bool isVi) {
+    final bytes = _galleryRawBytes;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          child: Row(
+            children: [
+              _CircleIconBtn(
+                icon: Icons.arrow_back_rounded,
+                tooltip: isVi ? 'Quay lại' : 'Back',
+                onTap: _retake,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  isVi ? 'Kéo khung để chọn vùng quét' : 'Adjust crop frame',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(
+                  () => _galleryCropFrame = ScanFramePresets.full,
+                ),
+                child: Text(
+                  isVi ? 'Đặt lại' : 'Reset',
+                  style: TextStyle(color: _scannerAccent(context)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Preset pills for quick framing
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _HintPill(
+                  label: isVi ? 'Bill dọc' : 'Bill',
+                  selected: _galleryCropFrame == ScanFramePresets.billVertical,
+                  onTap: () => setState(
+                    () => _galleryCropFrame = ScanFramePresets.billVertical,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _HintPill(
+                  label: isVi ? 'Lệnh CK' : 'Stock Order',
+                  selected: _galleryCropFrame == ScanFramePresets.stockOrder,
+                  onTap: () {
+                    setState(() {
+                      _galleryCropFrame = ScanFramePresets.stockOrder;
+                      _scanHint = ReceiptScanHint.stockTradeOrder;
+                    });
+                  },
+                ),
+                const SizedBox(width: 8),
+                _HintPill(
+                  label: isVi ? 'Toàn ảnh' : 'Full image',
+                  selected: _galleryCropFrame == ScanFramePresets.full,
+                  onTap: () => setState(
+                    () => _galleryCropFrame = ScanFramePresets.full,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: bytes == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: LayoutBuilder(
+                    builder: (_, box) {
+                      _galleryPreviewSize = Size(box.maxWidth, box.maxHeight);
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.memory(bytes, fit: BoxFit.contain),
+                          AdjustableScanFrame(
+                            normalizedRect: _galleryCropFrame,
+                            accentColor: _scannerAccent(context),
+                            onChanged: (next) =>
+                                setState(() => _galleryCropFrame = next),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildHintSelectorRow(isVi),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _confirmGalleryCrop(useFullImage: true),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Colors.white24),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(isVi ? 'Quét toàn ảnh' : 'Scan full'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      onPressed: () => _confirmGalleryCrop(useFullImage: false),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _scannerAccent(context),
+                        foregroundColor: _scannerOnAccent(context),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.crop_rounded, size: 18),
+                      label: Text(
+                        isVi ? 'Quét vùng đã chọn' : 'Scan selection',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildHintSelectorRow(bool isVi) {
+    return Wrap(
+      spacing: 7,
+      runSpacing: 6,
+      alignment: WrapAlignment.center,
+      children: [
+        _HintPill(
+          label: isVi ? 'Tự động' : 'Auto',
+          selected: _scanHint == ReceiptScanHint.auto,
+          onTap: () => setState(() => _scanHint = ReceiptScanHint.auto),
+        ),
+        _HintPill(
+          label: isVi ? 'Bill CK' : 'Transfer Bill',
+          selected: _scanHint == ReceiptScanHint.transferBill,
+          onTap: () => setState(() => _scanHint = ReceiptScanHint.transferBill),
+        ),
+        _HintPill(
+          label: isVi ? 'Hóa đơn' : 'Shopping',
+          selected: _scanHint == ReceiptScanHint.shoppingReceipt,
+          onTap: () => setState(() => _scanHint = ReceiptScanHint.shoppingReceipt),
+        ),
+        _HintPill(
+          label: isVi ? 'Lệnh khớp CK' : 'Stock Order',
+          selected: _scanHint == ReceiptScanHint.stockTradeOrder,
+          onTap: () => setState(() {
+            _scanHint = ReceiptScanHint.stockTradeOrder;
+            _cameraFrame = ScanFramePresets.stockOrder;
+          }),
+        ),
+      ],
     );
   }
 
@@ -629,6 +1053,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
         if (hasLivePreview)
           LayoutBuilder(
             builder: (ctx, box) {
+              _viewfinderSize = Size(box.maxWidth, box.maxHeight);
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) => _handleTapToFocus(d, box),
@@ -708,13 +1133,18 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
                         FilledButton.icon(
                           onPressed: _pickFromGallery,
                           icon: const Icon(Icons.photo_library_rounded),
-                          label: Text(isVi ? 'Chọn ảnh từ thư viện' : 'Pick from Gallery'),
+                          label: Text(
+                            isVi ? 'Chọn ảnh từ thư viện' : 'Pick from Gallery',
+                          ),
                         ),
                         if (_supportsCameraPlatform) ...[
                           const SizedBox(height: 8),
                           TextButton.icon(
                             onPressed: _initCamera,
-                            icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
+                            icon: const Icon(
+                              Icons.refresh_rounded,
+                              color: Colors.white70,
+                            ),
                             label: Text(
                               isVi ? 'Thử mở lại camera' : 'Retry camera',
                               style: const TextStyle(color: Colors.white70),
@@ -726,26 +1156,21 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
             ),
           ),
 
-        // Subtle dark corner framing reticle
+        // Interactive draggable & resizable scan frame
         if (hasLivePreview)
-          IgnorePointer(
-            child: Center(
-              child: Container(
-                width: MediaQuery.sizeOf(context).width * 0.84,
-                height: MediaQuery.sizeOf(context).height * 0.50,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.32),
-                    width: 1.5,
-                  ),
-                ),
-                child: const _ReticleCorners(),
-              ),
+          AdjustableScanFrame(
+            normalizedRect: _cameraFrame,
+            accentColor: _scannerAccent(context),
+            safeBoundsPadding: const EdgeInsets.only(
+              top: 60,
+              bottom: 190,
+              left: 8,
+              right: 8,
             ),
+            onChanged: (next) => setState(() => _cameraFrame = next),
           ),
 
-        // Top bar: close, AI badge, flash toggle
+        // Top bar: close | status badge | SINGLE Flash toggle
         Positioned(
           top: 10,
           left: 14,
@@ -791,7 +1216,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
                           child: Text(
                             activeSlots.isNotEmpty
                                 ? (isVi ? 'Quét thông minh' : 'Smart Scan')
-                                : (isVi ? 'Quét hóa đơn' : 'Receipt Scan'),
+                                : (isVi ? 'Quét bill & lệnh CK' : 'Bill & Order Scan'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -822,7 +1247,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
           ),
         ),
 
-        // Bottom control deck: bill type chips + zoom controls + shutter + gallery
+        // Bottom control deck: hint pills + zoom slider + Gallery | Shutter | Reset frame
         Positioned(
           left: 0,
           right: 0,
@@ -843,37 +1268,8 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Document hint selector: Auto / Bill CK / Mua sắm
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    _HintPill(
-                      label: isVi ? 'Tự động' : 'Auto',
-                      selected: _scanHint == ReceiptScanHint.auto,
-                      onTap: () =>
-                          setState(() => _scanHint = ReceiptScanHint.auto),
-                    ),
-                    _HintPill(
-                      label: isVi ? 'Bill chuyển khoản' : 'Transfer Bill',
-                      selected: _scanHint == ReceiptScanHint.transferBill,
-                      onTap: () => setState(
-                        () => _scanHint = ReceiptScanHint.transferBill,
-                      ),
-                    ),
-                    _HintPill(
-                      label: isVi ? 'Hóa đơn mua sắm' : 'Shopping Bill',
-                      selected: _scanHint == ReceiptScanHint.shoppingReceipt,
-                      onTap: () => setState(
-                        () => _scanHint = ReceiptScanHint.shoppingReceipt,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Zoom controls (slider + quick chips)
+                _buildHintSelectorRow(isVi),
+                const SizedBox(height: 10),
                 if (hasLivePreview && _maxZoom > _minZoom + 0.1)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -936,10 +1332,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
                       ],
                     ),
                   ),
-
-                const SizedBox(height: 12),
-
-                // Main row: Gallery | Shutter | Switch hint placeholder
+                const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
@@ -973,14 +1366,12 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
                         ),
                       ),
                     ),
+                    // Balanced right control: Reset / refit frame (no duplicate flash!)
                     _CircleIconBtn(
-                      icon: _flashMode == FlashMode.torch
-                          ? Icons.flash_on_rounded
-                          : Icons.flash_off_rounded,
+                      icon: Icons.crop_free_rounded,
                       size: 52,
-                      active: _flashMode == FlashMode.torch,
-                      tooltip: 'Đèn pin',
-                      onTap: hasLivePreview ? _cycleFlash : null,
+                      tooltip: isVi ? 'Đặt lại khung' : 'Reset frame',
+                      onTap: hasLivePreview ? _resetFramePreset : null,
                     ),
                   ],
                 ),
@@ -994,11 +1385,12 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
 
   Widget _buildProcessingAndReveal(BuildContext context, bool isVi) {
     final res = _scanResult;
+    final isStockOrder =
+        res?.documentKind == ReceiptDocumentKind.stockTradeOrder;
     return Padding(
       padding: const EdgeInsets.all(14),
       child: Column(
         children: [
-          // Top header
           Row(
             children: [
               _CircleIconBtn(
@@ -1010,10 +1402,12 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
               Expanded(
                 child: Text(
                   _fxPhase == ImageGenerationPhase.done
-                      ? (isVi ? 'Đã nhận diện giao dịch' : 'Transaction Detected')
+                      ? (isStockOrder
+                          ? (isVi ? 'Đã nhận diện lệnh khớp' : 'Stock Order Detected')
+                          : (isVi ? 'Đã nhận diện giao dịch' : 'Transaction Detected'))
                       : (_fxPhase == ImageGenerationPhase.revealing
                           ? (isVi ? 'Đang hoàn tất...' : 'Finalizing...')
-                          : (isVi ? 'AI đang phân tích bill' : 'Analyzing Bill')),
+                          : (isVi ? 'Đang phân tích ảnh' : 'Analyzing image')),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16.5,
@@ -1024,9 +1418,6 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
             ],
           ),
           const SizedBox(height: 14),
-
-          // Reversed ImageGeneration effect canvas:
-          // Captured photo -> generating pixel-mosaic shader -> recognized card
           Expanded(
             child: ImageGenerationEffect(
               phase: _fxPhase,
@@ -1083,16 +1474,26 @@ class _RecognizedTransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parsed = result.parsed;
+    final stockOrder = result.stockOrder;
+    final isStockOrder =
+        result.documentKind == ReceiptDocumentKind.stockTradeOrder &&
+            stockOrder != null;
     final isIncome = result.direction == 'income';
     final isTransfer = result.documentKind == ReceiptDocumentKind.transferBill;
     final hasAmount = parsed.amountMinor != null && parsed.amountMinor! > 0;
     final ProTokens? pro = context.maybePro;
     final Color themeAccent = _scannerAccent(context);
-    final accent = isIncome
-        ? (pro?.income ?? const Color(0xFF10B981))
-        : (isTransfer ? themeAccent : (pro?.warning ?? const Color(0xFFF59E0B)));
-    final dateFmt = DateFormat('dd/MM/yyyy • HH:mm').format(parsed.occurredAt);
-    final confPct = (parsed.confidence * 100).round();
+    final accent = isStockOrder
+        ? (stockOrder.side == 'sell'
+            ? const Color(0xFFEF4444)
+            : const Color(0xFF22C55E))
+        : (isIncome
+            ? (pro?.income ?? const Color(0xFF10B981))
+            : (isTransfer ? themeAccent : (pro?.warning ?? const Color(0xFFF59E0B))));
+    final dateFmt = DateFormat('dd/MM/yyyy • HH:mm')
+        .format(isStockOrder ? stockOrder.occurredAt : parsed.occurredAt);
+    final confPct = ((isStockOrder ? stockOrder.confidence : parsed.confidence) * 100)
+        .round();
 
     return Container(
       decoration: BoxDecoration(
@@ -1108,14 +1509,15 @@ class _RecognizedTransactionCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Badges row (always single row)
                   Row(
                     children: [
                       Flexible(
                         child: _InfoChip(
-                          icon: isTransfer
-                              ? Icons.account_balance_rounded
-                              : Icons.receipt_long_rounded,
+                          icon: isStockOrder
+                              ? Icons.candlestick_chart_rounded
+                              : (isTransfer
+                                  ? Icons.account_balance_rounded
+                                  : Icons.receipt_long_rounded),
                           label: isVi
                               ? result.documentKind.displayLabelVi
                               : result.documentKind.displayLabelEn,
@@ -1131,9 +1533,7 @@ class _RecognizedTransactionCard extends StatelessWidget {
                           label: result.usedAi
                               ? (isVi ? 'Thông minh' : 'Smart')
                               : (isVi ? 'Cục bộ' : 'Local'),
-                          color: result.usedAi
-                              ? themeAccent
-                              : Colors.white60,
+                          color: result.usedAi ? themeAccent : Colors.white60,
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -1147,8 +1547,6 @@ class _RecognizedTransactionCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 18),
-
-                  // Thumbnail preview + Amount
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -1179,9 +1577,13 @@ class _RecognizedTransactionCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isIncome
-                                  ? (isVi ? 'TIỀN VÀO' : 'INCOME')
-                                  : (isVi ? 'CHI TIÊU' : 'EXPENSE'),
+                              isStockOrder
+                                  ? (stockOrder.side == 'sell'
+                                      ? (isVi ? 'LỆNH BÁN' : 'SELL ORDER')
+                                      : (isVi ? 'LỆNH MUA' : 'BUY ORDER'))
+                                  : (isIncome
+                                      ? (isVi ? 'TIỀN VÀO' : 'INCOME')
+                                      : (isVi ? 'CHI TIÊU' : 'EXPENSE')),
                               style: TextStyle(
                                 color: accent,
                                 fontSize: 11.5,
@@ -1194,18 +1596,20 @@ class _RecognizedTransactionCard extends StatelessWidget {
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                hasAmount
-                                    ? VndAmountMapper.formatVnd(
-                                        parsed.amountMinor!,
-                                        showSign: true,
-                                        isIncome: isIncome,
-                                      )
-                                    : (isVi ? 'Chưa rõ số tiền' : 'No amount'),
+                                isStockOrder
+                                    ? '${stockOrder.symbol ?? '?'} · ${stockOrder.quantity ?? '?'} cp'
+                                    : (hasAmount
+                                        ? VndAmountMapper.formatVnd(
+                                            parsed.amountMinor!,
+                                            showSign: true,
+                                            isIncome: isIncome,
+                                          )
+                                        : (isVi ? 'Chưa rõ số tiền' : 'No amount')),
                                 style: TextStyle(
-                                  color: hasAmount
+                                  color: (isStockOrder || hasAmount)
                                       ? Colors.white
                                       : const Color(0xFFFBBF24),
-                                  fontSize: 30,
+                                  fontSize: 28,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.6,
                                   fontFeatures: const [
@@ -1220,34 +1624,74 @@ class _RecognizedTransactionCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 20),
-
-                  // Structured details
-                  _DetailRow(
-                    icon: Icons.storefront_rounded,
-                    label: isVi ? 'Tiêu đề / Cửa hàng' : 'Title / Merchant',
-                    value: parsed.merchantOrTitle,
-                  ),
-                  const SizedBox(height: 12),
-                  _DetailRow(
-                    icon: Icons.schedule_rounded,
-                    label: isVi ? 'Thời gian' : 'Date & time',
-                    value: dateFmt,
-                  ),
-                  if ((result.suggestedCategoryHint ?? '').isNotEmpty) ...[
+                  if (isStockOrder) ...[
+                    _DetailRow(
+                      icon: Icons.attach_money_rounded,
+                      label: isVi ? 'Giá khớp / cổ phiếu' : 'Matched price',
+                      value: stockOrder.priceVnd != null
+                          ? VndAmountMapper.formatVnd(stockOrder.priceVnd!)
+                          : (isVi ? 'Cần nhập lại' : 'Needs input'),
+                    ),
+                    const SizedBox(height: 12),
+                    if (stockOrder.grossAmountVnd != null) ...[
+                      _DetailRow(
+                        icon: Icons.summarize_rounded,
+                        label: isVi ? 'Tổng giá trị khớp' : 'Gross value',
+                        value: VndAmountMapper.formatVnd(stockOrder.grossAmountVnd!),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (stockOrder.feeVnd != null || stockOrder.taxVnd != null) ...[
+                      _DetailRow(
+                        icon: Icons.percent_rounded,
+                        label: isVi ? 'Phí / Thuế' : 'Fee / Tax',
+                        value:
+                            '${stockOrder.feeVnd != null ? 'Phí ${VndAmountMapper.formatVnd(stockOrder.feeVnd!)}' : ''}'
+                            '${stockOrder.feeVnd != null && stockOrder.taxVnd != null ? ' · ' : ''}'
+                            '${stockOrder.taxVnd != null ? 'Thuế ${VndAmountMapper.formatVnd(stockOrder.taxVnd!)}' : ''}',
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if ((stockOrder.brokerBrandId ?? '').isNotEmpty) ...[
+                      _DetailRow(
+                        icon: Icons.business_rounded,
+                        label: isVi ? 'Công ty chứng khoán' : 'Broker',
+                        value: stockOrder.brokerBrandId!.toUpperCase(),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    _DetailRow(
+                      icon: Icons.schedule_rounded,
+                      label: isVi ? 'Thời gian khớp' : 'Executed at',
+                      value: dateFmt,
+                    ),
+                  ] else ...[
+                    _DetailRow(
+                      icon: Icons.storefront_rounded,
+                      label: isVi ? 'Tiêu đề / Cửa hàng' : 'Title / Merchant',
+                      value: parsed.merchantOrTitle,
+                    ),
                     const SizedBox(height: 12),
                     _DetailRow(
-                      icon: Icons.category_rounded,
-                      label: isVi ? 'Danh mục gợi ý' : 'Suggested category',
-                      value: result.suggestedCategoryHint!,
+                      icon: Icons.schedule_rounded,
+                      label: isVi ? 'Thời gian' : 'Date & time',
+                      value: dateFmt,
+                    ),
+                    if ((result.suggestedCategoryHint ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _DetailRow(
+                        icon: Icons.category_rounded,
+                        label: isVi ? 'Danh mục gợi ý' : 'Suggested category',
+                        value: result.suggestedCategoryHint!,
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    _DetailRow(
+                      icon: Icons.notes_rounded,
+                      label: isVi ? 'Nội dung' : 'Note',
+                      value: result.displayNote,
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  _DetailRow(
-                    icon: Icons.notes_rounded,
-                    label: isVi ? 'Nội dung' : 'Note',
-                    value: result.displayNote,
-                  ),
-
                   if (parsed.warningMessage != null &&
                       parsed.warningMessage!.trim().isNotEmpty) ...[
                     const SizedBox(height: 16),
@@ -1285,8 +1729,6 @@ class _RecognizedTransactionCard extends StatelessWidget {
               ),
             ),
           ),
-
-          // Action buttons
           Container(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             decoration: BoxDecoration(
@@ -1326,9 +1768,11 @@ class _RecognizedTransactionCard extends StatelessWidget {
                     ),
                     icon: const Icon(Icons.check_circle_rounded, size: 18),
                     label: Text(
-                      returnParsedOnly
-                          ? (isVi ? 'Điền vào giao dịch' : 'Fill transaction')
-                          : (isVi ? 'Đã đưa vào chờ duyệt' : 'Done & review'),
+                      isStockOrder
+                          ? (isVi ? 'Điền vào sổ lệnh' : 'Fill stock order')
+                          : (returnParsedOnly
+                              ? (isVi ? 'Điền vào giao dịch' : 'Fill transaction')
+                              : (isVi ? 'Đã đưa vào chờ duyệt' : 'Done & review')),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -1461,7 +1905,7 @@ class _HintPill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
         decoration: BoxDecoration(
           color: selected ? accent : Colors.white.withOpacity(0.14),
           borderRadius: BorderRadius.circular(999),
@@ -1473,7 +1917,7 @@ class _HintPill extends StatelessWidget {
           label,
           style: TextStyle(
             color: selected ? onAccent : Colors.white70,
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
@@ -1528,73 +1972,4 @@ class _CircleIconBtn extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ReticleCorners extends StatelessWidget {
-  const _ReticleCorners();
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _ReticleCornersPainter(color: _scannerAccent(context)),
-    );
-  }
-}
-
-class _ReticleCornersPainter extends CustomPainter {
-  final Color color;
-
-  const _ReticleCornersPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = 2.8
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    const len = 28.0;
-    const r = 18.0;
-
-    // Top-left
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, len)
-        ..lineTo(0, r)
-        ..quadraticBezierTo(0, 0, r, 0)
-        ..lineTo(len, 0),
-      p,
-    );
-    // Top-right
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.width - len, 0)
-        ..lineTo(size.width - r, 0)
-        ..quadraticBezierTo(size.width, 0, size.width, r)
-        ..lineTo(size.width, len),
-      p,
-    );
-    // Bottom-left
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, size.height - len)
-        ..lineTo(0, size.height - r)
-        ..quadraticBezierTo(0, size.height, r, size.height)
-        ..lineTo(len, size.height),
-      p,
-    );
-    // Bottom-right
-    canvas.drawPath(
-      Path()
-        ..moveTo(size.width - len, size.height)
-        ..lineTo(size.width - r, size.height)
-        ..quadraticBezierTo(size.width, size.height, size.width, size.height - r)
-        ..lineTo(size.width, size.height - len),
-      p,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ReticleCornersPainter oldDelegate) =>
-      oldDelegate.color != color;
 }

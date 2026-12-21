@@ -393,6 +393,24 @@ class V2ChangelogRecorder {
     );
   }
 
+  static Future<void> recordGenericUpsert(
+    FinanceDatabase db, {
+    required String entityType,
+    required String entityId,
+    required String opType,
+    required Map<String, dynamic> payload,
+    bool notify = true,
+  }) {
+    return _appendOp(
+      db,
+      entityType: entityType,
+      entityId: entityId,
+      opType: opType,
+      payload: payload,
+      notify: notify,
+    );
+  }
+
   static Future<void> recordDelete(
     FinanceDatabase db, {
     required String entityType,

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
+import 'package:budget/v2_data/stocks/stock_dao.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/budgetPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
@@ -87,6 +89,42 @@ class WidgetSnapshotBuilder {
           .first;
       netWorthTotal = nw?.total ?? 0;
       netWorthCount = nw?.count ?? 0;
+
+      // Include non-cash securities value (stock market value - margin debt)
+      // so Android Home-screen Net Worth widget matches HomePageNetWorth 100%.
+      final stockConfigs = await db.getActiveSecuritiesConfigs();
+      if (stockConfigs.isNotEmpty) {
+        final stockTradesRows = await db.getAllActiveStockTrades();
+        final quoteRows = await db.getStockQuotesMap();
+        final quoteSnaps = {
+          for (final e in quoteRows.entries)
+            e.key: StockDatabaseDao.quoteEntryToSnapshot(e.value),
+        };
+        for (final cfg in stockConfigs) {
+          if (netWorthWalletPks != null &&
+              !netWorthWalletPks.contains(cfg.walletPk)) {
+            continue;
+          }
+          final walletTrades = stockTradesRows
+              .where((t) => t.walletFk == cfg.walletPk)
+              .map(StockDatabaseDao.tradeEntryToRecord)
+              .toList(growable: false);
+          final summary = StockAccountingEngine.computeWalletSummary(
+            config: StockDatabaseDao.configEntryToModel(cfg),
+            cashVnd: 0,
+            trades: walletTrades,
+            quotesBySymbol: quoteSnaps,
+          );
+          final walletCurrency =
+              allWallets.indexedByPk[cfg.walletPk]?.currency;
+          final ratio = amountRatioToPrimaryCurrency(
+            allWallets,
+            walletCurrency,
+            appStateSettingsPassed: resolvedSettings,
+          );
+          netWorthTotal += summary.netWorthNonCashDeltaVnd.toDouble() * ratio;
+        }
+      }
     }
 
     // 2) Saved Transactions tab filters (same rule as TransactionsListPage)

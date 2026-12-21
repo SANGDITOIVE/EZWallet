@@ -5503,6 +5503,874 @@ i1.GeneratedColumn<String> _column_128(String aliasedName) =>
 i1.GeneratedColumn<DateTime> _column_129(String aliasedName) =>
     i1.GeneratedColumn<DateTime>('synced_at', aliasedName, true,
         type: i1.DriftSqlType.dateTime);
+
+final class Schema48 extends i0.VersionedSchema {
+  Schema48({required super.database}) : super(version: 48);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    wallets,
+    categories,
+    objectives,
+    transactions,
+    budgets,
+    categoryBudgetLimits,
+    associatedTitles,
+    appSettings,
+    scannerTemplates,
+    deleteLogs,
+    pendingTransactions,
+    merchantCategoryRules,
+    ignoreRules,
+    syncChangelog,
+    walletStockConfigs,
+    stockTrades,
+    stockSymbolsCache,
+    stockQuotesCache,
+    stockOhlcvCache,
+    portfolioDailySnapshots,
+  ];
+  late final Shape33 wallets = Shape33(
+      source: i0.VersionedTable(
+        entityName: 'wallets',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(wallet_pk)',
+        ],
+        columns: [
+          _column_67,
+          _column_1,
+          _column_2,
+          _column_3,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_7,
+          _column_94,
+          _column_8,
+          _column_87,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape25 categories = Shape25(
+      source: i0.VersionedTable(
+        entityName: 'categories',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_pk)',
+        ],
+        columns: [
+          _column_68,
+          _column_1,
+          _column_2,
+          _column_3,
+          _column_82,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_10,
+          _column_11,
+          _column_88,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape34 objectives = Shape34(
+      source: i0.VersionedTable(
+        entityName: 'objectives',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(objective_pk)',
+        ],
+        columns: [
+          _column_83,
+          _column_95,
+          _column_1,
+          _column_13,
+          _column_6,
+          _column_2,
+          _column_4,
+          _column_91,
+          _column_5,
+          _column_3,
+          _column_82,
+          _column_10,
+          _column_84,
+          _column_96,
+          _column_92,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape35 transactions = Shape35(
+      source: i0.VersionedTable(
+        entityName: 'transactions',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(transaction_pk)',
+        ],
+        columns: [
+          _column_69,
+          _column_97,
+          _column_1,
+          _column_13,
+          _column_14,
+          _column_70,
+          _column_89,
+          _column_92,
+          _column_4,
+          _column_5,
+          _column_81,
+          _column_10,
+          _column_18,
+          _column_19,
+          _column_91,
+          _column_20,
+          _column_21,
+          _column_22,
+          _column_23,
+          _column_24,
+          _column_11,
+          _column_25,
+          _column_26,
+          _column_27,
+          _column_28,
+          _column_29,
+          _column_30,
+          _column_72,
+          _column_85,
+          _column_98,
+          _column_90,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape36 budgets = Shape36(
+      source: i0.VersionedTable(
+        entityName: 'budgets',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(budget_pk)',
+        ],
+        columns: [
+          _column_73,
+          _column_1,
+          _column_13,
+          _column_2,
+          _column_33,
+          _column_34,
+          _column_93,
+          _column_35,
+          _column_86,
+          _column_10,
+          _column_96,
+          _column_37,
+          _column_38,
+          _column_19,
+          _column_4,
+          _column_5,
+          _column_39,
+          _column_6,
+          _column_92,
+          _column_40,
+          _column_41,
+          _column_27,
+          _column_42,
+          _column_30,
+          _column_43,
+          _column_44,
+          _column_66,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape32 categoryBudgetLimits = Shape32(
+      source: i0.VersionedTable(
+        entityName: 'category_budget_limits',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_limit_pk)',
+        ],
+        columns: [
+          _column_74,
+          _column_70,
+          _column_75,
+          _column_13,
+          _column_5,
+          _column_92,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape16 associatedTitles = Shape16(
+      source: i0.VersionedTable(
+        entityName: 'associated_titles',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(associated_title_pk)',
+        ],
+        columns: [
+          _column_76,
+          _column_70,
+          _column_48,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_49,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape6 appSettings = Shape6(
+      source: i0.VersionedTable(
+        entityName: 'app_settings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_50,
+          _column_51,
+          _column_52,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape17 scannerTemplates = Shape17(
+      source: i0.VersionedTable(
+        entityName: 'scanner_templates',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(scanner_template_pk)',
+        ],
+        columns: [
+          _column_77,
+          _column_4,
+          _column_5,
+          _column_54,
+          _column_55,
+          _column_56,
+          _column_57,
+          _column_58,
+          _column_59,
+          _column_78,
+          _column_92,
+          _column_61,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape18 deleteLogs = Shape18(
+      source: i0.VersionedTable(
+        entityName: 'delete_logs',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(delete_log_pk)',
+        ],
+        columns: [
+          _column_79,
+          _column_80,
+          _column_63,
+          _column_65,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape37 pendingTransactions = Shape37(
+      source: i0.VersionedTable(
+        entityName: 'pending_transactions',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_100,
+          _column_101,
+          _column_102,
+          _column_103,
+          _column_104,
+          _column_105,
+          _column_106,
+          _column_107,
+          _column_108,
+          _column_109,
+          _column_110,
+          _column_111,
+          _column_112,
+          _column_113,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape38 merchantCategoryRules = Shape38(
+      source: i0.VersionedTable(
+        entityName: 'merchant_category_rules',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_114,
+          _column_115,
+          _column_116,
+          _column_117,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape39 ignoreRules = Shape39(
+      source: i0.VersionedTable(
+        entityName: 'ignore_rules',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_119,
+          _column_120,
+          _column_117,
+          _column_121,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape40 syncChangelog = Shape40(
+      source: i0.VersionedTable(
+        entityName: 'sync_changelog',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(op_id)',
+        ],
+        columns: [
+          _column_122,
+          _column_123,
+          _column_124,
+          _column_125,
+          _column_126,
+          _column_127,
+          _column_128,
+          _column_129,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape41 walletStockConfigs = Shape41(
+      source: i0.VersionedTable(
+        entityName: 'wallet_stock_configs',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(wallet_pk)',
+        ],
+        columns: [
+          _column_67,
+          _column_130,
+          _column_131,
+          _column_132,
+          _column_133,
+          _column_134,
+          _column_135,
+          _column_136,
+          _column_137,
+          _column_138,
+          _column_139,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape42 stockTrades = Shape42(
+      source: i0.VersionedTable(
+        entityName: 'stock_trades',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_140,
+          _column_141,
+          _column_142,
+          _column_143,
+          _column_144,
+          _column_145,
+          _column_146,
+          _column_147,
+          _column_148,
+          _column_149,
+          _column_150,
+          _column_151,
+          _column_152,
+          _column_139,
+          _column_112,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape43 stockSymbolsCache = Shape43(
+      source: i0.VersionedTable(
+        entityName: 'stock_symbols_cache',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(symbol)',
+        ],
+        columns: [
+          _column_141,
+          _column_153,
+          _column_154,
+          _column_155,
+          _column_156,
+          _column_157,
+          _column_158,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape44 stockQuotesCache = Shape44(
+      source: i0.VersionedTable(
+        entityName: 'stock_quotes_cache',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(symbol)',
+        ],
+        columns: [
+          _column_141,
+          _column_159,
+          _column_160,
+          _column_161,
+          _column_162,
+          _column_163,
+          _column_164,
+          _column_165,
+          _column_166,
+          _column_167,
+          _column_168,
+          _column_169,
+          _column_170,
+          _column_171,
+          _column_172,
+          _column_173,
+          _column_100,
+          _column_174,
+          _column_175,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape45 stockOhlcvCache = Shape45(
+      source: i0.VersionedTable(
+        entityName: 'stock_ohlcv_cache',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(cache_key)',
+        ],
+        columns: [
+          _column_176,
+          _column_141,
+          _column_177,
+          _column_178,
+          _column_100,
+          _column_175,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape46 portfolioDailySnapshots = Shape46(
+      source: i0.VersionedTable(
+        entityName: 'portfolio_daily_snapshots',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(snapshot_key)',
+        ],
+        columns: [
+          _column_179,
+          _column_67,
+          _column_180,
+          _column_181,
+          _column_182,
+          _column_183,
+          _column_184,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+}
+
+class Shape41 extends i0.VersionedTable {
+  Shape41({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get walletPk =>
+      columnsByName['wallet_pk']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get accountType =>
+      columnsByName['account_type']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get brokerBrandId =>
+      columnsByName['broker_brand_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<double> get buyFeeRatePct =>
+      columnsByName['buy_fee_rate_pct']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get sellFeeRatePct =>
+      columnsByName['sell_fee_rate_pct']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get sellTaxRatePct =>
+      columnsByName['sell_tax_rate_pct']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get dividendTaxRatePct =>
+      columnsByName['dividend_tax_rate_pct']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get marginInterestRatePct =>
+      columnsByName['margin_interest_rate_pct']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<bool> get excludeTradesFromSpending =>
+      columnsByName['exclude_trades_from_spending']!
+          as i1.GeneratedColumn<bool>;
+  i1.GeneratedColumn<bool> get countDividendAsIncome =>
+      columnsByName['count_dividend_as_income']! as i1.GeneratedColumn<bool>;
+  i1.GeneratedColumn<bool> get deleted =>
+      columnsByName['deleted']! as i1.GeneratedColumn<bool>;
+  i1.GeneratedColumn<DateTime> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_130(String aliasedName) =>
+    i1.GeneratedColumn<String>('account_type', aliasedName, false,
+        type: i1.DriftSqlType.string,
+        defaultValue: const Constant('securities'));
+i1.GeneratedColumn<String> _column_131(String aliasedName) =>
+    i1.GeneratedColumn<String>('broker_brand_id', aliasedName, true,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<double> _column_132(String aliasedName) =>
+    i1.GeneratedColumn<double>('buy_fee_rate_pct', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0.15));
+i1.GeneratedColumn<double> _column_133(String aliasedName) =>
+    i1.GeneratedColumn<double>('sell_fee_rate_pct', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0.15));
+i1.GeneratedColumn<double> _column_134(String aliasedName) =>
+    i1.GeneratedColumn<double>('sell_tax_rate_pct', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0.10));
+i1.GeneratedColumn<double> _column_135(String aliasedName) =>
+    i1.GeneratedColumn<double>('dividend_tax_rate_pct', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(5.0));
+i1.GeneratedColumn<double> _column_136(String aliasedName) =>
+    i1.GeneratedColumn<double>('margin_interest_rate_pct', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(12.0));
+i1.GeneratedColumn<bool> _column_137(String aliasedName) =>
+    i1.GeneratedColumn<bool>('exclude_trades_from_spending', aliasedName, false,
+        type: i1.DriftSqlType.bool,
+        defaultConstraints: i1.GeneratedColumn.constraintIsAlways(
+            'CHECK ("exclude_trades_from_spending" IN (0, 1))'),
+        defaultValue: const Constant(true));
+i1.GeneratedColumn<bool> _column_138(String aliasedName) =>
+    i1.GeneratedColumn<bool>('count_dividend_as_income', aliasedName, false,
+        type: i1.DriftSqlType.bool,
+        defaultConstraints: i1.GeneratedColumn.constraintIsAlways(
+            'CHECK ("count_dividend_as_income" IN (0, 1))'),
+        defaultValue: const Constant(true));
+i1.GeneratedColumn<bool> _column_139(String aliasedName) =>
+    i1.GeneratedColumn<bool>('deleted', aliasedName, false,
+        type: i1.DriftSqlType.bool,
+        defaultConstraints: i1.GeneratedColumn.constraintIsAlways(
+            'CHECK ("deleted" IN (0, 1))'),
+        defaultValue: const Constant(false));
+
+class Shape42 extends i0.VersionedTable {
+  Shape42({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get walletFk =>
+      columnsByName['wallet_fk']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get symbol =>
+      columnsByName['symbol']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get side =>
+      columnsByName['side']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get quantity =>
+      columnsByName['quantity']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get priceVnd =>
+      columnsByName['price_vnd']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get grossAmountVnd =>
+      columnsByName['gross_amount_vnd']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get feeVnd =>
+      columnsByName['fee_vnd']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get taxVnd =>
+      columnsByName['tax_vnd']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<bool> get syncCash =>
+      columnsByName['sync_cash']! as i1.GeneratedColumn<bool>;
+  i1.GeneratedColumn<String> get linkedTransactionFk =>
+      columnsByName['linked_transaction_fk']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<DateTime> get executedAt =>
+      columnsByName['executed_at']! as i1.GeneratedColumn<DateTime>;
+  i1.GeneratedColumn<DateTime> get settleAt =>
+      columnsByName['settle_at']! as i1.GeneratedColumn<DateTime>;
+  i1.GeneratedColumn<String> get note =>
+      columnsByName['note']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<bool> get deleted =>
+      columnsByName['deleted']! as i1.GeneratedColumn<bool>;
+  i1.GeneratedColumn<DateTime> get createdAt =>
+      columnsByName['created_at']! as i1.GeneratedColumn<DateTime>;
+  i1.GeneratedColumn<DateTime> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_140(String aliasedName) =>
+    i1.GeneratedColumn<String>('wallet_fk', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_141(String aliasedName) =>
+    i1.GeneratedColumn<String>('symbol', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_142(String aliasedName) =>
+    i1.GeneratedColumn<String>('side', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<int> _column_143(String aliasedName) =>
+    i1.GeneratedColumn<int>('quantity', aliasedName, false,
+        type: i1.DriftSqlType.int, defaultValue: const Constant(0));
+i1.GeneratedColumn<int> _column_144(String aliasedName) =>
+    i1.GeneratedColumn<int>('price_vnd', aliasedName, false,
+        type: i1.DriftSqlType.int, defaultValue: const Constant(0));
+i1.GeneratedColumn<int> _column_145(String aliasedName) =>
+    i1.GeneratedColumn<int>('gross_amount_vnd', aliasedName, false,
+        type: i1.DriftSqlType.int, defaultValue: const Constant(0));
+i1.GeneratedColumn<int> _column_146(String aliasedName) =>
+    i1.GeneratedColumn<int>('fee_vnd', aliasedName, false,
+        type: i1.DriftSqlType.int, defaultValue: const Constant(0));
+i1.GeneratedColumn<int> _column_147(String aliasedName) =>
+    i1.GeneratedColumn<int>('tax_vnd', aliasedName, false,
+        type: i1.DriftSqlType.int, defaultValue: const Constant(0));
+i1.GeneratedColumn<bool> _column_148(String aliasedName) =>
+    i1.GeneratedColumn<bool>('sync_cash', aliasedName, false,
+        type: i1.DriftSqlType.bool,
+        defaultConstraints: i1.GeneratedColumn.constraintIsAlways(
+            'CHECK ("sync_cash" IN (0, 1))'),
+        defaultValue: const Constant(true));
+i1.GeneratedColumn<String> _column_149(String aliasedName) =>
+    i1.GeneratedColumn<String>('linked_transaction_fk', aliasedName, true,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<DateTime> _column_150(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('executed_at', aliasedName, false,
+        type: i1.DriftSqlType.dateTime);
+i1.GeneratedColumn<DateTime> _column_151(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('settle_at', aliasedName, true,
+        type: i1.DriftSqlType.dateTime);
+i1.GeneratedColumn<String> _column_152(String aliasedName) =>
+    i1.GeneratedColumn<String>('note', aliasedName, false,
+        type: i1.DriftSqlType.string, defaultValue: const Constant(''));
+
+class Shape43 extends i0.VersionedTable {
+  Shape43({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get symbol =>
+      columnsByName['symbol']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get organName =>
+      columnsByName['organ_name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get organShortName =>
+      columnsByName['organ_short_name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get enOrganName =>
+      columnsByName['en_organ_name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get board =>
+      columnsByName['board']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get stockType =>
+      columnsByName['stock_type']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get icbCode2 =>
+      columnsByName['icb_code2']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<DateTime> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_153(String aliasedName) =>
+    i1.GeneratedColumn<String>('organ_name', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_154(String aliasedName) =>
+    i1.GeneratedColumn<String>('organ_short_name', aliasedName, false,
+        type: i1.DriftSqlType.string, defaultValue: const Constant(''));
+i1.GeneratedColumn<String> _column_155(String aliasedName) =>
+    i1.GeneratedColumn<String>('en_organ_name', aliasedName, false,
+        type: i1.DriftSqlType.string, defaultValue: const Constant(''));
+i1.GeneratedColumn<String> _column_156(String aliasedName) =>
+    i1.GeneratedColumn<String>('board', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_157(String aliasedName) =>
+    i1.GeneratedColumn<String>('stock_type', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_158(String aliasedName) =>
+    i1.GeneratedColumn<String>('icb_code2', aliasedName, true,
+        type: i1.DriftSqlType.string);
+
+class Shape44 extends i0.VersionedTable {
+  Shape44({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get symbol =>
+      columnsByName['symbol']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<bool> get isIndex =>
+      columnsByName['is_index']! as i1.GeneratedColumn<bool>;
+  i1.GeneratedColumn<double> get price =>
+      columnsByName['price']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get refPrice =>
+      columnsByName['ref_price']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get ceilingPrice =>
+      columnsByName['ceiling_price']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get floorPrice =>
+      columnsByName['floor_price']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get openPrice =>
+      columnsByName['open_price']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get highPrice =>
+      columnsByName['high_price']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get lowPrice =>
+      columnsByName['low_price']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get change =>
+      columnsByName['change']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get changePct =>
+      columnsByName['change_pct']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<int> get volume =>
+      columnsByName['volume']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<double> get valueMillionVnd =>
+      columnsByName['value_million_vnd']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get foreignBuyVolume =>
+      columnsByName['foreign_buy_volume']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get foreignSellVolume =>
+      columnsByName['foreign_sell_volume']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<String> get session =>
+      columnsByName['session']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get source =>
+      columnsByName['source']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<DateTime> get marketTime =>
+      columnsByName['market_time']! as i1.GeneratedColumn<DateTime>;
+  i1.GeneratedColumn<DateTime> get fetchedAt =>
+      columnsByName['fetched_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<bool> _column_159(String aliasedName) =>
+    i1.GeneratedColumn<bool>('is_index', aliasedName, false,
+        type: i1.DriftSqlType.bool,
+        defaultConstraints: i1.GeneratedColumn.constraintIsAlways(
+            'CHECK ("is_index" IN (0, 1))'),
+        defaultValue: const Constant(false));
+i1.GeneratedColumn<double> _column_160(String aliasedName) =>
+    i1.GeneratedColumn<double>('price', aliasedName, false,
+        type: i1.DriftSqlType.double);
+i1.GeneratedColumn<double> _column_161(String aliasedName) =>
+    i1.GeneratedColumn<double>('ref_price', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_162(String aliasedName) =>
+    i1.GeneratedColumn<double>('ceiling_price', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_163(String aliasedName) =>
+    i1.GeneratedColumn<double>('floor_price', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_164(String aliasedName) =>
+    i1.GeneratedColumn<double>('open_price', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_165(String aliasedName) =>
+    i1.GeneratedColumn<double>('high_price', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_166(String aliasedName) =>
+    i1.GeneratedColumn<double>('low_price', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_167(String aliasedName) =>
+    i1.GeneratedColumn<double>('change', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_168(String aliasedName) =>
+    i1.GeneratedColumn<double>('change_pct', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<int> _column_169(String aliasedName) =>
+    i1.GeneratedColumn<int>('volume', aliasedName, false,
+        type: i1.DriftSqlType.int, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_170(String aliasedName) =>
+    i1.GeneratedColumn<double>('value_million_vnd', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_171(String aliasedName) =>
+    i1.GeneratedColumn<double>('foreign_buy_volume', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<double> _column_172(String aliasedName) =>
+    i1.GeneratedColumn<double>('foreign_sell_volume', aliasedName, false,
+        type: i1.DriftSqlType.double, defaultValue: const Constant(0));
+i1.GeneratedColumn<String> _column_173(String aliasedName) =>
+    i1.GeneratedColumn<String>('session', aliasedName, false,
+        type: i1.DriftSqlType.string, defaultValue: const Constant(''));
+i1.GeneratedColumn<DateTime> _column_174(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('market_time', aliasedName, true,
+        type: i1.DriftSqlType.dateTime);
+i1.GeneratedColumn<DateTime> _column_175(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('fetched_at', aliasedName, false,
+        type: i1.DriftSqlType.dateTime);
+
+class Shape45 extends i0.VersionedTable {
+  Shape45({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get cacheKey =>
+      columnsByName['cache_key']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get symbol =>
+      columnsByName['symbol']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get resolution =>
+      columnsByName['resolution']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get candlesJson =>
+      columnsByName['candles_json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get source =>
+      columnsByName['source']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<DateTime> get fetchedAt =>
+      columnsByName['fetched_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_176(String aliasedName) =>
+    i1.GeneratedColumn<String>('cache_key', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_177(String aliasedName) =>
+    i1.GeneratedColumn<String>('resolution', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_178(String aliasedName) =>
+    i1.GeneratedColumn<String>('candles_json', aliasedName, false,
+        type: i1.DriftSqlType.string);
+
+class Shape46 extends i0.VersionedTable {
+  Shape46({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get snapshotKey =>
+      columnsByName['snapshot_key']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get walletPk =>
+      columnsByName['wallet_pk']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get dateIso =>
+      columnsByName['date_iso']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get cashVnd =>
+      columnsByName['cash_vnd']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get stockMarketValueVnd =>
+      columnsByName['stock_market_value_vnd']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get costBasisVnd =>
+      columnsByName['cost_basis_vnd']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get marginDebtVnd =>
+      columnsByName['margin_debt_vnd']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<DateTime> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_179(String aliasedName) =>
+    i1.GeneratedColumn<String>('snapshot_key', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_180(String aliasedName) =>
+    i1.GeneratedColumn<String>('date_iso', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<int> _column_181(String aliasedName) =>
+    i1.GeneratedColumn<int>('cash_vnd', aliasedName, false,
+        type: i1.DriftSqlType.int);
+i1.GeneratedColumn<int> _column_182(String aliasedName) =>
+    i1.GeneratedColumn<int>('stock_market_value_vnd', aliasedName, false,
+        type: i1.DriftSqlType.int);
+i1.GeneratedColumn<int> _column_183(String aliasedName) =>
+    i1.GeneratedColumn<int>('cost_basis_vnd', aliasedName, false,
+        type: i1.DriftSqlType.int);
+i1.GeneratedColumn<int> _column_184(String aliasedName) =>
+    i1.GeneratedColumn<int>('margin_debt_vnd', aliasedName, false,
+        type: i1.DriftSqlType.int);
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema34 schema) from33To34,
   required Future<void> Function(i1.Migrator m, Schema35 schema) from34To35,
@@ -5518,6 +6386,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema45 schema) from44To45,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from45To46,
   required Future<void> Function(i1.Migrator m, Schema47 schema) from46To47,
+  required Future<void> Function(i1.Migrator m, Schema48 schema) from47To48,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -5591,6 +6460,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from46To47(migrator, schema);
         return 47;
+      case 47:
+        final schema = Schema48(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from47To48(migrator, schema);
+        return 48;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -5612,6 +6486,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema45 schema) from44To45,
   required Future<void> Function(i1.Migrator m, Schema46 schema) from45To46,
   required Future<void> Function(i1.Migrator m, Schema47 schema) from46To47,
+  required Future<void> Function(i1.Migrator m, Schema48 schema) from47To48,
 }) =>
     i0.VersionedSchema.stepByStepHelper(
         step: migrationSteps(
@@ -5629,4 +6504,5 @@ i1.OnUpgrade stepByStep({
       from44To45: from44To45,
       from45To46: from45To46,
       from46To47: from46To47,
+      from47To48: from47To48,
     ));

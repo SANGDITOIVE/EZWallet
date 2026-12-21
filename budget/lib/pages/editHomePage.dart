@@ -228,6 +228,22 @@ class _EditHomePageState extends State<EditHomePage> {
               await openNetWorthSettings(context);
             },
           ),
+          "marketIndex": EditHomePageItem(
+            icon: Icons.show_chart_rounded,
+            name: "VN-Index & Chỉ số",
+            isEnabled: isHomeScreenSectionEnabled(context, "showMarketIndex"),
+            onSwitched: (value) {
+              switchHomeScreenSection(context, "showMarketIndex", value);
+            },
+          ),
+          "stockPortfolio": EditHomePageItem(
+            icon: Icons.candlestick_chart_rounded,
+            name: "Danh mục cổ phiếu",
+            isEnabled: isHomeScreenSectionEnabled(context, "showStockPortfolio"),
+            onSwitched: (value) {
+              switchHomeScreenSection(context, "showStockPortfolio", value);
+            },
+          ),
           "spendingGraph": EditHomePageItem(
             icon: appStateSettings["outlinedIcons"]
                 ? Icons.insights_outlined

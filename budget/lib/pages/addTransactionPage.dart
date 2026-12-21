@@ -22,7 +22,9 @@ import 'package:budget/struct/upcomingTransactionsFunctions.dart';
 import 'package:budget/struct/uploadAttachment.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/navigationFramework.dart';
+import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
 import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
+import 'package:budget/v2_features/stocks/sheets/add_stock_trade_sheet.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:budget/widgets/button.dart';
@@ -1141,6 +1143,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     if (outcome == null || !mounted) return;
 
     final res = outcome.scanResult;
+    if (res.documentKind == ReceiptDocumentKind.stockTradeOrder &&
+        res.stockOrder != null) {
+      await showAddStockTradeSheet(
+        context,
+        prefillOrder: res.stockOrder!,
+      );
+      return;
+    }
     final parsed = res.parsed;
     final isIncome = res.direction == 'income';
 

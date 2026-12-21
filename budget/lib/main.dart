@@ -21,6 +21,7 @@ import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/home/v2_shell_screen.dart';
 import 'package:budget/v2_features/home/voice_onboarding_dialog.dart';
+import 'package:budget/v2_features/stocks/stock_providers.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/v2_features/receipt_ocr/share_intent_bridge.dart';
@@ -363,6 +364,9 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
       if (kEnableV2DeltaSync && mounted) {
         await ref.read(syncControllerProvider.notifier).onAppResumed();
       }
+      if (mounted) {
+        ref.read(stockMarketSyncControllerProvider.notifier).onAppStarted();
+      }
       if (!kIsWeb) {
         unawaited(WidgetSyncCoordinator.refreshAndBroadcast());
       }
@@ -479,8 +483,16 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
         if (kEnableV2DeltaSync && mounted) {
           await ref.read(syncControllerProvider.notifier).onAppResumed();
         }
+        if (mounted) {
+          ref.read(stockMarketSyncControllerProvider.notifier).onAppResumed();
+        }
         if (!kIsWeb) {
           unawaited(WidgetSyncCoordinator.refreshAndBroadcast());
+        }
+      },
+      onAppPaused: () {
+        if (mounted) {
+          ref.read(stockMarketSyncControllerProvider.notifier).onAppPaused();
         }
       },
       child: widget.child,

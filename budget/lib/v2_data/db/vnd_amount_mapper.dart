@@ -45,4 +45,20 @@ class VndAmountMapper {
         : (amountMinor < 0 ? '-' : '');
     return '$signPrefix${buffer.toString()}$suffix';
   }
+
+  /// Formats integer VNĐ compactly for tight badges/subtitles (e.g., `12,5tr`, `850k`, `1,2tỷ`).
+  static String formatCompactVnd(int amountMinor) {
+    final absVal = amountMinor.abs();
+    final sign = amountMinor < 0 ? '-' : '';
+    if (absVal >= 1000000000) {
+      return '$sign${(absVal / 1000000000).toStringAsFixed(absVal % 1000000000 == 0 ? 0 : 1)}tỷ';
+    }
+    if (absVal >= 1000000) {
+      return '$sign${(absVal / 1000000).toStringAsFixed(absVal % 1000000 == 0 ? 0 : 1)}tr';
+    }
+    if (absVal >= 1000) {
+      return '$sign${(absVal / 1000).round()}k';
+    }
+    return '$sign${absVal}đ';
+  }
 }

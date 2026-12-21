@@ -49,6 +49,8 @@ import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/v2_features/charts/charts_dashboard_page.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
+import 'package:budget/v2_features/stocks/widgets/home_market_index_card.dart';
+import 'package:budget/v2_features/stocks/widgets/home_stock_portfolio_card.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
@@ -218,6 +220,12 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
               : null,
       "netWorth": isHomeScreenSectionEnabled(context, "showNetWorth")
           ? HomePageNetWorth()
+          : null,
+      "marketIndex": isHomeScreenSectionEnabled(context, "showMarketIndex")
+          ? const HomeMarketIndexCard()
+          : null,
+      "stockPortfolio": isHomeScreenSectionEnabled(context, "showStockPortfolio")
+          ? const HomeStockPortfolioCard()
           : null,
       "objectives": isHomeScreenSectionEnabled(context, "showObjectives")
           ? HomePageObjectives(objectiveType: ObjectiveType.goal)

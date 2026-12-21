@@ -201,11 +201,19 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       final pendingRecords = <SyncEntityRecord>[];
       final merchantRuleRecords = <SyncEntityRecord>[];
       final ignoreRuleRecords = <SyncEntityRecord>[];
+      final stockConfigRecords = <SyncEntityRecord>[];
+      final stockTradeRecords = <SyncEntityRecord>[];
 
       for (final rec in snapshot.entities.values) {
         switch (rec.entityType) {
           case 'wallet':
             walletRecords.add(rec);
+            break;
+          case 'wallet_stock_config':
+            stockConfigRecords.add(rec);
+            break;
+          case 'stock_trade':
+            stockTradeRecords.add(rec);
             break;
           case 'category':
             categoryRecords.add(rec);
@@ -284,6 +292,14 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             pairedTransactionFk: Value(pairedFk),
           ));
         }
+      }
+
+      // 4. Apply securities wallet configs & stock trade ledger
+      for (final rec in stockConfigRecords) {
+        await _applyStockConfigRecord(rec);
+      }
+      for (final rec in stockTradeRecords) {
+        await _applyStockTradeRecord(rec);
       }
 
       await _writePersistedBaseSnapshot(snapshot);
@@ -1024,6 +1040,79 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       default:
         return id;
     }
+  }
+
+  Future<void> _applyStockConfigRecord(SyncEntityRecord rec) async {
+    final d = rec.data;
+    final walletPk = (d['wallet_pk'] ?? rec.entityId).toString();
+    if (walletPk.isEmpty) return;
+    final updatedAt =
+        DateTime.tryParse((d['updated_at'] ?? '').toString())?.toUtc() ??
+            DateTime.now().toUtc();
+    final isDeleted = rec.deleted || d['deleted'] == true;
+    await db.into(db.walletStockConfigs).insertOnConflictUpdate(
+          WalletStockConfigsCompanion.insert(
+            walletPk: walletPk,
+            accountType: Value((d['account_type'] ?? 'securities').toString()),
+            brokerBrandId: Value(d['broker_brand_id']?.toString()),
+            buyFeeRatePct: Value((d['buy_fee_rate_pct'] as num?)?.toDouble() ?? 0.15),
+            sellFeeRatePct: Value((d['sell_fee_rate_pct'] as num?)?.toDouble() ?? 0.15),
+            sellTaxRatePct: Value((d['sell_tax_rate_pct'] as num?)?.toDouble() ?? 0.10),
+            dividendTaxRatePct:
+                Value((d['dividend_tax_rate_pct'] as num?)?.toDouble() ?? 5.0),
+            marginInterestRatePct:
+                Value((d['margin_interest_rate_pct'] as num?)?.toDouble() ?? 12.0),
+            excludeTradesFromSpending:
+                Value(d['exclude_trades_from_spending'] != false),
+            countDividendAsIncome:
+                Value(d['count_dividend_as_income'] != false),
+            deleted: Value(isDeleted),
+            updatedAt: updatedAt,
+          ),
+        );
+  }
+
+  Future<void> _applyStockTradeRecord(SyncEntityRecord rec) async {
+    final d = rec.data;
+    final id = (d['id'] ?? rec.entityId).toString();
+    final walletFk = (d['wallet_fk'] ?? '').toString();
+    if (id.isEmpty || walletFk.isEmpty) return;
+    final now = DateTime.now().toUtc();
+    final executedAt =
+        DateTime.tryParse((d['executed_at'] ?? '').toString())?.toUtc() ?? now;
+    final settleRaw = d['settle_at']?.toString();
+    final settleAt = (settleRaw != null && settleRaw.isNotEmpty)
+        ? DateTime.tryParse(settleRaw)?.toUtc()
+        : null;
+    final createdAt =
+        DateTime.tryParse((d['created_at'] ?? '').toString())?.toUtc() ??
+            executedAt;
+    final updatedAt =
+        DateTime.tryParse((d['updated_at'] ?? '').toString())?.toUtc() ?? now;
+    final isDeleted = rec.deleted || d['deleted'] == true;
+    await db.into(db.stockTrades).insertOnConflictUpdate(
+          StockTradesCompanion.insert(
+            id: id,
+            walletFk: walletFk,
+            symbol: (d['symbol'] ?? '').toString().toUpperCase(),
+            side: (d['side'] ?? 'buy').toString(),
+            quantity: Value((d['quantity'] as num?)?.toInt() ?? 0),
+            priceVnd: Value((d['price_vnd'] as num?)?.toInt() ?? 0),
+            grossAmountVnd: Value((d['gross_amount_vnd'] as num?)?.toInt() ?? 0),
+            feeVnd: Value((d['fee_vnd'] as num?)?.toInt() ?? 0),
+            taxVnd: Value((d['tax_vnd'] as num?)?.toInt() ?? 0),
+            syncCash: Value(d['sync_cash'] != false),
+            linkedTransactionFk: Value(
+              isDeleted ? null : d['linked_transaction_fk']?.toString(),
+            ),
+            executedAt: executedAt,
+            settleAt: Value(settleAt),
+            note: Value((d['note'] ?? '').toString()),
+            deleted: Value(isDeleted),
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+          ),
+        );
   }
 
   DeltaOp _rowToDeltaOp(SyncChangelogEntry row) {

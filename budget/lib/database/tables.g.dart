@@ -8393,6 +8393,3432 @@ class SyncChangelogCompanion extends UpdateCompanion<SyncChangelogEntry> {
   }
 }
 
+class $WalletStockConfigsTable extends WalletStockConfigs
+    with TableInfo<$WalletStockConfigsTable, WalletStockConfigEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WalletStockConfigsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _walletPkMeta =
+      const VerificationMeta('walletPk');
+  @override
+  late final GeneratedColumn<String> walletPk = GeneratedColumn<String>(
+      'wallet_pk', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _accountTypeMeta =
+      const VerificationMeta('accountType');
+  @override
+  late final GeneratedColumn<String> accountType = GeneratedColumn<String>(
+      'account_type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('securities'));
+  static const VerificationMeta _brokerBrandIdMeta =
+      const VerificationMeta('brokerBrandId');
+  @override
+  late final GeneratedColumn<String> brokerBrandId = GeneratedColumn<String>(
+      'broker_brand_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _buyFeeRatePctMeta =
+      const VerificationMeta('buyFeeRatePct');
+  @override
+  late final GeneratedColumn<double> buyFeeRatePct = GeneratedColumn<double>(
+      'buy_fee_rate_pct', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0.15));
+  static const VerificationMeta _sellFeeRatePctMeta =
+      const VerificationMeta('sellFeeRatePct');
+  @override
+  late final GeneratedColumn<double> sellFeeRatePct = GeneratedColumn<double>(
+      'sell_fee_rate_pct', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0.15));
+  static const VerificationMeta _sellTaxRatePctMeta =
+      const VerificationMeta('sellTaxRatePct');
+  @override
+  late final GeneratedColumn<double> sellTaxRatePct = GeneratedColumn<double>(
+      'sell_tax_rate_pct', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0.10));
+  static const VerificationMeta _dividendTaxRatePctMeta =
+      const VerificationMeta('dividendTaxRatePct');
+  @override
+  late final GeneratedColumn<double> dividendTaxRatePct =
+      GeneratedColumn<double>('dividend_tax_rate_pct', aliasedName, false,
+          type: DriftSqlType.double,
+          requiredDuringInsert: false,
+          defaultValue: const Constant(5.0));
+  static const VerificationMeta _marginInterestRatePctMeta =
+      const VerificationMeta('marginInterestRatePct');
+  @override
+  late final GeneratedColumn<double> marginInterestRatePct =
+      GeneratedColumn<double>('margin_interest_rate_pct', aliasedName, false,
+          type: DriftSqlType.double,
+          requiredDuringInsert: false,
+          defaultValue: const Constant(12.0));
+  static const VerificationMeta _excludeTradesFromSpendingMeta =
+      const VerificationMeta('excludeTradesFromSpending');
+  @override
+  late final GeneratedColumn<bool> excludeTradesFromSpending =
+      GeneratedColumn<bool>('exclude_trades_from_spending', aliasedName, false,
+          type: DriftSqlType.bool,
+          requiredDuringInsert: false,
+          defaultConstraints: GeneratedColumn.constraintIsAlways(
+              'CHECK ("exclude_trades_from_spending" IN (0, 1))'),
+          defaultValue: const Constant(true));
+  static const VerificationMeta _countDividendAsIncomeMeta =
+      const VerificationMeta('countDividendAsIncome');
+  @override
+  late final GeneratedColumn<bool> countDividendAsIncome =
+      GeneratedColumn<bool>('count_dividend_as_income', aliasedName, false,
+          type: DriftSqlType.bool,
+          requiredDuringInsert: false,
+          defaultConstraints: GeneratedColumn.constraintIsAlways(
+              'CHECK ("count_dividend_as_income" IN (0, 1))'),
+          defaultValue: const Constant(true));
+  static const VerificationMeta _deletedMeta =
+      const VerificationMeta('deleted');
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+      'deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        walletPk,
+        accountType,
+        brokerBrandId,
+        buyFeeRatePct,
+        sellFeeRatePct,
+        sellTaxRatePct,
+        dividendTaxRatePct,
+        marginInterestRatePct,
+        excludeTradesFromSpending,
+        countDividendAsIncome,
+        deleted,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wallet_stock_configs';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<WalletStockConfigEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('wallet_pk')) {
+      context.handle(_walletPkMeta,
+          walletPk.isAcceptableOrUnknown(data['wallet_pk']!, _walletPkMeta));
+    } else if (isInserting) {
+      context.missing(_walletPkMeta);
+    }
+    if (data.containsKey('account_type')) {
+      context.handle(
+          _accountTypeMeta,
+          accountType.isAcceptableOrUnknown(
+              data['account_type']!, _accountTypeMeta));
+    }
+    if (data.containsKey('broker_brand_id')) {
+      context.handle(
+          _brokerBrandIdMeta,
+          brokerBrandId.isAcceptableOrUnknown(
+              data['broker_brand_id']!, _brokerBrandIdMeta));
+    }
+    if (data.containsKey('buy_fee_rate_pct')) {
+      context.handle(
+          _buyFeeRatePctMeta,
+          buyFeeRatePct.isAcceptableOrUnknown(
+              data['buy_fee_rate_pct']!, _buyFeeRatePctMeta));
+    }
+    if (data.containsKey('sell_fee_rate_pct')) {
+      context.handle(
+          _sellFeeRatePctMeta,
+          sellFeeRatePct.isAcceptableOrUnknown(
+              data['sell_fee_rate_pct']!, _sellFeeRatePctMeta));
+    }
+    if (data.containsKey('sell_tax_rate_pct')) {
+      context.handle(
+          _sellTaxRatePctMeta,
+          sellTaxRatePct.isAcceptableOrUnknown(
+              data['sell_tax_rate_pct']!, _sellTaxRatePctMeta));
+    }
+    if (data.containsKey('dividend_tax_rate_pct')) {
+      context.handle(
+          _dividendTaxRatePctMeta,
+          dividendTaxRatePct.isAcceptableOrUnknown(
+              data['dividend_tax_rate_pct']!, _dividendTaxRatePctMeta));
+    }
+    if (data.containsKey('margin_interest_rate_pct')) {
+      context.handle(
+          _marginInterestRatePctMeta,
+          marginInterestRatePct.isAcceptableOrUnknown(
+              data['margin_interest_rate_pct']!, _marginInterestRatePctMeta));
+    }
+    if (data.containsKey('exclude_trades_from_spending')) {
+      context.handle(
+          _excludeTradesFromSpendingMeta,
+          excludeTradesFromSpending.isAcceptableOrUnknown(
+              data['exclude_trades_from_spending']!,
+              _excludeTradesFromSpendingMeta));
+    }
+    if (data.containsKey('count_dividend_as_income')) {
+      context.handle(
+          _countDividendAsIncomeMeta,
+          countDividendAsIncome.isAcceptableOrUnknown(
+              data['count_dividend_as_income']!, _countDividendAsIncomeMeta));
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(_deletedMeta,
+          deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {walletPk};
+  @override
+  WalletStockConfigEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WalletStockConfigEntry(
+      walletPk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}wallet_pk'])!,
+      accountType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}account_type'])!,
+      brokerBrandId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}broker_brand_id']),
+      buyFeeRatePct: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}buy_fee_rate_pct'])!,
+      sellFeeRatePct: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}sell_fee_rate_pct'])!,
+      sellTaxRatePct: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}sell_tax_rate_pct'])!,
+      dividendTaxRatePct: attachedDatabase.typeMapping.read(DriftSqlType.double,
+          data['${effectivePrefix}dividend_tax_rate_pct'])!,
+      marginInterestRatePct: attachedDatabase.typeMapping.read(
+          DriftSqlType.double,
+          data['${effectivePrefix}margin_interest_rate_pct'])!,
+      excludeTradesFromSpending: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool,
+          data['${effectivePrefix}exclude_trades_from_spending'])!,
+      countDividendAsIncome: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool,
+          data['${effectivePrefix}count_dividend_as_income'])!,
+      deleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}deleted'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $WalletStockConfigsTable createAlias(String alias) {
+    return $WalletStockConfigsTable(attachedDatabase, alias);
+  }
+}
+
+class WalletStockConfigEntry extends DataClass
+    implements Insertable<WalletStockConfigEntry> {
+  final String walletPk;
+  final String accountType;
+  final String? brokerBrandId;
+  final double buyFeeRatePct;
+  final double sellFeeRatePct;
+  final double sellTaxRatePct;
+  final double dividendTaxRatePct;
+  final double marginInterestRatePct;
+  final bool excludeTradesFromSpending;
+  final bool countDividendAsIncome;
+  final bool deleted;
+  final DateTime updatedAt;
+  const WalletStockConfigEntry(
+      {required this.walletPk,
+      required this.accountType,
+      this.brokerBrandId,
+      required this.buyFeeRatePct,
+      required this.sellFeeRatePct,
+      required this.sellTaxRatePct,
+      required this.dividendTaxRatePct,
+      required this.marginInterestRatePct,
+      required this.excludeTradesFromSpending,
+      required this.countDividendAsIncome,
+      required this.deleted,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['wallet_pk'] = Variable<String>(walletPk);
+    map['account_type'] = Variable<String>(accountType);
+    if (!nullToAbsent || brokerBrandId != null) {
+      map['broker_brand_id'] = Variable<String>(brokerBrandId);
+    }
+    map['buy_fee_rate_pct'] = Variable<double>(buyFeeRatePct);
+    map['sell_fee_rate_pct'] = Variable<double>(sellFeeRatePct);
+    map['sell_tax_rate_pct'] = Variable<double>(sellTaxRatePct);
+    map['dividend_tax_rate_pct'] = Variable<double>(dividendTaxRatePct);
+    map['margin_interest_rate_pct'] = Variable<double>(marginInterestRatePct);
+    map['exclude_trades_from_spending'] =
+        Variable<bool>(excludeTradesFromSpending);
+    map['count_dividend_as_income'] = Variable<bool>(countDividendAsIncome);
+    map['deleted'] = Variable<bool>(deleted);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  WalletStockConfigsCompanion toCompanion(bool nullToAbsent) {
+    return WalletStockConfigsCompanion(
+      walletPk: Value(walletPk),
+      accountType: Value(accountType),
+      brokerBrandId: brokerBrandId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(brokerBrandId),
+      buyFeeRatePct: Value(buyFeeRatePct),
+      sellFeeRatePct: Value(sellFeeRatePct),
+      sellTaxRatePct: Value(sellTaxRatePct),
+      dividendTaxRatePct: Value(dividendTaxRatePct),
+      marginInterestRatePct: Value(marginInterestRatePct),
+      excludeTradesFromSpending: Value(excludeTradesFromSpending),
+      countDividendAsIncome: Value(countDividendAsIncome),
+      deleted: Value(deleted),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory WalletStockConfigEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WalletStockConfigEntry(
+      walletPk: serializer.fromJson<String>(json['walletPk']),
+      accountType: serializer.fromJson<String>(json['accountType']),
+      brokerBrandId: serializer.fromJson<String?>(json['brokerBrandId']),
+      buyFeeRatePct: serializer.fromJson<double>(json['buyFeeRatePct']),
+      sellFeeRatePct: serializer.fromJson<double>(json['sellFeeRatePct']),
+      sellTaxRatePct: serializer.fromJson<double>(json['sellTaxRatePct']),
+      dividendTaxRatePct:
+          serializer.fromJson<double>(json['dividendTaxRatePct']),
+      marginInterestRatePct:
+          serializer.fromJson<double>(json['marginInterestRatePct']),
+      excludeTradesFromSpending:
+          serializer.fromJson<bool>(json['excludeTradesFromSpending']),
+      countDividendAsIncome:
+          serializer.fromJson<bool>(json['countDividendAsIncome']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'walletPk': serializer.toJson<String>(walletPk),
+      'accountType': serializer.toJson<String>(accountType),
+      'brokerBrandId': serializer.toJson<String?>(brokerBrandId),
+      'buyFeeRatePct': serializer.toJson<double>(buyFeeRatePct),
+      'sellFeeRatePct': serializer.toJson<double>(sellFeeRatePct),
+      'sellTaxRatePct': serializer.toJson<double>(sellTaxRatePct),
+      'dividendTaxRatePct': serializer.toJson<double>(dividendTaxRatePct),
+      'marginInterestRatePct': serializer.toJson<double>(marginInterestRatePct),
+      'excludeTradesFromSpending':
+          serializer.toJson<bool>(excludeTradesFromSpending),
+      'countDividendAsIncome': serializer.toJson<bool>(countDividendAsIncome),
+      'deleted': serializer.toJson<bool>(deleted),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  WalletStockConfigEntry copyWith(
+          {String? walletPk,
+          String? accountType,
+          Value<String?> brokerBrandId = const Value.absent(),
+          double? buyFeeRatePct,
+          double? sellFeeRatePct,
+          double? sellTaxRatePct,
+          double? dividendTaxRatePct,
+          double? marginInterestRatePct,
+          bool? excludeTradesFromSpending,
+          bool? countDividendAsIncome,
+          bool? deleted,
+          DateTime? updatedAt}) =>
+      WalletStockConfigEntry(
+        walletPk: walletPk ?? this.walletPk,
+        accountType: accountType ?? this.accountType,
+        brokerBrandId:
+            brokerBrandId.present ? brokerBrandId.value : this.brokerBrandId,
+        buyFeeRatePct: buyFeeRatePct ?? this.buyFeeRatePct,
+        sellFeeRatePct: sellFeeRatePct ?? this.sellFeeRatePct,
+        sellTaxRatePct: sellTaxRatePct ?? this.sellTaxRatePct,
+        dividendTaxRatePct: dividendTaxRatePct ?? this.dividendTaxRatePct,
+        marginInterestRatePct:
+            marginInterestRatePct ?? this.marginInterestRatePct,
+        excludeTradesFromSpending:
+            excludeTradesFromSpending ?? this.excludeTradesFromSpending,
+        countDividendAsIncome:
+            countDividendAsIncome ?? this.countDividendAsIncome,
+        deleted: deleted ?? this.deleted,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('WalletStockConfigEntry(')
+          ..write('walletPk: $walletPk, ')
+          ..write('accountType: $accountType, ')
+          ..write('brokerBrandId: $brokerBrandId, ')
+          ..write('buyFeeRatePct: $buyFeeRatePct, ')
+          ..write('sellFeeRatePct: $sellFeeRatePct, ')
+          ..write('sellTaxRatePct: $sellTaxRatePct, ')
+          ..write('dividendTaxRatePct: $dividendTaxRatePct, ')
+          ..write('marginInterestRatePct: $marginInterestRatePct, ')
+          ..write('excludeTradesFromSpending: $excludeTradesFromSpending, ')
+          ..write('countDividendAsIncome: $countDividendAsIncome, ')
+          ..write('deleted: $deleted, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      walletPk,
+      accountType,
+      brokerBrandId,
+      buyFeeRatePct,
+      sellFeeRatePct,
+      sellTaxRatePct,
+      dividendTaxRatePct,
+      marginInterestRatePct,
+      excludeTradesFromSpending,
+      countDividendAsIncome,
+      deleted,
+      updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WalletStockConfigEntry &&
+          other.walletPk == this.walletPk &&
+          other.accountType == this.accountType &&
+          other.brokerBrandId == this.brokerBrandId &&
+          other.buyFeeRatePct == this.buyFeeRatePct &&
+          other.sellFeeRatePct == this.sellFeeRatePct &&
+          other.sellTaxRatePct == this.sellTaxRatePct &&
+          other.dividendTaxRatePct == this.dividendTaxRatePct &&
+          other.marginInterestRatePct == this.marginInterestRatePct &&
+          other.excludeTradesFromSpending == this.excludeTradesFromSpending &&
+          other.countDividendAsIncome == this.countDividendAsIncome &&
+          other.deleted == this.deleted &&
+          other.updatedAt == this.updatedAt);
+}
+
+class WalletStockConfigsCompanion
+    extends UpdateCompanion<WalletStockConfigEntry> {
+  final Value<String> walletPk;
+  final Value<String> accountType;
+  final Value<String?> brokerBrandId;
+  final Value<double> buyFeeRatePct;
+  final Value<double> sellFeeRatePct;
+  final Value<double> sellTaxRatePct;
+  final Value<double> dividendTaxRatePct;
+  final Value<double> marginInterestRatePct;
+  final Value<bool> excludeTradesFromSpending;
+  final Value<bool> countDividendAsIncome;
+  final Value<bool> deleted;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const WalletStockConfigsCompanion({
+    this.walletPk = const Value.absent(),
+    this.accountType = const Value.absent(),
+    this.brokerBrandId = const Value.absent(),
+    this.buyFeeRatePct = const Value.absent(),
+    this.sellFeeRatePct = const Value.absent(),
+    this.sellTaxRatePct = const Value.absent(),
+    this.dividendTaxRatePct = const Value.absent(),
+    this.marginInterestRatePct = const Value.absent(),
+    this.excludeTradesFromSpending = const Value.absent(),
+    this.countDividendAsIncome = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WalletStockConfigsCompanion.insert({
+    required String walletPk,
+    this.accountType = const Value.absent(),
+    this.brokerBrandId = const Value.absent(),
+    this.buyFeeRatePct = const Value.absent(),
+    this.sellFeeRatePct = const Value.absent(),
+    this.sellTaxRatePct = const Value.absent(),
+    this.dividendTaxRatePct = const Value.absent(),
+    this.marginInterestRatePct = const Value.absent(),
+    this.excludeTradesFromSpending = const Value.absent(),
+    this.countDividendAsIncome = const Value.absent(),
+    this.deleted = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : walletPk = Value(walletPk),
+        updatedAt = Value(updatedAt);
+  static Insertable<WalletStockConfigEntry> custom({
+    Expression<String>? walletPk,
+    Expression<String>? accountType,
+    Expression<String>? brokerBrandId,
+    Expression<double>? buyFeeRatePct,
+    Expression<double>? sellFeeRatePct,
+    Expression<double>? sellTaxRatePct,
+    Expression<double>? dividendTaxRatePct,
+    Expression<double>? marginInterestRatePct,
+    Expression<bool>? excludeTradesFromSpending,
+    Expression<bool>? countDividendAsIncome,
+    Expression<bool>? deleted,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (walletPk != null) 'wallet_pk': walletPk,
+      if (accountType != null) 'account_type': accountType,
+      if (brokerBrandId != null) 'broker_brand_id': brokerBrandId,
+      if (buyFeeRatePct != null) 'buy_fee_rate_pct': buyFeeRatePct,
+      if (sellFeeRatePct != null) 'sell_fee_rate_pct': sellFeeRatePct,
+      if (sellTaxRatePct != null) 'sell_tax_rate_pct': sellTaxRatePct,
+      if (dividendTaxRatePct != null)
+        'dividend_tax_rate_pct': dividendTaxRatePct,
+      if (marginInterestRatePct != null)
+        'margin_interest_rate_pct': marginInterestRatePct,
+      if (excludeTradesFromSpending != null)
+        'exclude_trades_from_spending': excludeTradesFromSpending,
+      if (countDividendAsIncome != null)
+        'count_dividend_as_income': countDividendAsIncome,
+      if (deleted != null) 'deleted': deleted,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WalletStockConfigsCompanion copyWith(
+      {Value<String>? walletPk,
+      Value<String>? accountType,
+      Value<String?>? brokerBrandId,
+      Value<double>? buyFeeRatePct,
+      Value<double>? sellFeeRatePct,
+      Value<double>? sellTaxRatePct,
+      Value<double>? dividendTaxRatePct,
+      Value<double>? marginInterestRatePct,
+      Value<bool>? excludeTradesFromSpending,
+      Value<bool>? countDividendAsIncome,
+      Value<bool>? deleted,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return WalletStockConfigsCompanion(
+      walletPk: walletPk ?? this.walletPk,
+      accountType: accountType ?? this.accountType,
+      brokerBrandId: brokerBrandId ?? this.brokerBrandId,
+      buyFeeRatePct: buyFeeRatePct ?? this.buyFeeRatePct,
+      sellFeeRatePct: sellFeeRatePct ?? this.sellFeeRatePct,
+      sellTaxRatePct: sellTaxRatePct ?? this.sellTaxRatePct,
+      dividendTaxRatePct: dividendTaxRatePct ?? this.dividendTaxRatePct,
+      marginInterestRatePct:
+          marginInterestRatePct ?? this.marginInterestRatePct,
+      excludeTradesFromSpending:
+          excludeTradesFromSpending ?? this.excludeTradesFromSpending,
+      countDividendAsIncome:
+          countDividendAsIncome ?? this.countDividendAsIncome,
+      deleted: deleted ?? this.deleted,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (walletPk.present) {
+      map['wallet_pk'] = Variable<String>(walletPk.value);
+    }
+    if (accountType.present) {
+      map['account_type'] = Variable<String>(accountType.value);
+    }
+    if (brokerBrandId.present) {
+      map['broker_brand_id'] = Variable<String>(brokerBrandId.value);
+    }
+    if (buyFeeRatePct.present) {
+      map['buy_fee_rate_pct'] = Variable<double>(buyFeeRatePct.value);
+    }
+    if (sellFeeRatePct.present) {
+      map['sell_fee_rate_pct'] = Variable<double>(sellFeeRatePct.value);
+    }
+    if (sellTaxRatePct.present) {
+      map['sell_tax_rate_pct'] = Variable<double>(sellTaxRatePct.value);
+    }
+    if (dividendTaxRatePct.present) {
+      map['dividend_tax_rate_pct'] = Variable<double>(dividendTaxRatePct.value);
+    }
+    if (marginInterestRatePct.present) {
+      map['margin_interest_rate_pct'] =
+          Variable<double>(marginInterestRatePct.value);
+    }
+    if (excludeTradesFromSpending.present) {
+      map['exclude_trades_from_spending'] =
+          Variable<bool>(excludeTradesFromSpending.value);
+    }
+    if (countDividendAsIncome.present) {
+      map['count_dividend_as_income'] =
+          Variable<bool>(countDividendAsIncome.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WalletStockConfigsCompanion(')
+          ..write('walletPk: $walletPk, ')
+          ..write('accountType: $accountType, ')
+          ..write('brokerBrandId: $brokerBrandId, ')
+          ..write('buyFeeRatePct: $buyFeeRatePct, ')
+          ..write('sellFeeRatePct: $sellFeeRatePct, ')
+          ..write('sellTaxRatePct: $sellTaxRatePct, ')
+          ..write('dividendTaxRatePct: $dividendTaxRatePct, ')
+          ..write('marginInterestRatePct: $marginInterestRatePct, ')
+          ..write('excludeTradesFromSpending: $excludeTradesFromSpending, ')
+          ..write('countDividendAsIncome: $countDividendAsIncome, ')
+          ..write('deleted: $deleted, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $StockTradesTable extends StockTrades
+    with TableInfo<$StockTradesTable, StockTradeEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StockTradesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _walletFkMeta =
+      const VerificationMeta('walletFk');
+  @override
+  late final GeneratedColumn<String> walletFk = GeneratedColumn<String>(
+      'wallet_fk', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sideMeta = const VerificationMeta('side');
+  @override
+  late final GeneratedColumn<String> side = GeneratedColumn<String>(
+      'side', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _quantityMeta =
+      const VerificationMeta('quantity');
+  @override
+  late final GeneratedColumn<int> quantity = GeneratedColumn<int>(
+      'quantity', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _priceVndMeta =
+      const VerificationMeta('priceVnd');
+  @override
+  late final GeneratedColumn<int> priceVnd = GeneratedColumn<int>(
+      'price_vnd', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _grossAmountVndMeta =
+      const VerificationMeta('grossAmountVnd');
+  @override
+  late final GeneratedColumn<int> grossAmountVnd = GeneratedColumn<int>(
+      'gross_amount_vnd', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _feeVndMeta = const VerificationMeta('feeVnd');
+  @override
+  late final GeneratedColumn<int> feeVnd = GeneratedColumn<int>(
+      'fee_vnd', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _taxVndMeta = const VerificationMeta('taxVnd');
+  @override
+  late final GeneratedColumn<int> taxVnd = GeneratedColumn<int>(
+      'tax_vnd', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _syncCashMeta =
+      const VerificationMeta('syncCash');
+  @override
+  late final GeneratedColumn<bool> syncCash = GeneratedColumn<bool>(
+      'sync_cash', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("sync_cash" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _linkedTransactionFkMeta =
+      const VerificationMeta('linkedTransactionFk');
+  @override
+  late final GeneratedColumn<String> linkedTransactionFk =
+      GeneratedColumn<String>('linked_transaction_fk', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _executedAtMeta =
+      const VerificationMeta('executedAt');
+  @override
+  late final GeneratedColumn<DateTime> executedAt = GeneratedColumn<DateTime>(
+      'executed_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _settleAtMeta =
+      const VerificationMeta('settleAt');
+  @override
+  late final GeneratedColumn<DateTime> settleAt = GeneratedColumn<DateTime>(
+      'settle_at', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+      'note', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _deletedMeta =
+      const VerificationMeta('deleted');
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+      'deleted', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("deleted" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        walletFk,
+        symbol,
+        side,
+        quantity,
+        priceVnd,
+        grossAmountVnd,
+        feeVnd,
+        taxVnd,
+        syncCash,
+        linkedTransactionFk,
+        executedAt,
+        settleAt,
+        note,
+        deleted,
+        createdAt,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'stock_trades';
+  @override
+  VerificationContext validateIntegrity(Insertable<StockTradeEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('wallet_fk')) {
+      context.handle(_walletFkMeta,
+          walletFk.isAcceptableOrUnknown(data['wallet_fk']!, _walletFkMeta));
+    } else if (isInserting) {
+      context.missing(_walletFkMeta);
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('side')) {
+      context.handle(
+          _sideMeta, side.isAcceptableOrUnknown(data['side']!, _sideMeta));
+    } else if (isInserting) {
+      context.missing(_sideMeta);
+    }
+    if (data.containsKey('quantity')) {
+      context.handle(_quantityMeta,
+          quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta));
+    }
+    if (data.containsKey('price_vnd')) {
+      context.handle(_priceVndMeta,
+          priceVnd.isAcceptableOrUnknown(data['price_vnd']!, _priceVndMeta));
+    }
+    if (data.containsKey('gross_amount_vnd')) {
+      context.handle(
+          _grossAmountVndMeta,
+          grossAmountVnd.isAcceptableOrUnknown(
+              data['gross_amount_vnd']!, _grossAmountVndMeta));
+    }
+    if (data.containsKey('fee_vnd')) {
+      context.handle(_feeVndMeta,
+          feeVnd.isAcceptableOrUnknown(data['fee_vnd']!, _feeVndMeta));
+    }
+    if (data.containsKey('tax_vnd')) {
+      context.handle(_taxVndMeta,
+          taxVnd.isAcceptableOrUnknown(data['tax_vnd']!, _taxVndMeta));
+    }
+    if (data.containsKey('sync_cash')) {
+      context.handle(_syncCashMeta,
+          syncCash.isAcceptableOrUnknown(data['sync_cash']!, _syncCashMeta));
+    }
+    if (data.containsKey('linked_transaction_fk')) {
+      context.handle(
+          _linkedTransactionFkMeta,
+          linkedTransactionFk.isAcceptableOrUnknown(
+              data['linked_transaction_fk']!, _linkedTransactionFkMeta));
+    }
+    if (data.containsKey('executed_at')) {
+      context.handle(
+          _executedAtMeta,
+          executedAt.isAcceptableOrUnknown(
+              data['executed_at']!, _executedAtMeta));
+    } else if (isInserting) {
+      context.missing(_executedAtMeta);
+    }
+    if (data.containsKey('settle_at')) {
+      context.handle(_settleAtMeta,
+          settleAt.isAcceptableOrUnknown(data['settle_at']!, _settleAtMeta));
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+          _noteMeta, note.isAcceptableOrUnknown(data['note']!, _noteMeta));
+    }
+    if (data.containsKey('deleted')) {
+      context.handle(_deletedMeta,
+          deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StockTradeEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StockTradeEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      walletFk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}wallet_fk'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      side: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}side'])!,
+      quantity: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}quantity'])!,
+      priceVnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}price_vnd'])!,
+      grossAmountVnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}gross_amount_vnd'])!,
+      feeVnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}fee_vnd'])!,
+      taxVnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}tax_vnd'])!,
+      syncCash: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}sync_cash'])!,
+      linkedTransactionFk: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}linked_transaction_fk']),
+      executedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}executed_at'])!,
+      settleAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}settle_at']),
+      note: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}note'])!,
+      deleted: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}deleted'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $StockTradesTable createAlias(String alias) {
+    return $StockTradesTable(attachedDatabase, alias);
+  }
+}
+
+class StockTradeEntry extends DataClass implements Insertable<StockTradeEntry> {
+  final String id;
+  final String walletFk;
+  final String symbol;
+  final String side;
+  final int quantity;
+  final int priceVnd;
+  final int grossAmountVnd;
+  final int feeVnd;
+  final int taxVnd;
+  final bool syncCash;
+  final String? linkedTransactionFk;
+  final DateTime executedAt;
+  final DateTime? settleAt;
+  final String note;
+  final bool deleted;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const StockTradeEntry(
+      {required this.id,
+      required this.walletFk,
+      required this.symbol,
+      required this.side,
+      required this.quantity,
+      required this.priceVnd,
+      required this.grossAmountVnd,
+      required this.feeVnd,
+      required this.taxVnd,
+      required this.syncCash,
+      this.linkedTransactionFk,
+      required this.executedAt,
+      this.settleAt,
+      required this.note,
+      required this.deleted,
+      required this.createdAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['wallet_fk'] = Variable<String>(walletFk);
+    map['symbol'] = Variable<String>(symbol);
+    map['side'] = Variable<String>(side);
+    map['quantity'] = Variable<int>(quantity);
+    map['price_vnd'] = Variable<int>(priceVnd);
+    map['gross_amount_vnd'] = Variable<int>(grossAmountVnd);
+    map['fee_vnd'] = Variable<int>(feeVnd);
+    map['tax_vnd'] = Variable<int>(taxVnd);
+    map['sync_cash'] = Variable<bool>(syncCash);
+    if (!nullToAbsent || linkedTransactionFk != null) {
+      map['linked_transaction_fk'] = Variable<String>(linkedTransactionFk);
+    }
+    map['executed_at'] = Variable<DateTime>(executedAt);
+    if (!nullToAbsent || settleAt != null) {
+      map['settle_at'] = Variable<DateTime>(settleAt);
+    }
+    map['note'] = Variable<String>(note);
+    map['deleted'] = Variable<bool>(deleted);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  StockTradesCompanion toCompanion(bool nullToAbsent) {
+    return StockTradesCompanion(
+      id: Value(id),
+      walletFk: Value(walletFk),
+      symbol: Value(symbol),
+      side: Value(side),
+      quantity: Value(quantity),
+      priceVnd: Value(priceVnd),
+      grossAmountVnd: Value(grossAmountVnd),
+      feeVnd: Value(feeVnd),
+      taxVnd: Value(taxVnd),
+      syncCash: Value(syncCash),
+      linkedTransactionFk: linkedTransactionFk == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedTransactionFk),
+      executedAt: Value(executedAt),
+      settleAt: settleAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(settleAt),
+      note: Value(note),
+      deleted: Value(deleted),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory StockTradeEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StockTradeEntry(
+      id: serializer.fromJson<String>(json['id']),
+      walletFk: serializer.fromJson<String>(json['walletFk']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      side: serializer.fromJson<String>(json['side']),
+      quantity: serializer.fromJson<int>(json['quantity']),
+      priceVnd: serializer.fromJson<int>(json['priceVnd']),
+      grossAmountVnd: serializer.fromJson<int>(json['grossAmountVnd']),
+      feeVnd: serializer.fromJson<int>(json['feeVnd']),
+      taxVnd: serializer.fromJson<int>(json['taxVnd']),
+      syncCash: serializer.fromJson<bool>(json['syncCash']),
+      linkedTransactionFk:
+          serializer.fromJson<String?>(json['linkedTransactionFk']),
+      executedAt: serializer.fromJson<DateTime>(json['executedAt']),
+      settleAt: serializer.fromJson<DateTime?>(json['settleAt']),
+      note: serializer.fromJson<String>(json['note']),
+      deleted: serializer.fromJson<bool>(json['deleted']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'walletFk': serializer.toJson<String>(walletFk),
+      'symbol': serializer.toJson<String>(symbol),
+      'side': serializer.toJson<String>(side),
+      'quantity': serializer.toJson<int>(quantity),
+      'priceVnd': serializer.toJson<int>(priceVnd),
+      'grossAmountVnd': serializer.toJson<int>(grossAmountVnd),
+      'feeVnd': serializer.toJson<int>(feeVnd),
+      'taxVnd': serializer.toJson<int>(taxVnd),
+      'syncCash': serializer.toJson<bool>(syncCash),
+      'linkedTransactionFk': serializer.toJson<String?>(linkedTransactionFk),
+      'executedAt': serializer.toJson<DateTime>(executedAt),
+      'settleAt': serializer.toJson<DateTime?>(settleAt),
+      'note': serializer.toJson<String>(note),
+      'deleted': serializer.toJson<bool>(deleted),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  StockTradeEntry copyWith(
+          {String? id,
+          String? walletFk,
+          String? symbol,
+          String? side,
+          int? quantity,
+          int? priceVnd,
+          int? grossAmountVnd,
+          int? feeVnd,
+          int? taxVnd,
+          bool? syncCash,
+          Value<String?> linkedTransactionFk = const Value.absent(),
+          DateTime? executedAt,
+          Value<DateTime?> settleAt = const Value.absent(),
+          String? note,
+          bool? deleted,
+          DateTime? createdAt,
+          DateTime? updatedAt}) =>
+      StockTradeEntry(
+        id: id ?? this.id,
+        walletFk: walletFk ?? this.walletFk,
+        symbol: symbol ?? this.symbol,
+        side: side ?? this.side,
+        quantity: quantity ?? this.quantity,
+        priceVnd: priceVnd ?? this.priceVnd,
+        grossAmountVnd: grossAmountVnd ?? this.grossAmountVnd,
+        feeVnd: feeVnd ?? this.feeVnd,
+        taxVnd: taxVnd ?? this.taxVnd,
+        syncCash: syncCash ?? this.syncCash,
+        linkedTransactionFk: linkedTransactionFk.present
+            ? linkedTransactionFk.value
+            : this.linkedTransactionFk,
+        executedAt: executedAt ?? this.executedAt,
+        settleAt: settleAt.present ? settleAt.value : this.settleAt,
+        note: note ?? this.note,
+        deleted: deleted ?? this.deleted,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('StockTradeEntry(')
+          ..write('id: $id, ')
+          ..write('walletFk: $walletFk, ')
+          ..write('symbol: $symbol, ')
+          ..write('side: $side, ')
+          ..write('quantity: $quantity, ')
+          ..write('priceVnd: $priceVnd, ')
+          ..write('grossAmountVnd: $grossAmountVnd, ')
+          ..write('feeVnd: $feeVnd, ')
+          ..write('taxVnd: $taxVnd, ')
+          ..write('syncCash: $syncCash, ')
+          ..write('linkedTransactionFk: $linkedTransactionFk, ')
+          ..write('executedAt: $executedAt, ')
+          ..write('settleAt: $settleAt, ')
+          ..write('note: $note, ')
+          ..write('deleted: $deleted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      walletFk,
+      symbol,
+      side,
+      quantity,
+      priceVnd,
+      grossAmountVnd,
+      feeVnd,
+      taxVnd,
+      syncCash,
+      linkedTransactionFk,
+      executedAt,
+      settleAt,
+      note,
+      deleted,
+      createdAt,
+      updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StockTradeEntry &&
+          other.id == this.id &&
+          other.walletFk == this.walletFk &&
+          other.symbol == this.symbol &&
+          other.side == this.side &&
+          other.quantity == this.quantity &&
+          other.priceVnd == this.priceVnd &&
+          other.grossAmountVnd == this.grossAmountVnd &&
+          other.feeVnd == this.feeVnd &&
+          other.taxVnd == this.taxVnd &&
+          other.syncCash == this.syncCash &&
+          other.linkedTransactionFk == this.linkedTransactionFk &&
+          other.executedAt == this.executedAt &&
+          other.settleAt == this.settleAt &&
+          other.note == this.note &&
+          other.deleted == this.deleted &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class StockTradesCompanion extends UpdateCompanion<StockTradeEntry> {
+  final Value<String> id;
+  final Value<String> walletFk;
+  final Value<String> symbol;
+  final Value<String> side;
+  final Value<int> quantity;
+  final Value<int> priceVnd;
+  final Value<int> grossAmountVnd;
+  final Value<int> feeVnd;
+  final Value<int> taxVnd;
+  final Value<bool> syncCash;
+  final Value<String?> linkedTransactionFk;
+  final Value<DateTime> executedAt;
+  final Value<DateTime?> settleAt;
+  final Value<String> note;
+  final Value<bool> deleted;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const StockTradesCompanion({
+    this.id = const Value.absent(),
+    this.walletFk = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.side = const Value.absent(),
+    this.quantity = const Value.absent(),
+    this.priceVnd = const Value.absent(),
+    this.grossAmountVnd = const Value.absent(),
+    this.feeVnd = const Value.absent(),
+    this.taxVnd = const Value.absent(),
+    this.syncCash = const Value.absent(),
+    this.linkedTransactionFk = const Value.absent(),
+    this.executedAt = const Value.absent(),
+    this.settleAt = const Value.absent(),
+    this.note = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StockTradesCompanion.insert({
+    required String id,
+    required String walletFk,
+    required String symbol,
+    required String side,
+    this.quantity = const Value.absent(),
+    this.priceVnd = const Value.absent(),
+    this.grossAmountVnd = const Value.absent(),
+    this.feeVnd = const Value.absent(),
+    this.taxVnd = const Value.absent(),
+    this.syncCash = const Value.absent(),
+    this.linkedTransactionFk = const Value.absent(),
+    required DateTime executedAt,
+    this.settleAt = const Value.absent(),
+    this.note = const Value.absent(),
+    this.deleted = const Value.absent(),
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        walletFk = Value(walletFk),
+        symbol = Value(symbol),
+        side = Value(side),
+        executedAt = Value(executedAt),
+        createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<StockTradeEntry> custom({
+    Expression<String>? id,
+    Expression<String>? walletFk,
+    Expression<String>? symbol,
+    Expression<String>? side,
+    Expression<int>? quantity,
+    Expression<int>? priceVnd,
+    Expression<int>? grossAmountVnd,
+    Expression<int>? feeVnd,
+    Expression<int>? taxVnd,
+    Expression<bool>? syncCash,
+    Expression<String>? linkedTransactionFk,
+    Expression<DateTime>? executedAt,
+    Expression<DateTime>? settleAt,
+    Expression<String>? note,
+    Expression<bool>? deleted,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (walletFk != null) 'wallet_fk': walletFk,
+      if (symbol != null) 'symbol': symbol,
+      if (side != null) 'side': side,
+      if (quantity != null) 'quantity': quantity,
+      if (priceVnd != null) 'price_vnd': priceVnd,
+      if (grossAmountVnd != null) 'gross_amount_vnd': grossAmountVnd,
+      if (feeVnd != null) 'fee_vnd': feeVnd,
+      if (taxVnd != null) 'tax_vnd': taxVnd,
+      if (syncCash != null) 'sync_cash': syncCash,
+      if (linkedTransactionFk != null)
+        'linked_transaction_fk': linkedTransactionFk,
+      if (executedAt != null) 'executed_at': executedAt,
+      if (settleAt != null) 'settle_at': settleAt,
+      if (note != null) 'note': note,
+      if (deleted != null) 'deleted': deleted,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StockTradesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? walletFk,
+      Value<String>? symbol,
+      Value<String>? side,
+      Value<int>? quantity,
+      Value<int>? priceVnd,
+      Value<int>? grossAmountVnd,
+      Value<int>? feeVnd,
+      Value<int>? taxVnd,
+      Value<bool>? syncCash,
+      Value<String?>? linkedTransactionFk,
+      Value<DateTime>? executedAt,
+      Value<DateTime?>? settleAt,
+      Value<String>? note,
+      Value<bool>? deleted,
+      Value<DateTime>? createdAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return StockTradesCompanion(
+      id: id ?? this.id,
+      walletFk: walletFk ?? this.walletFk,
+      symbol: symbol ?? this.symbol,
+      side: side ?? this.side,
+      quantity: quantity ?? this.quantity,
+      priceVnd: priceVnd ?? this.priceVnd,
+      grossAmountVnd: grossAmountVnd ?? this.grossAmountVnd,
+      feeVnd: feeVnd ?? this.feeVnd,
+      taxVnd: taxVnd ?? this.taxVnd,
+      syncCash: syncCash ?? this.syncCash,
+      linkedTransactionFk: linkedTransactionFk ?? this.linkedTransactionFk,
+      executedAt: executedAt ?? this.executedAt,
+      settleAt: settleAt ?? this.settleAt,
+      note: note ?? this.note,
+      deleted: deleted ?? this.deleted,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (walletFk.present) {
+      map['wallet_fk'] = Variable<String>(walletFk.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (side.present) {
+      map['side'] = Variable<String>(side.value);
+    }
+    if (quantity.present) {
+      map['quantity'] = Variable<int>(quantity.value);
+    }
+    if (priceVnd.present) {
+      map['price_vnd'] = Variable<int>(priceVnd.value);
+    }
+    if (grossAmountVnd.present) {
+      map['gross_amount_vnd'] = Variable<int>(grossAmountVnd.value);
+    }
+    if (feeVnd.present) {
+      map['fee_vnd'] = Variable<int>(feeVnd.value);
+    }
+    if (taxVnd.present) {
+      map['tax_vnd'] = Variable<int>(taxVnd.value);
+    }
+    if (syncCash.present) {
+      map['sync_cash'] = Variable<bool>(syncCash.value);
+    }
+    if (linkedTransactionFk.present) {
+      map['linked_transaction_fk'] =
+          Variable<String>(linkedTransactionFk.value);
+    }
+    if (executedAt.present) {
+      map['executed_at'] = Variable<DateTime>(executedAt.value);
+    }
+    if (settleAt.present) {
+      map['settle_at'] = Variable<DateTime>(settleAt.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockTradesCompanion(')
+          ..write('id: $id, ')
+          ..write('walletFk: $walletFk, ')
+          ..write('symbol: $symbol, ')
+          ..write('side: $side, ')
+          ..write('quantity: $quantity, ')
+          ..write('priceVnd: $priceVnd, ')
+          ..write('grossAmountVnd: $grossAmountVnd, ')
+          ..write('feeVnd: $feeVnd, ')
+          ..write('taxVnd: $taxVnd, ')
+          ..write('syncCash: $syncCash, ')
+          ..write('linkedTransactionFk: $linkedTransactionFk, ')
+          ..write('executedAt: $executedAt, ')
+          ..write('settleAt: $settleAt, ')
+          ..write('note: $note, ')
+          ..write('deleted: $deleted, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $StockSymbolsCacheTable extends StockSymbolsCache
+    with TableInfo<$StockSymbolsCacheTable, StockSymbolCacheEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StockSymbolsCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _organNameMeta =
+      const VerificationMeta('organName');
+  @override
+  late final GeneratedColumn<String> organName = GeneratedColumn<String>(
+      'organ_name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _organShortNameMeta =
+      const VerificationMeta('organShortName');
+  @override
+  late final GeneratedColumn<String> organShortName = GeneratedColumn<String>(
+      'organ_short_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _enOrganNameMeta =
+      const VerificationMeta('enOrganName');
+  @override
+  late final GeneratedColumn<String> enOrganName = GeneratedColumn<String>(
+      'en_organ_name', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _boardMeta = const VerificationMeta('board');
+  @override
+  late final GeneratedColumn<String> board = GeneratedColumn<String>(
+      'board', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _stockTypeMeta =
+      const VerificationMeta('stockType');
+  @override
+  late final GeneratedColumn<String> stockType = GeneratedColumn<String>(
+      'stock_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _icbCode2Meta =
+      const VerificationMeta('icbCode2');
+  @override
+  late final GeneratedColumn<String> icbCode2 = GeneratedColumn<String>(
+      'icb_code2', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        symbol,
+        organName,
+        organShortName,
+        enOrganName,
+        board,
+        stockType,
+        icbCode2,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'stock_symbols_cache';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<StockSymbolCacheEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('organ_name')) {
+      context.handle(_organNameMeta,
+          organName.isAcceptableOrUnknown(data['organ_name']!, _organNameMeta));
+    } else if (isInserting) {
+      context.missing(_organNameMeta);
+    }
+    if (data.containsKey('organ_short_name')) {
+      context.handle(
+          _organShortNameMeta,
+          organShortName.isAcceptableOrUnknown(
+              data['organ_short_name']!, _organShortNameMeta));
+    }
+    if (data.containsKey('en_organ_name')) {
+      context.handle(
+          _enOrganNameMeta,
+          enOrganName.isAcceptableOrUnknown(
+              data['en_organ_name']!, _enOrganNameMeta));
+    }
+    if (data.containsKey('board')) {
+      context.handle(
+          _boardMeta, board.isAcceptableOrUnknown(data['board']!, _boardMeta));
+    } else if (isInserting) {
+      context.missing(_boardMeta);
+    }
+    if (data.containsKey('stock_type')) {
+      context.handle(_stockTypeMeta,
+          stockType.isAcceptableOrUnknown(data['stock_type']!, _stockTypeMeta));
+    } else if (isInserting) {
+      context.missing(_stockTypeMeta);
+    }
+    if (data.containsKey('icb_code2')) {
+      context.handle(_icbCode2Meta,
+          icbCode2.isAcceptableOrUnknown(data['icb_code2']!, _icbCode2Meta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {symbol};
+  @override
+  StockSymbolCacheEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StockSymbolCacheEntry(
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      organName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}organ_name'])!,
+      organShortName: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}organ_short_name'])!,
+      enOrganName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}en_organ_name'])!,
+      board: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}board'])!,
+      stockType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}stock_type'])!,
+      icbCode2: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}icb_code2']),
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $StockSymbolsCacheTable createAlias(String alias) {
+    return $StockSymbolsCacheTable(attachedDatabase, alias);
+  }
+}
+
+class StockSymbolCacheEntry extends DataClass
+    implements Insertable<StockSymbolCacheEntry> {
+  final String symbol;
+  final String organName;
+  final String organShortName;
+  final String enOrganName;
+  final String board;
+  final String stockType;
+  final String? icbCode2;
+  final DateTime updatedAt;
+  const StockSymbolCacheEntry(
+      {required this.symbol,
+      required this.organName,
+      required this.organShortName,
+      required this.enOrganName,
+      required this.board,
+      required this.stockType,
+      this.icbCode2,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['symbol'] = Variable<String>(symbol);
+    map['organ_name'] = Variable<String>(organName);
+    map['organ_short_name'] = Variable<String>(organShortName);
+    map['en_organ_name'] = Variable<String>(enOrganName);
+    map['board'] = Variable<String>(board);
+    map['stock_type'] = Variable<String>(stockType);
+    if (!nullToAbsent || icbCode2 != null) {
+      map['icb_code2'] = Variable<String>(icbCode2);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  StockSymbolsCacheCompanion toCompanion(bool nullToAbsent) {
+    return StockSymbolsCacheCompanion(
+      symbol: Value(symbol),
+      organName: Value(organName),
+      organShortName: Value(organShortName),
+      enOrganName: Value(enOrganName),
+      board: Value(board),
+      stockType: Value(stockType),
+      icbCode2: icbCode2 == null && nullToAbsent
+          ? const Value.absent()
+          : Value(icbCode2),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory StockSymbolCacheEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StockSymbolCacheEntry(
+      symbol: serializer.fromJson<String>(json['symbol']),
+      organName: serializer.fromJson<String>(json['organName']),
+      organShortName: serializer.fromJson<String>(json['organShortName']),
+      enOrganName: serializer.fromJson<String>(json['enOrganName']),
+      board: serializer.fromJson<String>(json['board']),
+      stockType: serializer.fromJson<String>(json['stockType']),
+      icbCode2: serializer.fromJson<String?>(json['icbCode2']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'symbol': serializer.toJson<String>(symbol),
+      'organName': serializer.toJson<String>(organName),
+      'organShortName': serializer.toJson<String>(organShortName),
+      'enOrganName': serializer.toJson<String>(enOrganName),
+      'board': serializer.toJson<String>(board),
+      'stockType': serializer.toJson<String>(stockType),
+      'icbCode2': serializer.toJson<String?>(icbCode2),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  StockSymbolCacheEntry copyWith(
+          {String? symbol,
+          String? organName,
+          String? organShortName,
+          String? enOrganName,
+          String? board,
+          String? stockType,
+          Value<String?> icbCode2 = const Value.absent(),
+          DateTime? updatedAt}) =>
+      StockSymbolCacheEntry(
+        symbol: symbol ?? this.symbol,
+        organName: organName ?? this.organName,
+        organShortName: organShortName ?? this.organShortName,
+        enOrganName: enOrganName ?? this.enOrganName,
+        board: board ?? this.board,
+        stockType: stockType ?? this.stockType,
+        icbCode2: icbCode2.present ? icbCode2.value : this.icbCode2,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('StockSymbolCacheEntry(')
+          ..write('symbol: $symbol, ')
+          ..write('organName: $organName, ')
+          ..write('organShortName: $organShortName, ')
+          ..write('enOrganName: $enOrganName, ')
+          ..write('board: $board, ')
+          ..write('stockType: $stockType, ')
+          ..write('icbCode2: $icbCode2, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(symbol, organName, organShortName,
+      enOrganName, board, stockType, icbCode2, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StockSymbolCacheEntry &&
+          other.symbol == this.symbol &&
+          other.organName == this.organName &&
+          other.organShortName == this.organShortName &&
+          other.enOrganName == this.enOrganName &&
+          other.board == this.board &&
+          other.stockType == this.stockType &&
+          other.icbCode2 == this.icbCode2 &&
+          other.updatedAt == this.updatedAt);
+}
+
+class StockSymbolsCacheCompanion
+    extends UpdateCompanion<StockSymbolCacheEntry> {
+  final Value<String> symbol;
+  final Value<String> organName;
+  final Value<String> organShortName;
+  final Value<String> enOrganName;
+  final Value<String> board;
+  final Value<String> stockType;
+  final Value<String?> icbCode2;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const StockSymbolsCacheCompanion({
+    this.symbol = const Value.absent(),
+    this.organName = const Value.absent(),
+    this.organShortName = const Value.absent(),
+    this.enOrganName = const Value.absent(),
+    this.board = const Value.absent(),
+    this.stockType = const Value.absent(),
+    this.icbCode2 = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StockSymbolsCacheCompanion.insert({
+    required String symbol,
+    required String organName,
+    this.organShortName = const Value.absent(),
+    this.enOrganName = const Value.absent(),
+    required String board,
+    required String stockType,
+    this.icbCode2 = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : symbol = Value(symbol),
+        organName = Value(organName),
+        board = Value(board),
+        stockType = Value(stockType),
+        updatedAt = Value(updatedAt);
+  static Insertable<StockSymbolCacheEntry> custom({
+    Expression<String>? symbol,
+    Expression<String>? organName,
+    Expression<String>? organShortName,
+    Expression<String>? enOrganName,
+    Expression<String>? board,
+    Expression<String>? stockType,
+    Expression<String>? icbCode2,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (symbol != null) 'symbol': symbol,
+      if (organName != null) 'organ_name': organName,
+      if (organShortName != null) 'organ_short_name': organShortName,
+      if (enOrganName != null) 'en_organ_name': enOrganName,
+      if (board != null) 'board': board,
+      if (stockType != null) 'stock_type': stockType,
+      if (icbCode2 != null) 'icb_code2': icbCode2,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StockSymbolsCacheCompanion copyWith(
+      {Value<String>? symbol,
+      Value<String>? organName,
+      Value<String>? organShortName,
+      Value<String>? enOrganName,
+      Value<String>? board,
+      Value<String>? stockType,
+      Value<String?>? icbCode2,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return StockSymbolsCacheCompanion(
+      symbol: symbol ?? this.symbol,
+      organName: organName ?? this.organName,
+      organShortName: organShortName ?? this.organShortName,
+      enOrganName: enOrganName ?? this.enOrganName,
+      board: board ?? this.board,
+      stockType: stockType ?? this.stockType,
+      icbCode2: icbCode2 ?? this.icbCode2,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (organName.present) {
+      map['organ_name'] = Variable<String>(organName.value);
+    }
+    if (organShortName.present) {
+      map['organ_short_name'] = Variable<String>(organShortName.value);
+    }
+    if (enOrganName.present) {
+      map['en_organ_name'] = Variable<String>(enOrganName.value);
+    }
+    if (board.present) {
+      map['board'] = Variable<String>(board.value);
+    }
+    if (stockType.present) {
+      map['stock_type'] = Variable<String>(stockType.value);
+    }
+    if (icbCode2.present) {
+      map['icb_code2'] = Variable<String>(icbCode2.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockSymbolsCacheCompanion(')
+          ..write('symbol: $symbol, ')
+          ..write('organName: $organName, ')
+          ..write('organShortName: $organShortName, ')
+          ..write('enOrganName: $enOrganName, ')
+          ..write('board: $board, ')
+          ..write('stockType: $stockType, ')
+          ..write('icbCode2: $icbCode2, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $StockQuotesCacheTable extends StockQuotesCache
+    with TableInfo<$StockQuotesCacheTable, StockQuoteCacheEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StockQuotesCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _isIndexMeta =
+      const VerificationMeta('isIndex');
+  @override
+  late final GeneratedColumn<bool> isIndex = GeneratedColumn<bool>(
+      'is_index', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_index" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  @override
+  late final GeneratedColumn<double> price = GeneratedColumn<double>(
+      'price', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _refPriceMeta =
+      const VerificationMeta('refPrice');
+  @override
+  late final GeneratedColumn<double> refPrice = GeneratedColumn<double>(
+      'ref_price', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _ceilingPriceMeta =
+      const VerificationMeta('ceilingPrice');
+  @override
+  late final GeneratedColumn<double> ceilingPrice = GeneratedColumn<double>(
+      'ceiling_price', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _floorPriceMeta =
+      const VerificationMeta('floorPrice');
+  @override
+  late final GeneratedColumn<double> floorPrice = GeneratedColumn<double>(
+      'floor_price', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _openPriceMeta =
+      const VerificationMeta('openPrice');
+  @override
+  late final GeneratedColumn<double> openPrice = GeneratedColumn<double>(
+      'open_price', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _highPriceMeta =
+      const VerificationMeta('highPrice');
+  @override
+  late final GeneratedColumn<double> highPrice = GeneratedColumn<double>(
+      'high_price', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _lowPriceMeta =
+      const VerificationMeta('lowPrice');
+  @override
+  late final GeneratedColumn<double> lowPrice = GeneratedColumn<double>(
+      'low_price', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _changeMeta = const VerificationMeta('change');
+  @override
+  late final GeneratedColumn<double> change = GeneratedColumn<double>(
+      'change', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _changePctMeta =
+      const VerificationMeta('changePct');
+  @override
+  late final GeneratedColumn<double> changePct = GeneratedColumn<double>(
+      'change_pct', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _volumeMeta = const VerificationMeta('volume');
+  @override
+  late final GeneratedColumn<int> volume = GeneratedColumn<int>(
+      'volume', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _valueMillionVndMeta =
+      const VerificationMeta('valueMillionVnd');
+  @override
+  late final GeneratedColumn<double> valueMillionVnd = GeneratedColumn<double>(
+      'value_million_vnd', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _foreignBuyVolumeMeta =
+      const VerificationMeta('foreignBuyVolume');
+  @override
+  late final GeneratedColumn<double> foreignBuyVolume = GeneratedColumn<double>(
+      'foreign_buy_volume', aliasedName, false,
+      type: DriftSqlType.double,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _foreignSellVolumeMeta =
+      const VerificationMeta('foreignSellVolume');
+  @override
+  late final GeneratedColumn<double> foreignSellVolume =
+      GeneratedColumn<double>('foreign_sell_volume', aliasedName, false,
+          type: DriftSqlType.double,
+          requiredDuringInsert: false,
+          defaultValue: const Constant(0));
+  static const VerificationMeta _sessionMeta =
+      const VerificationMeta('session');
+  @override
+  late final GeneratedColumn<String> session = GeneratedColumn<String>(
+      'session', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+      'source', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _marketTimeMeta =
+      const VerificationMeta('marketTime');
+  @override
+  late final GeneratedColumn<DateTime> marketTime = GeneratedColumn<DateTime>(
+      'market_time', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _fetchedAtMeta =
+      const VerificationMeta('fetchedAt');
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+      'fetched_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        symbol,
+        isIndex,
+        price,
+        refPrice,
+        ceilingPrice,
+        floorPrice,
+        openPrice,
+        highPrice,
+        lowPrice,
+        change,
+        changePct,
+        volume,
+        valueMillionVnd,
+        foreignBuyVolume,
+        foreignSellVolume,
+        session,
+        source,
+        marketTime,
+        fetchedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'stock_quotes_cache';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<StockQuoteCacheEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('is_index')) {
+      context.handle(_isIndexMeta,
+          isIndex.isAcceptableOrUnknown(data['is_index']!, _isIndexMeta));
+    }
+    if (data.containsKey('price')) {
+      context.handle(
+          _priceMeta, price.isAcceptableOrUnknown(data['price']!, _priceMeta));
+    } else if (isInserting) {
+      context.missing(_priceMeta);
+    }
+    if (data.containsKey('ref_price')) {
+      context.handle(_refPriceMeta,
+          refPrice.isAcceptableOrUnknown(data['ref_price']!, _refPriceMeta));
+    }
+    if (data.containsKey('ceiling_price')) {
+      context.handle(
+          _ceilingPriceMeta,
+          ceilingPrice.isAcceptableOrUnknown(
+              data['ceiling_price']!, _ceilingPriceMeta));
+    }
+    if (data.containsKey('floor_price')) {
+      context.handle(
+          _floorPriceMeta,
+          floorPrice.isAcceptableOrUnknown(
+              data['floor_price']!, _floorPriceMeta));
+    }
+    if (data.containsKey('open_price')) {
+      context.handle(_openPriceMeta,
+          openPrice.isAcceptableOrUnknown(data['open_price']!, _openPriceMeta));
+    }
+    if (data.containsKey('high_price')) {
+      context.handle(_highPriceMeta,
+          highPrice.isAcceptableOrUnknown(data['high_price']!, _highPriceMeta));
+    }
+    if (data.containsKey('low_price')) {
+      context.handle(_lowPriceMeta,
+          lowPrice.isAcceptableOrUnknown(data['low_price']!, _lowPriceMeta));
+    }
+    if (data.containsKey('change')) {
+      context.handle(_changeMeta,
+          change.isAcceptableOrUnknown(data['change']!, _changeMeta));
+    }
+    if (data.containsKey('change_pct')) {
+      context.handle(_changePctMeta,
+          changePct.isAcceptableOrUnknown(data['change_pct']!, _changePctMeta));
+    }
+    if (data.containsKey('volume')) {
+      context.handle(_volumeMeta,
+          volume.isAcceptableOrUnknown(data['volume']!, _volumeMeta));
+    }
+    if (data.containsKey('value_million_vnd')) {
+      context.handle(
+          _valueMillionVndMeta,
+          valueMillionVnd.isAcceptableOrUnknown(
+              data['value_million_vnd']!, _valueMillionVndMeta));
+    }
+    if (data.containsKey('foreign_buy_volume')) {
+      context.handle(
+          _foreignBuyVolumeMeta,
+          foreignBuyVolume.isAcceptableOrUnknown(
+              data['foreign_buy_volume']!, _foreignBuyVolumeMeta));
+    }
+    if (data.containsKey('foreign_sell_volume')) {
+      context.handle(
+          _foreignSellVolumeMeta,
+          foreignSellVolume.isAcceptableOrUnknown(
+              data['foreign_sell_volume']!, _foreignSellVolumeMeta));
+    }
+    if (data.containsKey('session')) {
+      context.handle(_sessionMeta,
+          session.isAcceptableOrUnknown(data['session']!, _sessionMeta));
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta,
+          source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('market_time')) {
+      context.handle(
+          _marketTimeMeta,
+          marketTime.isAcceptableOrUnknown(
+              data['market_time']!, _marketTimeMeta));
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(_fetchedAtMeta,
+          fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta));
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {symbol};
+  @override
+  StockQuoteCacheEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StockQuoteCacheEntry(
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      isIndex: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_index'])!,
+      price: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}price'])!,
+      refPrice: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}ref_price'])!,
+      ceilingPrice: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}ceiling_price'])!,
+      floorPrice: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}floor_price'])!,
+      openPrice: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}open_price'])!,
+      highPrice: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}high_price'])!,
+      lowPrice: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}low_price'])!,
+      change: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}change'])!,
+      changePct: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}change_pct'])!,
+      volume: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}volume'])!,
+      valueMillionVnd: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}value_million_vnd'])!,
+      foreignBuyVolume: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}foreign_buy_volume'])!,
+      foreignSellVolume: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}foreign_sell_volume'])!,
+      session: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session'])!,
+      source: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
+      marketTime: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}market_time']),
+      fetchedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}fetched_at'])!,
+    );
+  }
+
+  @override
+  $StockQuotesCacheTable createAlias(String alias) {
+    return $StockQuotesCacheTable(attachedDatabase, alias);
+  }
+}
+
+class StockQuoteCacheEntry extends DataClass
+    implements Insertable<StockQuoteCacheEntry> {
+  final String symbol;
+  final bool isIndex;
+  final double price;
+  final double refPrice;
+  final double ceilingPrice;
+  final double floorPrice;
+  final double openPrice;
+  final double highPrice;
+  final double lowPrice;
+  final double change;
+  final double changePct;
+  final int volume;
+  final double valueMillionVnd;
+  final double foreignBuyVolume;
+  final double foreignSellVolume;
+  final String session;
+  final String source;
+  final DateTime? marketTime;
+  final DateTime fetchedAt;
+  const StockQuoteCacheEntry(
+      {required this.symbol,
+      required this.isIndex,
+      required this.price,
+      required this.refPrice,
+      required this.ceilingPrice,
+      required this.floorPrice,
+      required this.openPrice,
+      required this.highPrice,
+      required this.lowPrice,
+      required this.change,
+      required this.changePct,
+      required this.volume,
+      required this.valueMillionVnd,
+      required this.foreignBuyVolume,
+      required this.foreignSellVolume,
+      required this.session,
+      required this.source,
+      this.marketTime,
+      required this.fetchedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['symbol'] = Variable<String>(symbol);
+    map['is_index'] = Variable<bool>(isIndex);
+    map['price'] = Variable<double>(price);
+    map['ref_price'] = Variable<double>(refPrice);
+    map['ceiling_price'] = Variable<double>(ceilingPrice);
+    map['floor_price'] = Variable<double>(floorPrice);
+    map['open_price'] = Variable<double>(openPrice);
+    map['high_price'] = Variable<double>(highPrice);
+    map['low_price'] = Variable<double>(lowPrice);
+    map['change'] = Variable<double>(change);
+    map['change_pct'] = Variable<double>(changePct);
+    map['volume'] = Variable<int>(volume);
+    map['value_million_vnd'] = Variable<double>(valueMillionVnd);
+    map['foreign_buy_volume'] = Variable<double>(foreignBuyVolume);
+    map['foreign_sell_volume'] = Variable<double>(foreignSellVolume);
+    map['session'] = Variable<String>(session);
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || marketTime != null) {
+      map['market_time'] = Variable<DateTime>(marketTime);
+    }
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  StockQuotesCacheCompanion toCompanion(bool nullToAbsent) {
+    return StockQuotesCacheCompanion(
+      symbol: Value(symbol),
+      isIndex: Value(isIndex),
+      price: Value(price),
+      refPrice: Value(refPrice),
+      ceilingPrice: Value(ceilingPrice),
+      floorPrice: Value(floorPrice),
+      openPrice: Value(openPrice),
+      highPrice: Value(highPrice),
+      lowPrice: Value(lowPrice),
+      change: Value(change),
+      changePct: Value(changePct),
+      volume: Value(volume),
+      valueMillionVnd: Value(valueMillionVnd),
+      foreignBuyVolume: Value(foreignBuyVolume),
+      foreignSellVolume: Value(foreignSellVolume),
+      session: Value(session),
+      source: Value(source),
+      marketTime: marketTime == null && nullToAbsent
+          ? const Value.absent()
+          : Value(marketTime),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory StockQuoteCacheEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StockQuoteCacheEntry(
+      symbol: serializer.fromJson<String>(json['symbol']),
+      isIndex: serializer.fromJson<bool>(json['isIndex']),
+      price: serializer.fromJson<double>(json['price']),
+      refPrice: serializer.fromJson<double>(json['refPrice']),
+      ceilingPrice: serializer.fromJson<double>(json['ceilingPrice']),
+      floorPrice: serializer.fromJson<double>(json['floorPrice']),
+      openPrice: serializer.fromJson<double>(json['openPrice']),
+      highPrice: serializer.fromJson<double>(json['highPrice']),
+      lowPrice: serializer.fromJson<double>(json['lowPrice']),
+      change: serializer.fromJson<double>(json['change']),
+      changePct: serializer.fromJson<double>(json['changePct']),
+      volume: serializer.fromJson<int>(json['volume']),
+      valueMillionVnd: serializer.fromJson<double>(json['valueMillionVnd']),
+      foreignBuyVolume: serializer.fromJson<double>(json['foreignBuyVolume']),
+      foreignSellVolume: serializer.fromJson<double>(json['foreignSellVolume']),
+      session: serializer.fromJson<String>(json['session']),
+      source: serializer.fromJson<String>(json['source']),
+      marketTime: serializer.fromJson<DateTime?>(json['marketTime']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'symbol': serializer.toJson<String>(symbol),
+      'isIndex': serializer.toJson<bool>(isIndex),
+      'price': serializer.toJson<double>(price),
+      'refPrice': serializer.toJson<double>(refPrice),
+      'ceilingPrice': serializer.toJson<double>(ceilingPrice),
+      'floorPrice': serializer.toJson<double>(floorPrice),
+      'openPrice': serializer.toJson<double>(openPrice),
+      'highPrice': serializer.toJson<double>(highPrice),
+      'lowPrice': serializer.toJson<double>(lowPrice),
+      'change': serializer.toJson<double>(change),
+      'changePct': serializer.toJson<double>(changePct),
+      'volume': serializer.toJson<int>(volume),
+      'valueMillionVnd': serializer.toJson<double>(valueMillionVnd),
+      'foreignBuyVolume': serializer.toJson<double>(foreignBuyVolume),
+      'foreignSellVolume': serializer.toJson<double>(foreignSellVolume),
+      'session': serializer.toJson<String>(session),
+      'source': serializer.toJson<String>(source),
+      'marketTime': serializer.toJson<DateTime?>(marketTime),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  StockQuoteCacheEntry copyWith(
+          {String? symbol,
+          bool? isIndex,
+          double? price,
+          double? refPrice,
+          double? ceilingPrice,
+          double? floorPrice,
+          double? openPrice,
+          double? highPrice,
+          double? lowPrice,
+          double? change,
+          double? changePct,
+          int? volume,
+          double? valueMillionVnd,
+          double? foreignBuyVolume,
+          double? foreignSellVolume,
+          String? session,
+          String? source,
+          Value<DateTime?> marketTime = const Value.absent(),
+          DateTime? fetchedAt}) =>
+      StockQuoteCacheEntry(
+        symbol: symbol ?? this.symbol,
+        isIndex: isIndex ?? this.isIndex,
+        price: price ?? this.price,
+        refPrice: refPrice ?? this.refPrice,
+        ceilingPrice: ceilingPrice ?? this.ceilingPrice,
+        floorPrice: floorPrice ?? this.floorPrice,
+        openPrice: openPrice ?? this.openPrice,
+        highPrice: highPrice ?? this.highPrice,
+        lowPrice: lowPrice ?? this.lowPrice,
+        change: change ?? this.change,
+        changePct: changePct ?? this.changePct,
+        volume: volume ?? this.volume,
+        valueMillionVnd: valueMillionVnd ?? this.valueMillionVnd,
+        foreignBuyVolume: foreignBuyVolume ?? this.foreignBuyVolume,
+        foreignSellVolume: foreignSellVolume ?? this.foreignSellVolume,
+        session: session ?? this.session,
+        source: source ?? this.source,
+        marketTime: marketTime.present ? marketTime.value : this.marketTime,
+        fetchedAt: fetchedAt ?? this.fetchedAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('StockQuoteCacheEntry(')
+          ..write('symbol: $symbol, ')
+          ..write('isIndex: $isIndex, ')
+          ..write('price: $price, ')
+          ..write('refPrice: $refPrice, ')
+          ..write('ceilingPrice: $ceilingPrice, ')
+          ..write('floorPrice: $floorPrice, ')
+          ..write('openPrice: $openPrice, ')
+          ..write('highPrice: $highPrice, ')
+          ..write('lowPrice: $lowPrice, ')
+          ..write('change: $change, ')
+          ..write('changePct: $changePct, ')
+          ..write('volume: $volume, ')
+          ..write('valueMillionVnd: $valueMillionVnd, ')
+          ..write('foreignBuyVolume: $foreignBuyVolume, ')
+          ..write('foreignSellVolume: $foreignSellVolume, ')
+          ..write('session: $session, ')
+          ..write('source: $source, ')
+          ..write('marketTime: $marketTime, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      symbol,
+      isIndex,
+      price,
+      refPrice,
+      ceilingPrice,
+      floorPrice,
+      openPrice,
+      highPrice,
+      lowPrice,
+      change,
+      changePct,
+      volume,
+      valueMillionVnd,
+      foreignBuyVolume,
+      foreignSellVolume,
+      session,
+      source,
+      marketTime,
+      fetchedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StockQuoteCacheEntry &&
+          other.symbol == this.symbol &&
+          other.isIndex == this.isIndex &&
+          other.price == this.price &&
+          other.refPrice == this.refPrice &&
+          other.ceilingPrice == this.ceilingPrice &&
+          other.floorPrice == this.floorPrice &&
+          other.openPrice == this.openPrice &&
+          other.highPrice == this.highPrice &&
+          other.lowPrice == this.lowPrice &&
+          other.change == this.change &&
+          other.changePct == this.changePct &&
+          other.volume == this.volume &&
+          other.valueMillionVnd == this.valueMillionVnd &&
+          other.foreignBuyVolume == this.foreignBuyVolume &&
+          other.foreignSellVolume == this.foreignSellVolume &&
+          other.session == this.session &&
+          other.source == this.source &&
+          other.marketTime == this.marketTime &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class StockQuotesCacheCompanion extends UpdateCompanion<StockQuoteCacheEntry> {
+  final Value<String> symbol;
+  final Value<bool> isIndex;
+  final Value<double> price;
+  final Value<double> refPrice;
+  final Value<double> ceilingPrice;
+  final Value<double> floorPrice;
+  final Value<double> openPrice;
+  final Value<double> highPrice;
+  final Value<double> lowPrice;
+  final Value<double> change;
+  final Value<double> changePct;
+  final Value<int> volume;
+  final Value<double> valueMillionVnd;
+  final Value<double> foreignBuyVolume;
+  final Value<double> foreignSellVolume;
+  final Value<String> session;
+  final Value<String> source;
+  final Value<DateTime?> marketTime;
+  final Value<DateTime> fetchedAt;
+  final Value<int> rowid;
+  const StockQuotesCacheCompanion({
+    this.symbol = const Value.absent(),
+    this.isIndex = const Value.absent(),
+    this.price = const Value.absent(),
+    this.refPrice = const Value.absent(),
+    this.ceilingPrice = const Value.absent(),
+    this.floorPrice = const Value.absent(),
+    this.openPrice = const Value.absent(),
+    this.highPrice = const Value.absent(),
+    this.lowPrice = const Value.absent(),
+    this.change = const Value.absent(),
+    this.changePct = const Value.absent(),
+    this.volume = const Value.absent(),
+    this.valueMillionVnd = const Value.absent(),
+    this.foreignBuyVolume = const Value.absent(),
+    this.foreignSellVolume = const Value.absent(),
+    this.session = const Value.absent(),
+    this.source = const Value.absent(),
+    this.marketTime = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StockQuotesCacheCompanion.insert({
+    required String symbol,
+    this.isIndex = const Value.absent(),
+    required double price,
+    this.refPrice = const Value.absent(),
+    this.ceilingPrice = const Value.absent(),
+    this.floorPrice = const Value.absent(),
+    this.openPrice = const Value.absent(),
+    this.highPrice = const Value.absent(),
+    this.lowPrice = const Value.absent(),
+    this.change = const Value.absent(),
+    this.changePct = const Value.absent(),
+    this.volume = const Value.absent(),
+    this.valueMillionVnd = const Value.absent(),
+    this.foreignBuyVolume = const Value.absent(),
+    this.foreignSellVolume = const Value.absent(),
+    this.session = const Value.absent(),
+    required String source,
+    this.marketTime = const Value.absent(),
+    required DateTime fetchedAt,
+    this.rowid = const Value.absent(),
+  })  : symbol = Value(symbol),
+        price = Value(price),
+        source = Value(source),
+        fetchedAt = Value(fetchedAt);
+  static Insertable<StockQuoteCacheEntry> custom({
+    Expression<String>? symbol,
+    Expression<bool>? isIndex,
+    Expression<double>? price,
+    Expression<double>? refPrice,
+    Expression<double>? ceilingPrice,
+    Expression<double>? floorPrice,
+    Expression<double>? openPrice,
+    Expression<double>? highPrice,
+    Expression<double>? lowPrice,
+    Expression<double>? change,
+    Expression<double>? changePct,
+    Expression<int>? volume,
+    Expression<double>? valueMillionVnd,
+    Expression<double>? foreignBuyVolume,
+    Expression<double>? foreignSellVolume,
+    Expression<String>? session,
+    Expression<String>? source,
+    Expression<DateTime>? marketTime,
+    Expression<DateTime>? fetchedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (symbol != null) 'symbol': symbol,
+      if (isIndex != null) 'is_index': isIndex,
+      if (price != null) 'price': price,
+      if (refPrice != null) 'ref_price': refPrice,
+      if (ceilingPrice != null) 'ceiling_price': ceilingPrice,
+      if (floorPrice != null) 'floor_price': floorPrice,
+      if (openPrice != null) 'open_price': openPrice,
+      if (highPrice != null) 'high_price': highPrice,
+      if (lowPrice != null) 'low_price': lowPrice,
+      if (change != null) 'change': change,
+      if (changePct != null) 'change_pct': changePct,
+      if (volume != null) 'volume': volume,
+      if (valueMillionVnd != null) 'value_million_vnd': valueMillionVnd,
+      if (foreignBuyVolume != null) 'foreign_buy_volume': foreignBuyVolume,
+      if (foreignSellVolume != null) 'foreign_sell_volume': foreignSellVolume,
+      if (session != null) 'session': session,
+      if (source != null) 'source': source,
+      if (marketTime != null) 'market_time': marketTime,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StockQuotesCacheCompanion copyWith(
+      {Value<String>? symbol,
+      Value<bool>? isIndex,
+      Value<double>? price,
+      Value<double>? refPrice,
+      Value<double>? ceilingPrice,
+      Value<double>? floorPrice,
+      Value<double>? openPrice,
+      Value<double>? highPrice,
+      Value<double>? lowPrice,
+      Value<double>? change,
+      Value<double>? changePct,
+      Value<int>? volume,
+      Value<double>? valueMillionVnd,
+      Value<double>? foreignBuyVolume,
+      Value<double>? foreignSellVolume,
+      Value<String>? session,
+      Value<String>? source,
+      Value<DateTime?>? marketTime,
+      Value<DateTime>? fetchedAt,
+      Value<int>? rowid}) {
+    return StockQuotesCacheCompanion(
+      symbol: symbol ?? this.symbol,
+      isIndex: isIndex ?? this.isIndex,
+      price: price ?? this.price,
+      refPrice: refPrice ?? this.refPrice,
+      ceilingPrice: ceilingPrice ?? this.ceilingPrice,
+      floorPrice: floorPrice ?? this.floorPrice,
+      openPrice: openPrice ?? this.openPrice,
+      highPrice: highPrice ?? this.highPrice,
+      lowPrice: lowPrice ?? this.lowPrice,
+      change: change ?? this.change,
+      changePct: changePct ?? this.changePct,
+      volume: volume ?? this.volume,
+      valueMillionVnd: valueMillionVnd ?? this.valueMillionVnd,
+      foreignBuyVolume: foreignBuyVolume ?? this.foreignBuyVolume,
+      foreignSellVolume: foreignSellVolume ?? this.foreignSellVolume,
+      session: session ?? this.session,
+      source: source ?? this.source,
+      marketTime: marketTime ?? this.marketTime,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (isIndex.present) {
+      map['is_index'] = Variable<bool>(isIndex.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<double>(price.value);
+    }
+    if (refPrice.present) {
+      map['ref_price'] = Variable<double>(refPrice.value);
+    }
+    if (ceilingPrice.present) {
+      map['ceiling_price'] = Variable<double>(ceilingPrice.value);
+    }
+    if (floorPrice.present) {
+      map['floor_price'] = Variable<double>(floorPrice.value);
+    }
+    if (openPrice.present) {
+      map['open_price'] = Variable<double>(openPrice.value);
+    }
+    if (highPrice.present) {
+      map['high_price'] = Variable<double>(highPrice.value);
+    }
+    if (lowPrice.present) {
+      map['low_price'] = Variable<double>(lowPrice.value);
+    }
+    if (change.present) {
+      map['change'] = Variable<double>(change.value);
+    }
+    if (changePct.present) {
+      map['change_pct'] = Variable<double>(changePct.value);
+    }
+    if (volume.present) {
+      map['volume'] = Variable<int>(volume.value);
+    }
+    if (valueMillionVnd.present) {
+      map['value_million_vnd'] = Variable<double>(valueMillionVnd.value);
+    }
+    if (foreignBuyVolume.present) {
+      map['foreign_buy_volume'] = Variable<double>(foreignBuyVolume.value);
+    }
+    if (foreignSellVolume.present) {
+      map['foreign_sell_volume'] = Variable<double>(foreignSellVolume.value);
+    }
+    if (session.present) {
+      map['session'] = Variable<String>(session.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (marketTime.present) {
+      map['market_time'] = Variable<DateTime>(marketTime.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockQuotesCacheCompanion(')
+          ..write('symbol: $symbol, ')
+          ..write('isIndex: $isIndex, ')
+          ..write('price: $price, ')
+          ..write('refPrice: $refPrice, ')
+          ..write('ceilingPrice: $ceilingPrice, ')
+          ..write('floorPrice: $floorPrice, ')
+          ..write('openPrice: $openPrice, ')
+          ..write('highPrice: $highPrice, ')
+          ..write('lowPrice: $lowPrice, ')
+          ..write('change: $change, ')
+          ..write('changePct: $changePct, ')
+          ..write('volume: $volume, ')
+          ..write('valueMillionVnd: $valueMillionVnd, ')
+          ..write('foreignBuyVolume: $foreignBuyVolume, ')
+          ..write('foreignSellVolume: $foreignSellVolume, ')
+          ..write('session: $session, ')
+          ..write('source: $source, ')
+          ..write('marketTime: $marketTime, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $StockOhlcvCacheTable extends StockOhlcvCache
+    with TableInfo<$StockOhlcvCacheTable, StockOhlcvCacheEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $StockOhlcvCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cacheKeyMeta =
+      const VerificationMeta('cacheKey');
+  @override
+  late final GeneratedColumn<String> cacheKey = GeneratedColumn<String>(
+      'cache_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _symbolMeta = const VerificationMeta('symbol');
+  @override
+  late final GeneratedColumn<String> symbol = GeneratedColumn<String>(
+      'symbol', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _resolutionMeta =
+      const VerificationMeta('resolution');
+  @override
+  late final GeneratedColumn<String> resolution = GeneratedColumn<String>(
+      'resolution', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _candlesJsonMeta =
+      const VerificationMeta('candlesJson');
+  @override
+  late final GeneratedColumn<String> candlesJson = GeneratedColumn<String>(
+      'candles_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+      'source', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _fetchedAtMeta =
+      const VerificationMeta('fetchedAt');
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+      'fetched_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [cacheKey, symbol, resolution, candlesJson, source, fetchedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'stock_ohlcv_cache';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<StockOhlcvCacheEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('cache_key')) {
+      context.handle(_cacheKeyMeta,
+          cacheKey.isAcceptableOrUnknown(data['cache_key']!, _cacheKeyMeta));
+    } else if (isInserting) {
+      context.missing(_cacheKeyMeta);
+    }
+    if (data.containsKey('symbol')) {
+      context.handle(_symbolMeta,
+          symbol.isAcceptableOrUnknown(data['symbol']!, _symbolMeta));
+    } else if (isInserting) {
+      context.missing(_symbolMeta);
+    }
+    if (data.containsKey('resolution')) {
+      context.handle(
+          _resolutionMeta,
+          resolution.isAcceptableOrUnknown(
+              data['resolution']!, _resolutionMeta));
+    } else if (isInserting) {
+      context.missing(_resolutionMeta);
+    }
+    if (data.containsKey('candles_json')) {
+      context.handle(
+          _candlesJsonMeta,
+          candlesJson.isAcceptableOrUnknown(
+              data['candles_json']!, _candlesJsonMeta));
+    } else if (isInserting) {
+      context.missing(_candlesJsonMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(_sourceMeta,
+          source.isAcceptableOrUnknown(data['source']!, _sourceMeta));
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(_fetchedAtMeta,
+          fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta));
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cacheKey};
+  @override
+  StockOhlcvCacheEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StockOhlcvCacheEntry(
+      cacheKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}cache_key'])!,
+      symbol: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}symbol'])!,
+      resolution: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}resolution'])!,
+      candlesJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}candles_json'])!,
+      source: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source'])!,
+      fetchedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}fetched_at'])!,
+    );
+  }
+
+  @override
+  $StockOhlcvCacheTable createAlias(String alias) {
+    return $StockOhlcvCacheTable(attachedDatabase, alias);
+  }
+}
+
+class StockOhlcvCacheEntry extends DataClass
+    implements Insertable<StockOhlcvCacheEntry> {
+  final String cacheKey;
+  final String symbol;
+  final String resolution;
+  final String candlesJson;
+  final String source;
+  final DateTime fetchedAt;
+  const StockOhlcvCacheEntry(
+      {required this.cacheKey,
+      required this.symbol,
+      required this.resolution,
+      required this.candlesJson,
+      required this.source,
+      required this.fetchedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['cache_key'] = Variable<String>(cacheKey);
+    map['symbol'] = Variable<String>(symbol);
+    map['resolution'] = Variable<String>(resolution);
+    map['candles_json'] = Variable<String>(candlesJson);
+    map['source'] = Variable<String>(source);
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  StockOhlcvCacheCompanion toCompanion(bool nullToAbsent) {
+    return StockOhlcvCacheCompanion(
+      cacheKey: Value(cacheKey),
+      symbol: Value(symbol),
+      resolution: Value(resolution),
+      candlesJson: Value(candlesJson),
+      source: Value(source),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory StockOhlcvCacheEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StockOhlcvCacheEntry(
+      cacheKey: serializer.fromJson<String>(json['cacheKey']),
+      symbol: serializer.fromJson<String>(json['symbol']),
+      resolution: serializer.fromJson<String>(json['resolution']),
+      candlesJson: serializer.fromJson<String>(json['candlesJson']),
+      source: serializer.fromJson<String>(json['source']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cacheKey': serializer.toJson<String>(cacheKey),
+      'symbol': serializer.toJson<String>(symbol),
+      'resolution': serializer.toJson<String>(resolution),
+      'candlesJson': serializer.toJson<String>(candlesJson),
+      'source': serializer.toJson<String>(source),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  StockOhlcvCacheEntry copyWith(
+          {String? cacheKey,
+          String? symbol,
+          String? resolution,
+          String? candlesJson,
+          String? source,
+          DateTime? fetchedAt}) =>
+      StockOhlcvCacheEntry(
+        cacheKey: cacheKey ?? this.cacheKey,
+        symbol: symbol ?? this.symbol,
+        resolution: resolution ?? this.resolution,
+        candlesJson: candlesJson ?? this.candlesJson,
+        source: source ?? this.source,
+        fetchedAt: fetchedAt ?? this.fetchedAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('StockOhlcvCacheEntry(')
+          ..write('cacheKey: $cacheKey, ')
+          ..write('symbol: $symbol, ')
+          ..write('resolution: $resolution, ')
+          ..write('candlesJson: $candlesJson, ')
+          ..write('source: $source, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(cacheKey, symbol, resolution, candlesJson, source, fetchedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StockOhlcvCacheEntry &&
+          other.cacheKey == this.cacheKey &&
+          other.symbol == this.symbol &&
+          other.resolution == this.resolution &&
+          other.candlesJson == this.candlesJson &&
+          other.source == this.source &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class StockOhlcvCacheCompanion extends UpdateCompanion<StockOhlcvCacheEntry> {
+  final Value<String> cacheKey;
+  final Value<String> symbol;
+  final Value<String> resolution;
+  final Value<String> candlesJson;
+  final Value<String> source;
+  final Value<DateTime> fetchedAt;
+  final Value<int> rowid;
+  const StockOhlcvCacheCompanion({
+    this.cacheKey = const Value.absent(),
+    this.symbol = const Value.absent(),
+    this.resolution = const Value.absent(),
+    this.candlesJson = const Value.absent(),
+    this.source = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  StockOhlcvCacheCompanion.insert({
+    required String cacheKey,
+    required String symbol,
+    required String resolution,
+    required String candlesJson,
+    required String source,
+    required DateTime fetchedAt,
+    this.rowid = const Value.absent(),
+  })  : cacheKey = Value(cacheKey),
+        symbol = Value(symbol),
+        resolution = Value(resolution),
+        candlesJson = Value(candlesJson),
+        source = Value(source),
+        fetchedAt = Value(fetchedAt);
+  static Insertable<StockOhlcvCacheEntry> custom({
+    Expression<String>? cacheKey,
+    Expression<String>? symbol,
+    Expression<String>? resolution,
+    Expression<String>? candlesJson,
+    Expression<String>? source,
+    Expression<DateTime>? fetchedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (cacheKey != null) 'cache_key': cacheKey,
+      if (symbol != null) 'symbol': symbol,
+      if (resolution != null) 'resolution': resolution,
+      if (candlesJson != null) 'candles_json': candlesJson,
+      if (source != null) 'source': source,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  StockOhlcvCacheCompanion copyWith(
+      {Value<String>? cacheKey,
+      Value<String>? symbol,
+      Value<String>? resolution,
+      Value<String>? candlesJson,
+      Value<String>? source,
+      Value<DateTime>? fetchedAt,
+      Value<int>? rowid}) {
+    return StockOhlcvCacheCompanion(
+      cacheKey: cacheKey ?? this.cacheKey,
+      symbol: symbol ?? this.symbol,
+      resolution: resolution ?? this.resolution,
+      candlesJson: candlesJson ?? this.candlesJson,
+      source: source ?? this.source,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cacheKey.present) {
+      map['cache_key'] = Variable<String>(cacheKey.value);
+    }
+    if (symbol.present) {
+      map['symbol'] = Variable<String>(symbol.value);
+    }
+    if (resolution.present) {
+      map['resolution'] = Variable<String>(resolution.value);
+    }
+    if (candlesJson.present) {
+      map['candles_json'] = Variable<String>(candlesJson.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StockOhlcvCacheCompanion(')
+          ..write('cacheKey: $cacheKey, ')
+          ..write('symbol: $symbol, ')
+          ..write('resolution: $resolution, ')
+          ..write('candlesJson: $candlesJson, ')
+          ..write('source: $source, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PortfolioDailySnapshotsTable extends PortfolioDailySnapshots
+    with TableInfo<$PortfolioDailySnapshotsTable, PortfolioDailySnapshotEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PortfolioDailySnapshotsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _snapshotKeyMeta =
+      const VerificationMeta('snapshotKey');
+  @override
+  late final GeneratedColumn<String> snapshotKey = GeneratedColumn<String>(
+      'snapshot_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _walletPkMeta =
+      const VerificationMeta('walletPk');
+  @override
+  late final GeneratedColumn<String> walletPk = GeneratedColumn<String>(
+      'wallet_pk', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _dateIsoMeta =
+      const VerificationMeta('dateIso');
+  @override
+  late final GeneratedColumn<String> dateIso = GeneratedColumn<String>(
+      'date_iso', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _cashVndMeta =
+      const VerificationMeta('cashVnd');
+  @override
+  late final GeneratedColumn<int> cashVnd = GeneratedColumn<int>(
+      'cash_vnd', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _stockMarketValueVndMeta =
+      const VerificationMeta('stockMarketValueVnd');
+  @override
+  late final GeneratedColumn<int> stockMarketValueVnd = GeneratedColumn<int>(
+      'stock_market_value_vnd', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _costBasisVndMeta =
+      const VerificationMeta('costBasisVnd');
+  @override
+  late final GeneratedColumn<int> costBasisVnd = GeneratedColumn<int>(
+      'cost_basis_vnd', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _marginDebtVndMeta =
+      const VerificationMeta('marginDebtVnd');
+  @override
+  late final GeneratedColumn<int> marginDebtVnd = GeneratedColumn<int>(
+      'margin_debt_vnd', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        snapshotKey,
+        walletPk,
+        dateIso,
+        cashVnd,
+        stockMarketValueVnd,
+        costBasisVnd,
+        marginDebtVnd,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'portfolio_daily_snapshots';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<PortfolioDailySnapshotEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('snapshot_key')) {
+      context.handle(
+          _snapshotKeyMeta,
+          snapshotKey.isAcceptableOrUnknown(
+              data['snapshot_key']!, _snapshotKeyMeta));
+    } else if (isInserting) {
+      context.missing(_snapshotKeyMeta);
+    }
+    if (data.containsKey('wallet_pk')) {
+      context.handle(_walletPkMeta,
+          walletPk.isAcceptableOrUnknown(data['wallet_pk']!, _walletPkMeta));
+    } else if (isInserting) {
+      context.missing(_walletPkMeta);
+    }
+    if (data.containsKey('date_iso')) {
+      context.handle(_dateIsoMeta,
+          dateIso.isAcceptableOrUnknown(data['date_iso']!, _dateIsoMeta));
+    } else if (isInserting) {
+      context.missing(_dateIsoMeta);
+    }
+    if (data.containsKey('cash_vnd')) {
+      context.handle(_cashVndMeta,
+          cashVnd.isAcceptableOrUnknown(data['cash_vnd']!, _cashVndMeta));
+    } else if (isInserting) {
+      context.missing(_cashVndMeta);
+    }
+    if (data.containsKey('stock_market_value_vnd')) {
+      context.handle(
+          _stockMarketValueVndMeta,
+          stockMarketValueVnd.isAcceptableOrUnknown(
+              data['stock_market_value_vnd']!, _stockMarketValueVndMeta));
+    } else if (isInserting) {
+      context.missing(_stockMarketValueVndMeta);
+    }
+    if (data.containsKey('cost_basis_vnd')) {
+      context.handle(
+          _costBasisVndMeta,
+          costBasisVnd.isAcceptableOrUnknown(
+              data['cost_basis_vnd']!, _costBasisVndMeta));
+    } else if (isInserting) {
+      context.missing(_costBasisVndMeta);
+    }
+    if (data.containsKey('margin_debt_vnd')) {
+      context.handle(
+          _marginDebtVndMeta,
+          marginDebtVnd.isAcceptableOrUnknown(
+              data['margin_debt_vnd']!, _marginDebtVndMeta));
+    } else if (isInserting) {
+      context.missing(_marginDebtVndMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {snapshotKey};
+  @override
+  PortfolioDailySnapshotEntry map(Map<String, dynamic> data,
+      {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PortfolioDailySnapshotEntry(
+      snapshotKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}snapshot_key'])!,
+      walletPk: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}wallet_pk'])!,
+      dateIso: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}date_iso'])!,
+      cashVnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}cash_vnd'])!,
+      stockMarketValueVnd: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}stock_market_value_vnd'])!,
+      costBasisVnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}cost_basis_vnd'])!,
+      marginDebtVnd: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}margin_debt_vnd'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $PortfolioDailySnapshotsTable createAlias(String alias) {
+    return $PortfolioDailySnapshotsTable(attachedDatabase, alias);
+  }
+}
+
+class PortfolioDailySnapshotEntry extends DataClass
+    implements Insertable<PortfolioDailySnapshotEntry> {
+  final String snapshotKey;
+  final String walletPk;
+  final String dateIso;
+  final int cashVnd;
+  final int stockMarketValueVnd;
+  final int costBasisVnd;
+  final int marginDebtVnd;
+  final DateTime updatedAt;
+  const PortfolioDailySnapshotEntry(
+      {required this.snapshotKey,
+      required this.walletPk,
+      required this.dateIso,
+      required this.cashVnd,
+      required this.stockMarketValueVnd,
+      required this.costBasisVnd,
+      required this.marginDebtVnd,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['snapshot_key'] = Variable<String>(snapshotKey);
+    map['wallet_pk'] = Variable<String>(walletPk);
+    map['date_iso'] = Variable<String>(dateIso);
+    map['cash_vnd'] = Variable<int>(cashVnd);
+    map['stock_market_value_vnd'] = Variable<int>(stockMarketValueVnd);
+    map['cost_basis_vnd'] = Variable<int>(costBasisVnd);
+    map['margin_debt_vnd'] = Variable<int>(marginDebtVnd);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PortfolioDailySnapshotsCompanion toCompanion(bool nullToAbsent) {
+    return PortfolioDailySnapshotsCompanion(
+      snapshotKey: Value(snapshotKey),
+      walletPk: Value(walletPk),
+      dateIso: Value(dateIso),
+      cashVnd: Value(cashVnd),
+      stockMarketValueVnd: Value(stockMarketValueVnd),
+      costBasisVnd: Value(costBasisVnd),
+      marginDebtVnd: Value(marginDebtVnd),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PortfolioDailySnapshotEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PortfolioDailySnapshotEntry(
+      snapshotKey: serializer.fromJson<String>(json['snapshotKey']),
+      walletPk: serializer.fromJson<String>(json['walletPk']),
+      dateIso: serializer.fromJson<String>(json['dateIso']),
+      cashVnd: serializer.fromJson<int>(json['cashVnd']),
+      stockMarketValueVnd:
+          serializer.fromJson<int>(json['stockMarketValueVnd']),
+      costBasisVnd: serializer.fromJson<int>(json['costBasisVnd']),
+      marginDebtVnd: serializer.fromJson<int>(json['marginDebtVnd']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'snapshotKey': serializer.toJson<String>(snapshotKey),
+      'walletPk': serializer.toJson<String>(walletPk),
+      'dateIso': serializer.toJson<String>(dateIso),
+      'cashVnd': serializer.toJson<int>(cashVnd),
+      'stockMarketValueVnd': serializer.toJson<int>(stockMarketValueVnd),
+      'costBasisVnd': serializer.toJson<int>(costBasisVnd),
+      'marginDebtVnd': serializer.toJson<int>(marginDebtVnd),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PortfolioDailySnapshotEntry copyWith(
+          {String? snapshotKey,
+          String? walletPk,
+          String? dateIso,
+          int? cashVnd,
+          int? stockMarketValueVnd,
+          int? costBasisVnd,
+          int? marginDebtVnd,
+          DateTime? updatedAt}) =>
+      PortfolioDailySnapshotEntry(
+        snapshotKey: snapshotKey ?? this.snapshotKey,
+        walletPk: walletPk ?? this.walletPk,
+        dateIso: dateIso ?? this.dateIso,
+        cashVnd: cashVnd ?? this.cashVnd,
+        stockMarketValueVnd: stockMarketValueVnd ?? this.stockMarketValueVnd,
+        costBasisVnd: costBasisVnd ?? this.costBasisVnd,
+        marginDebtVnd: marginDebtVnd ?? this.marginDebtVnd,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('PortfolioDailySnapshotEntry(')
+          ..write('snapshotKey: $snapshotKey, ')
+          ..write('walletPk: $walletPk, ')
+          ..write('dateIso: $dateIso, ')
+          ..write('cashVnd: $cashVnd, ')
+          ..write('stockMarketValueVnd: $stockMarketValueVnd, ')
+          ..write('costBasisVnd: $costBasisVnd, ')
+          ..write('marginDebtVnd: $marginDebtVnd, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(snapshotKey, walletPk, dateIso, cashVnd,
+      stockMarketValueVnd, costBasisVnd, marginDebtVnd, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PortfolioDailySnapshotEntry &&
+          other.snapshotKey == this.snapshotKey &&
+          other.walletPk == this.walletPk &&
+          other.dateIso == this.dateIso &&
+          other.cashVnd == this.cashVnd &&
+          other.stockMarketValueVnd == this.stockMarketValueVnd &&
+          other.costBasisVnd == this.costBasisVnd &&
+          other.marginDebtVnd == this.marginDebtVnd &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PortfolioDailySnapshotsCompanion
+    extends UpdateCompanion<PortfolioDailySnapshotEntry> {
+  final Value<String> snapshotKey;
+  final Value<String> walletPk;
+  final Value<String> dateIso;
+  final Value<int> cashVnd;
+  final Value<int> stockMarketValueVnd;
+  final Value<int> costBasisVnd;
+  final Value<int> marginDebtVnd;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PortfolioDailySnapshotsCompanion({
+    this.snapshotKey = const Value.absent(),
+    this.walletPk = const Value.absent(),
+    this.dateIso = const Value.absent(),
+    this.cashVnd = const Value.absent(),
+    this.stockMarketValueVnd = const Value.absent(),
+    this.costBasisVnd = const Value.absent(),
+    this.marginDebtVnd = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PortfolioDailySnapshotsCompanion.insert({
+    required String snapshotKey,
+    required String walletPk,
+    required String dateIso,
+    required int cashVnd,
+    required int stockMarketValueVnd,
+    required int costBasisVnd,
+    required int marginDebtVnd,
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  })  : snapshotKey = Value(snapshotKey),
+        walletPk = Value(walletPk),
+        dateIso = Value(dateIso),
+        cashVnd = Value(cashVnd),
+        stockMarketValueVnd = Value(stockMarketValueVnd),
+        costBasisVnd = Value(costBasisVnd),
+        marginDebtVnd = Value(marginDebtVnd),
+        updatedAt = Value(updatedAt);
+  static Insertable<PortfolioDailySnapshotEntry> custom({
+    Expression<String>? snapshotKey,
+    Expression<String>? walletPk,
+    Expression<String>? dateIso,
+    Expression<int>? cashVnd,
+    Expression<int>? stockMarketValueVnd,
+    Expression<int>? costBasisVnd,
+    Expression<int>? marginDebtVnd,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (snapshotKey != null) 'snapshot_key': snapshotKey,
+      if (walletPk != null) 'wallet_pk': walletPk,
+      if (dateIso != null) 'date_iso': dateIso,
+      if (cashVnd != null) 'cash_vnd': cashVnd,
+      if (stockMarketValueVnd != null)
+        'stock_market_value_vnd': stockMarketValueVnd,
+      if (costBasisVnd != null) 'cost_basis_vnd': costBasisVnd,
+      if (marginDebtVnd != null) 'margin_debt_vnd': marginDebtVnd,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PortfolioDailySnapshotsCompanion copyWith(
+      {Value<String>? snapshotKey,
+      Value<String>? walletPk,
+      Value<String>? dateIso,
+      Value<int>? cashVnd,
+      Value<int>? stockMarketValueVnd,
+      Value<int>? costBasisVnd,
+      Value<int>? marginDebtVnd,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return PortfolioDailySnapshotsCompanion(
+      snapshotKey: snapshotKey ?? this.snapshotKey,
+      walletPk: walletPk ?? this.walletPk,
+      dateIso: dateIso ?? this.dateIso,
+      cashVnd: cashVnd ?? this.cashVnd,
+      stockMarketValueVnd: stockMarketValueVnd ?? this.stockMarketValueVnd,
+      costBasisVnd: costBasisVnd ?? this.costBasisVnd,
+      marginDebtVnd: marginDebtVnd ?? this.marginDebtVnd,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (snapshotKey.present) {
+      map['snapshot_key'] = Variable<String>(snapshotKey.value);
+    }
+    if (walletPk.present) {
+      map['wallet_pk'] = Variable<String>(walletPk.value);
+    }
+    if (dateIso.present) {
+      map['date_iso'] = Variable<String>(dateIso.value);
+    }
+    if (cashVnd.present) {
+      map['cash_vnd'] = Variable<int>(cashVnd.value);
+    }
+    if (stockMarketValueVnd.present) {
+      map['stock_market_value_vnd'] = Variable<int>(stockMarketValueVnd.value);
+    }
+    if (costBasisVnd.present) {
+      map['cost_basis_vnd'] = Variable<int>(costBasisVnd.value);
+    }
+    if (marginDebtVnd.present) {
+      map['margin_debt_vnd'] = Variable<int>(marginDebtVnd.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PortfolioDailySnapshotsCompanion(')
+          ..write('snapshotKey: $snapshotKey, ')
+          ..write('walletPk: $walletPk, ')
+          ..write('dateIso: $dateIso, ')
+          ..write('cashVnd: $cashVnd, ')
+          ..write('stockMarketValueVnd: $stockMarketValueVnd, ')
+          ..write('costBasisVnd: $costBasisVnd, ')
+          ..write('marginDebtVnd: $marginDebtVnd, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   _$FinanceDatabaseManager get managers => _$FinanceDatabaseManager(this);
@@ -8415,6 +11841,17 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
       $MerchantCategoryRulesTable(this);
   late final $IgnoreRulesTable ignoreRules = $IgnoreRulesTable(this);
   late final $SyncChangelogTable syncChangelog = $SyncChangelogTable(this);
+  late final $WalletStockConfigsTable walletStockConfigs =
+      $WalletStockConfigsTable(this);
+  late final $StockTradesTable stockTrades = $StockTradesTable(this);
+  late final $StockSymbolsCacheTable stockSymbolsCache =
+      $StockSymbolsCacheTable(this);
+  late final $StockQuotesCacheTable stockQuotesCache =
+      $StockQuotesCacheTable(this);
+  late final $StockOhlcvCacheTable stockOhlcvCache =
+      $StockOhlcvCacheTable(this);
+  late final $PortfolioDailySnapshotsTable portfolioDailySnapshots =
+      $PortfolioDailySnapshotsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8433,7 +11870,13 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         pendingTransactions,
         merchantCategoryRules,
         ignoreRules,
-        syncChangelog
+        syncChangelog,
+        walletStockConfigs,
+        stockTrades,
+        stockSymbolsCache,
+        stockQuotesCache,
+        stockOhlcvCache,
+        portfolioDailySnapshots
       ];
 }
 
@@ -12291,6 +15734,1514 @@ class $$SyncChangelogTableOrderingComposer
           ColumnOrderings(column, joinBuilders: joinBuilders));
 }
 
+typedef $$WalletStockConfigsTableInsertCompanionBuilder
+    = WalletStockConfigsCompanion Function({
+  required String walletPk,
+  Value<String> accountType,
+  Value<String?> brokerBrandId,
+  Value<double> buyFeeRatePct,
+  Value<double> sellFeeRatePct,
+  Value<double> sellTaxRatePct,
+  Value<double> dividendTaxRatePct,
+  Value<double> marginInterestRatePct,
+  Value<bool> excludeTradesFromSpending,
+  Value<bool> countDividendAsIncome,
+  Value<bool> deleted,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$WalletStockConfigsTableUpdateCompanionBuilder
+    = WalletStockConfigsCompanion Function({
+  Value<String> walletPk,
+  Value<String> accountType,
+  Value<String?> brokerBrandId,
+  Value<double> buyFeeRatePct,
+  Value<double> sellFeeRatePct,
+  Value<double> sellTaxRatePct,
+  Value<double> dividendTaxRatePct,
+  Value<double> marginInterestRatePct,
+  Value<bool> excludeTradesFromSpending,
+  Value<bool> countDividendAsIncome,
+  Value<bool> deleted,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$WalletStockConfigsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $WalletStockConfigsTable,
+    WalletStockConfigEntry,
+    $$WalletStockConfigsTableFilterComposer,
+    $$WalletStockConfigsTableOrderingComposer,
+    $$WalletStockConfigsTableProcessedTableManager,
+    $$WalletStockConfigsTableInsertCompanionBuilder,
+    $$WalletStockConfigsTableUpdateCompanionBuilder> {
+  $$WalletStockConfigsTableTableManager(
+      _$FinanceDatabase db, $WalletStockConfigsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer:
+              $$WalletStockConfigsTableFilterComposer(ComposerState(db, table)),
+          orderingComposer: $$WalletStockConfigsTableOrderingComposer(
+              ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$WalletStockConfigsTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> walletPk = const Value.absent(),
+            Value<String> accountType = const Value.absent(),
+            Value<String?> brokerBrandId = const Value.absent(),
+            Value<double> buyFeeRatePct = const Value.absent(),
+            Value<double> sellFeeRatePct = const Value.absent(),
+            Value<double> sellTaxRatePct = const Value.absent(),
+            Value<double> dividendTaxRatePct = const Value.absent(),
+            Value<double> marginInterestRatePct = const Value.absent(),
+            Value<bool> excludeTradesFromSpending = const Value.absent(),
+            Value<bool> countDividendAsIncome = const Value.absent(),
+            Value<bool> deleted = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              WalletStockConfigsCompanion(
+            walletPk: walletPk,
+            accountType: accountType,
+            brokerBrandId: brokerBrandId,
+            buyFeeRatePct: buyFeeRatePct,
+            sellFeeRatePct: sellFeeRatePct,
+            sellTaxRatePct: sellTaxRatePct,
+            dividendTaxRatePct: dividendTaxRatePct,
+            marginInterestRatePct: marginInterestRatePct,
+            excludeTradesFromSpending: excludeTradesFromSpending,
+            countDividendAsIncome: countDividendAsIncome,
+            deleted: deleted,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String walletPk,
+            Value<String> accountType = const Value.absent(),
+            Value<String?> brokerBrandId = const Value.absent(),
+            Value<double> buyFeeRatePct = const Value.absent(),
+            Value<double> sellFeeRatePct = const Value.absent(),
+            Value<double> sellTaxRatePct = const Value.absent(),
+            Value<double> dividendTaxRatePct = const Value.absent(),
+            Value<double> marginInterestRatePct = const Value.absent(),
+            Value<bool> excludeTradesFromSpending = const Value.absent(),
+            Value<bool> countDividendAsIncome = const Value.absent(),
+            Value<bool> deleted = const Value.absent(),
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              WalletStockConfigsCompanion.insert(
+            walletPk: walletPk,
+            accountType: accountType,
+            brokerBrandId: brokerBrandId,
+            buyFeeRatePct: buyFeeRatePct,
+            sellFeeRatePct: sellFeeRatePct,
+            sellTaxRatePct: sellTaxRatePct,
+            dividendTaxRatePct: dividendTaxRatePct,
+            marginInterestRatePct: marginInterestRatePct,
+            excludeTradesFromSpending: excludeTradesFromSpending,
+            countDividendAsIncome: countDividendAsIncome,
+            deleted: deleted,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$WalletStockConfigsTableProcessedTableManager
+    extends ProcessedTableManager<
+        _$FinanceDatabase,
+        $WalletStockConfigsTable,
+        WalletStockConfigEntry,
+        $$WalletStockConfigsTableFilterComposer,
+        $$WalletStockConfigsTableOrderingComposer,
+        $$WalletStockConfigsTableProcessedTableManager,
+        $$WalletStockConfigsTableInsertCompanionBuilder,
+        $$WalletStockConfigsTableUpdateCompanionBuilder> {
+  $$WalletStockConfigsTableProcessedTableManager(super.$state);
+}
+
+class $$WalletStockConfigsTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $WalletStockConfigsTable> {
+  $$WalletStockConfigsTableFilterComposer(super.$state);
+  ColumnFilters<String> get walletPk => $state.composableBuilder(
+      column: $state.table.walletPk,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get accountType => $state.composableBuilder(
+      column: $state.table.accountType,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get brokerBrandId => $state.composableBuilder(
+      column: $state.table.brokerBrandId,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get buyFeeRatePct => $state.composableBuilder(
+      column: $state.table.buyFeeRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get sellFeeRatePct => $state.composableBuilder(
+      column: $state.table.sellFeeRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get sellTaxRatePct => $state.composableBuilder(
+      column: $state.table.sellTaxRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get dividendTaxRatePct => $state.composableBuilder(
+      column: $state.table.dividendTaxRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get marginInterestRatePct => $state.composableBuilder(
+      column: $state.table.marginInterestRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get excludeTradesFromSpending => $state.composableBuilder(
+      column: $state.table.excludeTradesFromSpending,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get countDividendAsIncome => $state.composableBuilder(
+      column: $state.table.countDividendAsIncome,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get deleted => $state.composableBuilder(
+      column: $state.table.deleted,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$WalletStockConfigsTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $WalletStockConfigsTable> {
+  $$WalletStockConfigsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get walletPk => $state.composableBuilder(
+      column: $state.table.walletPk,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get accountType => $state.composableBuilder(
+      column: $state.table.accountType,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get brokerBrandId => $state.composableBuilder(
+      column: $state.table.brokerBrandId,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get buyFeeRatePct => $state.composableBuilder(
+      column: $state.table.buyFeeRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get sellFeeRatePct => $state.composableBuilder(
+      column: $state.table.sellFeeRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get sellTaxRatePct => $state.composableBuilder(
+      column: $state.table.sellTaxRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get dividendTaxRatePct => $state.composableBuilder(
+      column: $state.table.dividendTaxRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get marginInterestRatePct => $state.composableBuilder(
+      column: $state.table.marginInterestRatePct,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get excludeTradesFromSpending =>
+      $state.composableBuilder(
+          column: $state.table.excludeTradesFromSpending,
+          builder: (column, joinBuilders) =>
+              ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get countDividendAsIncome => $state.composableBuilder(
+      column: $state.table.countDividendAsIncome,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get deleted => $state.composableBuilder(
+      column: $state.table.deleted,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
+typedef $$StockTradesTableInsertCompanionBuilder = StockTradesCompanion
+    Function({
+  required String id,
+  required String walletFk,
+  required String symbol,
+  required String side,
+  Value<int> quantity,
+  Value<int> priceVnd,
+  Value<int> grossAmountVnd,
+  Value<int> feeVnd,
+  Value<int> taxVnd,
+  Value<bool> syncCash,
+  Value<String?> linkedTransactionFk,
+  required DateTime executedAt,
+  Value<DateTime?> settleAt,
+  Value<String> note,
+  Value<bool> deleted,
+  required DateTime createdAt,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$StockTradesTableUpdateCompanionBuilder = StockTradesCompanion
+    Function({
+  Value<String> id,
+  Value<String> walletFk,
+  Value<String> symbol,
+  Value<String> side,
+  Value<int> quantity,
+  Value<int> priceVnd,
+  Value<int> grossAmountVnd,
+  Value<int> feeVnd,
+  Value<int> taxVnd,
+  Value<bool> syncCash,
+  Value<String?> linkedTransactionFk,
+  Value<DateTime> executedAt,
+  Value<DateTime?> settleAt,
+  Value<String> note,
+  Value<bool> deleted,
+  Value<DateTime> createdAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$StockTradesTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $StockTradesTable,
+    StockTradeEntry,
+    $$StockTradesTableFilterComposer,
+    $$StockTradesTableOrderingComposer,
+    $$StockTradesTableProcessedTableManager,
+    $$StockTradesTableInsertCompanionBuilder,
+    $$StockTradesTableUpdateCompanionBuilder> {
+  $$StockTradesTableTableManager(_$FinanceDatabase db, $StockTradesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer:
+              $$StockTradesTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$StockTradesTableOrderingComposer(ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$StockTradesTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> id = const Value.absent(),
+            Value<String> walletFk = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> side = const Value.absent(),
+            Value<int> quantity = const Value.absent(),
+            Value<int> priceVnd = const Value.absent(),
+            Value<int> grossAmountVnd = const Value.absent(),
+            Value<int> feeVnd = const Value.absent(),
+            Value<int> taxVnd = const Value.absent(),
+            Value<bool> syncCash = const Value.absent(),
+            Value<String?> linkedTransactionFk = const Value.absent(),
+            Value<DateTime> executedAt = const Value.absent(),
+            Value<DateTime?> settleAt = const Value.absent(),
+            Value<String> note = const Value.absent(),
+            Value<bool> deleted = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StockTradesCompanion(
+            id: id,
+            walletFk: walletFk,
+            symbol: symbol,
+            side: side,
+            quantity: quantity,
+            priceVnd: priceVnd,
+            grossAmountVnd: grossAmountVnd,
+            feeVnd: feeVnd,
+            taxVnd: taxVnd,
+            syncCash: syncCash,
+            linkedTransactionFk: linkedTransactionFk,
+            executedAt: executedAt,
+            settleAt: settleAt,
+            note: note,
+            deleted: deleted,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String id,
+            required String walletFk,
+            required String symbol,
+            required String side,
+            Value<int> quantity = const Value.absent(),
+            Value<int> priceVnd = const Value.absent(),
+            Value<int> grossAmountVnd = const Value.absent(),
+            Value<int> feeVnd = const Value.absent(),
+            Value<int> taxVnd = const Value.absent(),
+            Value<bool> syncCash = const Value.absent(),
+            Value<String?> linkedTransactionFk = const Value.absent(),
+            required DateTime executedAt,
+            Value<DateTime?> settleAt = const Value.absent(),
+            Value<String> note = const Value.absent(),
+            Value<bool> deleted = const Value.absent(),
+            required DateTime createdAt,
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StockTradesCompanion.insert(
+            id: id,
+            walletFk: walletFk,
+            symbol: symbol,
+            side: side,
+            quantity: quantity,
+            priceVnd: priceVnd,
+            grossAmountVnd: grossAmountVnd,
+            feeVnd: feeVnd,
+            taxVnd: taxVnd,
+            syncCash: syncCash,
+            linkedTransactionFk: linkedTransactionFk,
+            executedAt: executedAt,
+            settleAt: settleAt,
+            note: note,
+            deleted: deleted,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$StockTradesTableProcessedTableManager extends ProcessedTableManager<
+    _$FinanceDatabase,
+    $StockTradesTable,
+    StockTradeEntry,
+    $$StockTradesTableFilterComposer,
+    $$StockTradesTableOrderingComposer,
+    $$StockTradesTableProcessedTableManager,
+    $$StockTradesTableInsertCompanionBuilder,
+    $$StockTradesTableUpdateCompanionBuilder> {
+  $$StockTradesTableProcessedTableManager(super.$state);
+}
+
+class $$StockTradesTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $StockTradesTable> {
+  $$StockTradesTableFilterComposer(super.$state);
+  ColumnFilters<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get walletFk => $state.composableBuilder(
+      column: $state.table.walletFk,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get symbol => $state.composableBuilder(
+      column: $state.table.symbol,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get side => $state.composableBuilder(
+      column: $state.table.side,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get quantity => $state.composableBuilder(
+      column: $state.table.quantity,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get priceVnd => $state.composableBuilder(
+      column: $state.table.priceVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get grossAmountVnd => $state.composableBuilder(
+      column: $state.table.grossAmountVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get feeVnd => $state.composableBuilder(
+      column: $state.table.feeVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get taxVnd => $state.composableBuilder(
+      column: $state.table.taxVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get syncCash => $state.composableBuilder(
+      column: $state.table.syncCash,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get linkedTransactionFk => $state.composableBuilder(
+      column: $state.table.linkedTransactionFk,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get executedAt => $state.composableBuilder(
+      column: $state.table.executedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get settleAt => $state.composableBuilder(
+      column: $state.table.settleAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get note => $state.composableBuilder(
+      column: $state.table.note,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get deleted => $state.composableBuilder(
+      column: $state.table.deleted,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get createdAt => $state.composableBuilder(
+      column: $state.table.createdAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$StockTradesTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $StockTradesTable> {
+  $$StockTradesTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get id => $state.composableBuilder(
+      column: $state.table.id,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get walletFk => $state.composableBuilder(
+      column: $state.table.walletFk,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get symbol => $state.composableBuilder(
+      column: $state.table.symbol,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get side => $state.composableBuilder(
+      column: $state.table.side,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get quantity => $state.composableBuilder(
+      column: $state.table.quantity,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get priceVnd => $state.composableBuilder(
+      column: $state.table.priceVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get grossAmountVnd => $state.composableBuilder(
+      column: $state.table.grossAmountVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get feeVnd => $state.composableBuilder(
+      column: $state.table.feeVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get taxVnd => $state.composableBuilder(
+      column: $state.table.taxVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get syncCash => $state.composableBuilder(
+      column: $state.table.syncCash,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get linkedTransactionFk => $state.composableBuilder(
+      column: $state.table.linkedTransactionFk,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get executedAt => $state.composableBuilder(
+      column: $state.table.executedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get settleAt => $state.composableBuilder(
+      column: $state.table.settleAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get note => $state.composableBuilder(
+      column: $state.table.note,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get deleted => $state.composableBuilder(
+      column: $state.table.deleted,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get createdAt => $state.composableBuilder(
+      column: $state.table.createdAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
+typedef $$StockSymbolsCacheTableInsertCompanionBuilder
+    = StockSymbolsCacheCompanion Function({
+  required String symbol,
+  required String organName,
+  Value<String> organShortName,
+  Value<String> enOrganName,
+  required String board,
+  required String stockType,
+  Value<String?> icbCode2,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$StockSymbolsCacheTableUpdateCompanionBuilder
+    = StockSymbolsCacheCompanion Function({
+  Value<String> symbol,
+  Value<String> organName,
+  Value<String> organShortName,
+  Value<String> enOrganName,
+  Value<String> board,
+  Value<String> stockType,
+  Value<String?> icbCode2,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$StockSymbolsCacheTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $StockSymbolsCacheTable,
+    StockSymbolCacheEntry,
+    $$StockSymbolsCacheTableFilterComposer,
+    $$StockSymbolsCacheTableOrderingComposer,
+    $$StockSymbolsCacheTableProcessedTableManager,
+    $$StockSymbolsCacheTableInsertCompanionBuilder,
+    $$StockSymbolsCacheTableUpdateCompanionBuilder> {
+  $$StockSymbolsCacheTableTableManager(
+      _$FinanceDatabase db, $StockSymbolsCacheTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer:
+              $$StockSymbolsCacheTableFilterComposer(ComposerState(db, table)),
+          orderingComposer: $$StockSymbolsCacheTableOrderingComposer(
+              ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$StockSymbolsCacheTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> symbol = const Value.absent(),
+            Value<String> organName = const Value.absent(),
+            Value<String> organShortName = const Value.absent(),
+            Value<String> enOrganName = const Value.absent(),
+            Value<String> board = const Value.absent(),
+            Value<String> stockType = const Value.absent(),
+            Value<String?> icbCode2 = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StockSymbolsCacheCompanion(
+            symbol: symbol,
+            organName: organName,
+            organShortName: organShortName,
+            enOrganName: enOrganName,
+            board: board,
+            stockType: stockType,
+            icbCode2: icbCode2,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String symbol,
+            required String organName,
+            Value<String> organShortName = const Value.absent(),
+            Value<String> enOrganName = const Value.absent(),
+            required String board,
+            required String stockType,
+            Value<String?> icbCode2 = const Value.absent(),
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StockSymbolsCacheCompanion.insert(
+            symbol: symbol,
+            organName: organName,
+            organShortName: organShortName,
+            enOrganName: enOrganName,
+            board: board,
+            stockType: stockType,
+            icbCode2: icbCode2,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$StockSymbolsCacheTableProcessedTableManager
+    extends ProcessedTableManager<
+        _$FinanceDatabase,
+        $StockSymbolsCacheTable,
+        StockSymbolCacheEntry,
+        $$StockSymbolsCacheTableFilterComposer,
+        $$StockSymbolsCacheTableOrderingComposer,
+        $$StockSymbolsCacheTableProcessedTableManager,
+        $$StockSymbolsCacheTableInsertCompanionBuilder,
+        $$StockSymbolsCacheTableUpdateCompanionBuilder> {
+  $$StockSymbolsCacheTableProcessedTableManager(super.$state);
+}
+
+class $$StockSymbolsCacheTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $StockSymbolsCacheTable> {
+  $$StockSymbolsCacheTableFilterComposer(super.$state);
+  ColumnFilters<String> get symbol => $state.composableBuilder(
+      column: $state.table.symbol,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get organName => $state.composableBuilder(
+      column: $state.table.organName,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get organShortName => $state.composableBuilder(
+      column: $state.table.organShortName,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get enOrganName => $state.composableBuilder(
+      column: $state.table.enOrganName,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get board => $state.composableBuilder(
+      column: $state.table.board,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get stockType => $state.composableBuilder(
+      column: $state.table.stockType,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get icbCode2 => $state.composableBuilder(
+      column: $state.table.icbCode2,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$StockSymbolsCacheTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $StockSymbolsCacheTable> {
+  $$StockSymbolsCacheTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get symbol => $state.composableBuilder(
+      column: $state.table.symbol,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get organName => $state.composableBuilder(
+      column: $state.table.organName,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get organShortName => $state.composableBuilder(
+      column: $state.table.organShortName,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get enOrganName => $state.composableBuilder(
+      column: $state.table.enOrganName,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get board => $state.composableBuilder(
+      column: $state.table.board,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get stockType => $state.composableBuilder(
+      column: $state.table.stockType,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get icbCode2 => $state.composableBuilder(
+      column: $state.table.icbCode2,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
+typedef $$StockQuotesCacheTableInsertCompanionBuilder
+    = StockQuotesCacheCompanion Function({
+  required String symbol,
+  Value<bool> isIndex,
+  required double price,
+  Value<double> refPrice,
+  Value<double> ceilingPrice,
+  Value<double> floorPrice,
+  Value<double> openPrice,
+  Value<double> highPrice,
+  Value<double> lowPrice,
+  Value<double> change,
+  Value<double> changePct,
+  Value<int> volume,
+  Value<double> valueMillionVnd,
+  Value<double> foreignBuyVolume,
+  Value<double> foreignSellVolume,
+  Value<String> session,
+  required String source,
+  Value<DateTime?> marketTime,
+  required DateTime fetchedAt,
+  Value<int> rowid,
+});
+typedef $$StockQuotesCacheTableUpdateCompanionBuilder
+    = StockQuotesCacheCompanion Function({
+  Value<String> symbol,
+  Value<bool> isIndex,
+  Value<double> price,
+  Value<double> refPrice,
+  Value<double> ceilingPrice,
+  Value<double> floorPrice,
+  Value<double> openPrice,
+  Value<double> highPrice,
+  Value<double> lowPrice,
+  Value<double> change,
+  Value<double> changePct,
+  Value<int> volume,
+  Value<double> valueMillionVnd,
+  Value<double> foreignBuyVolume,
+  Value<double> foreignSellVolume,
+  Value<String> session,
+  Value<String> source,
+  Value<DateTime?> marketTime,
+  Value<DateTime> fetchedAt,
+  Value<int> rowid,
+});
+
+class $$StockQuotesCacheTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $StockQuotesCacheTable,
+    StockQuoteCacheEntry,
+    $$StockQuotesCacheTableFilterComposer,
+    $$StockQuotesCacheTableOrderingComposer,
+    $$StockQuotesCacheTableProcessedTableManager,
+    $$StockQuotesCacheTableInsertCompanionBuilder,
+    $$StockQuotesCacheTableUpdateCompanionBuilder> {
+  $$StockQuotesCacheTableTableManager(
+      _$FinanceDatabase db, $StockQuotesCacheTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer:
+              $$StockQuotesCacheTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$StockQuotesCacheTableOrderingComposer(ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$StockQuotesCacheTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> symbol = const Value.absent(),
+            Value<bool> isIndex = const Value.absent(),
+            Value<double> price = const Value.absent(),
+            Value<double> refPrice = const Value.absent(),
+            Value<double> ceilingPrice = const Value.absent(),
+            Value<double> floorPrice = const Value.absent(),
+            Value<double> openPrice = const Value.absent(),
+            Value<double> highPrice = const Value.absent(),
+            Value<double> lowPrice = const Value.absent(),
+            Value<double> change = const Value.absent(),
+            Value<double> changePct = const Value.absent(),
+            Value<int> volume = const Value.absent(),
+            Value<double> valueMillionVnd = const Value.absent(),
+            Value<double> foreignBuyVolume = const Value.absent(),
+            Value<double> foreignSellVolume = const Value.absent(),
+            Value<String> session = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<DateTime?> marketTime = const Value.absent(),
+            Value<DateTime> fetchedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StockQuotesCacheCompanion(
+            symbol: symbol,
+            isIndex: isIndex,
+            price: price,
+            refPrice: refPrice,
+            ceilingPrice: ceilingPrice,
+            floorPrice: floorPrice,
+            openPrice: openPrice,
+            highPrice: highPrice,
+            lowPrice: lowPrice,
+            change: change,
+            changePct: changePct,
+            volume: volume,
+            valueMillionVnd: valueMillionVnd,
+            foreignBuyVolume: foreignBuyVolume,
+            foreignSellVolume: foreignSellVolume,
+            session: session,
+            source: source,
+            marketTime: marketTime,
+            fetchedAt: fetchedAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String symbol,
+            Value<bool> isIndex = const Value.absent(),
+            required double price,
+            Value<double> refPrice = const Value.absent(),
+            Value<double> ceilingPrice = const Value.absent(),
+            Value<double> floorPrice = const Value.absent(),
+            Value<double> openPrice = const Value.absent(),
+            Value<double> highPrice = const Value.absent(),
+            Value<double> lowPrice = const Value.absent(),
+            Value<double> change = const Value.absent(),
+            Value<double> changePct = const Value.absent(),
+            Value<int> volume = const Value.absent(),
+            Value<double> valueMillionVnd = const Value.absent(),
+            Value<double> foreignBuyVolume = const Value.absent(),
+            Value<double> foreignSellVolume = const Value.absent(),
+            Value<String> session = const Value.absent(),
+            required String source,
+            Value<DateTime?> marketTime = const Value.absent(),
+            required DateTime fetchedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StockQuotesCacheCompanion.insert(
+            symbol: symbol,
+            isIndex: isIndex,
+            price: price,
+            refPrice: refPrice,
+            ceilingPrice: ceilingPrice,
+            floorPrice: floorPrice,
+            openPrice: openPrice,
+            highPrice: highPrice,
+            lowPrice: lowPrice,
+            change: change,
+            changePct: changePct,
+            volume: volume,
+            valueMillionVnd: valueMillionVnd,
+            foreignBuyVolume: foreignBuyVolume,
+            foreignSellVolume: foreignSellVolume,
+            session: session,
+            source: source,
+            marketTime: marketTime,
+            fetchedAt: fetchedAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$StockQuotesCacheTableProcessedTableManager
+    extends ProcessedTableManager<
+        _$FinanceDatabase,
+        $StockQuotesCacheTable,
+        StockQuoteCacheEntry,
+        $$StockQuotesCacheTableFilterComposer,
+        $$StockQuotesCacheTableOrderingComposer,
+        $$StockQuotesCacheTableProcessedTableManager,
+        $$StockQuotesCacheTableInsertCompanionBuilder,
+        $$StockQuotesCacheTableUpdateCompanionBuilder> {
+  $$StockQuotesCacheTableProcessedTableManager(super.$state);
+}
+
+class $$StockQuotesCacheTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $StockQuotesCacheTable> {
+  $$StockQuotesCacheTableFilterComposer(super.$state);
+  ColumnFilters<String> get symbol => $state.composableBuilder(
+      column: $state.table.symbol,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get isIndex => $state.composableBuilder(
+      column: $state.table.isIndex,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get price => $state.composableBuilder(
+      column: $state.table.price,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get refPrice => $state.composableBuilder(
+      column: $state.table.refPrice,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get ceilingPrice => $state.composableBuilder(
+      column: $state.table.ceilingPrice,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get floorPrice => $state.composableBuilder(
+      column: $state.table.floorPrice,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get openPrice => $state.composableBuilder(
+      column: $state.table.openPrice,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get highPrice => $state.composableBuilder(
+      column: $state.table.highPrice,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get lowPrice => $state.composableBuilder(
+      column: $state.table.lowPrice,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get change => $state.composableBuilder(
+      column: $state.table.change,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get changePct => $state.composableBuilder(
+      column: $state.table.changePct,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get volume => $state.composableBuilder(
+      column: $state.table.volume,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get valueMillionVnd => $state.composableBuilder(
+      column: $state.table.valueMillionVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get foreignBuyVolume => $state.composableBuilder(
+      column: $state.table.foreignBuyVolume,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<double> get foreignSellVolume => $state.composableBuilder(
+      column: $state.table.foreignSellVolume,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get session => $state.composableBuilder(
+      column: $state.table.session,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get source => $state.composableBuilder(
+      column: $state.table.source,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get marketTime => $state.composableBuilder(
+      column: $state.table.marketTime,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get fetchedAt => $state.composableBuilder(
+      column: $state.table.fetchedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$StockQuotesCacheTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $StockQuotesCacheTable> {
+  $$StockQuotesCacheTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get symbol => $state.composableBuilder(
+      column: $state.table.symbol,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get isIndex => $state.composableBuilder(
+      column: $state.table.isIndex,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get price => $state.composableBuilder(
+      column: $state.table.price,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get refPrice => $state.composableBuilder(
+      column: $state.table.refPrice,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get ceilingPrice => $state.composableBuilder(
+      column: $state.table.ceilingPrice,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get floorPrice => $state.composableBuilder(
+      column: $state.table.floorPrice,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get openPrice => $state.composableBuilder(
+      column: $state.table.openPrice,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get highPrice => $state.composableBuilder(
+      column: $state.table.highPrice,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get lowPrice => $state.composableBuilder(
+      column: $state.table.lowPrice,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get change => $state.composableBuilder(
+      column: $state.table.change,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get changePct => $state.composableBuilder(
+      column: $state.table.changePct,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get volume => $state.composableBuilder(
+      column: $state.table.volume,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get valueMillionVnd => $state.composableBuilder(
+      column: $state.table.valueMillionVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get foreignBuyVolume => $state.composableBuilder(
+      column: $state.table.foreignBuyVolume,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<double> get foreignSellVolume => $state.composableBuilder(
+      column: $state.table.foreignSellVolume,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get session => $state.composableBuilder(
+      column: $state.table.session,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get source => $state.composableBuilder(
+      column: $state.table.source,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get marketTime => $state.composableBuilder(
+      column: $state.table.marketTime,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get fetchedAt => $state.composableBuilder(
+      column: $state.table.fetchedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
+typedef $$StockOhlcvCacheTableInsertCompanionBuilder = StockOhlcvCacheCompanion
+    Function({
+  required String cacheKey,
+  required String symbol,
+  required String resolution,
+  required String candlesJson,
+  required String source,
+  required DateTime fetchedAt,
+  Value<int> rowid,
+});
+typedef $$StockOhlcvCacheTableUpdateCompanionBuilder = StockOhlcvCacheCompanion
+    Function({
+  Value<String> cacheKey,
+  Value<String> symbol,
+  Value<String> resolution,
+  Value<String> candlesJson,
+  Value<String> source,
+  Value<DateTime> fetchedAt,
+  Value<int> rowid,
+});
+
+class $$StockOhlcvCacheTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $StockOhlcvCacheTable,
+    StockOhlcvCacheEntry,
+    $$StockOhlcvCacheTableFilterComposer,
+    $$StockOhlcvCacheTableOrderingComposer,
+    $$StockOhlcvCacheTableProcessedTableManager,
+    $$StockOhlcvCacheTableInsertCompanionBuilder,
+    $$StockOhlcvCacheTableUpdateCompanionBuilder> {
+  $$StockOhlcvCacheTableTableManager(
+      _$FinanceDatabase db, $StockOhlcvCacheTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer:
+              $$StockOhlcvCacheTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$StockOhlcvCacheTableOrderingComposer(ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$StockOhlcvCacheTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> cacheKey = const Value.absent(),
+            Value<String> symbol = const Value.absent(),
+            Value<String> resolution = const Value.absent(),
+            Value<String> candlesJson = const Value.absent(),
+            Value<String> source = const Value.absent(),
+            Value<DateTime> fetchedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StockOhlcvCacheCompanion(
+            cacheKey: cacheKey,
+            symbol: symbol,
+            resolution: resolution,
+            candlesJson: candlesJson,
+            source: source,
+            fetchedAt: fetchedAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String cacheKey,
+            required String symbol,
+            required String resolution,
+            required String candlesJson,
+            required String source,
+            required DateTime fetchedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              StockOhlcvCacheCompanion.insert(
+            cacheKey: cacheKey,
+            symbol: symbol,
+            resolution: resolution,
+            candlesJson: candlesJson,
+            source: source,
+            fetchedAt: fetchedAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$StockOhlcvCacheTableProcessedTableManager extends ProcessedTableManager<
+    _$FinanceDatabase,
+    $StockOhlcvCacheTable,
+    StockOhlcvCacheEntry,
+    $$StockOhlcvCacheTableFilterComposer,
+    $$StockOhlcvCacheTableOrderingComposer,
+    $$StockOhlcvCacheTableProcessedTableManager,
+    $$StockOhlcvCacheTableInsertCompanionBuilder,
+    $$StockOhlcvCacheTableUpdateCompanionBuilder> {
+  $$StockOhlcvCacheTableProcessedTableManager(super.$state);
+}
+
+class $$StockOhlcvCacheTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $StockOhlcvCacheTable> {
+  $$StockOhlcvCacheTableFilterComposer(super.$state);
+  ColumnFilters<String> get cacheKey => $state.composableBuilder(
+      column: $state.table.cacheKey,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get symbol => $state.composableBuilder(
+      column: $state.table.symbol,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get resolution => $state.composableBuilder(
+      column: $state.table.resolution,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get candlesJson => $state.composableBuilder(
+      column: $state.table.candlesJson,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get source => $state.composableBuilder(
+      column: $state.table.source,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get fetchedAt => $state.composableBuilder(
+      column: $state.table.fetchedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$StockOhlcvCacheTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $StockOhlcvCacheTable> {
+  $$StockOhlcvCacheTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get cacheKey => $state.composableBuilder(
+      column: $state.table.cacheKey,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get symbol => $state.composableBuilder(
+      column: $state.table.symbol,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get resolution => $state.composableBuilder(
+      column: $state.table.resolution,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get candlesJson => $state.composableBuilder(
+      column: $state.table.candlesJson,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get source => $state.composableBuilder(
+      column: $state.table.source,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get fetchedAt => $state.composableBuilder(
+      column: $state.table.fetchedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
+typedef $$PortfolioDailySnapshotsTableInsertCompanionBuilder
+    = PortfolioDailySnapshotsCompanion Function({
+  required String snapshotKey,
+  required String walletPk,
+  required String dateIso,
+  required int cashVnd,
+  required int stockMarketValueVnd,
+  required int costBasisVnd,
+  required int marginDebtVnd,
+  required DateTime updatedAt,
+  Value<int> rowid,
+});
+typedef $$PortfolioDailySnapshotsTableUpdateCompanionBuilder
+    = PortfolioDailySnapshotsCompanion Function({
+  Value<String> snapshotKey,
+  Value<String> walletPk,
+  Value<String> dateIso,
+  Value<int> cashVnd,
+  Value<int> stockMarketValueVnd,
+  Value<int> costBasisVnd,
+  Value<int> marginDebtVnd,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$PortfolioDailySnapshotsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $PortfolioDailySnapshotsTable,
+    PortfolioDailySnapshotEntry,
+    $$PortfolioDailySnapshotsTableFilterComposer,
+    $$PortfolioDailySnapshotsTableOrderingComposer,
+    $$PortfolioDailySnapshotsTableProcessedTableManager,
+    $$PortfolioDailySnapshotsTableInsertCompanionBuilder,
+    $$PortfolioDailySnapshotsTableUpdateCompanionBuilder> {
+  $$PortfolioDailySnapshotsTableTableManager(
+      _$FinanceDatabase db, $PortfolioDailySnapshotsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer: $$PortfolioDailySnapshotsTableFilterComposer(
+              ComposerState(db, table)),
+          orderingComposer: $$PortfolioDailySnapshotsTableOrderingComposer(
+              ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$PortfolioDailySnapshotsTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> snapshotKey = const Value.absent(),
+            Value<String> walletPk = const Value.absent(),
+            Value<String> dateIso = const Value.absent(),
+            Value<int> cashVnd = const Value.absent(),
+            Value<int> stockMarketValueVnd = const Value.absent(),
+            Value<int> costBasisVnd = const Value.absent(),
+            Value<int> marginDebtVnd = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PortfolioDailySnapshotsCompanion(
+            snapshotKey: snapshotKey,
+            walletPk: walletPk,
+            dateIso: dateIso,
+            cashVnd: cashVnd,
+            stockMarketValueVnd: stockMarketValueVnd,
+            costBasisVnd: costBasisVnd,
+            marginDebtVnd: marginDebtVnd,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String snapshotKey,
+            required String walletPk,
+            required String dateIso,
+            required int cashVnd,
+            required int stockMarketValueVnd,
+            required int costBasisVnd,
+            required int marginDebtVnd,
+            required DateTime updatedAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PortfolioDailySnapshotsCompanion.insert(
+            snapshotKey: snapshotKey,
+            walletPk: walletPk,
+            dateIso: dateIso,
+            cashVnd: cashVnd,
+            stockMarketValueVnd: stockMarketValueVnd,
+            costBasisVnd: costBasisVnd,
+            marginDebtVnd: marginDebtVnd,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$PortfolioDailySnapshotsTableProcessedTableManager
+    extends ProcessedTableManager<
+        _$FinanceDatabase,
+        $PortfolioDailySnapshotsTable,
+        PortfolioDailySnapshotEntry,
+        $$PortfolioDailySnapshotsTableFilterComposer,
+        $$PortfolioDailySnapshotsTableOrderingComposer,
+        $$PortfolioDailySnapshotsTableProcessedTableManager,
+        $$PortfolioDailySnapshotsTableInsertCompanionBuilder,
+        $$PortfolioDailySnapshotsTableUpdateCompanionBuilder> {
+  $$PortfolioDailySnapshotsTableProcessedTableManager(super.$state);
+}
+
+class $$PortfolioDailySnapshotsTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $PortfolioDailySnapshotsTable> {
+  $$PortfolioDailySnapshotsTableFilterComposer(super.$state);
+  ColumnFilters<String> get snapshotKey => $state.composableBuilder(
+      column: $state.table.snapshotKey,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get walletPk => $state.composableBuilder(
+      column: $state.table.walletPk,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get dateIso => $state.composableBuilder(
+      column: $state.table.dateIso,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get cashVnd => $state.composableBuilder(
+      column: $state.table.cashVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get stockMarketValueVnd => $state.composableBuilder(
+      column: $state.table.stockMarketValueVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get costBasisVnd => $state.composableBuilder(
+      column: $state.table.costBasisVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get marginDebtVnd => $state.composableBuilder(
+      column: $state.table.marginDebtVnd,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$PortfolioDailySnapshotsTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $PortfolioDailySnapshotsTable> {
+  $$PortfolioDailySnapshotsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get snapshotKey => $state.composableBuilder(
+      column: $state.table.snapshotKey,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get walletPk => $state.composableBuilder(
+      column: $state.table.walletPk,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get dateIso => $state.composableBuilder(
+      column: $state.table.dateIso,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get cashVnd => $state.composableBuilder(
+      column: $state.table.cashVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get stockMarketValueVnd => $state.composableBuilder(
+      column: $state.table.stockMarketValueVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get costBasisVnd => $state.composableBuilder(
+      column: $state.table.costBasisVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get marginDebtVnd => $state.composableBuilder(
+      column: $state.table.marginDebtVnd,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
 class _$FinanceDatabaseManager {
   final _$FinanceDatabase _db;
   _$FinanceDatabaseManager(this._db);
@@ -12322,4 +17273,17 @@ class _$FinanceDatabaseManager {
       $$IgnoreRulesTableTableManager(_db, _db.ignoreRules);
   $$SyncChangelogTableTableManager get syncChangelog =>
       $$SyncChangelogTableTableManager(_db, _db.syncChangelog);
+  $$WalletStockConfigsTableTableManager get walletStockConfigs =>
+      $$WalletStockConfigsTableTableManager(_db, _db.walletStockConfigs);
+  $$StockTradesTableTableManager get stockTrades =>
+      $$StockTradesTableTableManager(_db, _db.stockTrades);
+  $$StockSymbolsCacheTableTableManager get stockSymbolsCache =>
+      $$StockSymbolsCacheTableTableManager(_db, _db.stockSymbolsCache);
+  $$StockQuotesCacheTableTableManager get stockQuotesCache =>
+      $$StockQuotesCacheTableTableManager(_db, _db.stockQuotesCache);
+  $$StockOhlcvCacheTableTableManager get stockOhlcvCache =>
+      $$StockOhlcvCacheTableTableManager(_db, _db.stockOhlcvCache);
+  $$PortfolioDailySnapshotsTableTableManager get portfolioDailySnapshots =>
+      $$PortfolioDailySnapshotsTableTableManager(
+          _db, _db.portfolioDailySnapshots);
 }

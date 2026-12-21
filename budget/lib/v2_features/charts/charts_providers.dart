@@ -5,8 +5,10 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../database/tables.dart';
+import '../../v2_core/stocks/vn_trading_calendar.dart';
 import '../../v2_data/db/v2_db_provider.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
+import '../stocks/stock_providers.dart';
 import 'v2_accounting_engine.dart';
 
 class RawChartsBundle {
@@ -161,15 +163,118 @@ final v2ChartsRawStreamProvider =
   return controller.stream;
 });
 
+final portfolioSnapshotsStreamProvider =
+    StreamProvider.autoDispose<List<PortfolioDailySnapshotEntry>>((ref) {
+  final db = ref.watch(v2DatabaseProvider);
+  if (db == null) return Stream.value(const []);
+  return (db.select(db.portfolioDailySnapshots)
+        ..orderBy([(t) => OrderingTerm.asc(t.dateIso)]))
+      .watch();
+});
+
 final v2ChartsDataProvider = Provider.autoDispose<ChartsDashboardData>((ref) {
   final filter = ref.watch(v2ChartsFilterProvider);
   final bundle =
       ref.watch(v2ChartsRawStreamProvider).valueOrNull ?? const RawChartsBundle();
-  return V2AccountingEngine.compute(
+  final base = V2AccountingEngine.compute(
     entries: bundle.entries,
     wallets: bundle.wallets,
     categoryNames: bundle.categoryNames,
     budgets: bundle.budgets,
     filter: filter,
+  );
+
+  final valuation = ref.watch(portfolioValuationProvider);
+  if (!valuation.hasSecuritiesWallets) return base;
+
+  // Enrich live wallet balances with non-cash securities value (stocks - margin)
+  final enrichedWallets = base.walletBalances.map((w) {
+    final stock = valuation.byWalletPk[w.walletId];
+    if (stock == null) return w;
+    return WalletSummaryView(
+      walletId: w.walletId,
+      name: w.name,
+      balanceMinor: w.balanceMinor + stock.netWorthNonCashDeltaVnd,
+    );
+  }).toList(growable: false);
+
+  // When filtering by a specific spending category, leave netWorthSeries untouched.
+  if (filter.categoryId != null || base.netWorthSeries.isEmpty) {
+    return ChartsDashboardData(
+      grossIncomeMinor: base.grossIncomeMinor,
+      grossExpenseMinor: base.grossExpenseMinor,
+      totalRefundMinor: base.totalRefundMinor,
+      netExpenseMinor: base.netExpenseMinor,
+      netSavingsMinor: base.netSavingsMinor,
+      unattributedRefundMinor: base.unattributedRefundMinor,
+      walletBalances: enrichedWallets,
+      cashflow: base.cashflow,
+      categorySlices: base.categorySlices,
+      budgets: base.budgets,
+      heatmapDays: base.heatmapDays,
+      netWorthSeries: base.netWorthSeries,
+      availableWallets: base.availableWallets,
+      availableCategories: base.availableCategories,
+    );
+  }
+
+  final scope = filter.walletId != null ? <String>{filter.walletId!} : null;
+  final liveDelta = valuation.nonCashDeltaForWallets(scope).round();
+  final snapshots =
+      ref.watch(portfolioSnapshotsStreamProvider).valueOrNull ?? const [];
+
+  final snapshotsByWallet = <String, List<PortfolioDailySnapshotEntry>>{};
+  for (final s in snapshots) {
+    if (scope != null && !scope.contains(s.walletPk)) continue;
+    if (!valuation.configs.containsKey(s.walletPk)) continue;
+    snapshotsByWallet.putIfAbsent(s.walletPk, () => []).add(s);
+  }
+
+  int historicalDeltaAt(DateTime bucketEnd) {
+    final key = VnTradingCalendar.dateKeyIct(bucketEnd);
+    var delta = 0;
+    for (final list in snapshotsByWallet.values) {
+      PortfolioDailySnapshotEntry? latest;
+      for (final s in list) {
+        if (s.dateIso.compareTo(key) <= 0) {
+          latest = s;
+        } else {
+          break;
+        }
+      }
+      if (latest != null) {
+        delta += latest.stockMarketValueVnd - latest.marginDebtVnd;
+      }
+    }
+    return delta;
+  }
+
+  final enrichedSeries = <NetWorthPoint>[
+    for (var i = 0; i < base.netWorthSeries.length; i++)
+      NetWorthPoint(
+        date: base.netWorthSeries[i].date,
+        label: base.netWorthSeries[i].label,
+        balanceMinor: base.netWorthSeries[i].balanceMinor +
+            (i == base.netWorthSeries.length - 1
+                ? liveDelta
+                : historicalDeltaAt(base.netWorthSeries[i].date)),
+      ),
+  ];
+
+  return ChartsDashboardData(
+    grossIncomeMinor: base.grossIncomeMinor,
+    grossExpenseMinor: base.grossExpenseMinor,
+    totalRefundMinor: base.totalRefundMinor,
+    netExpenseMinor: base.netExpenseMinor,
+    netSavingsMinor: base.netSavingsMinor,
+    unattributedRefundMinor: base.unattributedRefundMinor,
+    walletBalances: enrichedWallets,
+    cashflow: base.cashflow,
+    categorySlices: base.categorySlices,
+    budgets: base.budgets,
+    heatmapDays: base.heatmapDays,
+    netWorthSeries: enrichedSeries,
+    availableWallets: base.availableWallets,
+    availableCategories: base.availableCategories,
   );
 });

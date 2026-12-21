@@ -9,10 +9,13 @@ import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/homePage/homePageWalletSwitcher.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
+import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/charts/pie_chart_3d.dart';
+import 'package:budget/v2_features/stocks/pages/securities_wallet_detail_page.dart';
+import 'package:budget/v2_features/stocks/stock_providers.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/tappable.dart';
@@ -24,13 +27,15 @@ import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/periodCyclePicker.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ConsumerState, ConsumerStatefulWidget;
 import 'package:provider/provider.dart';
 
-class HomePageNetWorth extends StatefulWidget {
+class HomePageNetWorth extends ConsumerStatefulWidget {
   const HomePageNetWorth({super.key});
 
   @override
-  State<HomePageNetWorth> createState() => _HomePageNetWorthState();
+  ConsumerState<HomePageNetWorth> createState() => _HomePageNetWorthState();
 }
 
 Color _walletFallbackColor(int index, {ProTokens? pro}) {
@@ -49,7 +54,7 @@ Color _walletFallbackColor(int index, {ProTokens? pro}) {
   return palette[index % palette.length];
 }
 
-class _HomePageNetWorthState extends State<HomePageNetWorth> {
+class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
   int? _selectedSliceIndex;
 
   Stream<List<TransactionWallet>>? _pinnedWalletsStream;
@@ -112,6 +117,7 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
   Widget build(BuildContext context) {
     final allWallets = Provider.of<AllWallets>(context);
     final bool useAllWallets = appStateSettings["netWorthAllWallets"] == true;
+    final stockValuation = ref.watch(portfolioValuationProvider);
 
     return KeepAliveClientMixin(
       child: StreamBuilder<List<TransactionWallet>>(
@@ -142,13 +148,32 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                       .where((d) => walletPks.contains(d.wallet.walletPk))
                       .toList();
 
+              double nonCashDeltaForPrimary = 0;
+              for (final entry in stockValuation.byWalletPk.entries) {
+                if (walletPks != null && !walletPks.contains(entry.key)) {
+                  continue;
+                }
+                final walletCurrency =
+                    allWallets.indexedByPk[entry.key]?.currency;
+                final ratio =
+                    amountRatioToPrimaryCurrency(allWallets, walletCurrency);
+                nonCashDeltaForPrimary +=
+                    entry.value.netWorthNonCashDeltaVnd.toDouble() * ratio;
+              }
+
+              double effectiveWalletTotal(WalletWithDetails d) {
+                final stock = stockValuation.byWalletPk[d.wallet.walletPk];
+                final delta = stock?.netWorthNonCashDeltaVnd.toDouble() ?? 0;
+                return (d.totalSpent ?? 0) + delta;
+              }
+
               final positiveWallets = filteredDetails
-                  .where((d) => (d.totalSpent ?? 0) > 0)
+                  .where((d) => effectiveWalletTotal(d) > 0)
                   .toList();
 
               final double totalPositive = positiveWallets.fold<double>(
                 0,
-                (acc, d) => acc + (d.totalSpent ?? 0),
+                (acc, d) => acc + effectiveWalletTotal(d),
               );
 
               final ProTokens? pro = context.maybePro;
@@ -157,7 +182,7 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                   Pie3DSlice(
                     id: positiveWallets[i].wallet.walletPk,
                     label: positiveWallets[i].wallet.name,
-                    value: (positiveWallets[i].totalSpent ?? 0),
+                    value: effectiveWalletTotal(positiveWallets[i]),
                     color: pro != null
                         ? pro.categoryColor(i)
                         : (positiveWallets[i].wallet.colour != null
@@ -187,6 +212,15 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                       homePageStateKey.currentState?.refreshState();
                     },
                     onTap: () {
+                      final selectedPk = selectedWalletDetail?.wallet.walletPk;
+                      if (selectedPk != null &&
+                          stockValuation.configs.containsKey(selectedPk)) {
+                        pushRoute(
+                          context,
+                          SecuritiesWalletDetailPage(walletPk: selectedPk),
+                        );
+                        return;
+                      }
                       pushRoute(
                         context,
                         WalletDetailsPage(
@@ -235,9 +269,10 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                               !totalSnap.hasData &&
                                                   _lastKnownNetWorth == null;
                                           final double netWorthAmount =
-                                              totalSnap.data?.total ??
-                                                  _lastKnownNetWorth ??
-                                                  0;
+                                              (totalSnap.data?.total ??
+                                                      _lastKnownNetWorth ??
+                                                      0) +
+                                                  nonCashDeltaForPrimary;
                                           final int txCount =
                                               totalSnap.data?.count ??
                                                   _lastKnownTxCount ??
@@ -250,9 +285,8 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                               selectedWalletDetail != null;
                                           final double displayAmount =
                                               isWalletSelected
-                                                  ? (selectedWalletDetail
-                                                          .totalSpent ??
-                                                      0)
+                                                  ? effectiveWalletTotal(
+                                                      selectedWalletDetail)
                                                   : netWorthAmount;
                                           final String title = isWalletSelected
                                               ? selectedWalletDetail.wallet.name
@@ -260,9 +294,8 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                           final double sharePct =
                                               isWalletSelected &&
                                                       totalPositive > 0
-                                                  ? ((selectedWalletDetail
-                                                                  .totalSpent ??
-                                                              0) /
+                                                  ? (effectiveWalletTotal(
+                                                              selectedWalletDetail) /
                                                           totalPositive) *
                                                       100
                                                   : 100;
@@ -468,9 +501,10 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                                 totalSnap.data!.count;
                                           }
                                           final double netWorthAmount =
-                                              totalSnap.data?.total ??
-                                                  _lastKnownNetWorth ??
-                                                  0;
+                                              (totalSnap.data?.total ??
+                                                      _lastKnownNetWorth ??
+                                                      0) +
+                                                  nonCashDeltaForPrimary;
                                           final int txCount =
                                               totalSnap.data?.count ??
                                                   _lastKnownTxCount ??
@@ -483,9 +517,8 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                               selectedWalletDetail != null;
                                           final double displayAmount =
                                               isWalletSelected
-                                                  ? (selectedWalletDetail
-                                                          .totalSpent ??
-                                                      0)
+                                                  ? effectiveWalletTotal(
+                                                      selectedWalletDetail)
                                                   : netWorthAmount;
                                           final String title = isWalletSelected
                                               ? selectedWalletDetail.wallet.name
@@ -493,9 +526,8 @@ class _HomePageNetWorthState extends State<HomePageNetWorth> {
                                           final double sharePct =
                                               isWalletSelected &&
                                                       totalPositive > 0
-                                                  ? ((selectedWalletDetail
-                                                                  .totalSpent ??
-                                                              0) /
+                                                  ? (effectiveWalletTotal(
+                                                              selectedWalletDetail) /
                                                           totalPositive) *
                                                       100
                                                   : 100;

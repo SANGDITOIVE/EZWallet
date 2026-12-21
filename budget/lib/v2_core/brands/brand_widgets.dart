@@ -331,6 +331,7 @@ Future<Object?> showBrandPickerSheet(
   String? initialBrandId,
   bool preferBanks = false,
   String? initialQuery,
+  String? initialCategory,
 }) async {
   await BrandCatalogService.instance.ensureLoaded();
   if (!context.mounted) return null;
@@ -344,6 +345,7 @@ Future<Object?> showBrandPickerSheet(
         initialBrandId: initialBrandId,
         preferBanks: preferBanks,
         initialQuery: initialQuery,
+        initialCategory: initialCategory,
       );
     },
   );
@@ -353,11 +355,13 @@ class _BrandPickerSheet extends StatefulWidget {
   final String? initialBrandId;
   final bool preferBanks;
   final String? initialQuery;
+  final String? initialCategory;
 
   const _BrandPickerSheet({
     this.initialBrandId,
     required this.preferBanks,
     this.initialQuery,
+    this.initialCategory,
   });
 
   @override
@@ -398,6 +402,7 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
   void initState() {
     super.initState();
     _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
+    _selectedCategory = widget.initialCategory;
   }
 
   @override
