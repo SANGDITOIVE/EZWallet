@@ -1,9 +1,9 @@
 {
-    "versionName": "5.14.0",
-    "versionCode": 2464,
-    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.14.0%2B2464/ezwallet-5.14.0%2B2464.apk",
-    "sha256": "842678d03525707ade93632c92a9f8ae53415dac79a3ea010584ab1e5cdbe42f",
-    "changelog": "Thêm Tài khoản/Ví chứng khoán Việt Nam (miễn phí, không cần API key/backend): tách biệt tiền mặt khả dụng và cổ phiếu biến động + dư nợ Margin, sổ lệnh mua/bán/cổ tức/margin theo bình quân gia quyền, phí/thuế VN & T+2.5, biểu đồ nến Nhật + MA20 + khối lượng, tự động làm mới VCI -> Entrade -> cache offline SQLite, tích hợp Net Worth & Android widget, 2 thẻ Home riêng (VN-Index mặc định bật riêng + Danh mục cổ phiếu). Nâng cấp camera scan hóa đơn/bank: thêm nhận diện lệnh đã khớp chứng khoán, sửa lỗi không nhập được ảnh từ thư viện (singleTop + retrieveLostData), bỏ nút flash trùng, thêm khung quét kéo/chỉnh kích thước và cắt ảnh thực trước khi OCR.",
+    "versionName": "5.14.1",
+    "versionCode": 2465,
+    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.14.1%2B2465/ezwallet-5.14.1%2B2465.apk",
+    "sha256": "8597f47df5a1f93ad649ff53e2407117028b7fe9c171007cefd4e6cdf85cf6e2",
+    "changelog": "Hoàn thiện toàn bộ các hạng mục rà soát v5.14.1: sửa lỗi P0 quét lệnh CK đã khớp từ Quick Add/Shell bị rơi kết quả và định tuyến ảnh Gallery qua màn crop có nhận diện lệnh CK; bổ sung preset khung chụp (Bill dọc / Lệnh CK ngang / Đặt lại) ngay trên viewfinder camera; sửa tìm mã offline bỏ dấu tiếng Việt; sửa quy đổi tỷ giá đa tiền tệ cho ví CK; sửa đếm tổng mã thật & tách debounce 5s riêng cho chỉ số; thêm cảnh báo dữ liệu cũ > 1 ngày giao dịch, thanh tỷ trọng 3 phần (Tiền / CP / Margin), nút Nạp/Rút tiền, nút Mua/Bán nhanh trên từng mã, biểu đồ tăng trưởng tài sản từ portfolio_daily_snapshots, thông số khối ngoại (Mua/Bán/Ròng), nút Cổ tức, chi tiết nắm giữ theo từng ví CK, nút Thêm cổ phiếu đầu tiên, 48 khóa song ngữ v2.stocks.* (VI/EN), backfill Delta Sync và mở rộng bộ kiểm thử.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-21T09:31:11Z"
+    "publishedAt": "2026-12-21T09:57:36Z"
 }
