@@ -102,19 +102,6 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
     }
   }
 
-  void _toggleSubscriptionsStringCut(bool enabled) {
-    ProExperienceScope.hapticsOf(context).play(Haptic.toggle);
-    updateSettings(
-      ProSettingKeys.subscriptionsStringCut,
-      enabled,
-      updateGlobalState: true,
-      forceGlobalStateUpdate: true,
-    );
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
   void _selectProBrightness(AppBrightness brightness) {
     ProExperienceScope.hapticsOf(context).play(Haptic.select);
     updateSettings(
@@ -310,8 +297,6 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
         ProStyle.parse(appStateSettings[ProSettingKeys.proStyle]);
     final bool lightGlassEnabled =
         appStateSettings[ProSettingKeys.proLightGlass] == true;
-    final bool stringCutEnabled =
-        appStateSettings[ProSettingKeys.subscriptionsStringCut] != false;
     final AppBrightness proBrightness =
         AppBrightness.parse(appStateSettings[ProSettingKeys.appBrightness]);
     final bool motionEnabled =
@@ -547,19 +532,6 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                     : 'Disable backdrop blur for smoother performance',
                 value: lightGlassEnabled,
                 onChanged: _toggleProLightGlass,
-                titleColor: titleColor,
-                subtitleColor: subtitleColor,
-                accentColor: scheme.primary,
-              ),
-              const SizedBox(height: 4),
-              _ProOptionToggleRow(
-                icon: Icons.content_cut_rounded,
-                title: isVi ? 'Subscriptions thẻ treo' : 'Hanging subscriptions',
-                subtitle: isVi
-                    ? 'Kéo cắt dây để đưa gói vào giỏ huỷ'
-                    : 'Swipe across a string to drop into cancel basket',
-                value: stringCutEnabled,
-                onChanged: _toggleSubscriptionsStringCut,
                 titleColor: titleColor,
                 subtitleColor: subtitleColor,
                 accentColor: scheme.primary,

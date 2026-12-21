@@ -106,7 +106,9 @@ class V2AdaptiveScaffold extends StatelessWidget {
           },
           tooltip: effectiveTooltip,
           backgroundColor: c.accent,
-          foregroundColor: Colors.white,
+          foregroundColor: c.accent.computeLuminance() > 0.5
+              ? const Color(0xFF0A0B0D)
+              : Colors.white,
           elevation: 2,
           child: const Icon(Icons.add_rounded, size: 28),
         ),
@@ -181,7 +183,9 @@ class V2AdaptiveScaffold extends StatelessWidget {
                           onPressed: onPrimaryAction,
                           tooltip: effectiveTooltip,
                           backgroundColor: c.accent,
-                          foregroundColor: Colors.white,
+                          foregroundColor: c.accent.computeLuminance() > 0.5
+                              ? const Color(0xFF0A0B0D)
+                              : Colors.white,
                           child: const Icon(Icons.add_rounded),
                         ),
                 ),

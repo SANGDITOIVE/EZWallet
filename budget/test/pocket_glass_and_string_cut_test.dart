@@ -252,5 +252,54 @@ void main() {
       expect(find.text('Netflix'), findsOneWidget);
       expect(find.text('Giỏ huỷ'), findsOneWidget);
     });
+
+    testWidgets(
+        'Swiping across a string cuts the card instead of scrolling when 2+ subscriptions exist',
+        (WidgetTester tester) async {
+      final items = SubscriptionVM.sampleData().take(4).toList();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            extensions: const [ProTokens.okxDark],
+            brightness: Brightness.dark,
+          ),
+          home: Scaffold(
+            body: SubscriptionStringScreen(
+              items: items,
+              formatMoney: (v) => '${v.round()} ₫',
+              isVi: true,
+              accountBalanceText: '12.500.000 ₫',
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final listFinder = find.byType(ListView);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(of: listFinder, matching: find.byType(Scrollable)).first,
+      );
+      final double initialScroll = scrollable.position.pixels;
+
+      // Locate the first card's string cut area and swipe horizontally across it
+      final cutFinder = find.byType(CutGestureDetector).first;
+      final Rect cutRect = tester.getRect(cutFinder);
+      final Offset start = Offset(cutRect.left + 8, cutRect.center.dy);
+      final Offset end = Offset(cutRect.right - 8, cutRect.center.dy);
+
+      final gesture = await tester.startGesture(start);
+      await gesture.moveTo(Offset(cutRect.center.dx, cutRect.center.dy));
+      await tester.pump();
+      await gesture.moveTo(end);
+      await tester.pump();
+      await gesture.up();
+
+      // Rack must NOT scroll while cutting the string
+      expect(scrollable.position.pixels, equals(initialScroll));
+
+      // Wait for cut animation to drop card into cancel basket
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('3 đang hoạt động'), findsOneWidget);
+    });
   });
 }

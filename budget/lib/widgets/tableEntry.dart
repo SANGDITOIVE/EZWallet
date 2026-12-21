@@ -15,6 +15,15 @@ class TableEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color headerBg = dynamicPastel(
+      context,
+      Theme.of(context).colorScheme.primary,
+      amount: 0.3,
+      inverse: false,
+    );
+    final Color headerFg = headerBg.computeLuminance() > 0.5
+        ? const Color(0xFF0A0B0D)
+        : Colors.white;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: padding,
@@ -26,9 +35,7 @@ class TableEntry extends StatelessWidget {
           children: <TableRow>[
             TableRow(
               decoration: BoxDecoration(
-                color: dynamicPastel(
-                    context, Theme.of(context).colorScheme.primary,
-                    amount: 0.3, inverse: false),
+                color: headerBg,
               ),
               children: <Widget>[
                 for (String header in headers)
@@ -40,9 +47,7 @@ class TableEntry extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
-                        color: dynamicPastel(
-                            context, Theme.of(context).colorScheme.onPrimary,
-                            amount: 0.3, inverse: false),
+                        color: headerFg,
                       ),
                     ),
                   )

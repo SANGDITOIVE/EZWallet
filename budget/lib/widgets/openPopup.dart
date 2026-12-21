@@ -105,11 +105,9 @@ Future<T?> openPopup<T extends Object?>(
           ? pro.textOnAccent
           : appStateSettings["materialYou"] ||
                   Theme.of(context).brightness == Brightness.light
-              ? dynamicPastel(
-                  context,
-                  Theme.of(context).colorScheme.onPrimary,
-                  amount: 0.25,
-                )
+              ? (primaryButtonColor.computeLuminance() > 0.5
+                  ? const Color(0xFF0A0B0D)
+                  : Colors.white)
               : Theme.of(context).colorScheme.onSecondaryContainer;
       return WillPopScope(
         //Stop back button

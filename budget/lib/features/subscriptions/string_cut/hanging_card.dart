@@ -253,7 +253,7 @@ class _HangingCardState extends State<HangingCard>
                     }
                   },
                   child: SizedBox(
-                    width: 68, // hit-area rộng dễ cắt hơn nhưng gọn
+                    width: 84, // hit-area rộng dễ chạm cắt dây trên màn cảm ứng
                     height: widget.stringHeight,
                     child: CustomPaint(
                       painter: StringPainter(

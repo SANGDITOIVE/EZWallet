@@ -19,8 +19,6 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/theme/app_icon_presets.dart';
 import 'package:budget/v2_core/widgets/app_background.dart';
-import 'package:budget/v2_core/widgets/splash_config.dart';
-import 'package:budget/v2_core/widgets/splash_intro_overlay.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -160,16 +158,6 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
     if (mounted) setState(() {});
   }
 
-  void _toggleHangingSubs(bool enabled) {
-    updateSettings(
-      ProSettingKeys.subscriptionsStringCut,
-      enabled,
-      updateGlobalState: true,
-      forceGlobalStateUpdate: true,
-    );
-    if (mounted) setState(() {});
-  }
-
   void _toggleMotion(bool enabled) {
     updateSettings(
       ProSettingKeys.motionEnabled,
@@ -287,24 +275,10 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
     }
   }
 
-  Future<void> _previewIntroForPreset(AppIconPreset preset) async {
-    HapticService.instance.play(Haptic.tap);
-    SplashConfig? base = baseSplashConfigGlobal;
-    try {
-      base ??= await SplashConfig.load();
-    } catch (_) {
-      return;
-    }
-    if (!mounted) return;
-    final themedConfig = AppIconService.resolveSplashConfig(base, preset);
-    SplashIntroOverlay.showPreview(context, config: themedConfig);
-  }
-
   Widget _buildAppIconSection(BuildContext context) {
     final SettingsVisualTokens t = SettingsVisualTokens.of(context);
     final bool isVi = isVietnameseLocale(context);
     final AppIconId activeIconId = AppIconService.activeId;
-    final AppIconPreset activePreset = AppIconPresets.forId(activeIconId);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool highlighted = _isHighlighted('appearance.app_icon');
 
@@ -319,59 +293,28 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
                 )
               : null,
           padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: GridView(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              mainAxisExtent: 116,
+            ),
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      'settings_v3.appearance.app_icon_desc'.tr(),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: t.textSecondary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SettingsButton(
-                    label: 'settings_v3.appearance.app_icon_preview'.tr(),
-                    icon: Icons.play_arrow_rounded,
-                    role: SettingsButtonRole.secondary,
-                    onPressed: () => _previewIntroForPreset(activePreset),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              GridView(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  mainAxisExtent: 136,
+              for (final AppIconPreset preset in AppIconPresets.all)
+                _AppIconTile(
+                  preset: preset,
+                  isVi: isVi,
+                  selected: preset.id == activeIconId,
+                  isDark: isDark,
+                  surfaceColor: t.surfaceElevated,
+                  borderColor: t.borderSubtle,
+                  titleColor: t.textPrimary,
+                  subtitleColor: t.textSecondary,
+                  onTap: () => _selectAppIcon(preset),
                 ),
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: <Widget>[
-                  for (final AppIconPreset preset in AppIconPresets.all)
-                    _AppIconTile(
-                      preset: preset,
-                      isVi: isVi,
-                      selected: preset.id == activeIconId,
-                      isDark: isDark,
-                      surfaceColor: t.surfaceElevated,
-                      borderColor: t.borderSubtle,
-                      titleColor: t.textPrimary,
-                      subtitleColor: t.textSecondary,
-                      onTap: () => _selectAppIcon(preset),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'settings_v3.appearance.app_icon_note'.tr(),
-                style: TextStyle(fontSize: 11.5, color: t.textSecondary),
-              ),
             ],
           ),
         ),
@@ -478,8 +421,6 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
         AppBrightness.parse(appStateSettings[ProSettingKeys.appBrightness]);
     final bool lightGlassEnabled =
         appStateSettings[ProSettingKeys.proLightGlass] == true;
-    final bool stringCutEnabled =
-        appStateSettings[ProSettingKeys.subscriptionsStringCut] != false;
 
     final AppBackgroundThemeId activeThemeId = AppBackgroundThemes.activeId;
     final bool isThemeMode = activeThemeId != AppBackgroundThemeId.none;
@@ -586,14 +527,6 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
                 value: lightGlassEnabled,
                 onChanged: _toggleProLightGlass,
                 highlighted: _isHighlighted('appearance.pro_light_glass'),
-              ),
-              SettingRow.toggle(
-                title: 'settings_v3.appearance.hanging_subs'.tr(),
-                description: 'settings_v3.appearance.hanging_subs_desc'.tr(),
-                icon: Icons.content_cut_rounded,
-                value: stringCutEnabled,
-                onChanged: _toggleHangingSubs,
-                highlighted: _isHighlighted('appearance.hanging_subscriptions'),
               ),
             ] else ...<Widget>[
               // Classic Brightness (theme)
@@ -1155,7 +1088,7 @@ class _AppIconTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${preset.title(isVi: isVi)} — ${preset.subtitle(isVi: isVi)}',
+      label: preset.title(isVi: isVi),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -1241,18 +1174,6 @@ class _AppIconTile extends StatelessWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: titleColor,
-                          height: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        preset.subtitle(isVi: isVi),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: subtitleColor,
                           height: 1.2,
                         ),
                       ),

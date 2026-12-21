@@ -647,7 +647,9 @@ class _CategoryChip extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w600,
               color: selected
-                  ? Colors.white
+                  ? (primary.computeLuminance() > 0.5
+                      ? const Color(0xFF0A0B0D)
+                      : Colors.white)
                   : (isDark ? Colors.white70 : Colors.black87),
             ),
           ),

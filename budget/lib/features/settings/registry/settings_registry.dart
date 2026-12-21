@@ -287,18 +287,6 @@ abstract final class SettingsRegistry {
       ],
     ),
     SettingDescriptor(
-      id: 'appearance.hanging_subscriptions',
-      titleKey: 'settings_v3.appearance.hanging_subs',
-      descriptionKey: 'settings_v3.appearance.hanging_subs_desc',
-      hub: SettingHub.appearance,
-      tabIndex: 0,
-      storageKeys: const <String>['subscriptionsStringCut'],
-      visibility: (ctx) => ctx.isPro,
-      keywords: const <String>[
-        'hanging', 'subscriptions', 'string cut', 'the treo', 'cat day', 'goi dang ky',
-      ],
-    ),
-    SettingDescriptor(
       id: 'appearance.classic_bg',
       titleKey: 'settings_v3.appearance.classic_bg',
       hub: SettingHub.appearance,
@@ -317,7 +305,6 @@ abstract final class SettingsRegistry {
     const SettingDescriptor(
       id: 'appearance.app_icon',
       titleKey: 'settings_v3.appearance.app_icon',
-      descriptionKey: 'settings_v3.appearance.app_icon_desc',
       hub: SettingHub.appearance,
       tabIndex: 0,
       storageKeys: <String>['appIcon'],

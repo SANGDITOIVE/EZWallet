@@ -97,9 +97,9 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
         : isLight
             ? Theme.of(context).colorScheme.onPrimary
             : (appStateSettings["materialYou"]
-                ? dynamicPastel(
-                    context, Theme.of(context).colorScheme.onPrimary,
-                    amount: 0.2)
+                ? (defaultButtonBg.computeLuminance() > 0.5
+                    ? const Color(0xFF0A0B0D)
+                    : Colors.white)
                 : Theme.of(context).colorScheme.onSecondaryContainer);
     final double resolvedRadius =
         widget.borderRadius ?? NotionMetrics.radiusButton;
@@ -266,9 +266,11 @@ class TappableOpacityButton extends StatelessWidget {
           fontSize: fontSize,
           textColor: textColor ??
               (appStateSettings["materialYou"]
-                  ? dynamicPastel(
-                      context, Theme.of(context).colorScheme.onPrimary,
-                      amount: 0.3)
+                  ? (color != null
+                      ? (color!.computeLuminance() > 0.5
+                          ? const Color(0xFF0A0B0D)
+                          : Colors.white)
+                      : Theme.of(context).colorScheme.onSecondaryContainer)
                   : Theme.of(context).colorScheme.onSecondaryContainer),
           maxLines: 5,
           textAlign: TextAlign.center,

@@ -372,10 +372,10 @@ bool isPocketGlassActive() {
   return isProStyleActive() && getActiveProStyle() == ProStyle.pocketGlass;
 }
 
-/// True khi công tắc "Subscriptions thẻ treo" đang bật trong Pro.
+/// True khi chế độ thẻ treo Subscriptions đang hoạt động (luôn bật trong Pro;
+/// người dùng vẫn có thể chuyển tạm sang dạng danh sách ngay trên màn Subscriptions).
 bool isSubscriptionsStringCutEnabled() {
-  return isProStyleActive() &&
-      appStateSettings[ProSettingKeys.subscriptionsStringCut] != false;
+  return isProStyleActive();
 }
 
 /// Kiểm tra có được phép bật BackdropFilter blur nhẹ (sigma 8–12) hay không:
@@ -537,8 +537,8 @@ ColorScheme getColorScheme(Brightness brightness) {
     }
     final Color primaryContainer =
         Color.alphaBlend(effectiveAccent.withOpacity(0.14), tokens.surface);
-    final Color onPrimary = effectiveAccent.computeLuminance() > 0.65
-        ? tokens.textPrimary
+    final Color onPrimary = effectiveAccent.computeLuminance() > 0.52
+        ? const Color(0xFF0A141E)
         : NotionColors.pureWhite;
     final Color onSecondaryContainer = effectiveAccent.computeLuminance() > 0.55
         ? darken(effectiveAccent, 0.25)

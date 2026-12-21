@@ -198,7 +198,11 @@ class FAB extends StatelessWidget {
                 : isOutlined
                     ? Theme.of(context).colorScheme.secondary
                     : (isDark
-                        ? Colors.white
+                        ? ((containerColor ?? Theme.of(context).colorScheme.secondary)
+                                    .computeLuminance() >
+                                0.5
+                            ? const Color(0xFF0A0B0D)
+                            : Colors.white)
                         : Theme.of(context).colorScheme.secondary);
 
     // Experiment with more vibrant FAB colors

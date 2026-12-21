@@ -460,9 +460,9 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
     final Color activeBg = pro != null
         ? (pro.isDark ? pro.brandLime : pro.accent)
         : tokens.accent;
-    final Color activeFg = pro != null
-        ? (pro.isDark ? const Color(0xFF0A0B0D) : Colors.white)
-        : Theme.of(context).colorScheme.onPrimary;
+    final Color activeFg = activeBg.computeLuminance() > 0.5
+        ? const Color(0xFF0A0B0D)
+        : Colors.white;
     final Color inactiveFg = tokens.textSecondary;
 
     Widget buildTab({

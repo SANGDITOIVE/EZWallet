@@ -33,9 +33,10 @@ Color _scannerAccent(BuildContext context) {
 }
 
 Color _scannerOnAccent(BuildContext context) {
-  final ProTokens? pro = context.maybePro;
-  if (pro != null) return const Color(0xFF0A0B0D);
-  return Theme.of(context).colorScheme.onPrimary;
+  final Color accent = _scannerAccent(context);
+  return accent.computeLuminance() > 0.5
+      ? const Color(0xFF0A0B0D)
+      : Colors.white;
 }
 
 Color _scannerSurfaceBg(BuildContext context) {
