@@ -1,12 +1,12 @@
 {
-  "versionCode": 2468,
-  "versionName": "5.16.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.16.0+2468/ezwallet-5.16.0.2468.apk",
-  "sha256": "27b4c2775ceba896b633e75f05ca23b932c8b40c1b6fdb88c4938077ee3bc5b7",
-  "changelog": "Đồng bộ màu biểu đồ & icon theo theme (All Spending, Budget, Home), đưa Tools (Bill Splitter) ra tab More, thiết kế lại thanh thêm nhanh 1 tay & fix lag kéo category trên tablet, làm lại thanh trượt xác nhận 2 chiều nút tròn ở giữa + chuyển nút X sang trái + thêm vào màn thêm khoản vay, bản địa hoá toàn bộ nhãn tiếng Việt còn sót trên VN-Index & chứng khoán, sửa lỗi tab More tràn Settings trên tablet, ghim mục Cho vay nợ / Nợ được trả ở đầu picker & voice mode liên thông Loans, cân đối thanh điều hướng dọc & nút + 68dp trên tablet.",
+  "versionCode": 2469,
+  "versionName": "5.16.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.16.1+2469/ezwallet-5.16.1.2469.apk",
+  "sha256": "18e2aa843bf6f6b203c23701ede0fea62d31f0b30851bd1197d6a109aa0547c1",
+  "changelog": "Khôi phục nguyên bản dải chọn danh mục uốn cong + blur + rung haptic khi nhấn dấu + trên điện thoại; giữ dải phẳng nhẹ tối ưu mượt chỉ cho tablet.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-21T14:48:09.976275Z",
-  "version": "5.16.0",
-  "build": 2468,
-  "download_url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.16.0+2468/ezwallet-5.16.0.2468.apk"
+  "publishedAt": "2026-12-21T15:03:36.375668Z",
+  "version": "5.16.1",
+  "build": 2469,
+  "download_url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.16.1+2469/ezwallet-5.16.1.2469.apk"
 }

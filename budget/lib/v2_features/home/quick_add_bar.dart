@@ -543,7 +543,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Flat, lightweight horizontal category suggestion strip
+                    // Phone: curved focus strip with blur & haptics; Tablet: flat lightweight strip
                     if (showCategoryStrip)
                       FutureBuilder<List<TransactionCategory>>(
                         future: database.getAllCategories(
@@ -556,20 +556,37 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                           if (cats.isEmpty) return const SizedBox.shrink();
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 10),
-                            child: _CurvedFocusCategoryStrip(
-                              categories: cats,
-                              isDark: isDark,
-                              onSelect: (cat) {
-                                HapticService.instance.play(Haptic.select);
-                                Navigator.of(context).pop();
-                                showCategoryFirstTransactionForm(
-                                  widget.parentContext,
-                                  initialCategory: cat,
-                                  initialIsIncome: cat.income,
-                                  initialWalletPk: widget.initialWalletPk,
-                                );
-                              },
-                            ),
+                            child: isTablet
+                                ? _FlatTabletCategoryStrip(
+                                    categories: cats,
+                                    isDark: isDark,
+                                    onSelect: (cat) {
+                                      HapticService.instance
+                                          .play(Haptic.select);
+                                      Navigator.of(context).pop();
+                                      showCategoryFirstTransactionForm(
+                                        widget.parentContext,
+                                        initialCategory: cat,
+                                        initialIsIncome: cat.income,
+                                        initialWalletPk: widget.initialWalletPk,
+                                      );
+                                    },
+                                  )
+                                : _CurvedFocusCategoryStrip(
+                                    categories: cats,
+                                    isDark: isDark,
+                                    onSelect: (cat) {
+                                      HapticService.instance
+                                          .play(Haptic.select);
+                                      Navigator.of(context).pop();
+                                      showCategoryFirstTransactionForm(
+                                        widget.parentContext,
+                                        initialCategory: cat,
+                                        initialIsIncome: cat.income,
+                                        initialWalletPk: widget.initialWalletPk,
+                                      );
+                                    },
+                                  ),
                           );
                         },
                       ),
@@ -1095,12 +1112,12 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
   }
 }
 
-class _CurvedFocusCategoryStrip extends StatelessWidget {
+class _FlatTabletCategoryStrip extends StatelessWidget {
   final List<TransactionCategory> categories;
   final bool isDark;
   final ValueChanged<TransactionCategory> onSelect;
 
-  const _CurvedFocusCategoryStrip({
+  const _FlatTabletCategoryStrip({
     required this.categories,
     required this.isDark,
     required this.onSelect,
@@ -1169,6 +1186,244 @@ class _CurvedFocusCategoryStrip extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _CurvedFocusCategoryStrip extends StatefulWidget {
+  final List<TransactionCategory> categories;
+  final bool isDark;
+  final ValueChanged<TransactionCategory> onSelect;
+
+  const _CurvedFocusCategoryStrip({
+    required this.categories,
+    required this.isDark,
+    required this.onSelect,
+  });
+
+  @override
+  State<_CurvedFocusCategoryStrip> createState() =>
+      _CurvedFocusCategoryStripState();
+}
+
+class _CurvedFocusCategoryStripState extends State<_CurvedFocusCategoryStrip> {
+  final ScrollController _scrollController = ScrollController();
+  late final List<GlobalKey> _itemKeys;
+  int _lastHapticStep = -1;
+  bool _wasAtMin = true;
+  bool _wasAtMax = false;
+  DateTime _lastTickAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _itemKeys = List<GlobalKey>.generate(
+      widget.categories.length,
+      (_) => GlobalKey(),
+    );
+    _scrollController.addListener(_handleScrollHaptics);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _handleScrollHaptics() {
+    if (!_scrollController.hasClients) return;
+    final ScrollPosition pos = _scrollController.position;
+    final double px = pos.pixels;
+    final double minPx = pos.minScrollExtent;
+    final double maxPx = pos.maxScrollExtent;
+    if (maxPx <= minPx) return;
+
+    // Stronger haptic when hitting min/start or max/end edge
+    final bool atMin = px <= minPx + 1.0;
+    final bool atMax = px >= maxPx - 1.0;
+    if (atMin && !_wasAtMin) {
+      _wasAtMin = true;
+      HapticService.instance.play(Haptic.snap);
+      return;
+    } else if (!atMin) {
+      _wasAtMin = false;
+    }
+    if (atMax && !_wasAtMax) {
+      _wasAtMax = true;
+      HapticService.instance.play(Haptic.snap);
+      return;
+    } else if (!atMax) {
+      _wasAtMax = false;
+    }
+
+    // Subtle tick as each category pill passes across the viewport
+    const double approxItemWidth = 96.0;
+    final int step = ((px - minPx) / approxItemWidth).round();
+    if (step != _lastHapticStep) {
+      final DateTime now = DateTime.now();
+      if (now.difference(_lastTickAt).inMilliseconds >= 55) {
+        _lastHapticStep = step;
+        _lastTickAt = now;
+        HapticService.instance.play(Haptic.select);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_handleScrollHaptics);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 54,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final double viewportWidth = constraints.maxWidth;
+          final double halfViewport = viewportWidth / 2;
+          final double edgePad = max(24.0, viewportWidth * 0.14);
+
+          return ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (Rect bounds) {
+              return const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Colors.transparent,
+                  Colors.white,
+                  Colors.white,
+                  Colors.transparent,
+                ],
+                stops: [0.0, 0.16, 0.84, 1.0],
+              ).createShader(bounds);
+            },
+            child: AnimatedBuilder(
+              animation: _scrollController,
+              builder: (context, _) {
+                final RenderBox? listBox =
+                    context.findRenderObject() as RenderBox?;
+                return ListView.separated(
+                  controller: _scrollController,
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.symmetric(horizontal: edgePad),
+                  itemCount: widget.categories.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final cat = widget.categories[i];
+
+                    // Compute normalized horizontal offset from viewport center (-1..1)
+                    double normOffset = 0.0;
+                    final itemContext = _itemKeys[i].currentContext;
+                    if (itemContext != null &&
+                        listBox != null &&
+                        listBox.hasSize) {
+                      final RenderBox? itemBox =
+                          itemContext.findRenderObject() as RenderBox?;
+                      if (itemBox != null && itemBox.hasSize) {
+                        final Offset itemGlobalCenter = itemBox.localToGlobal(
+                          Offset(itemBox.size.width / 2, 0),
+                        );
+                        final Offset itemLocalCenter =
+                            listBox.globalToLocal(itemGlobalCenter);
+                        normOffset = ((itemLocalCenter.dx - halfViewport) /
+                                max(1.0, halfViewport))
+                            .clamp(-1.15, 1.15);
+                      }
+                    }
+
+                    final double absOffset = normOffset.abs();
+                    // Gentle downward arc + subtle wheel tilt + center focus scale
+                    final double arcDropY = absOffset * absOffset * 9.0;
+                    final double tiltRad = normOffset * 0.055;
+                    final double scale =
+                        (1.0 - absOffset * 0.13).clamp(0.85, 1.0);
+                    final double pillOpacity =
+                        (1.0 - absOffset * 0.42).clamp(0.45, 1.0);
+
+                    return Center(
+                      child: KeyedSubtree(
+                        key: _itemKeys[i],
+                        child: Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()
+                            ..translate(0.0, arcDropY)
+                            ..rotateZ(tiltRad)
+                            ..scale(scale, scale),
+                          child: Opacity(
+                            opacity: pillOpacity,
+                            child: GestureDetector(
+                              onTap: () => widget.onSelect(cat),
+                              child: Builder(builder: (context) {
+                                final ProTokens? pro = context.maybePro;
+                                final Widget pillBody = Container(
+                                  height: 40,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 13,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(20),
+                                    color: pro != null
+                                        ? pro.surfaceHigh
+                                        : (widget.isDark
+                                            ? const Color(0xCC1E212B)
+                                            : Colors.white.withOpacity(0.92)),
+                                    border: Border.all(
+                                      color: pro != null
+                                          ? pro.borderSubtle
+                                          : (widget.isDark
+                                              ? Colors.white.withOpacity(0.20)
+                                              : Colors.black.withOpacity(0.08)),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _CategoryPickerGlyph(
+                                        category: cat,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        cat.name,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: pro?.textPrimary ??
+                                              (widget.isDark
+                                                  ? Colors.white
+                                                  : const Color(0xFF1A1D26)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                                if (pro != null) {
+                                  return pillBody;
+                                }
+                                return ClipRRect(
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: BackdropFilter(
+                                    filter: ImageFilter.blur(
+                                        sigmaX: 16, sigmaY: 16),
+                                    child: pillBody,
+                                  ),
+                                );
+                              }),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }
