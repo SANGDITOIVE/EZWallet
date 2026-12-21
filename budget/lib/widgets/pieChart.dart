@@ -316,9 +316,9 @@ class PieChartDisplayState extends State<PieChartDisplay> {
               (isTouchingSameColorSection && i % 3 == 1 ? 0.35 : 0);
       final Color color = pro != null
           ? Color.lerp(
-              rawCategoryColor,
+              pro.categoryColor(i),
               pro.isDark ? pro.surfaceHigh : pro.bgElevated,
-              (pro.isDark ? 0.14 : 0.24) + (colorShift * 0.55),
+              (pro.isDark ? 0.08 : 0.14) + (colorShift * 0.45),
             )!
           : dynamicPastel(
               context,
@@ -491,27 +491,27 @@ class _Badge extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     padding: EdgeInsetsDirectional.all(8),
-                    child: hasEmoji
-                        ? Container()
-                        : (pro != null
-                            ? (() {
-                                final ResolvedCategoryIcon resolved =
-                                    CategoryIconResolver.resolve(
-                                  style: isPocket
-                                      ? ProStyle.pocketGlass
-                                      : ProStyle.okx,
-                                  iconName: iconName,
-                                  categoryName: categoryName,
-                                  isIncome: isIncome,
-                                );
-                                return Icon(
-                                  resolved.icon,
-                                  size: 24,
-                                  fill: resolved.fill,
-                                  weight: resolved.weight,
-                                  color: vectorIconColor,
-                                );
-                              })()
+                    child: pro != null
+                        ? (() {
+                            final ResolvedCategoryIcon resolved =
+                                CategoryIconResolver.resolve(
+                              style: isPocket
+                                  ? ProStyle.pocketGlass
+                                  : ProStyle.okx,
+                              iconName: iconName,
+                              categoryName: categoryName,
+                              isIncome: isIncome,
+                            );
+                            return Icon(
+                              resolved.icon,
+                              size: 24,
+                              fill: resolved.fill,
+                              weight: resolved.weight,
+                              color: vectorIconColor,
+                            );
+                          })()
+                        : (hasEmoji
+                            ? Container()
                             : CacheCategoryIcon(
                                 iconName: iconName,
                                 size: 34,
@@ -521,7 +521,7 @@ class _Badge extends StatelessWidget {
                   ),
                 ),
               ),
-              hasEmoji
+              (pro == null && hasEmoji)
                   ? EmojiIcon(
                       emojiIconName: emojiIconName,
                       size: 34 * 0.7,

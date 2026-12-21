@@ -545,9 +545,11 @@ class _SettingsControlCenterState extends ConsumerState<SettingsControlCenter>
       ),
     );
 
-    // 2-column Hub Grid (8 Hubs)
+    // 2-column Hub Grid (Tools moved outside to Extended Utilities tab)
     blocks.add(const SizedBox(height: 16));
-    final List<SettingHub> hubs = SettingHub.values;
+    final List<SettingHub> hubs = SettingHub.values
+        .where((h) => h != SettingHub.tools)
+        .toList(growable: false);
     for (int i = 0; i < hubs.length; i += 2) {
       if (i > 0) blocks.add(const SizedBox(height: 12));
       final SettingHub left = hubs[i];

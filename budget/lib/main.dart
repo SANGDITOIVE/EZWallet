@@ -306,18 +306,26 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   bool _updateDialogShownThisSession = false;
   bool _voiceOnboardingCheckedThisSession = false;
   bool _isDrainingNativeQueue = false;
+  bool _drainRequestedAgain = false;
 
   Future<void> _drainNativeQueueNow() async {
-    if (_isDrainingNativeQueue || !mounted || kIsWeb) return;
+    if (!mounted || kIsWeb) return;
+    if (_isDrainingNativeQueue) {
+      _drainRequestedAgain = true;
+      return;
+    }
     _isDrainingNativeQueue = true;
     try {
-      final inserted = await NativeQueueBridge(
-        database,
-        prefs: sharedPreferences,
-      ).drainNativeQueueIntoPending();
-      if (inserted > 0 && mounted) {
-        await ref.read(inboxSwipeControllerProvider.notifier).refresh();
-      }
+      do {
+        _drainRequestedAgain = false;
+        final inserted = await NativeQueueBridge(
+          database,
+          prefs: sharedPreferences,
+        ).drainNativeQueueIntoPending();
+        if (inserted > 0 && mounted) {
+          await ref.read(inboxSwipeControllerProvider.notifier).refresh();
+        }
+      } while (_drainRequestedAgain && mounted);
     } finally {
       _isDrainingNativeQueue = false;
     }

@@ -1171,15 +1171,15 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       setSelectedNoteController(res.displayNote);
     }
 
-    openSnackbar(
-      SnackbarMessage(
-        icon: Icons.document_scanner_rounded,
-        title: parsed.needsManualReview
-            ? "addtx.scan-review-title".tr()
-            : "addtx.scan-success-title".tr(),
-        description: parsed.merchantOrTitle,
-      ),
-    );
+    if (parsed.needsManualReview) {
+      openSnackbar(
+        SnackbarMessage(
+          icon: Icons.document_scanner_rounded,
+          title: "addtx.scan-review-title".tr(),
+          description: parsed.merchantOrTitle,
+        ),
+      );
+    }
   }
 
   bool _isDark(BuildContext context) {

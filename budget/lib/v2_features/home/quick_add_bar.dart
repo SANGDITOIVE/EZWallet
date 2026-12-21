@@ -388,13 +388,6 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       );
       if (!mounted) return;
       Navigator.of(context).pop();
-      openSnackbar(
-        SnackbarMessage(
-          icon: Icons.cloud_off_rounded,
-          title: 'Đã lưu vào Tab Duyệt',
-          description: 'AI sẽ tự kiểm tra khi có mạng.',
-        ),
-      );
       widget.onScanCompleted?.call();
       return;
     }
@@ -423,14 +416,14 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       return;
     }
 
-    final bool? loanSelectedIncome =
-        VoiceTransactionParser.detectLoanIntent(parsed.rawTranscript);
-    if (loanSelectedIncome != null) {
+    final VoiceLoanIntent? loanKind =
+        VoiceTransactionParser.detectLoanIntentKind(parsed.rawTranscript);
+    if (loanKind != null) {
       await pushRoute(
         parentCtx,
         AddObjectivePage(
           objectiveType: ObjectiveType.loan,
-          selectedIncome: loanSelectedIncome,
+          selectedIncome: loanKind == VoiceLoanIntent.lent,
           routesToPopAfterDelete: RoutesToPopAfterDelete.None,
           initialTitle: parsed.title.trim().isNotEmpty ? parsed.title : null,
           initialAmount:
@@ -549,10 +542,29 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                         future: database.getAllCategories(
                             includeSubCategories: false),
                         builder: (ctx, snap) {
-                          final cats = (snap.data ??
-                                  const <TransactionCategory>[])
-                              .take(10)
-                              .toList();
+                          final allCats = snap.data ?? const <TransactionCategory>[];
+                          final loanCats = <TransactionCategory>[];
+                          final otherCats = <TransactionCategory>[];
+                          for (final c in allCats) {
+                            final lower = c.name.toLowerCase();
+                            final isLoanCat = lower.contains('cho vay') ||
+                                lower.contains('vay nợ') ||
+                                lower.contains('nợ được trả') ||
+                                lower.contains('thu nợ') ||
+                                lower.contains('trả nợ') ||
+                                lower.contains('lent') ||
+                                lower.contains('borrow') ||
+                                lower.contains('loan');
+                            if (isLoanCat) {
+                              loanCats.add(c);
+                            } else {
+                              otherCats.add(c);
+                            }
+                          }
+                          final cats = <TransactionCategory>[
+                            ...loanCats,
+                            ...otherCats,
+                          ].take(10).toList();
                           if (cats.isEmpty) return const SizedBox.shrink();
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 10),
@@ -1534,16 +1546,6 @@ Future<void> _runReceiptScan(
     return;
   }
 
-  final res = outcome.ingestionResult;
-  if (res != null) {
-    openSnackbar(
-      SnackbarMessage(
-        icon: Icons.document_scanner_rounded,
-        title: 'v2.tabs.receipt_added_title'.tr(),
-        description: res.parsed.merchantOrTitle,
-      ),
-    );
-  }
   onScanCompleted?.call();
 }
 

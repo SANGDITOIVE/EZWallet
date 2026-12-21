@@ -1,12 +1,12 @@
 {
-  "versionCode": 2470,
-  "versionName": "5.17.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.0+2470/ezwallet-5.17.0.2470.apk",
-  "sha256": "9bcbf4e36d333e49630303247afa580082848abf3787341ed641fefef01d5d65",
-  "changelog": "Sửa dứt điểm delay nhận diện thông báo & demo (push real-time từ Android + insert DB tức thì không chờ AI + Drift watch()), sửa che đáy trang Transactions, gộp chọn Ví/Tài khoản thành 1 block expand có icon đầy đủ trong Duyệt giao dịch, đồng bộ màu nút Duyệt giao dịch góc trên phải theo theme, xoá hoàn toàn snackbar ngang Đã thêm ... Hoàn tác và toast Đã tạo giao dịch (voice/thủ công/duyệt), đồng bộ PieChart màn chứng khoán + SlideToConfirm height 60 kèm nút X ở AddObjectivePage, sửa phân loại nợ được trả trong voice parser. Giữ nguyên dải category uốn cong + blur + rung haptic trên điện thoại.",
-  "forceUpdate": false,
-  "publishedAt": "2026-12-21T15:39:40.869358Z",
-  "version": "5.17.0",
-  "build": 2470,
-  "download_url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.0+2470/ezwallet-5.17.0.2470.apk"
+  "version": "5.17.1",
+  "versionName": "5.17.1",
+  "build": 2471,
+  "versionCode": 2471,
+  "tag": "v5.17.1+2471",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.1%2B2471/ezwallet-5.17.1.2471.apk",
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.1%2B2471/ezwallet-5.17.1.2471.apk",
+  "sha256": "0489173e9c6428a75bb4364ba4f517cff40f9b8375c320dbf97913eb79027a28",
+  "releaseDate": "2026-12-21T16:37:08Z",
+  "changelog": "Sửa dứt điểm 8 mục tồn đọng (Việt hóa Entrade X, đồng bộ chart & icon theo theme, đưa Bill Splitter ra ngoài, dọn màu nền pastel Extended Utilities, ghim Loans lên thanh kéo nhanh + giọng nói trả nợ, thêm icon & đồng bộ màu QuickEditSheet, bỏ thông báo thừa khi lưu/tạo, sửa race drop thông báo ngân hàng real-time). Tối ưu tốc độ & độ chính xác nhận diện giọng nói (4 luồng STT, VAD nhạy hơn, fast-path 0-token & prompt gọn). Đặt font mặc định Inconsolata Monospace."
 }

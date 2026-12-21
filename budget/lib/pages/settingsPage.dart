@@ -919,11 +919,11 @@ void openFontPicker(BuildContext context) {
         itemsAreFonts: true,
         items: [
           // These values match that of pubspec font family
+          "Inconsolata",
           "Inter",
           // SF Pro removed - users on iOS can just select Platform font
           // Inter is the font family fallback
           "RobotoCondensed",
-          "Inconsolata",
           "(Platform)",
         ],
         initial: appStateSettings["font"].toString(),
@@ -939,16 +939,16 @@ void openFontPicker(BuildContext context) {
 }
 
 String fontNameDisplayFilter(String value) {
-  if (value == "Inter") {
-    return "default".tr().capitalizeFirst;
+  if (value == "Inconsolata") {
+    return "Inconsolata Monospace";
+  } else if (value == "Inter") {
+    return "Inter";
   } else if (value == "(Platform)") {
     return "platform".tr().capitalizeFirst;
   } else if (value == "DMSans") {
     return "DM Sans";
   } else if (value == "RobotoCondensed") {
     return "Roboto Condensed";
-  } else if (value == "Inconsolata") {
-    return "Inconsolata Monospace";
   }
   return value.toString();
 }

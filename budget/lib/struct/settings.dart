@@ -38,15 +38,15 @@ const Set<String> _nonVietnameseFonts = {"Avenir", "DMSans", "Metropolis"};
 
 /// Resolves the active font family safely for Vietnamese & Latin text.
 /// Returns `null` for `(Platform)` so Flutter uses the native OS font (Roboto/SF),
-/// and remaps legacy non-Vietnamese fonts to `Inter`.
+/// and remaps legacy non-Vietnamese fonts to `Inconsolata`.
 String? getResolvedFontFamily([String? rawFont]) {
   final String font =
-      (rawFont ?? appStateSettings["font"]?.toString() ?? "Inter").trim();
+      (rawFont ?? appStateSettings["font"]?.toString() ?? "Inconsolata").trim();
   if (font.isEmpty || font == "(Platform)") {
     return null;
   }
   if (_nonVietnameseFonts.contains(font)) {
-    return "Inter";
+    return "Inconsolata";
   }
   return font;
 }
@@ -125,10 +125,10 @@ Future<bool> initializeSettings() async {
   attemptToMigrateProExperienceSettings();
 
   // Avenir, DM Sans and Metropolis lack Vietnamese glyphs (ệ, ặ, ư, ơ, ₫ ...),
-  // which caused mixed/broken fonts. Move users to Inter, which has full coverage.
+  // which caused mixed/broken fonts. Move users to Inconsolata Monospace.
   if (const ["Avenir", "DMSans", "Metropolis"]
       .contains(appStateSettings["font"])) {
-    appStateSettings["font"] = "Inter";
+    appStateSettings["font"] = "Inconsolata";
     await sharedPreferences.setString(
         'userSettings', json.encode(appStateSettings));
   }

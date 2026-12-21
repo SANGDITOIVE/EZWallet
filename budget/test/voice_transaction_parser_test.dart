@@ -533,7 +533,7 @@ void main() {
         client: mockClient,
       );
 
-      // Case 1: local brand matched -> no LearnedBrands line sent (0 extra tokens)
+      // Case 1: local brand + amount matched -> 0-token fast-path skips LLM call completely
       await VoiceTransactionParser.parseOnline(
         rawTranscript: 'ra ghờ ét 25 mua nước hết 20k',
         categories: categories,
@@ -541,7 +541,7 @@ void main() {
         learnedRules: const [],
         aiClient: aiClient,
       );
-      expect(sentBodies.last, isNot(contains('LearnedBrands')));
+      expect(sentBodies, isEmpty);
 
       // Case 2: local brand missing -> compact LearnedBrands hint included
       await VoiceTransactionParser.parseOnline(

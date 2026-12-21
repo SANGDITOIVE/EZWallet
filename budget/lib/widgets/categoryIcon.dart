@@ -389,11 +389,29 @@ class _CacheCategoryIconState extends State<CacheCategoryIcon> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_isLegacyAsset || image == null) {
+    final ProTokens? pro = context.maybePro;
+    if (pro != null || !_isLegacyAsset || image == null) {
       final Color fallbackColor = widget.color ??
-          (Theme.of(context).brightness == Brightness.dark
-              ? Theme.of(context).colorScheme.onSurface
-              : Theme.of(context).colorScheme.onSecondaryContainer);
+          (pro != null
+              ? pro.textPrimary
+              : (Theme.of(context).brightness == Brightness.dark
+                  ? Theme.of(context).colorScheme.onSurface
+                  : Theme.of(context).colorScheme.onSecondaryContainer));
+      if (pro != null && _isLegacyAsset) {
+        final ResolvedCategoryIcon resolved = CategoryIconResolver.resolve(
+          style: pro.style,
+          iconName: widget.iconName,
+          categoryName: widget.categoryName,
+          isIncome: widget.isIncome,
+        );
+        return Icon(
+          resolved.icon,
+          size: widget.size,
+          fill: resolved.fill,
+          weight: resolved.weight,
+          color: fallbackColor,
+        );
+      }
       return buildCategoryIconGraphic(
         iconName: widget.iconName,
         categoryName: widget.categoryName,

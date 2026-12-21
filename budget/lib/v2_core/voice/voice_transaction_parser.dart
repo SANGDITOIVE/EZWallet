@@ -330,59 +330,100 @@ class VoiceTransactionParser {
       securitiesWalletPks: securitiesWalletPks,
     );
 
+    // 0-token fast-path: skip LLM when local deterministic parse is already
+    // complete and high-confidence (cuts latency from seconds to ~2ms and saves
+    // 100% of AI tokens on clear everyday phrases).
+    final cleanedLower = local.cleanedTranscript.toLowerCase();
+    final hasCompleteLocalStock = local.stockTrade != null &&
+        local.stockTrade!.symbol.isNotEmpty &&
+        local.stockTrade!.quantity > 0 &&
+        local.stockTrade!.priceVnd > 0;
+    final hasCompleteLocalLoan =
+        detectLoanIntentKind(cleanedLower) != null && local.amountMinor > 0;
+    final wordCount = local.cleanedTranscript
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
+    final hasStrongBrandFastPath = local.brandId != null &&
+        local.amountMinor > 0 &&
+        local.kind != VoiceTxKind.transfer &&
+        wordCount <= 9;
+    if (hasCompleteLocalStock || hasCompleteLocalLoan || hasStrongBrandFastPath) {
+      return local;
+    }
+
     final client = aiClient ??
         MultiAiClient.fromPrefs(
           sp,
-          timeout: const Duration(seconds: 12),
+          timeout: const Duration(seconds: 8),
         );
 
     if (!client.isConfigured || local.cleanedTranscript.trim().isEmpty) {
       return local;
     }
 
-    final catNames = categories
+    final looksLikeStock = local.stockTrade != null ||
+        RegExp(
+          r'(?:^|[\s,.!?;:])(cổ phiếu|cổ|cp|mã|etf|chứng khoán|lô|khớp)(?=$|[\s,.!?;:])',
+          caseSensitive: false,
+          unicode: true,
+        ).hasMatch(cleanedLower);
+
+    final orderedCats = <TransactionCategory>[
+      ...categories.where((c) => c.income == (local.kind == VoiceTxKind.income)),
+      ...categories.where((c) => c.income != (local.kind == VoiceTxKind.income)),
+    ];
+    final catNames = orderedCats
+        .take(24)
         .map((c) => '${c.name}${c.income ? "(thu)" : ""}')
-        .take(30)
         .join(', ');
-    final walletNames = wallets.map((w) => w.name).take(15).join(', ');
-    final secWalletNames = wallets
-        .where((w) => securitiesWalletPks.contains(w.walletPk))
-        .map((w) => w.name)
-        .join(', ');
+    final walletNames = wallets.map((w) => w.name).take(12).join(', ');
+    final secWalletNames = looksLikeStock
+        ? wallets
+            .where((w) => securitiesWalletPks.contains(w.walletPk))
+            .map((w) => w.name)
+            .join(', ')
+        : '';
     final brandHint = local.brandId != null
         ? (BrandCatalogService.instance.byId(local.brandId)?.name ??
             local.brandId!)
-        : 'none';
-
-    final learnedHint = local.brandId == null
-        ? VoiceBrandLearner.instance.compactPromptHint(maxItems: 8)
         : '';
 
-    const systemPrompt =
-        'You extract ONE Vietnamese personal finance transaction or stock trade from a speech transcript. '
-        'Correct STT spelling & phonetic brand names (e.g. "ghờ ét 25"->"GS25", "xơ cờ kây"->"Circle K", "phở"). '
-        'If the user buys/sells a Vietnam stock or ETF (e.g. MBB, FPT, E1VFVN30), set kind="stock_buy" or "stock_sell" and fill stock_symbol, stock_qty, stock_price (VND integer per share). '
-        'Reply strictly with a single JSON object with keys: '
-        '{"kind":"expense|income|transfer|stock_buy|stock_sell","title":"short clean title","amount":integer_vnd,'
-        '"category_name":"exact name from list","wallet_name":"exact name from list or empty",'
-        '"to_wallet_name":"exact name from list or empty","note":"item list or extra details",'
-        '"brand_query":"merchant brand name if any","stock_symbol":"ticker or empty","stock_qty":integer_or_0,"stock_price":integer_vnd_or_0}.';
+    final learnedHint = local.brandId == null
+        ? VoiceBrandLearner.instance.compactPromptHint(maxItems: 6)
+        : '';
 
-    final userPrompt =
-        'Text: "${local.cleanedTranscript}"\n'
-        'Categories: [$catNames]\n'
-        'Wallets: [$walletNames]\n'
-        '${secWalletNames.isNotEmpty ? 'SecuritiesWallets: [$secWalletNames]\n' : ''}'
-        'LocalBrandHint: $brandHint\n'
-        'LocalAmountHint: ${local.amountMinor}'
-        '${local.stockTrade != null ? '\nLocalStockHint: ${local.stockTrade!.side.wireValue} ${local.stockTrade!.symbol} qty=${local.stockTrade!.quantity} price=${local.stockTrade!.priceVnd}' : ''}'
-        '${learnedHint.isNotEmpty ? '\nLearnedBrands: $learnedHint' : ''}';
+    final systemPrompt = looksLikeStock
+        ? 'Extract ONE Vietnamese tx/stock trade. Fix STT spelling. '
+            'JSON only: {"kind":"expense|income|transfer|stock_buy|stock_sell",'
+            '"title":"short","amount":int_vnd,"category_name":"exact or empty",'
+            '"wallet_name":"exact or empty","to_wallet_name":"exact or empty",'
+            '"note":"details","brand_query":"brand or empty",'
+            '"stock_symbol":"ticker","stock_qty":int,"stock_price":int_vnd}.'
+        : 'Extract ONE Vietnamese personal finance tx. Fix STT spelling & phonetic brands. '
+            'JSON only: {"kind":"expense|income|transfer","title":"short",'
+            '"amount":int_vnd,"category_name":"exact from list",'
+            '"wallet_name":"exact or empty","to_wallet_name":"exact or empty",'
+            '"note":"extra details","brand_query":"brand or empty"}.';
+
+    final hintLines = <String>[
+      'Text: "${local.cleanedTranscript}"',
+      'Cats: [$catNames]',
+      'Wallets: [$walletNames]',
+      if (secWalletNames.isNotEmpty) 'SecWallets: [$secWalletNames]',
+      if (brandHint.isNotEmpty) 'Brand: $brandHint',
+      if (local.amountMinor > 0) 'Amt: ${local.amountMinor}',
+      if (local.stockTrade != null)
+        'Stock: ${local.stockTrade!.side.wireValue} ${local.stockTrade!.symbol} qty=${local.stockTrade!.quantity} price=${local.stockTrade!.priceVnd}',
+      if (learnedHint.isNotEmpty) 'LearnedBrands: $learnedHint',
+    ];
+    final userPrompt = hintLines.join('\n');
 
     try {
       final res = await client.postJsonCompletion(
         systemPrompt: systemPrompt,
         userPrompt: userPrompt,
-        temperature: 0.05,
+        temperature: 0.0,
         // Keep >= 640 so default reasoning models (gpt-oss-120b, gemini-2.5-flash-lite)
         // never truncate JSON before finishing thinking tokens.
         maxTokens: 640,

@@ -115,11 +115,13 @@ class ExtendedUtilitiesView extends StatelessWidget {
         ),
     ];
 
+    final Color tileBg = pro?.surface ?? scheme.surface;
+    final Color tileBorder = pro?.borderSubtle ?? scheme.outlineVariant;
     final List<Widget> financeCards = <Widget>[
       _FinanceSquareCard(
         label: isVi ? 'Tài khoản' : 'Accounts',
-        bgColor: isDark ? const Color(0xFF17243A) : const Color(0xFFE8F1FD),
-        borderColor: isDark ? const Color(0xFF284166) : const Color(0xFFC5DBFA),
+        bgColor: tileBg,
+        borderColor: tileBorder,
         textColor: cardTitleColor,
         icon: pro != null
             ? _Pro3DIconTile(
@@ -136,9 +138,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
       if (showBudgets)
         _FinanceSquareCard(
           label: isVi ? 'Ngân sách' : 'Budgets',
-          bgColor: isDark ? const Color(0xFF2E2614) : const Color(0xFFFFF2CC),
-          borderColor:
-              isDark ? const Color(0xFF52421F) : const Color(0xFFF5DC93),
+          bgColor: tileBg,
+          borderColor: tileBorder,
           textColor: cardTitleColor,
           icon: pro != null
               ? _Pro3DIconTile(
@@ -157,8 +158,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
         ),
       _FinanceSquareCard(
         label: isVi ? 'Danh mục' : 'Categories',
-        bgColor: isDark ? const Color(0xFF261A36) : const Color(0xFFF3E8FD),
-        borderColor: isDark ? const Color(0xFF452D63) : const Color(0xFFDEC4FA),
+        bgColor: tileBg,
+        borderColor: tileBorder,
         textColor: cardTitleColor,
         icon: pro != null
             ? _Pro3DIconTile(
@@ -174,8 +175,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
       ),
       _FinanceSquareCard(
         label: isVi ? 'Nhãn chi tiêu' : 'Titles',
-        bgColor: isDark ? const Color(0xFF331D18) : const Color(0xFFFCE8E2),
-        borderColor: isDark ? const Color(0xFF5C3128) : const Color(0xFFF5C7BA),
+        bgColor: tileBg,
+        borderColor: tileBorder,
         textColor: cardTitleColor,
         icon: pro != null
             ? _Pro3DIconTile(
@@ -195,9 +196,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
       if (showGoals)
         _PlanTileCard(
           label: isVi ? 'Mục tiêu' : 'Goals',
-          bgColor: isDark ? const Color(0xFF331A1D) : const Color(0xFFFDE7E7),
-          borderColor:
-              isDark ? const Color(0xFF5C2B31) : const Color(0xFFF6C1C1),
+          bgColor: tileBg,
+          borderColor: tileBorder,
           textColor: cardTitleColor,
           icon: pro != null
               ? _Pro3DIconTile(
@@ -218,9 +218,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
       if (showLoans)
         _PlanTileCard(
           label: isVi ? 'Khoản vay & Nợ' : 'Loans & Debt',
-          bgColor: isDark ? const Color(0xFF2E2614) : const Color(0xFFFFF2CC),
-          borderColor:
-              isDark ? const Color(0xFF52421F) : const Color(0xFFF5DC93),
+          bgColor: tileBg,
+          borderColor: tileBorder,
           textColor: cardTitleColor,
           icon: pro != null
               ? _Pro3DIconTile(
@@ -241,9 +240,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
       if (showSubscriptions)
         _PlanTileCard(
           label: isVi ? 'Gói đăng ký' : 'Subscriptions',
-          bgColor: isDark ? const Color(0xFF142C2E) : const Color(0xFFE0F4F4),
-          borderColor:
-              isDark ? const Color(0xFF234D52) : const Color(0xFFB5E2E2),
+          bgColor: tileBg,
+          borderColor: tileBorder,
           textColor: cardTitleColor,
           icon: pro != null
               ? _Pro3DIconTile(
@@ -263,9 +261,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
       if (showScheduled)
         _PlanTileCard(
           label: isVi ? 'Giao dịch định kỳ' : 'Scheduled',
-          bgColor: isDark ? const Color(0xFF162D1D) : const Color(0xFFE3F6E8),
-          borderColor:
-              isDark ? const Color(0xFF265234) : const Color(0xFFB9E4C5),
+          bgColor: tileBg,
+          borderColor: tileBorder,
           textColor: cardTitleColor,
           icon: pro != null
               ? _Pro3DIconTile(

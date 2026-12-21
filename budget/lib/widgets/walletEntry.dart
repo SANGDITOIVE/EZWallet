@@ -7,6 +7,7 @@ import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_features/stocks/pages/securities_wallet_detail_page.dart';
@@ -74,8 +75,9 @@ class WalletEntry extends StatelessWidget {
         final double? overrideAmount = isSecurities
             ? (walletWithDetails.totalSpent ?? 0) + deltaInWalletCurrency
             : null;
+        final bool isVi = isVietnameseLocale(context);
         final String subtitleText = isSecurities
-            ? "Tiền ${VndAmountMapper.formatCompactVnd((walletWithDetails.totalSpent ?? 0).round())} · CP ${VndAmountMapper.formatCompactVnd(stockSummary.stockMarketValueVnd)}"
+            ? "${isVi ? 'Tiền' : 'Cash'} ${VndAmountMapper.formatCompactVnd((walletWithDetails.totalSpent ?? 0).round())} · ${isVi ? 'CP' : 'Stocks'} ${VndAmountMapper.formatCompactVnd(stockSummary.stockMarketValueVnd)}"
             : walletWithDetails.numberTransactions.toString() +
                 " " +
                 (walletWithDetails.numberTransactions == 1

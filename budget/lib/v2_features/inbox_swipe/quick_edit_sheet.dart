@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_style.dart';
+import '../../core/theme/category_icon_resolver.dart';
+import '../../core/theme/pro_tokens.dart';
 import '../../v2_core/brands/brand_catalog.dart';
 import '../../v2_core/brands/brand_widgets.dart';
 import '../../v2_core/theme/notion_tokens.dart';
@@ -75,7 +78,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
           );
   }
 
-  Widget _buildWalletIcon(String? iconName, {double size = 20}) {
+  Widget _buildWalletIcon(String? iconName, {double size = 20, Color? accent}) {
     final brandId = BrandTagCodec.decodeWalletIcon(iconName);
     if (brandId != null) {
       return BrandIconWidget(brandId: brandId, size: size);
@@ -83,8 +86,18 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
     return Icon(
       Icons.account_balance_wallet_rounded,
       size: size,
-      color: NotionColors.notionBlue,
+      color: accent ?? Theme.of(context).colorScheme.primary,
     );
+  }
+
+  IconData _categoryIconFor(String catId, String label) {
+    final pro = context.maybePro;
+    return CategoryIconResolver.resolve(
+      style: pro?.style ?? ProStyle.okx,
+      iconName: catId,
+      categoryName: label,
+      isIncome: catId == 'refund' || _direction == 'income',
+    ).icon;
   }
 
   static List<(String, String)> _getDefaultCategories() => [
@@ -192,6 +205,9 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
         ? Colors.white.withOpacity(0.10)
         : NotionColors.hairlineBorder;
     final titleColor = isDark ? Colors.white : NotionColors.inkBlack;
+    final ProTokens? pro = context.maybePro;
+    final Color accent = pro?.accent ?? Theme.of(context).colorScheme.primary;
+    final Color accentSoft = accent.withOpacity(isDark ? 0.18 : 0.12);
     final bodyColor = isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
 
     InputDecoration notionFieldDecoration(String label, {String? suffix}) =>
@@ -210,8 +226,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
-            borderSide:
-                const BorderSide(color: NotionColors.notionBlue, width: 1.5),
+            borderSide: BorderSide(color: accent, width: 1.5),
           ),
         );
 
@@ -414,7 +429,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                             BorderRadius.circular(NotionMetrics.radiusCard),
                         border: Border.all(
                           color: _isCategoryExpanded
-                              ? NotionColors.notionBlue.withOpacity(0.45)
+                              ? accent.withOpacity(0.45)
                               : borderColor,
                           width: 1,
                         ),
@@ -438,16 +453,16 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                                       width: 32,
                                       height: 32,
                                       decoration: BoxDecoration(
-                                        color: isDark
-                                            ? NotionColors.notionBlue
-                                                .withOpacity(0.18)
-                                            : NotionColors.skyTint,
+                                        color: accentSoft,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
-                                      child: const Icon(
-                                        Icons.sell_outlined,
+                                      child: Icon(
+                                        _categoryIconFor(
+                                          _categoryId,
+                                          _selectedCategoryLabel,
+                                        ),
                                         size: 16,
-                                        color: NotionColors.notionBlue,
+                                        color: accent,
                                       ),
                                     ),
                                     const SizedBox(width: 12),
@@ -509,6 +524,8 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                                         for (final cat in _categories)
                                           _NotionSelectChip(
                                             label: cat.$2,
+                                            icon: _categoryIconFor(cat.$1, cat.$2),
+                                            accent: accent,
                                             selected: _categoryId == cat.$1,
                                             isDark: isDark,
                                             onTap: () => setState(() {
@@ -545,7 +562,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                             BorderRadius.circular(NotionMetrics.radiusCard),
                         border: Border.all(
                           color: _isWalletExpanded
-                              ? NotionColors.notionBlue.withOpacity(0.45)
+                              ? accent.withOpacity(0.45)
                               : borderColor,
                           width: 1,
                         ),
@@ -570,15 +587,13 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                                       height: 32,
                                       alignment: Alignment.center,
                                       decoration: BoxDecoration(
-                                        color: isDark
-                                            ? NotionColors.notionBlue
-                                                .withOpacity(0.18)
-                                            : NotionColors.skyTint,
+                                        color: accentSoft,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: _buildWalletIcon(
                                         _selectedWallet.iconName,
                                         size: 20,
+                                        accent: accent,
                                       ),
                                     ),
                                     const SizedBox(width: 12),
@@ -639,10 +654,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                                       }),
                                       child: Container(
                                         color: _walletId == w.walletPk
-                                            ? (isDark
-                                                ? NotionColors.notionBlue
-                                                    .withOpacity(0.16)
-                                                : NotionColors.skyTint)
+                                            ? accentSoft
                                             : Colors.transparent,
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 14, vertical: 10),
@@ -655,6 +667,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                                                 child: _buildWalletIcon(
                                                   w.iconName,
                                                   size: 22,
+                                                  accent: accent,
                                                 ),
                                               ),
                                             ),
@@ -675,10 +688,10 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                                               ),
                                             ),
                                             if (_walletId == w.walletPk)
-                                              const Icon(
+                                              Icon(
                                                 Icons.check_rounded,
                                                 size: 18,
-                                                color: NotionColors.notionBlue,
+                                                color: accent,
                                               ),
                                           ],
                                         ),
@@ -776,29 +789,31 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
 
 class _NotionSelectChip extends StatelessWidget {
   final String label;
+  final IconData? icon;
+  final Color accent;
   final bool selected;
   final bool isDark;
   final VoidCallback onTap;
 
   const _NotionSelectChip({
     required this.label,
+    required this.accent,
     required this.selected,
     required this.isDark,
     required this.onTap,
+    this.icon,
   });
 
   @override
   Widget build(BuildContext context) {
     final bg = selected
-        ? (isDark
-            ? NotionColors.notionBlue.withOpacity(0.24)
-            : NotionColors.skyTint)
+        ? accent.withOpacity(isDark ? 0.22 : 0.14)
         : (isDark ? const Color(0xFF1E1E1E) : NotionColors.pureWhite);
     final fg = selected
-        ? (isDark ? const Color(0xFF7AC0FF) : NotionColors.notionBlue)
+        ? accent
         : (isDark ? const Color(0xFFD0CEC9) : NotionColors.charcoal);
     final border = selected
-        ? NotionColors.notionBlue.withOpacity(0.45)
+        ? accent.withOpacity(0.45)
         : (isDark
             ? Colors.white.withOpacity(0.10)
             : NotionColors.hairlineBorder);
@@ -811,12 +826,21 @@ class _NotionSelectChip extends StatelessWidget {
           backgroundColor: bg,
           borderColor: border,
         ),
-        child: Text(
-          label,
-          style: NotionTypography.caption(color: fg).copyWith(
-            fontSize: 13,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 15, color: fg),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: NotionTypography.caption(color: fg).copyWith(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ],
         ),
       ),
     );

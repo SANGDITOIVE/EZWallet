@@ -99,8 +99,8 @@ void _sttWorkerMain(SendPort mainSendPort) {
           sileroVad: sherpa.SileroVadModelConfig(
             model: mp.vadModelPath,
             threshold: 0.45,
-            minSilenceDuration: 0.55,
-            minSpeechDuration: 0.2,
+            minSilenceDuration: 0.45,
+            minSpeechDuration: 0.18,
             maxSpeechDuration: 15.0,
             windowSize: 512,
           ),
@@ -123,7 +123,7 @@ void _sttWorkerMain(SendPort mainSendPort) {
               joiner: mp.joinerPath ?? '',
             ),
             tokens: mp.tokensPath,
-            numThreads: 2,
+            numThreads: 4,
             provider: 'cpu',
             debug: false,
           );
@@ -137,7 +137,7 @@ void _sttWorkerMain(SendPort mainSendPort) {
               mergedDecoder: mp.moonshineMergedDecoderPath ?? '',
             ),
             tokens: mp.tokensPath,
-            numThreads: 2,
+            numThreads: 4,
             provider: 'cpu',
             debug: false,
           );
