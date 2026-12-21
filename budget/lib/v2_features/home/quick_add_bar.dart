@@ -12,6 +12,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -35,6 +36,7 @@ import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
+import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/selectAmount.dart';
 import 'package:budget/widgets/tappable.dart';
@@ -421,6 +423,24 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       return;
     }
 
+    final bool? loanSelectedIncome =
+        VoiceTransactionParser.detectLoanIntent(parsed.rawTranscript);
+    if (loanSelectedIncome != null) {
+      await pushRoute(
+        parentCtx,
+        AddObjectivePage(
+          objectiveType: ObjectiveType.loan,
+          selectedIncome: loanSelectedIncome,
+          routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+          initialTitle: parsed.title.trim().isNotEmpty ? parsed.title : null,
+          initialAmount:
+              parsed.amountMinor > 0 ? parsed.amountMinor.toDouble() : null,
+          initialNote: parsed.note.trim().isNotEmpty ? parsed.note : null,
+        ),
+      );
+      return;
+    }
+
     if (parsed.isTransfer) {
       final allWallets = Provider.of<AllWallets>(parentCtx, listen: false);
       final fromWallet =
@@ -514,65 +534,58 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
             left: 0,
             right: 0,
             bottom: widget.bottomOffset,
-            child: ClipRect(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: FadeTransition(
-                  opacity: curved,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
-                    alignment: Alignment.bottomCenter,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.05),
-                        end: Offset.zero,
-                      ).animate(curved),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Top curved, edge-faded horizontal category suggestion strip
-                          if (showCategoryStrip)
-                            FutureBuilder<List<TransactionCategory>>(
-                              future: database.getAllCategories(
-                                  includeSubCategories: false),
-                              builder: (ctx, snap) {
-                                final cats = (snap.data ??
-                                        const <TransactionCategory>[])
-                                    .take(10)
-                                    .toList();
-                                if (cats.isEmpty) return const SizedBox.shrink();
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 10),
-                                  child: _CurvedFocusCategoryStrip(
-                                    categories: cats,
-                                    isDark: isDark,
-                                    onSelect: (cat) {
-                                      HapticService.instance
-                                          .play(Haptic.select);
-                                      Navigator.of(context).pop();
-                                      showCategoryFirstTransactionForm(
-                                        widget.parentContext,
-                                        initialCategory: cat,
-                                        initialIsIncome: cat.income,
-                                        initialWalletPk: widget.initialWalletPk,
-                                      );
-                                    },
-                                  ),
+            child: Builder(
+              builder: (context) {
+                final bool isTablet = MediaQuery.sizeOf(context).width >= 600;
+                final Alignment align =
+                    isTablet ? Alignment.bottomRight : Alignment.bottomCenter;
+                final Widget cluster = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Flat, lightweight horizontal category suggestion strip
+                    if (showCategoryStrip)
+                      FutureBuilder<List<TransactionCategory>>(
+                        future: database.getAllCategories(
+                            includeSubCategories: false),
+                        builder: (ctx, snap) {
+                          final cats = (snap.data ??
+                                  const <TransactionCategory>[])
+                              .take(10)
+                              .toList();
+                          if (cats.isEmpty) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _CurvedFocusCategoryStrip(
+                              categories: cats,
+                              isDark: isDark,
+                              onSelect: (cat) {
+                                HapticService.instance.play(Haptic.select);
+                                Navigator.of(context).pop();
+                                showCategoryFirstTransactionForm(
+                                  widget.parentContext,
+                                  initialCategory: cat,
+                                  initialIsIncome: cat.income,
+                                  initialWalletPk: widget.initialWalletPk,
                                 );
                               },
                             ),
+                          );
+                        },
+                      ),
 
-                          // Quick-add cluster with persistent Mic button:
-                          // Left slot smoothly swaps [Spend|Income|Transfer|Camera] <-> Waveform strip
-                          // Full-width morph only during downloading / processing.
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: NotionMetrics.screenPadding),
-                            child: AnimatedSize(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              alignment: Alignment.bottomCenter,
+                    // Quick-add cluster with persistent Mic button:
+                    // Left slot smoothly swaps [Spend|Income|Transfer|Camera] <-> Waveform strip
+                    // Full-width morph only during downloading / processing.
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: isTablet ? 0 : NotionMetrics.screenPadding,
+                        right: isTablet ? 16 : NotionMetrics.screenPadding,
+                      ),
+                      child: AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        alignment: align,
                               child: isFullMorph
                                   ? VoiceRecordingBlock(
                                       mode: _voicePhase ==
@@ -962,11 +975,34 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                             ),
                           ),
                         ],
+                      );
+                return ClipRect(
+                  child: Align(
+                    alignment: align,
+                    child: FadeTransition(
+                      opacity: curved,
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: 0.94, end: 1.0)
+                            .animate(curved),
+                        alignment: align,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.05),
+                            end: Offset.zero,
+                          ).animate(curved),
+                          child: isTablet
+                              ? ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 400),
+                                  child: cluster,
+                                )
+                              : cluster,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
           // Crisp in-overlay toast rendered ABOVE the dimmed barrier so it is never blurred/dimmed.
@@ -1059,7 +1095,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
   }
 }
 
-class _CurvedFocusCategoryStrip extends StatefulWidget {
+class _CurvedFocusCategoryStrip extends StatelessWidget {
   final List<TransactionCategory> categories;
   final bool isDark;
   final ValueChanged<TransactionCategory> onSelect;
@@ -1071,227 +1107,68 @@ class _CurvedFocusCategoryStrip extends StatefulWidget {
   });
 
   @override
-  State<_CurvedFocusCategoryStrip> createState() =>
-      _CurvedFocusCategoryStripState();
-}
-
-class _CurvedFocusCategoryStripState extends State<_CurvedFocusCategoryStrip> {
-  final ScrollController _scrollController = ScrollController();
-  late final List<GlobalKey> _itemKeys;
-  int _lastHapticStep = -1;
-  bool _wasAtMin = true;
-  bool _wasAtMax = false;
-  DateTime _lastTickAt = DateTime.fromMillisecondsSinceEpoch(0);
-
-  @override
-  void initState() {
-    super.initState();
-    _itemKeys = List<GlobalKey>.generate(
-      widget.categories.length,
-      (_) => GlobalKey(),
-    );
-    _scrollController.addListener(_handleScrollHaptics);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  void _handleScrollHaptics() {
-    if (!_scrollController.hasClients) return;
-    final ScrollPosition pos = _scrollController.position;
-    final double px = pos.pixels;
-    final double minPx = pos.minScrollExtent;
-    final double maxPx = pos.maxScrollExtent;
-    if (maxPx <= minPx) return;
-
-    // Stronger haptic when hitting min/start or max/end edge
-    final bool atMin = px <= minPx + 1.0;
-    final bool atMax = px >= maxPx - 1.0;
-    if (atMin && !_wasAtMin) {
-      _wasAtMin = true;
-      HapticService.instance.play(Haptic.snap);
-      return;
-    } else if (!atMin) {
-      _wasAtMin = false;
-    }
-    if (atMax && !_wasAtMax) {
-      _wasAtMax = true;
-      HapticService.instance.play(Haptic.snap);
-      return;
-    } else if (!atMax) {
-      _wasAtMax = false;
-    }
-
-    // Subtle tick as each category pill passes across the viewport
-    const double approxItemWidth = 96.0;
-    final int step = ((px - minPx) / approxItemWidth).round();
-    if (step != _lastHapticStep) {
-      final DateTime now = DateTime.now();
-      if (now.difference(_lastTickAt).inMilliseconds >= 55) {
-        _lastHapticStep = step;
-        _lastTickAt = now;
-        HapticService.instance.play(Haptic.select);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.removeListener(_handleScrollHaptics);
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 54,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final double viewportWidth = constraints.maxWidth;
-          final double halfViewport = viewportWidth / 2;
-          final double edgePad = max(24.0, viewportWidth * 0.14);
+    final ProTokens? pro = context.maybePro;
+    final Color pillBg = pro != null
+        ? pro.surfaceHigh
+        : (isDark ? const Color(0xE61E212B) : Colors.white.withOpacity(0.95));
+    final Color pillBorder = pro != null
+        ? pro.borderSubtle
+        : (isDark
+            ? Colors.white.withOpacity(0.18)
+            : Colors.black.withOpacity(0.08));
+    final Color textColor = pro?.textPrimary ??
+        (isDark ? Colors.white : const Color(0xFF1A1D26));
 
-          return ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (Rect bounds) {
-              return const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Colors.transparent,
-                  Colors.white,
-                  Colors.white,
-                  Colors.transparent,
-                ],
-                stops: [0.0, 0.16, 0.84, 1.0],
-              ).createShader(bounds);
-            },
-            child: AnimatedBuilder(
-              animation: _scrollController,
-              builder: (context, _) {
-                final RenderBox? listBox =
-                    context.findRenderObject() as RenderBox?;
-                return ListView.separated(
-                  controller: _scrollController,
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: edgePad),
-                  itemCount: widget.categories.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) {
-                    final cat = widget.categories[i];
-
-                    // Compute normalized horizontal offset from viewport center (-1..1)
-                    double normOffset = 0.0;
-                    final itemContext = _itemKeys[i].currentContext;
-                    if (itemContext != null &&
-                        listBox != null &&
-                        listBox.hasSize) {
-                      final RenderBox? itemBox =
-                          itemContext.findRenderObject() as RenderBox?;
-                      if (itemBox != null && itemBox.hasSize) {
-                        final Offset itemGlobalCenter = itemBox.localToGlobal(
-                          Offset(itemBox.size.width / 2, 0),
-                        );
-                        final Offset itemLocalCenter =
-                            listBox.globalToLocal(itemGlobalCenter);
-                        normOffset = ((itemLocalCenter.dx - halfViewport) /
-                                max(1.0, halfViewport))
-                            .clamp(-1.15, 1.15);
-                      }
-                    }
-
-                    final double absOffset = normOffset.abs();
-                    // Gentle downward arc + subtle wheel tilt + center focus scale
-                    final double arcDropY = absOffset * absOffset * 9.0;
-                    final double tiltRad = normOffset * 0.055;
-                    final double scale =
-                        (1.0 - absOffset * 0.13).clamp(0.85, 1.0);
-                    final double pillOpacity =
-                        (1.0 - absOffset * 0.42).clamp(0.45, 1.0);
-
-                    return Center(
-                      child: KeyedSubtree(
-                        key: _itemKeys[i],
-                        child: Transform(
-                          alignment: Alignment.center,
-                          transform: Matrix4.identity()
-                            ..translate(0.0, arcDropY)
-                            ..rotateZ(tiltRad)
-                            ..scale(scale, scale),
-                          child: Opacity(
-                            opacity: pillOpacity,
-                            child: GestureDetector(
-                              onTap: () => widget.onSelect(cat),
-                              child: Builder(builder: (context) {
-                                final ProTokens? pro = context.maybePro;
-                                final Widget pillBody = Container(
-                                  height: 40,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 13,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(20),
-                                    color: pro != null
-                                        ? pro.surfaceHigh
-                                        : (widget.isDark
-                                            ? const Color(0xCC1E212B)
-                                            : Colors.white.withOpacity(0.92)),
-                                    border: Border.all(
-                                      color: pro != null
-                                          ? pro.borderSubtle
-                                          : (widget.isDark
-                                              ? Colors.white.withOpacity(0.20)
-                                              : Colors.black.withOpacity(0.08)),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _CategoryPickerGlyph(
-                                        category: cat,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 7),
-                                      Text(
-                                        cat.name,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: pro?.textPrimary ??
-                                              (widget.isDark
-                                                  ? Colors.white
-                                                  : const Color(0xFF1A1D26)),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (pro != null) {
-                                  return pillBody;
-                                }
-                                return ClipRRect(
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: BackdropFilter(
-                                    filter: ImageFilter.blur(
-                                        sigmaX: 16, sigmaY: 16),
-                                    child: pillBody,
-                                  ),
-                                );
-                              }),
+    return RepaintBoundary(
+      child: SizedBox(
+        height: 44,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: categories.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 8),
+          itemBuilder: (_, i) {
+            final cat = categories[i];
+            return Center(
+              child: Material(
+                color: pillBg,
+                shape: StadiumBorder(
+                  side: BorderSide(color: pillBorder, width: 1),
+                ),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => onSelect(cat),
+                  child: SizedBox(
+                    height: 38,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _CategoryPickerGlyph(
+                            category: cat,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            cat.name,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: textColor,
                             ),
                           ),
-                        ),
+                        ],
                       ),
-                    );
-                  },
-                );
-              },
-            ),
-          );
-        },
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -1590,14 +1467,125 @@ Future<TransactionCategory?> _showCategoryPickerSheet(
                               ),
                             );
                           }
+                          final isVi = isVietnameseLocale(modalCtx);
+                          final pinnedLoans = <({
+                            String title,
+                            String subtitle,
+                            IconData icon,
+                            Color color,
+                            bool selectedIncome,
+                          })>[
+                            if (filterMode == 0 || filterMode == 2)
+                              (
+                                title: isVi ? 'Cho vay nợ' : 'Lend Money',
+                                subtitle: isVi
+                                    ? 'Mở biểu mẫu Khoản vay (tab Loans)'
+                                    : 'Opens Loan form (Loans tab)',
+                                icon: Icons.arrow_upward_rounded,
+                                color: isDark
+                                    ? const Color(0xFF34D399)
+                                    : const Color(0xFF059669),
+                                selectedIncome: true,
+                              ),
+                            if (filterMode == 1 || filterMode == 2)
+                              (
+                                title: isVi ? 'Nợ được trả' : 'Debt Repaid',
+                                subtitle: isVi
+                                    ? 'Mở biểu mẫu Khoản vay (tab Loans)'
+                                    : 'Opens Loan form (Loans tab)',
+                                icon: Icons.arrow_downward_rounded,
+                                color: isDark
+                                    ? const Color(0xFFFBBF24)
+                                    : const Color(0xFFD97706),
+                                selectedIncome: false,
+                              ),
+                          ];
                           return ListView.separated(
                             controller: scrollCtrl,
                             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                            itemCount: displayCats.length,
+                            itemCount: pinnedLoans.length + displayCats.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(height: 8),
                             itemBuilder: (_, i) {
-                              final cat = displayCats[i];
+                              if (i < pinnedLoans.length) {
+                                final loan = pinnedLoans[i];
+                                return Tappable(
+                                  color: cardBg,
+                                  borderRadius: 16,
+                                  onTap: () {
+                                    HapticService.instance.play(Haptic.select);
+                                    Navigator.of(sheetCtx).pop();
+                                    pushRoute(
+                                      context,
+                                      AddObjectivePage(
+                                        objectiveType: ObjectiveType.loan,
+                                        selectedIncome: loan.selectedIncome,
+                                        routesToPopAfterDelete:
+                                            RoutesToPopAfterDelete.None,
+                                      ),
+                                    );
+                                  },
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: loan.color.withOpacity(0.42),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 11),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 40,
+                                          height: 40,
+                                          decoration: BoxDecoration(
+                                            color:
+                                                loan.color.withOpacity(0.14),
+                                            borderRadius:
+                                                BorderRadius.circular(12),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Icon(
+                                            loan.icon,
+                                            size: 20,
+                                            color: loan.color,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              TextFont(
+                                                text: loan.title,
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                              TextFont(
+                                                text: loan.subtitle,
+                                                fontSize: 11.5,
+                                                textColor: pro?.textTertiary ??
+                                                    (isDark
+                                                        ? Colors.white60
+                                                        : Colors.black54),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 20,
+                                          color: loan.color,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              }
+                              final cat = displayCats[i - pinnedLoans.length];
                               return Tappable(
                                 color: cardBg,
                                 borderRadius: 16,
@@ -2636,16 +2624,45 @@ class _CategoryFirstTransactionFormPageState
             ),
           ),
 
-          // Sticky Slide-to-Confirm + Circular Cancel (X) bar
+          // Sticky Circular Cancel (X) on the LEFT + Bi-directional Slide-to-Confirm
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: Row(
                 children: [
+                  SizedBox(
+                    width: 60,
+                    height: 60,
+                    child: Material(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF18181B)
+                          : const Color(0xFFF4F4F5),
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF3F3F46)
+                              : const Color(0xFFD4D4D8),
+                          width: 1.2,
+                        ),
+                      ),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 24,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFFE4E4E7)
+                              : const Color(0xFF27272A),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: SlideToConfirm(
-                      height: 54,
+                      height: 60,
                       label: isVietnameseLocale(context)
                           ? 'Trượt để lưu'
                           : 'Slide to save',
@@ -2671,35 +2688,6 @@ class _CategoryFirstTransactionFormPageState
                         }
                         await _saveTransaction();
                       },
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 54,
-                    height: 54,
-                    child: Material(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF18181B)
-                          : const Color(0xFFF4F4F5),
-                      shape: CircleBorder(
-                        side: BorderSide(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF27272A)
-                              : const Color(0xFFE4E4E7),
-                          width: 1,
-                        ),
-                      ),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 22,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFFA1A1AA)
-                              : const Color(0xFF52525B),
-                        ),
-                      ),
                     ),
                   ),
                 ],

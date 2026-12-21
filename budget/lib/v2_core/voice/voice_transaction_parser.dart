@@ -102,6 +102,29 @@ class VoiceTransactionParser {
     unicode: true,
   );
 
+  static final RegExp _loanLentRegex = RegExp(
+    r'(?:^|[\s,.!?;:])(cho\s+(?:[\p{L}\p{N}]+\s+){0,2}(?:vay|mượn|nợ)|cho vay|cho mượn|cho nợ|lent|lend money|loaned)(?=$|[\s,.!?;:])',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  static final RegExp _loanBorrowedOrRepaidRegex = RegExp(
+    r'(?:^|[\s,.!?;:])(đi vay|vay nợ|vay tiền|vay|mượn tiền|mượn nợ|mượn|nợ được trả|trả nợ|thu nợ|borrowed|borrow|debt repaid|repay debt)(?=$|[\s,.!?;:])',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// Detects loan/debt voice intent.
+  /// Returns `true` when lending (`AddObjectivePage` `selectedIncome: true` / `loans.lent`),
+  /// `false` when borrowing/repaid debt (`selectedIncome: false`), or `null` if not a loan.
+  static bool? detectLoanIntent(String transcript) {
+    final text = transcript.trim().toLowerCase();
+    if (text.isEmpty) return null;
+    if (_loanLentRegex.hasMatch(text)) return true;
+    if (_loanBorrowedOrRepaidRegex.hasMatch(text)) return false;
+    return null;
+  }
+
   /// 0-token deterministic local parser used both as offline fallback and as
   /// the pre-match hint passed to the online LLM.
   static Future<VoiceParsedTransaction> parseLocal({

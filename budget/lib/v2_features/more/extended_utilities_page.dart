@@ -10,6 +10,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/database/tables.dart' show ObjectiveType;
 import 'package:budget/pages/aboutPage.dart';
+import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/budgetsListPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
@@ -498,6 +499,54 @@ class ExtendedUtilitiesView extends StatelessWidget {
                     const SizedBox(height: 22),
                   ],
 
+                  // Section 2.5: CÔNG CỤ / TOOLS (Bill Splitter)
+                  _SectionHeading(
+                    text: isVi ? 'CÔNG CỤ' : 'TOOLS',
+                    color: sectionLabelColor,
+                  ),
+                  const SizedBox(height: 10),
+                  _SettingsSystemCard(
+                    title: isVi ? 'Chia hóa đơn' : 'Bill Splitter',
+                    chips: isVi
+                        ? const ['Chia nhóm', 'Tính nhanh', 'Tự động chia đều']
+                        : const ['Group split', 'Quick math', 'Auto split'],
+                    isDark: isDark,
+                    textColor: cardTitleColor,
+                    leadingIcon: pro != null
+                        ? _Pro3DIconTile(
+                            icon: Icons.receipt_long_rounded,
+                            pro: pro,
+                            size: 38,
+                          )
+                        : Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF2E2214)
+                                  : const Color(0xFFFFF3E0),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF5A3F1E)
+                                    : const Color(0xFFFFD8A8),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.receipt_long_rounded,
+                              size: 20,
+                              color: isDark
+                                  ? const Color(0xFFFBBF24)
+                                  : const Color(0xFFD97706),
+                            ),
+                          ),
+                    onTap: () => _openPage(
+                      context,
+                      const BillSplitter(),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+
                   // Section 3: CÀI ĐẶT & HỆ THỐNG
                   _SectionHeading(
                     text: isVi ? 'CÀI ĐẶT & HỆ THỐNG' : 'SETTINGS & SYSTEM',
@@ -706,8 +755,6 @@ class ExtendedUtilitiesView extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
-                    const SettingsPageContent(),
                   ],
                 ],
               ),

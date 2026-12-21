@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
 import 'package:budget/v2_core/stocks/vn_trading_calendar.dart';
@@ -114,8 +115,10 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
     );
   }
 
-  String _formatVolume(int vol) {
-    if (vol >= 1000000000) return '${(vol / 1000000000).toStringAsFixed(2)} tỷ';
+  String _formatVolume(int vol, {required bool isVi}) {
+    if (vol >= 1000000000) {
+      return '${(vol / 1000000000).toStringAsFixed(2)}${isVi ? ' tỷ' : 'B'}';
+    }
     if (vol >= 1000000) return '${(vol / 1000000).toStringAsFixed(1)}M';
     if (vol >= 1000) return '${(vol / 1000).toStringAsFixed(1)}K';
     return vol.toString();
@@ -159,9 +162,11 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
     final delta = latestPrice > 0 && refPrice > 0 ? latestPrice - refPrice : 0.0;
     final deltaPct = refPrice > 0 ? (delta / refPrice) * 100.0 : 0.0;
     final color = VnBoardColors.colorForDelta(delta, brightness);
+    final bool isVi = isVietnameseLocale(context);
     final sessionBadge = VnTradingCalendar.formatSessionBadge(
       quote?.session,
       DateTime.now(),
+      isVietnamese: isVi,
     );
     final updatedTime = quote?.fetchedAt ?? candlesAsync.valueOrNull?.fetchedAt;
     final isStale = updatedTime != null &&
@@ -354,7 +359,7 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
                       const Spacer(),
                       if ((quote?.volume ?? 0) > 0)
                         Text(
-                          'KL ${_formatVolume(quote!.volume)}',
+                          '${isVi ? 'KL' : 'Vol'} ${_formatVolume(quote!.volume, isVi: isVi)}',
                           style: TextStyle(
                             fontSize: 11,
                             color: textSecondary,

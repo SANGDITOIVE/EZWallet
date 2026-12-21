@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
+import '../../../v2_core/localization/v2_locale.dart';
 import '../../../v2_core/stocks/vn_board_colors.dart';
 import '../../../v2_core/stocks/vn_trading_calendar.dart';
 import '../../../v2_data/db/vnd_amount_mapper.dart';
@@ -73,6 +74,7 @@ class _VnCandlestickChartState extends State<VnCandlestickChart> {
 
   @override
   Widget build(BuildContext context) {
+    final isVi = isVietnameseLocale(context);
     final brightness = Theme.of(context).brightness;
     final textColor = brightness == Brightness.dark
         ? Colors.white.withOpacity(0.75)
@@ -89,7 +91,7 @@ class _VnCandlestickChartState extends State<VnCandlestickChart> {
         height: widget.height,
         child: Center(
           child: Text(
-            'Chưa có dữ liệu nến',
+            isVi ? 'Chưa có dữ liệu nến' : 'No candlestick data yet',
             style: TextStyle(color: textColor, fontSize: 13),
           ),
         ),
@@ -132,7 +134,7 @@ class _VnCandlestickChartState extends State<VnCandlestickChart> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'O ${_fmtPrice(activeCandle.open)}  H ${_fmtPrice(activeCandle.high)}  L ${_fmtPrice(activeCandle.low)}  C ${_fmtPrice(activeCandle.close)}  KL ${_fmtVol(activeCandle.volume)}',
+                        'O ${_fmtPrice(activeCandle.open)}  H ${_fmtPrice(activeCandle.high)}  L ${_fmtPrice(activeCandle.low)}  C ${_fmtPrice(activeCandle.close)}  ${isVi ? 'KL' : 'Vol'} ${_fmtVol(activeCandle.volume)}',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -161,7 +163,7 @@ class _VnCandlestickChartState extends State<VnCandlestickChart> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'GV TB ${_fmtPrice(widget.avgCostPrice!)}',
+                              '${isVi ? 'GV TB' : 'Avg'} ${_fmtPrice(widget.avgCostPrice!)}',
                               style: TextStyle(fontSize: 11, color: textColor),
                             ),
                           ],
@@ -185,7 +187,7 @@ class _VnCandlestickChartState extends State<VnCandlestickChart> {
                       ),
                     const Spacer(),
                     Text(
-                      'Chạm kéo để xem OHLC',
+                      isVi ? 'Chạm kéo để xem OHLC' : 'Touch & drag for OHLC',
                       style: TextStyle(
                         fontSize: 10.5,
                         color: textColor.withOpacity(0.65),

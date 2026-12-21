@@ -8,6 +8,7 @@ import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
@@ -44,6 +45,7 @@ class _HomeStockPortfolioCardState
         ref.watch(allWalletsStreamForStocksProvider).valueOrNull ?? const [];
     final walletNameByPk = {for (final w in allWallets) w.walletPk: w.name};
 
+    final isVi = isVietnameseLocale(context);
     final brightness = Theme.of(context).brightness;
     final ProTokens? pro = context.maybePro;
     final isDark = brightness == Brightness.dark;
@@ -153,7 +155,8 @@ class _HomeStockPortfolioCardState
                                 for (final pk in configKeys) ...[
                                   const SizedBox(width: 6),
                                   _FilterChip(
-                                    label: walletNameByPk[pk] ?? 'Ví CK',
+                                    label: walletNameByPk[pk] ??
+                                        (isVi ? 'Ví CK' : 'Securities'),
                                     brandId: valuation.configs[pk]?.brokerBrandId,
                                     selected: effectiveFilter == pk,
                                     accent: accent,
@@ -191,7 +194,7 @@ class _HomeStockPortfolioCardState
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Tiền: ${VndAmountMapper.formatVnd(summary.cashVnd)}'
+                                    '${isVi ? 'Tiền' : 'Cash'}: ${VndAmountMapper.formatVnd(summary.cashVnd)}'
                                     '${summary.marginDebtVnd > 0 ? ' · Margin: -${VndAmountMapper.formatVnd(summary.marginDebtVnd)}' : ''}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -222,7 +225,7 @@ class _HomeStockPortfolioCardState
                                   ),
                                 ),
                                 Text(
-                                  '${summary.unrealizedPnlPct >= 0 ? '+' : ''}${summary.unrealizedPnlPct.toStringAsFixed(2)}% tổng · Hôm nay ${summary.todayPnlVnd >= 0 ? '+' : ''}${_compactVnd(summary.todayPnlVnd)}',
+                                  '${summary.unrealizedPnlPct >= 0 ? '+' : ''}${summary.unrealizedPnlPct.toStringAsFixed(2)}% ${isVi ? 'tổng' : 'total'} · ${isVi ? 'Hôm nay' : 'Today'} ${summary.todayPnlVnd >= 0 ? '+' : ''}${_compactVnd(summary.todayPnlVnd, isVi: isVi)}',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
@@ -294,7 +297,9 @@ class _HomeStockPortfolioCardState
                               padding: const EdgeInsets.only(top: 6),
                               child: Center(
                                 child: Text(
-                                  'Xem tất cả ${summary.holdings.length} mã →',
+                                  isVi
+                                      ? 'Xem tất cả ${summary.holdings.length} mã →'
+                                      : 'View all ${summary.holdings.length} tickers →',
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
@@ -381,10 +386,12 @@ class _HomeStockPortfolioCardState
     );
   }
 
-  String _compactVnd(int vnd) {
+  String _compactVnd(int vnd, {required bool isVi}) {
     final abs = vnd.abs();
     final sign = vnd < 0 ? '-' : '';
-    if (abs >= 1000000) return '$sign${(abs / 1000000).toStringAsFixed(1)}tr';
+    if (abs >= 1000000) {
+      return '$sign${(abs / 1000000).toStringAsFixed(1)}${isVi ? 'tr' : 'M'}';
+    }
     if (abs >= 1000) return '$sign${(abs / 1000).toStringAsFixed(0)}k';
     return '$sign$abs₫';
   }
@@ -467,7 +474,7 @@ class _HoldingSparklineRow extends ConsumerWidget {
                     ],
                   ),
                   Text(
-                    '${holding.totalQty} cp',
+                    '${holding.totalQty} ${isVietnameseLocale(context) ? 'cp' : 'sh'}',
                     style: TextStyle(fontSize: 10.5, color: textSecondary),
                   ),
                 ],

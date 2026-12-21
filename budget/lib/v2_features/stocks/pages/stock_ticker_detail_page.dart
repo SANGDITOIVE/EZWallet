@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
@@ -56,6 +57,7 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isVi = isVietnameseLocale(context);
     final sym = widget.symbol.toUpperCase();
     final quotes = ref.watch(stockQuotesMapProvider).valueOrNull ?? const {};
     final quote = quotes[sym];
@@ -80,7 +82,7 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
         for (final h in entry.value.holdings) {
           if (h.symbol == sym) {
             perWalletHoldings.add(
-              (name: walletNames[entry.key] ?? 'Ví CK', pos: h),
+              (name: walletNames[entry.key] ?? (isVi ? 'Ví CK' : 'Securities'), pos: h),
             );
           }
         }
@@ -119,7 +121,7 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Làm mới',
+            tooltip: isVi ? 'Làm mới' : 'Refresh',
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => ref
                 .read(stockMarketSyncControllerProvider.notifier)
@@ -178,7 +180,7 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    'Nguồn: ${quote.source.toUpperCase()} · ${DateFormat('HH:mm dd/MM').format(VnTradingCalendar.toIctWallClock(quote.fetchedAt))} · ${stockTr(context, 'v2.stocks.reference_disclaimer', vi: 'Dữ liệu tham khảo, có thể trễ vài giây', en: 'Reference data, may be delayed a few seconds')}',
+                    '${isVi ? 'Nguồn' : 'Source'}: ${quote.source.toUpperCase()} · ${DateFormat('HH:mm dd/MM').format(VnTradingCalendar.toIctWallClock(quote.fetchedAt))} · ${stockTr(context, 'v2.stocks.reference_disclaimer', vi: 'Dữ liệu tham khảo, có thể trễ vài giây', en: 'Reference data, may be delayed a few seconds')}',
                     style: TextStyle(fontSize: 11, color: textSecondary),
                   ),
                   if (VnTradingCalendar.isQuoteStale(quote.fetchedAt, DateTime.now()))
@@ -205,13 +207,13 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _MetricPill('Trần', VndAmountMapper.formatVnd(ceilPrice.round(), suffix: ''), VnBoardColors.ceiling(brightness)),
-                  _MetricPill('TC', VndAmountMapper.formatVnd(refPrice.round(), suffix: ''), VnBoardColors.reference(brightness)),
-                  _MetricPill('Sàn', VndAmountMapper.formatVnd(floorPrice.round(), suffix: ''), VnBoardColors.floor(brightness)),
-                  _MetricPill('Mở', VndAmountMapper.formatVnd(quote.openPrice.round(), suffix: ''), textPrimary),
-                  _MetricPill('Cao', VndAmountMapper.formatVnd(quote.highPrice.round(), suffix: ''), VnBoardColors.gain(brightness)),
-                  _MetricPill('Thấp', VndAmountMapper.formatVnd(quote.lowPrice.round(), suffix: ''), VnBoardColors.loss(brightness)),
-                  _MetricPill('KL', _fmtVol(quote.volume), textPrimary),
+                  _MetricPill(isVi ? 'Trần' : 'Ceil', VndAmountMapper.formatVnd(ceilPrice.round(), suffix: ''), VnBoardColors.ceiling(brightness)),
+                  _MetricPill(isVi ? 'TC' : 'Ref', VndAmountMapper.formatVnd(refPrice.round(), suffix: ''), VnBoardColors.reference(brightness)),
+                  _MetricPill(isVi ? 'Sàn' : 'Floor', VndAmountMapper.formatVnd(floorPrice.round(), suffix: ''), VnBoardColors.floor(brightness)),
+                  _MetricPill(isVi ? 'Mở' : 'Open', VndAmountMapper.formatVnd(quote.openPrice.round(), suffix: ''), textPrimary),
+                  _MetricPill(isVi ? 'Cao' : 'High', VndAmountMapper.formatVnd(quote.highPrice.round(), suffix: ''), VnBoardColors.gain(brightness)),
+                  _MetricPill(isVi ? 'Thấp' : 'Low', VndAmountMapper.formatVnd(quote.lowPrice.round(), suffix: ''), VnBoardColors.loss(brightness)),
+                  _MetricPill(isVi ? 'KL' : 'Vol', _fmtVol(quote.volume), textPrimary),
                   if (quote.foreignBuyVolume > 0 || quote.foreignSellVolume > 0) ...[
                     _MetricPill(
                       stockTr(context, 'v2.stocks.foreign_buy', vi: 'NN Mua', en: 'Foreign Buy'),
@@ -244,16 +246,16 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
             Row(
               children: [
                 SegmentedButton<bool>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: false,
-                      icon: Icon(Icons.show_chart_rounded, size: 16),
-                      label: Text('Đường'),
+                      icon: const Icon(Icons.show_chart_rounded, size: 16),
+                      label: Text(isVi ? 'Đường' : 'Line'),
                     ),
                     ButtonSegment(
                       value: true,
-                      icon: Icon(Icons.candlestick_chart_rounded, size: 16),
-                      label: Text('Nến'),
+                      icon: const Icon(Icons.candlestick_chart_rounded, size: 16),
+                      label: Text(isVi ? 'Nến' : 'Candle'),
                     ),
                   ],
                   selected: {_useCandlestick},
@@ -353,7 +355,7 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                     Row(
                       children: [
                         Text(
-                          'Vị thế của bạn',
+                          isVi ? 'Vị thế của bạn' : 'Your position',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w800,
@@ -368,21 +370,26 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                               color: Colors.amber.withOpacity(0.2),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Text(
-                              'Lô lẻ',
-                              style: TextStyle(fontSize: 10, color: Colors.amber, fontWeight: FontWeight.w700),
+                            child: Text(
+                              isVi ? 'Lô lẻ' : 'Odd lot',
+                              style: const TextStyle(fontSize: 10, color: Colors.amber, fontWeight: FontWeight.w700),
                             ),
                           ),
                         ],
                       ],
                     ),
                     const SizedBox(height: 10),
-                    _KvRow('Số lượng', '${holding.totalQty} cp (khả dụng ${holding.availableQty} · chờ ${holding.pendingQty})'),
-                    _KvRow('Giá vốn TB', VndAmountMapper.formatVnd(holding.avgCostVnd.round())),
-                    _KvRow('Giá hòa vốn ước tính', VndAmountMapper.formatVnd(holding.breakevenPriceVnd.round())),
-                    _KvRow('Giá trị thị trường', VndAmountMapper.formatVnd(holding.marketValueVnd)),
                     _KvRow(
-                      'Lãi / Lỗ tạm tính',
+                      isVi ? 'Số lượng' : 'Quantity',
+                      isVi
+                          ? '${holding.totalQty} cp (khả dụng ${holding.availableQty} · chờ ${holding.pendingQty})'
+                          : '${holding.totalQty} sh (avail ${holding.availableQty} · pend ${holding.pendingQty})',
+                    ),
+                    _KvRow(isVi ? 'Giá vốn TB' : 'Avg cost', VndAmountMapper.formatVnd(holding.avgCostVnd.round())),
+                    _KvRow(isVi ? 'Giá hòa vốn ước tính' : 'Est. breakeven', VndAmountMapper.formatVnd(holding.breakevenPriceVnd.round())),
+                    _KvRow(isVi ? 'Giá trị thị trường' : 'Market value', VndAmountMapper.formatVnd(holding.marketValueVnd)),
+                    _KvRow(
+                      isVi ? 'Lãi / Lỗ tạm tính' : 'Unrealized P&L',
                       '${holding.unrealizedPnlVnd >= 0 ? '+' : ''}${VndAmountMapper.formatVnd(holding.unrealizedPnlVnd)} (${holding.unrealizedPnlPct >= 0 ? '+' : ''}${holding.unrealizedPnlPct.toStringAsFixed(2)}%)',
                       valueColor: VnBoardColors.colorForDelta(
                         holding.unrealizedPnlVnd.toDouble(),
@@ -391,7 +398,7 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                     ),
                     if (holding.realizedPnlVnd != 0)
                       _KvRow(
-                        'Lãi / Lỗ đã chốt',
+                        isVi ? 'Lãi / Lỗ đã chốt' : 'Realized P&L',
                         '${holding.realizedPnlVnd >= 0 ? '+' : ''}${VndAmountMapper.formatVnd(holding.realizedPnlVnd)}',
                         valueColor: VnBoardColors.colorForDelta(
                           holding.realizedPnlVnd.toDouble(),
@@ -422,7 +429,7 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
                       const SizedBox(height: 6),
                       for (final item in perWalletHoldings)
                         _KvRow(
-                          '${item.name} (${item.pos.totalQty} cp)',
+                          '${item.name} (${item.pos.totalQty} ${isVi ? 'cp' : 'sh'})',
                           '${item.pos.unrealizedPnlVnd >= 0 ? '+' : ''}${VndAmountMapper.formatVnd(item.pos.unrealizedPnlVnd)}',
                           valueColor: VnBoardColors.colorForDelta(
                             item.pos.unrealizedPnlVnd.toDouble(),
@@ -512,9 +519,15 @@ class _StockTickerDetailPageState extends ConsumerState<StockTickerDetailPage> {
     double? avgCost,
   ) {
     if (candles.length < 2) {
-      return const SizedBox(
+      return SizedBox(
         height: 250,
-        child: Center(child: Text('Chưa có đủ dữ liệu biểu đồ')),
+        child: Center(
+          child: Text(
+            isVietnameseLocale(context)
+                ? 'Chưa có đủ dữ liệu biểu đồ'
+                : 'Not enough chart data yet',
+          ),
+        ),
       );
     }
     var minY = candles.map((c) => c.close).reduce(math.min);

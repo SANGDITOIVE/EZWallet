@@ -10,6 +10,7 @@ import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/widgets/slide_to_confirm.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
@@ -50,6 +51,9 @@ class AddObjectivePage extends StatefulWidget {
     required this.routesToPopAfterDelete,
     this.objectiveType = ObjectiveType.goal,
     this.selectedIncome,
+    this.initialTitle,
+    this.initialAmount,
+    this.initialNote,
   }) : super(key: key);
 
   //When a wallet is passed in, we are editing that wallet
@@ -57,6 +61,9 @@ class AddObjectivePage extends StatefulWidget {
   final RoutesToPopAfterDelete routesToPopAfterDelete;
   final ObjectiveType objectiveType;
   final bool? selectedIncome;
+  final String? initialTitle;
+  final double? initialAmount;
+  final String? initialNote;
 
   @override
   _AddObjectivePageState createState() => _AddObjectivePageState();
@@ -364,6 +371,24 @@ class _AddObjectivePageState extends State<AddObjectivePage>
         _incomeTabController.animateTo(0);
       }
     } else {
+      if ((widget.initialTitle ?? '').trim().isNotEmpty) {
+        selectedTitle = widget.initialTitle!.trim();
+      }
+      if ((widget.initialAmount ?? 0) > 0) {
+        selectedAmount = widget.initialAmount!.abs();
+      }
+      if ((widget.initialNote ?? '').trim().isNotEmpty) {
+        selectedInitialNote = widget.initialNote!.trim();
+      }
+      if (widget.selectedIncome == false) {
+        _incomeTabController.animateTo(1);
+      } else if (widget.selectedIncome == true) {
+        _incomeTabController.animateTo(0);
+      }
+      if ((selectedTitle ?? '').trim().isNotEmpty &&
+          (selectedAmount > 0 || isDifferenceOnlyLoan)) {
+        canAddObjective = true;
+      }
       Future.delayed(Duration.zero, () async {
         if (widget.objective == null) {
           bool result = await premiumPopupObjectives(context,
@@ -1413,17 +1438,60 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                       },
                       disabled: false,
                     )
-                  : SaveBottomButton(
-                      label: widget.objective == null
-                          ? objectiveType == ObjectiveType.loan
-                              ? "loans.save-loan".tr()
-                              : "add-goal".tr()
-                          : "save-changes".tr(),
-                      onTap: () async {
-                        await addObjective();
-                      },
-                      disabled: !(canAddObjective ?? false),
-                    ),
+                  : objectiveType == ObjectiveType.loan
+                      ? Container(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Theme.of(context)
+                                    .colorScheme
+                                    .background
+                                    .withOpacity(0.0),
+                                Theme.of(context)
+                                    .colorScheme
+                                    .background
+                                    .withOpacity(0.92),
+                                Theme.of(context).colorScheme.background,
+                              ],
+                            ),
+                          ),
+                          padding: EdgeInsetsDirectional.fromSTEB(
+                            16,
+                            12,
+                            16,
+                            MediaQuery.paddingOf(context).bottom + 12,
+                          ),
+                          child: Align(
+                            alignment: Alignment.center,
+                            heightFactor: 1.0,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 420),
+                              child: SlideToConfirm(
+                                label: widget.objective == null
+                                    ? "loans.save-loan".tr()
+                                    : "save-changes".tr(),
+                                confirmingLabel: "saving".tr(),
+                                doneLabel: "saved".tr(),
+                                disabled: !(canAddObjective ?? false),
+                                resetAfter: null,
+                                onConfirm: () async {
+                                  await addObjective();
+                                },
+                              ),
+                            ),
+                          ),
+                        )
+                      : SaveBottomButton(
+                          label: widget.objective == null
+                              ? "add-goal".tr()
+                              : "save-changes".tr(),
+                          onTap: () async {
+                            await addObjective();
+                          },
+                          disabled: !(canAddObjective ?? false),
+                        ),
         ),
         slivers: objectiveType == ObjectiveType.loan
             ? _buildLoanFormSlivers(context)

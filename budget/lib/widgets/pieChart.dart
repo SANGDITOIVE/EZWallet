@@ -1,4 +1,8 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/app_style.dart';
+import 'package:budget/core/theme/category_icon_resolver.dart';
+import 'package:budget/core/theme/pro_lucide_icons.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/widgets/categoryIcon.dart';
@@ -83,6 +87,16 @@ class PieChartWrapper extends StatelessWidget {
         dataFiltered.add(categoryWithTotal);
       }
     }
+    final ProTokens? pro = context.maybePro;
+    final Color effectiveMiddleColor = middleColor ??
+        (pro != null ? pro.bgBase : Theme.of(context).colorScheme.background);
+    final Color emptyChartColor = pro != null
+        ? pro.surfaceHigh.withOpacity(0.55)
+        : Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.3);
+    final Color haloRingColor = pro != null
+        ? effectiveMiddleColor.withOpacity(0.28)
+        : (middleColor?.withOpacity(0.2) ??
+            getColor(context, "white").withOpacity(0.2));
     return Container(
       width: enableDoubleColumn(context) == false || disableLarge ? 200 : 300,
       height: enableDoubleColumn(context) == false || disableLarge ? 200 : 300,
@@ -98,10 +112,7 @@ class PieChartWrapper extends StatelessWidget {
                     key: ValueKey(1),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .secondaryContainer
-                          .withOpacity(0.3),
+                      color: emptyChartColor,
                     ),
                   )
                 : PieChartDisplay(
@@ -122,8 +133,7 @@ class PieChartWrapper extends StatelessWidget {
                     ? 105
                     : 130,
                 decoration: BoxDecoration(
-                  color: middleColor?.withOpacity(0.2) ??
-                      getColor(context, "white").withOpacity(0.2),
+                  color: haloRingColor,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -139,9 +149,15 @@ class PieChartWrapper extends StatelessWidget {
                     ? 80
                     : 110,
                 decoration: BoxDecoration(
-                    color:
-                        middleColor ?? Theme.of(context).colorScheme.background,
-                    shape: BoxShape.circle),
+                  color: effectiveMiddleColor,
+                  shape: BoxShape.circle,
+                  border: pro != null
+                      ? Border.all(
+                          color: pro.borderSubtle.withOpacity(0.6),
+                          width: 1,
+                        )
+                      : null,
+                ),
               ),
             ),
           ),
@@ -284,23 +300,32 @@ class PieChartDisplayState extends State<PieChartDisplay> {
                   : 136.0;
       final double widgetScale = isTouched ? 1.3 : 1.0;
       bool isTouchingSameColorSection = false;
-      if (nullIfIndexOutOfRange(widget.data, i - 1)?.category?.colour ==
+      if (nullIfIndexOutOfRange(widget.data, i - 1)?.category.colour ==
               widget.data[i].category.colour ||
-          nullIfIndexOutOfRange(widget.data, i + 1)?.category?.colour ==
+          nullIfIndexOutOfRange(widget.data, i + 1)?.category.colour ==
               widget.data[i].category.colour) {
         isTouchingSameColorSection = true;
       }
-      final Color color = dynamicPastel(
-        context,
-        HexColor(widget.data[i].category.colour,
-            defaultColor: Theme.of(context).colorScheme.primary),
-        amountLight: 0.3 +
-            (isTouchingSameColorSection && i % 3 == 0 ? 0.2 : 0) +
-            (isTouchingSameColorSection && i % 3 == 1 ? 0.35 : 0),
-        amountDark: 0.1 +
-            (isTouchingSameColorSection && i % 3 == 0 ? 0.2 : 0) +
-            (isTouchingSameColorSection && i % 3 == 1 ? 0.35 : 0),
+      final ProTokens? pro = context.maybePro;
+      final Color rawCategoryColor = HexColor(
+        widget.data[i].category.colour,
+        defaultColor: pro?.accent ?? Theme.of(context).colorScheme.primary,
       );
+      final double colorShift =
+          (isTouchingSameColorSection && i % 3 == 0 ? 0.2 : 0) +
+              (isTouchingSameColorSection && i % 3 == 1 ? 0.35 : 0);
+      final Color color = pro != null
+          ? Color.lerp(
+              rawCategoryColor,
+              pro.isDark ? pro.surfaceHigh : pro.bgElevated,
+              (pro.isDark ? 0.14 : 0.24) + (colorShift * 0.55),
+            )!
+          : dynamicPastel(
+              context,
+              rawCategoryColor,
+              amountLight: 0.3 + colorShift,
+              amountDark: 0.1 + colorShift,
+            );
       double percent = widget.totalSpent == 0
           ? 0
           : (widget.data[i].total / widget.totalSpent * 100).abs();
@@ -318,8 +343,9 @@ class PieChartDisplayState extends State<PieChartDisplay> {
           scale: widgetScale,
           color: color,
           iconName: widget.data[i].category.iconName ?? "",
-          categoryColor: HexColor(widget.data[i].category.colour,
-              defaultColor: Theme.of(context).colorScheme.primary),
+          categoryName: widget.data[i].category.name,
+          isIncome: widget.data[i].category.income,
+          categoryColor: rawCategoryColor,
           emojiIconName: widget.data[i].category.emojiIconName,
           percent: percent,
           isTouched: isTouched,
@@ -335,6 +361,8 @@ class _Badge extends StatelessWidget {
   final double scale;
   final Color color;
   final String iconName;
+  final String categoryName;
+  final bool isIncome;
   final String? emojiIconName;
   final double percent;
   final bool isTouched;
@@ -347,6 +375,8 @@ class _Badge extends StatelessWidget {
     required this.scale,
     required this.color,
     required this.iconName,
+    required this.categoryName,
+    required this.isIncome,
     required this.emojiIconName,
     required this.percent,
     required this.isTouched,
@@ -357,6 +387,33 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ProTokens? pro = context.maybePro;
+    final bool isPocket = pro?.isPocket == true;
+    final bool hasEmoji = (emojiIconName ?? "").trim().isNotEmpty;
+    final Color badgeBorderColor = pro != null
+        ? (isTouched ? pro.borderStrong : color)
+        : color;
+    final Color pillBgColor = pro != null
+        ? pro.bgElevated
+        : Theme.of(context).colorScheme.background;
+    final Color pillBorderColor = pro != null ? pro.borderSubtle : color;
+    final Color pillTextColor =
+        pro != null ? pro.textPrimary : getColor(context, "black");
+    final Color iconOuterBg = pro != null
+        ? pro.bgBase
+        : Theme.of(context).colorScheme.background;
+    final Color iconInnerBg = pro != null
+        ? (isPocket
+            ? pro.pillSelectedBg
+            : (pro.isDark ? pro.brandLimeSoft : pro.bgElevated))
+        : (Theme.of(context).brightness == Brightness.light
+            ? dynamicPastel(context, categoryColor,
+                amountLight: 0.55, amountDark: 0.35)
+            : Colors.transparent);
+    final Color vectorIconColor = pro != null
+        ? (isPocket ? pro.pillSelectedFg : proIconColor(context))
+        : getColor(context, "black");
+
     bool showIcon = percent.abs() < 5;
     return AnimatedScale(
       curve: showIcon ? Curves.easeInOutCubicEmphasized : ElasticOutCurve(0.6),
@@ -373,7 +430,7 @@ class _Badge extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             border: Border.all(
-              color: color,
+              color: badgeBorderColor,
               width: 2.5,
             ),
           ),
@@ -399,10 +456,10 @@ class _Badge extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadiusDirectional.circular(5),
                           border: Border.all(
-                            color: color,
+                            color: pillBorderColor,
                             width: 1.5,
                           ),
-                          color: Theme.of(context).colorScheme.background,
+                          color: pillBgColor,
                         ),
                         child: Center(
                           child: MediaQuery(
@@ -411,6 +468,7 @@ class _Badge extends StatelessWidget {
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                               textAlign: TextAlign.center,
+                              textColor: pillTextColor,
                             ),
                             data: MediaQuery.of(context)
                                 .copyWith(textScaleFactor: 1.0),
@@ -424,38 +482,46 @@ class _Badge extends StatelessWidget {
               Container(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Theme.of(context).colorScheme.background,
+                  color: iconOuterBg,
                 ),
                 child: Center(
-                  // child: SimpleShadow(
-                  //   child: Image(
-                  //     image: assetImage,
-                  //     width: 23,
-                  //   ),
-                  //   opacity: 0.8,
-                  //   color: categoryColor,
-                  //   offset: Offset(0, 0),
-                  //   sigma: 1,
-                  // ),
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.light
-                          ? dynamicPastel(context, categoryColor,
-                              amountLight: 0.55, amountDark: 0.35)
-                          : Colors.transparent,
+                      color: iconInnerBg,
                       shape: BoxShape.circle,
                     ),
                     padding: EdgeInsetsDirectional.all(8),
-                    child: emojiIconName != null
+                    child: hasEmoji
                         ? Container()
-                        : CacheCategoryIcon(
-                            iconName: iconName,
-                            size: 34,
-                          ),
+                        : (pro != null
+                            ? (() {
+                                final ResolvedCategoryIcon resolved =
+                                    CategoryIconResolver.resolve(
+                                  style: isPocket
+                                      ? ProStyle.pocketGlass
+                                      : ProStyle.okx,
+                                  iconName: iconName,
+                                  categoryName: categoryName,
+                                  isIncome: isIncome,
+                                );
+                                return Icon(
+                                  resolved.icon,
+                                  size: 24,
+                                  fill: resolved.fill,
+                                  weight: resolved.weight,
+                                  color: vectorIconColor,
+                                );
+                              })()
+                            : CacheCategoryIcon(
+                                iconName: iconName,
+                                size: 34,
+                                categoryName: categoryName,
+                                isIncome: isIncome,
+                              )),
                   ),
                 ),
               ),
-              emojiIconName != null
+              hasEmoji
                   ? EmojiIcon(
                       emojiIconName: emojiIconName,
                       size: 34 * 0.7,

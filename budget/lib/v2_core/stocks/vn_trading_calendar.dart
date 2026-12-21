@@ -251,12 +251,16 @@ class VnTradingCalendar {
     return count;
   }
 
-  /// Maps upstream VCI/Entrade session strings to concise Vietnamese badge text.
-  static String formatSessionBadge(String? rawSession, DateTime now) {
+  /// Maps upstream VCI/Entrade session strings to concise localized badge text.
+  static String formatSessionBadge(
+    String? rawSession,
+    DateTime now, {
+    bool isVietnamese = true,
+  }) {
     final s = (rawSession ?? '').trim().toUpperCase();
     final calSession = currentSession(now);
     if (!calSession.isTradingNow) {
-      return calSession.labelVi;
+      return isVietnamese ? calSession.labelVi : calSession.labelEn;
     }
     switch (s) {
       case 'ATO':
@@ -266,13 +270,13 @@ class VnTradingCalendar {
       case 'LO':
       case 'CONT':
       case 'CONTINUOUS':
-        return calSession.labelVi;
+        return isVietnamese ? calSession.labelVi : calSession.labelEn;
       case 'ENDED':
       case 'CLOSE':
       case 'CLOSED':
-        return 'Đóng cửa';
+        return isVietnamese ? 'Đóng cửa' : 'Closed';
       default:
-        return calSession.labelVi;
+        return isVietnamese ? calSession.labelVi : calSession.labelEn;
     }
   }
 }

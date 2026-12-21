@@ -525,42 +525,71 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            SlideToConfirm(
-              height: 54,
-              label: widget.approveOnSave
-                  ? (isVietnameseLocale(context)
-                      ? 'Trượt để xác nhận & lưu'
-                      : 'Slide to confirm & save')
-                  : (isVietnameseLocale(context)
-                      ? 'Trượt để lưu thay đổi'
-                      : 'Slide to save changes'),
-              confirmingLabel: isVietnameseLocale(context)
-                  ? 'Đang lưu...'
-                  : 'Saving...',
-              doneLabel: isVietnameseLocale(context)
-                  ? 'Đã lưu'
-                  : 'Saved',
-              resetAfter: null,
-              onConfirm: () async {
-                final parsedAmount = int.tryParse(
-                      _amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-                    ) ??
-                    widget.item.primary.amountMinor;
-                await Future<void>.delayed(const Duration(milliseconds: 120));
-                if (!context.mounted) return;
-                Navigator.of(context).pop(
-                  QuickEditResult(
-                    merchantOrTitle: _titleCtrl.text.trim().isEmpty
-                        ? widget.item.primary.merchantOrTitle
-                        : _titleCtrl.text.trim(),
-                    amountMinor: parsedAmount,
-                    direction: _isRefund ? 'income' : _direction,
-                    walletId: _walletId,
-                    categoryId: _isRefund ? 'refund' : _categoryId,
-                    isRefund: _isRefund,
+            Row(
+              children: [
+                Material(
+                  color: isDark
+                      ? const Color(0xFF27272A)
+                      : const Color(0xFFF4F4F5),
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).pop(),
+                    child: SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 24,
+                        color: isDark
+                            ? const Color(0xFFF4F4F5)
+                            : const Color(0xFF18181B),
+                      ),
+                    ),
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SlideToConfirm(
+                    height: 60,
+                    label: widget.approveOnSave
+                        ? (isVietnameseLocale(context)
+                            ? 'Trượt để xác nhận & lưu'
+                            : 'Slide to confirm & save')
+                        : (isVietnameseLocale(context)
+                            ? 'Trượt để lưu thay đổi'
+                            : 'Slide to save changes'),
+                    confirmingLabel: isVietnameseLocale(context)
+                        ? 'Đang lưu...'
+                        : 'Saving...',
+                    doneLabel: isVietnameseLocale(context)
+                        ? 'Đã lưu'
+                        : 'Saved',
+                    resetAfter: null,
+                    onConfirm: () async {
+                      final parsedAmount = int.tryParse(
+                            _amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+                          ) ??
+                          widget.item.primary.amountMinor;
+                      await Future<void>.delayed(
+                          const Duration(milliseconds: 120));
+                      if (!context.mounted) return;
+                      Navigator.of(context).pop(
+                        QuickEditResult(
+                          merchantOrTitle: _titleCtrl.text.trim().isEmpty
+                              ? widget.item.primary.merchantOrTitle
+                              : _titleCtrl.text.trim(),
+                          amountMinor: parsedAmount,
+                          direction: _isRefund ? 'income' : _direction,
+                          walletId: _walletId,
+                          categoryId: _isRefund ? 'refund' : _categoryId,
+                          isRefund: _isRefund,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ],
         ),

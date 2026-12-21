@@ -1,12 +1,12 @@
 {
-  "versionCode": 2467,
-  "versionName": "5.15.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.15.0+2467/ezwallet-5.15.0.2467.apk",
-  "sha256": "dae5ecd925eaf3eb19d84170474387daa018e5c076e86dc785243c8074b285f9",
-  "changelog": "Cập nhật Slide to Confirm (KokonutUI + rung haptic), sửa nút máy tính add-expense, tối giản màn Duyệt giao dịch (đổi ✓ sang O, format số tiền, bỏ Auto Box & thiết kế lại empty state), đổi tên theme OKX thành Web3 + sửa màu chữ tương phản + đổi nhãn Chế độ tiết kiệm hiệu năng, thêm nhấn giữ ẩn lệnh khỏi Sổ lệnh & lãi/lỗ chứng khoán.",
+  "versionCode": 2468,
+  "versionName": "5.16.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.16.0+2468/ezwallet-5.16.0.2468.apk",
+  "sha256": "27b4c2775ceba896b633e75f05ca23b932c8b40c1b6fdb88c4938077ee3bc5b7",
+  "changelog": "Đồng bộ màu biểu đồ & icon theo theme (All Spending, Budget, Home), đưa Tools (Bill Splitter) ra tab More, thiết kế lại thanh thêm nhanh 1 tay & fix lag kéo category trên tablet, làm lại thanh trượt xác nhận 2 chiều nút tròn ở giữa + chuyển nút X sang trái + thêm vào màn thêm khoản vay, bản địa hoá toàn bộ nhãn tiếng Việt còn sót trên VN-Index & chứng khoán, sửa lỗi tab More tràn Settings trên tablet, ghim mục Cho vay nợ / Nợ được trả ở đầu picker & voice mode liên thông Loans, cân đối thanh điều hướng dọc & nút + 68dp trên tablet.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-21T13:39:57.1778341Z",
-  "version": "5.15.0",
-  "build": 2467,
-  "download_url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.15.0+2467/ezwallet-5.15.0.2467.apk"
+  "publishedAt": "2026-12-21T14:48:09.976275Z",
+  "version": "5.16.0",
+  "build": 2468,
+  "download_url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.16.0+2468/ezwallet-5.16.0.2468.apk"
 }

@@ -14,6 +14,7 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
@@ -105,6 +106,7 @@ class _SecuritiesWalletDetailPageState
       return valuation.configs.containsKey(t.walletFk);
     }).toList(growable: false);
 
+    final isVi = isVietnameseLocale(context);
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
@@ -131,7 +133,7 @@ class _SecuritiesWalletDetailPageState
             ],
             Flexible(
               child: Text(
-                wallet?.name ?? 'Danh mục chứng khoán',
+                wallet?.name ?? (isVi ? 'Danh mục chứng khoán' : 'Stock Portfolio'),
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
@@ -140,13 +142,13 @@ class _SecuritiesWalletDetailPageState
         ),
         actions: [
           IconButton(
-            tooltip: 'Quét lệnh đã khớp',
+            tooltip: isVi ? 'Quét lệnh đã khớp' : 'Scan order receipt',
             icon: const Icon(Icons.document_scanner_rounded),
             onPressed: _openScannerForOrder,
           ),
           if (wallet != null)
             IconButton(
-              tooltip: 'Cấu hình ví CK',
+              tooltip: isVi ? 'Cấu hình ví CK' : 'Securities wallet settings',
               icon: const Icon(Icons.settings_rounded),
               onPressed: () => pushRoute(
                 context,
@@ -240,7 +242,7 @@ class _SecuritiesWalletDetailPageState
                               )
                             else if (syncState.lastSuccessAt != null)
                               Text(
-                                'Cập nhật ${DateFormat('HH:mm').format(VnTradingCalendar.toIctWallClock(syncState.lastSuccessAt!))}',
+                                '${isVi ? 'Cập nhật' : 'Updated'} ${DateFormat('HH:mm').format(VnTradingCalendar.toIctWallClock(syncState.lastSuccessAt!))}',
                                 style: TextStyle(fontSize: 10.5, color: textSecondary),
                               ),
                           ],
@@ -261,7 +263,9 @@ class _SecuritiesWalletDetailPageState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Tổng lợi nhuận: ${totalReturn >= 0 ? '+' : ''}${VndAmountMapper.formatVnd(totalReturn)} (${summary.unrealizedPnlPct >= 0 ? '+' : ''}${summary.unrealizedPnlPct.toStringAsFixed(2)}% tạm tính)',
+                          isVi
+                              ? 'Tổng lợi nhuận: ${totalReturn >= 0 ? '+' : ''}${VndAmountMapper.formatVnd(totalReturn)} (${summary.unrealizedPnlPct >= 0 ? '+' : ''}${summary.unrealizedPnlPct.toStringAsFixed(2)}% tạm tính)'
+                              : 'Total return: ${totalReturn >= 0 ? '+' : ''}${VndAmountMapper.formatVnd(totalReturn)} (${summary.unrealizedPnlPct >= 0 ? '+' : ''}${summary.unrealizedPnlPct.toStringAsFixed(2)}% unrealized)',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -326,7 +330,9 @@ class _SecuritiesWalletDetailPageState
                             summary.estimatedDailyMarginInterestVnd > 0) ...[
                           const SizedBox(height: 8),
                           Text(
-                            '${stockTr(context, 'v2.stocks.margin_est_daily', vi: 'Ước tính lãi Margin', en: 'Est. margin interest')}: ~${VndAmountMapper.formatVnd(summary.estimatedDailyMarginInterestVnd)}/ngày (ghi nhận thực tế bằng lệnh "Lãi Margin").',
+                            isVi
+                                ? '${stockTr(context, 'v2.stocks.margin_est_daily', vi: 'Ước tính lãi Margin', en: 'Est. margin interest')}: ~${VndAmountMapper.formatVnd(summary.estimatedDailyMarginInterestVnd)}/ngày (ghi nhận thực tế bằng lệnh "Lãi Margin").'
+                                : '${stockTr(context, 'v2.stocks.margin_est_daily', vi: 'Ước tính lãi Margin', en: 'Est. margin interest')}: ~${VndAmountMapper.formatVnd(summary.estimatedDailyMarginInterestVnd)}/day (record actual via "Margin interest").',
                             style: TextStyle(fontSize: 10.5, color: textSecondary),
                           ),
                         ],
@@ -485,13 +491,16 @@ class _SecuritiesWalletDetailPageState
   }
 
   Widget _buildHoldingsTab(WalletPortfolioSummary summary, Brightness brightness) {
+    final isVi = isVietnameseLocale(context);
     final isDark = brightness == Brightness.dark;
     if (summary.holdings.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            'Chưa có mã cổ phiếu đang nắm giữ.\nBấm "Thêm lệnh" hoặc icon quét ảnh để nhập lệnh khớp.',
+            isVi
+                ? 'Chưa có mã cổ phiếu đang nắm giữ.\nBấm "Thêm lệnh" hoặc icon quét ảnh để nhập lệnh khớp.'
+                : 'No holdings yet.\nTap "Add order" or the scan icon to record a trade.',
             textAlign: TextAlign.center,
             style: TextStyle(color: isDark ? Colors.white60 : Colors.black54),
           ),
@@ -559,7 +568,9 @@ class _SecuritiesWalletDetailPageState
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'Chờ T+2.5: ${h.pendingQty}',
+                            isVi
+                                ? 'Chờ T+2.5: ${h.pendingQty}'
+                                : 'T+2.5 pend: ${h.pendingQty}',
                             style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -576,9 +587,9 @@ class _SecuritiesWalletDetailPageState
                             color: Colors.purple.withOpacity(0.18),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Text(
-                            'Lô lẻ',
-                            style: TextStyle(fontSize: 10, color: Colors.purpleAccent, fontWeight: FontWeight.w700),
+                          child: Text(
+                            isVi ? 'Lô lẻ' : 'Odd lot',
+                            style: const TextStyle(fontSize: 10, color: Colors.purpleAccent, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],
@@ -598,7 +609,9 @@ class _SecuritiesWalletDetailPageState
                   Row(
                     children: [
                       Text(
-                        'SL: ${h.totalQty} · TB: ${VndAmountMapper.formatVnd(h.avgCostVnd.round(), suffix: '')} · HV: ${VndAmountMapper.formatVnd(h.breakevenPriceVnd.round(), suffix: '')}',
+                        isVi
+                            ? 'SL: ${h.totalQty} · TB: ${VndAmountMapper.formatVnd(h.avgCostVnd.round(), suffix: '')} · HV: ${VndAmountMapper.formatVnd(h.breakevenPriceVnd.round(), suffix: '')}'
+                            : 'Qty: ${h.totalQty} · Avg: ${VndAmountMapper.formatVnd(h.avgCostVnd.round(), suffix: '')} · BE: ${VndAmountMapper.formatVnd(h.breakevenPriceVnd.round(), suffix: '')}',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: isDark ? Colors.white60 : Colors.black54,
@@ -616,7 +629,7 @@ class _SecuritiesWalletDetailPageState
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'GT: ${VndAmountMapper.formatVnd(h.marketValueVnd)}',
+                        '${isVi ? 'GT' : 'Val'}: ${VndAmountMapper.formatVnd(h.marketValueVnd)}',
                         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                       ),
                       Text(
@@ -667,11 +680,12 @@ class _SecuritiesWalletDetailPageState
   }
 
   Widget _buildTradesTab(List<StockTradeEntry> trades, Brightness brightness) {
+    final isVi = isVietnameseLocale(context);
     final isDark = brightness == Brightness.dark;
     if (trades.isEmpty) {
       return Center(
         child: Text(
-          'Chưa có lịch sử lệnh nào.',
+          isVi ? 'Chưa có lịch sử lệnh nào.' : 'No order history yet.',
           style: TextStyle(color: isDark ? Colors.white60 : Colors.black54),
         ),
       );
@@ -695,7 +709,7 @@ class _SecuritiesWalletDetailPageState
             ? VndAmountMapper.formatVnd(t.quantity * t.priceVnd)
             : (t.grossAmountVnd > 0
                 ? VndAmountMapper.formatVnd(t.grossAmountVnd)
-                : '${t.quantity} cp');
+                : '${t.quantity} ${isVi ? 'cp' : 'sh'}');
 
         return Dismissible(
           key: ValueKey(t.id),
@@ -774,7 +788,7 @@ class _SecuritiesWalletDetailPageState
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
-                side.labelVi,
+                isVi ? side.labelVi : side.labelEn,
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
@@ -784,14 +798,14 @@ class _SecuritiesWalletDetailPageState
             ),
             title: Text(
               t.symbol == kStockMarginSymbol
-                  ? side.labelVi
-                  : '${t.symbol} · ${t.quantity > 0 ? '${t.quantity} cp' : amountDisplay}',
+                  ? (isVi ? side.labelVi : side.labelEn)
+                  : '${t.symbol} · ${t.quantity > 0 ? '${t.quantity} ${isVi ? 'cp' : 'sh'}' : amountDisplay}',
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
             ),
             subtitle: Text(
               '${DateFormat('dd/MM/yyyy HH:mm').format(t.executedAt)}'
               '${t.priceVnd > 0 ? ' · @ ${VndAmountMapper.formatVnd(t.priceVnd, suffix: '₫')}' : ''}'
-              '${!t.syncCash && !side.isMarginEvent && side != StockTradeSide.stockDividend ? ' · Không trừ tiền' : ''}',
+              '${!t.syncCash && !side.isMarginEvent && side != StockTradeSide.stockDividend ? (isVi ? ' · Không trừ tiền' : ' · Cash unchanged') : ''}',
               style: TextStyle(
                 fontSize: 11,
                 color: isDark ? Colors.white60 : Colors.black54,

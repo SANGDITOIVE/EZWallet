@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 /// `Theme.of(context).colorScheme` — never hard-coded here.
 abstract final class NavTokens {
   // Tablet vertical floating pill
-  static const double verticalPillWidth = 80.0;
+  static const double verticalPillWidth = 68.0;
   static const double verticalPillCornerRadius = 24.0;
   static const double verticalPillVerticalPadding = 8.0;
   static const double verticalPillHorizontalPadding = 4.0;
@@ -19,9 +19,9 @@ abstract final class NavTokens {
   static const double verticalLabelSpacing = 4.0;
 
   // Detached '+' ActionOrb on tablet
-  static const double actionOrbDiameter = 56.0;
+  static const double actionOrbDiameter = 68.0;
   static const double actionOrbGapToPill = 12.0;
-  static const double actionOrbIconSize = 28.0;
+  static const double actionOrbIconSize = 30.0;
 
   // Edge margins & content gutter on tablet
   static const double navEdgeMargin = 16.0;
@@ -30,7 +30,7 @@ abstract final class NavTokens {
   /// Left inset reserved by content so scrolling content never slides beneath
   /// the floating left nav pill + action orb.
   static const double tabletContentLeftGutter =
-      navEdgeMargin + verticalPillWidth + contentGutterGap; // 112.0
+      navEdgeMargin + verticalPillWidth + contentGutterGap; // 100.0
 
   // Morph / indicator animation timings
   static const Duration morphDuration = Duration(milliseconds: 280);

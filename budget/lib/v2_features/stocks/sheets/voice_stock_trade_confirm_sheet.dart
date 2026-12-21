@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/voice/voice_transaction_parser.dart';
@@ -91,9 +92,16 @@ class _VoiceStockTradeConfirmSheetState
     final configs = ref.read(walletStockConfigsProvider).valueOrNull ?? const {};
     final allWallets =
         ref.read(allWalletsStreamForStocksProvider).valueOrNull ?? const [];
+    final isVi = isVietnameseLocale(context);
     if (db == null || configs.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng tạo ví chứng khoán trước.')),
+        SnackBar(
+          content: Text(
+            isVi
+                ? 'Vui lòng tạo ví chứng khoán trước.'
+                : 'Please create a securities wallet first.',
+          ),
+        ),
       );
       return;
     }
@@ -109,8 +117,12 @@ class _VoiceStockTradeConfirmSheetState
     final price = _parseInt(_priceCtrl.text);
     if (symbol.isEmpty || qty <= 0 || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng kiểm tra mã, số lượng và giá khớp hợp lệ.'),
+        SnackBar(
+          content: Text(
+            isVi
+                ? 'Vui lòng kiểm tra mã, số lượng và giá khớp hợp lệ.'
+                : 'Please verify ticker, quantity, and execution price.',
+          ),
         ),
       );
       return;
@@ -148,11 +160,15 @@ class _VoiceStockTradeConfirmSheetState
       if (canTransfer) {
         final fromPk = _side == StockTradeSide.buy ? _fundingWalletPk! : secPk;
         final toPk = _side == StockTradeSide.buy ? secPk : _fundingWalletPk!;
-        final fromName = walletMap[fromPk]?.name ?? 'Ví';
-        final toName = walletMap[toPk]?.name ?? 'Ví';
+        final fromName = walletMap[fromPk]?.name ?? (isVi ? 'Ví' : 'Wallet');
+        final toName = walletMap[toPk]?.name ?? (isVi ? 'Ví' : 'Wallet');
         final transferLabel = _side == StockTradeSide.buy
-            ? 'Nạp tiền mua $symbol ($fromName → $toName)'
-            : 'Chuyển tiền bán $symbol ($fromName → $toName)';
+            ? (isVi
+                ? 'Nạp tiền mua $symbol ($fromName → $toName)'
+                : 'Fund $symbol buy ($fromName → $toName)')
+            : (isVi
+                ? 'Chuyển tiền bán $symbol ($fromName → $toName)'
+                : 'Transfer $symbol sell proceeds ($fromName → $toName)');
         final transferNote = widget.rawTranscript ?? transferLabel;
 
         await db.transaction(() async {
@@ -232,7 +248,8 @@ class _VoiceStockTradeConfirmSheetState
         syncCash: true,
         executedAt: now,
         createdAt: nowUtc,
-        note: widget.rawTranscript ?? 'Ghi nhận bằng giọng nói',
+        note: widget.rawTranscript ??
+            (isVi ? 'Ghi nhận bằng giọng nói' : 'Recorded via voice'),
       );
       await db.saveStockTradeWithOptionalCashTx(
         trade: record,
@@ -258,7 +275,11 @@ class _VoiceStockTradeConfirmSheetState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Không lưu được lệnh: $e')),
+          SnackBar(
+            content: Text(
+              isVi ? 'Không lưu được lệnh: $e' : 'Failed to save trade: $e',
+            ),
+          ),
         );
       }
     } finally {
@@ -306,6 +327,7 @@ class _VoiceStockTradeConfirmSheetState
       taxVnd: tax,
     ).abs();
 
+    final isVi = isVietnameseLocale(context);
     final brightness = Theme.of(context).brightness;
     final isDark = brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF15181F) : Colors.white;
@@ -332,10 +354,12 @@ class _VoiceStockTradeConfirmSheetState
               children: [
                 Icon(Icons.mic_rounded, color: accent, size: 20),
                 const SizedBox(width: 8),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Xác nhận lệnh CK từ giọng nói',
-                    style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+                    isVi
+                        ? 'Xác nhận lệnh CK từ giọng nói'
+                        : 'Confirm voice stock trade',
+                    style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
                   ),
                 ),
                 IconButton(
@@ -365,13 +389,13 @@ class _VoiceStockTradeConfirmSheetState
             Row(
               children: [
                 ChoiceChip(
-                  label: const Text('Mua'),
+                  label: Text(isVi ? 'Mua' : 'Buy'),
                   selected: _side == StockTradeSide.buy,
                   onSelected: (_) => setState(() => _side = StockTradeSide.buy),
                 ),
                 const SizedBox(width: 8),
                 ChoiceChip(
-                  label: const Text('Bán'),
+                  label: Text(isVi ? 'Bán' : 'Sell'),
                   selected: _side == StockTradeSide.sell,
                   onSelected: (_) => setState(() => _side = StockTradeSide.sell),
                 ),
@@ -384,9 +408,9 @@ class _VoiceStockTradeConfirmSheetState
                   child: TextField(
                     controller: _symbolCtrl,
                     textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                      labelText: 'Mã CK / ETF',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: isVi ? 'Mã CK / ETF' : 'Ticker / ETF',
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -397,9 +421,9 @@ class _VoiceStockTradeConfirmSheetState
                   child: TextField(
                     controller: _qtyCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Số lượng',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: isVi ? 'Số lượng' : 'Quantity',
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -410,9 +434,9 @@ class _VoiceStockTradeConfirmSheetState
                   child: TextField(
                     controller: _priceCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Giá (₫)',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: isVi ? 'Giá (₫)' : 'Price (₫)',
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onChanged: (_) => setState(() {}),
@@ -424,16 +448,18 @@ class _VoiceStockTradeConfirmSheetState
             if (configs.isNotEmpty)
               DropdownButtonFormField<String>(
                 value: effectiveSecPk,
-                decoration: const InputDecoration(
-                  labelText: 'Ví chứng khoán',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: isVi ? 'Ví chứng khoán' : 'Securities wallet',
+                  border: const OutlineInputBorder(),
                   isDense: true,
                 ),
                 items: [
                   for (final pk in configs.keys)
                     DropdownMenuItem(
                       value: pk,
-                      child: Text(walletNameMap[pk] ?? 'Ví CK'),
+                      child: Text(
+                        walletNameMap[pk] ?? (isVi ? 'Ví CK' : 'Securities'),
+                      ),
                     ),
                 ],
                 onChanged: (v) => setState(() => _securitiesWalletPk = v),
@@ -451,16 +477,22 @@ class _VoiceStockTradeConfirmSheetState
                 }),
                 title: Text(
                   isSell
-                      ? 'Tự động chuyển tiền bán về ví ngân hàng'
-                      : 'Tự động chuyển tiền từ ví ngân hàng vào ví CK',
+                      ? (isVi
+                          ? 'Tự động chuyển tiền bán về ví ngân hàng'
+                          : 'Auto-transfer sell proceeds to bank wallet')
+                      : (isVi
+                          ? 'Tự động chuyển tiền từ ví ngân hàng vào ví CK'
+                          : 'Auto-transfer funds from bank wallet to securities'),
                   style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
                   _autoTransfer && effectiveFundPk != null
                       ? (isSell
-                          ? '${walletNameMap[effectiveSecPk] ?? "Ví CK"} → ${walletNameMap[effectiveFundPk] ?? "Ví"}: ${VndAmountMapper.formatVnd(totalCash)}'
-                          : '${walletNameMap[effectiveFundPk] ?? "Ví"} → ${walletNameMap[effectiveSecPk] ?? "Ví CK"}: ${VndAmountMapper.formatVnd(totalCash)}')
-                      : 'Chỉ ghi nhận lệnh bằng tiền sẵn có trong ví CK',
+                          ? '${walletNameMap[effectiveSecPk] ?? (isVi ? "Ví CK" : "Securities")} → ${walletNameMap[effectiveFundPk] ?? (isVi ? "Ví" : "Wallet")}: ${VndAmountMapper.formatVnd(totalCash)}'
+                          : '${walletNameMap[effectiveFundPk] ?? (isVi ? "Ví" : "Wallet")} → ${walletNameMap[effectiveSecPk] ?? (isVi ? "Ví CK" : "Securities")}: ${VndAmountMapper.formatVnd(totalCash)}')
+                      : (isVi
+                          ? 'Chỉ ghi nhận lệnh bằng tiền sẵn có trong ví CK'
+                          : 'Record trade using existing securities wallet cash only'),
                   style: const TextStyle(fontSize: 11.5),
                 ),
               ),
@@ -468,7 +500,9 @@ class _VoiceStockTradeConfirmSheetState
                 DropdownButtonFormField<String>(
                   value: effectiveFundPk,
                   decoration: InputDecoration(
-                    labelText: isSell ? 'Ví nhận tiền bán' : 'Ví nguồn thanh toán',
+                    labelText: isSell
+                        ? (isVi ? 'Ví nhận tiền bán' : 'Destination wallet')
+                        : (isVi ? 'Ví nguồn thanh toán' : 'Funding wallet'),
                     border: const OutlineInputBorder(),
                     isDense: true,
                   ),
@@ -493,7 +527,9 @@ class _VoiceStockTradeConfirmSheetState
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Giá trị ${isSell ? 'thực nhận' : 'cần thanh toán'} (gồm phí/thuế)',
+                    isVi
+                        ? 'Giá trị ${isSell ? 'thực nhận' : 'cần thanh toán'} (gồm phí/thuế)'
+                        : '${isSell ? 'Net proceeds' : 'Total payable'} (incl. fees/tax)',
                     style: const TextStyle(fontSize: 12),
                   ),
                   Text(
@@ -531,9 +567,13 @@ class _VoiceStockTradeConfirmSheetState
               label: Text(
                 _autoTransfer && normalWallets.isNotEmpty
                     ? (isSell
-                        ? 'Ghi nhận bán & chuyển tiền về ví'
-                        : 'Chuyển tiền & ghi nhận mua')
-                    : 'Xác nhận ghi nhận lệnh',
+                        ? (isVi
+                            ? 'Ghi nhận bán & chuyển tiền về ví'
+                            : 'Record sell & transfer proceeds')
+                        : (isVi
+                            ? 'Chuyển tiền & ghi nhận mua'
+                            : 'Transfer & record buy'))
+                    : (isVi ? 'Xác nhận ghi nhận lệnh' : 'Confirm & record trade'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
