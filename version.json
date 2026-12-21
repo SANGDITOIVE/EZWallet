@@ -1,9 +1,9 @@
 {
-    "versionName": "5.13.1",
-    "versionCode": 2462,
-    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.13.1%2B2462/ezwallet-5.13.1%2B2462.apk",
-    "sha256": "1c8292b4c2875abc97b982a8554fddd6b47a6cf711eb476e28548b72f4495e2a",
-    "changelog": "Loại bỏ toàn bộ ngôn ngữ không dùng, chỉ giữ lại Tiếng Việt và English trong Cài đặt và mã nguồn; tự động chuyển locale cũ sang Hệ thống và giảm dung lượng APK.",
+    "versionName": "5.13.2",
+    "versionCode": 2463,
+    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.13.2%2B2463/ezwallet-5.13.2%2B2463.apk",
+    "sha256": "6ed1f82e354ce785542ea4e75a470ec3a0805f3378c25cc8326bb7532593b784",
+    "changelog": "Dọn gọn màn hình Giao diện & Cảm giác (bỏ nhãn Xem trước trực tiếp, bỏ công tắc Subscriptions thẻ treo khỏi Cài đặt nhưng giữ nguyên cơ chế, gọn thẻ Biểu tượng & Intro); sửa lỗi kéo cả dàn thẻ khi cắt dây Subscriptions có từ 2 gói trở lên; sửa lỗi tương phản chữ/icon do theme ở Chọn thương hiệu và nhiều thành phần khác.",
     "forceUpdate": false,
-    "publishedAt": "2026-12-20T17:42:58Z"
+    "publishedAt": "2026-12-21T02:46:20Z"
 }
