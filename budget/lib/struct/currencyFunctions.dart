@@ -1,3 +1,4 @@
+import 'package:budget/core/currency/currency_display_guard.dart';
 import 'package:budget/struct/settings.dart';
 import 'dart:convert';
 import 'package:budget/database/tables.dart';
@@ -127,6 +128,43 @@ double getCurrencyExchangeRate(
   } else {
     return 1;
   }
+}
+
+/// Returns whether a real exchange rate exists between [sourceCurrency] and
+/// the active primary wallet currency (prevents silent 1:1 fallback in T1).
+bool hasExchangeRateToPrimaryCurrency(
+  AllWallets allWallets,
+  String? sourceCurrency, {
+  Map<String, dynamic>? appStateSettingsPassed,
+}) {
+  final settings = appStateSettingsPassed ?? appStateSettings;
+  final primaryCurrency =
+      allWallets.indexedByPk[settings["selectedWalletPk"]]?.currency;
+  return hasValidExchangeRate(
+    sourceCurrency: sourceCurrency,
+    targetCurrency: primaryCurrency,
+    customRates: settings["customCurrencyAmounts"] as Map<dynamic, dynamic>?,
+    cachedRates: settings["cachedCurrencyExchange"] as Map<dynamic, dynamic>?,
+  );
+}
+
+/// Resolves safe display amount + currency symbol for a transaction or wallet.
+CurrencyDisplayResolution resolveDisplayAmountForWallet(
+  AllWallets allWallets, {
+  required double amount,
+  required String? walletCurrency,
+  Map<String, dynamic>? appStateSettingsPassed,
+}) {
+  final settings = appStateSettingsPassed ?? appStateSettings;
+  final primaryCurrency =
+      allWallets.indexedByPk[settings["selectedWalletPk"]]?.currency;
+  return resolveCurrencyDisplay(
+    amount: amount,
+    sourceCurrency: walletCurrency,
+    targetCurrency: primaryCurrency,
+    customRates: settings["customCurrencyAmounts"] as Map<dynamic, dynamic>?,
+    cachedRates: settings["cachedCurrencyExchange"] as Map<dynamic, dynamic>?,
+  );
 }
 
 double budgetAmountToPrimaryCurrency(AllWallets allWallets, Budget budget) {

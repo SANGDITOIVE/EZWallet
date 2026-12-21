@@ -310,11 +310,13 @@ class AboutPageState extends State<AboutPage> {
           ? [
               LayoutBuilder(
                 builder: (context, constraints) {
+                  // T13: Equal-width balanced 2-column layout on tablet.
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Flexible(
+                      Expanded(
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             ezwalletInformation,
                             const SizedBox(height: 15),
@@ -328,8 +330,10 @@ class AboutPageState extends State<AboutPage> {
                           ],
                         ),
                       ),
-                      Flexible(
+                      const SizedBox(width: 16),
+                      Expanded(
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             for (Widget item in authorSection)
                               Row(children: [Expanded(child: item)]),
@@ -354,6 +358,8 @@ class AboutPageState extends State<AboutPage> {
                 padding: const EdgeInsetsDirectional.symmetric(horizontal: 7.5),
                 child: SpreadExpandFlex(majorTools: majorTools, maxPerRow: 3),
               ),
+              const SizedBox(height: 24),
+              const _AboutDangerZoneCard(),
             ]
           : [
               Padding(
@@ -428,6 +434,55 @@ class AboutPageState extends State<AboutPage> {
                 ),
               ),
               ...graphics,
+              const SizedBox(height: 20),
+              // Keep Delete All Data inside Danger Zone on tablet only; phone layout unchanged.
+              if (MediaQuery.sizeOf(context).width >= 600)
+                const _AboutDangerZoneCard(),
+              if (MediaQuery.sizeOf(context).width < 600)
+                Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 15, vertical: 5),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      getPlatform() == PlatformOS.isIOS ? 10 : 15,
+                    ),
+                    child: Tappable(
+                      onTap: () => deleteAllDataFlow(context),
+                      borderRadius: 0,
+                      color: Colors.red.withOpacity(0.4),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                            start: 18, end: 18, top: 11, bottom: 11),
+                        child: Row(
+                          children: [
+                            Icon(
+                              appStateSettings["outlinedIcons"]
+                                  ? Icons.delete_sweep_outlined
+                                  : Icons.delete_sweep_rounded,
+                              size: 25,
+                              color: Theme.of(context).colorScheme.secondary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextFont(
+                                text: "delete-all-data".tr(),
+                                fontSize: 17,
+                                maxLines: 5,
+                              ),
+                            ),
+                            Icon(
+                              appStateSettings["outlinedIcons"]
+                                  ? Icons.keyboard_arrow_right_outlined
+                                  : Icons.keyboard_arrow_right_rounded,
+                              size: 22,
+                              color: getColor(context, "black").withOpacity(0.3),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
     );
   }
@@ -704,17 +759,6 @@ class AboutLinks extends StatelessWidget {
                   : Icons.account_balance_rounded,
               text: "view-licenses-and-legalese".tr(),
             ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
-              isExternalLink: false,
-              onTap: () => deleteAllDataFlow(context),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.delete_sweep_outlined
-                  : Icons.delete_sweep_rounded,
-              text: "delete-all-data".tr(),
-              color: Colors.red.withOpacity(0.4),
-            ),
           ],
         ),
       ),
@@ -760,6 +804,70 @@ class AboutLinks extends StatelessWidget {
                       : Icons.keyboard_arrow_right_rounded,
               size: 22,
               color: getColor(context, "black").withOpacity(0.3),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AboutDangerZoneCard extends StatelessWidget {
+  const _AboutDangerZoneCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 6),
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.errorContainer.withOpacity(0.38),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: scheme.error.withOpacity(0.45),
+            width: 1.0,
+          ),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.warning_amber_rounded, color: scheme.error, size: 22),
+                const SizedBox(width: 8),
+                TextFont(
+                  text: "settings_v3.danger.title".tr(),
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  textColor: scheme.error,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            TextFont(
+              text: "settings_v3.danger.subtitle".tr(),
+              fontSize: 13,
+              textColor: scheme.onSurfaceVariant,
+              maxLines: 3,
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: scheme.error,
+                  side: BorderSide(color: scheme.error.withOpacity(0.6)),
+                  minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => deleteAllDataFlow(context),
+                icon: const Icon(Icons.delete_sweep_rounded),
+                label: Text("delete-all-data".tr()),
+              ),
             ),
           ],
         ),

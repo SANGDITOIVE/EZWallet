@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/layout/window_size_class.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
@@ -35,6 +37,67 @@ class _HomePageBudgetsState extends State<HomePageBudgets> {
         builder: (context, snapshot) {
           if (snapshot.hasData) {
             if (snapshot.data?.length == 0) {
+              // T5 (tablet only): Compact empty-pinned state instead of tall 160dp box.
+              if (context.isTabletWindow) {
+                final ProTokens? pro = context.maybePro;
+                final scheme = Theme.of(context).colorScheme;
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                      start: 13, end: 13, bottom: 13),
+                  child: Material(
+                    color: pro?.surface ?? scheme.surfaceVariant.withOpacity(0.55),
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        openBottomSheet(
+                          context,
+                          EditHomePagePinnedBudgetsPopup(
+                            showBudgetsTotalLabelSetting: false,
+                          ),
+                          useCustomController: true,
+                        );
+                      },
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 64),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: pro?.borderSubtle ?? scheme.outlineVariant,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.format_list_bulleted_add,
+                              size: 22,
+                              color: pro?.accent ?? scheme.primary,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                "budget".tr(),
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: pro?.textPrimary ?? scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.add_circle_outline_rounded,
+                              size: 20,
+                              color: pro?.textSecondary ?? scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }
               return AddButton(
                 onTap: () {
                   openBottomSheet(

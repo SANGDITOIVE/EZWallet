@@ -1960,5 +1960,7 @@
   "settings_v3.danger.title": "Vùng nguy hiểm",
   "settings_v3.danger.subtitle": "Các thao tác không thể hoàn tác với dữ liệu cục bộ",
   "settings_v3.footer.version": "Phiên bản {}",
-  "settings_v3.footer.check_update": "Kiểm tra cập nhật"
+  "settings_v3.footer.check_update": "Kiểm tra cập nhật",
+  "currency.unconverted": "chưa quy đổi",
+  "auto.notif_alerts_off_note": "Lưu ý: Thông báo nhắc của ứng dụng đang Tắt, nhưng tự động ghi giao dịch vẫn hoạt động nền."
 }

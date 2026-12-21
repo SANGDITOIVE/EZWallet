@@ -689,6 +689,17 @@ class _ReadinessBanner extends StatelessWidget {
                           .tr(args: [missing.join(', ')]),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
+                // T15: Clarify that "App notifications Off" is intentional and separate
+                // from core auto-capture readiness (Notification Listener + Battery).
+                if (ready && !statuses.postNotificationsEnabled) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'auto.notif_alerts_off_note'.tr(),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: c.textSecondary,
+                        ),
+                  ),
+                ],
               ],
             ),
           ),

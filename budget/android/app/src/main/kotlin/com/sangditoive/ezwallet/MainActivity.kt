@@ -12,6 +12,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.sangditoive.ezwallet.widgets.*
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -25,6 +27,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL_WIDGETS = "com.sangditoive.ezwallet/v2_widgets"
         private const val CHANNEL_HAPTICS = "com.sangditoive.ezwallet/haptics"
         private const val CHANNEL_APP_ICON = "com.sangditoive.ezwallet/v2_app_icon"
+        private const val CHANNEL_WINDOW_INSETS = "com.sangditoive.ezwallet/window_insets"
     }
 
     private fun getVibratorCompat(): Vibrator? {
@@ -299,6 +302,43 @@ class MainActivity : FlutterFragmentActivity() {
                         val type = call.argument<String>("type") ?: "tap"
                         val intensity = call.argument<String>("intensity") ?: "normal"
                         result.success(playNativeHaptic(type, intensity))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_WINDOW_INSETS)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getWindowInsets" -> {
+                        val insets = ViewCompat.getRootWindowInsets(window.decorView)
+                        val density = resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+                        fun pxToDp(px: Int): Double = px.toDouble() / density.toDouble()
+
+                        if (insets == null) {
+                            result.success(null)
+                        } else {
+                            val sysBars = insets.getInsets(
+                                WindowInsetsCompat.Type.systemBars() or
+                                    WindowInsetsCompat.Type.displayCutout()
+                            )
+                            val tappable = insets.getInsets(WindowInsetsCompat.Type.tappableElement())
+                            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+                            val gestures = insets.getInsets(WindowInsetsCompat.Type.systemGestures())
+                            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+                            result.success(
+                                mapOf(
+                                    "top" to pxToDp(sysBars.top),
+                                    "bottom" to pxToDp(maxOf(sysBars.bottom, tappable.bottom, navBars.bottom)),
+                                    "left" to pxToDp(sysBars.left),
+                                    "right" to pxToDp(sysBars.right),
+                                    "tappableBottom" to pxToDp(tappable.bottom),
+                                    "navigationBarBottom" to pxToDp(navBars.bottom),
+                                    "systemGestureBottom" to pxToDp(gestures.bottom),
+                                    "imeBottom" to pxToDp(ime.bottom)
+                                )
+                            )
+                        }
                     }
                     else -> result.notImplemented()
                 }

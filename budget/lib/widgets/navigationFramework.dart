@@ -42,6 +42,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/struct/syncClient.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
+import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/bottomNavBar.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/categoryIcon.dart';
@@ -91,6 +92,7 @@ class InitialPageRouteNavigator extends StatelessWidget {
   Widget build(BuildContext context) {
     return Navigator(
       key: navigatorKey,
+      observers: <NavigatorObserver>[tabletNavRouteObserver],
       onGenerateRoute: (settings) => PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
             AnimatedSwitcher(
@@ -298,7 +300,6 @@ GlobalKey<ProductsState> purchasesStateKey = GlobalKey();
 GlobalKey<AccountsPageState> accountsPageStateKey = GlobalKey();
 GlobalKey<GoogleAccountLoginButtonState> settingsGoogleAccountLoginButtonKey =
     GlobalKey();
-GlobalKey<NavigationSidebarState> sidebarStateKey = GlobalKey();
 GlobalKey<GlobalLoadingProgressState> loadingProgressKey = GlobalKey();
 GlobalKey<GlobalLoadingIndeterminateState> loadingIndeterminateKey =
     GlobalKey();
@@ -398,14 +399,13 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
   int previousPage = 0;
 
   void refreshNavBar() {
+    tabletNavPrefsRevision.value++;
     if (!mounted) return;
     setState(() {});
   }
 
   void changePage(int page, {bool switchNavbar = true}) {
-    if (switchNavbar) {
-      sidebarStateKey.currentState?.setSelectedIndex(page);
-    }
+    tabletNavCurrentPageNotifier.value = page;
     setState(() {
       previousPage = currentPage;
       currentPage = page;
@@ -420,7 +420,7 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
     // Defer non-critical post-load platform/DB startup until the splash intro
     // finishes so the 1.5s intro zoom-out & dissolve never drops frames.
     Future.delayed(Duration.zero, () async {
-      sidebarStateKey.currentState?.setSelectedIndex(currentPage);
+      tabletNavCurrentPageNotifier.value = currentPage;
       await splashCompletedFuture.timeout(
         const Duration(seconds: 2),
         onTimeout: () {},

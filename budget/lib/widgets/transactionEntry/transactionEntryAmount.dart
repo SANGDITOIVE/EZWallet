@@ -6,6 +6,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/countNumber.dart';
 import 'package:budget/widgets/textWidgets.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/src/provider.dart';
 
@@ -24,9 +25,17 @@ class TransactionEntryAmount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    double count = transaction.amount.abs() *
-        (amountRatioToPrimaryCurrencyGivenPk(
-            Provider.of<AllWallets>(context), transaction.walletFk));
+    final allWallets = Provider.of<AllWallets>(context);
+    final wallet = allWallets.indexedByPk[transaction.walletFk];
+    final resolved = resolveDisplayAmountForWallet(
+      allWallets,
+      amount: transaction.amount.abs(),
+      walletCurrency: wallet?.currency,
+    );
+    final double count = resolved.amount;
+    final String? primaryCurrencyKey =
+        resolved.missingRate ? resolved.sourceCurrencyKey : null;
+    final bool showUnconvertedLabel = resolved.showUnconvertedBadge;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -59,9 +68,13 @@ class TransactionEntryAmount extends StatelessWidget {
                     ),
                     TextFont(
                       text: convertToMoney(
-                        Provider.of<AllWallets>(context),
+                        allWallets,
                         number,
                         finalNumber: count,
+                        currencyKey: primaryCurrencyKey,
+                        decimals: resolved.missingRate
+                            ? (wallet?.decimals ?? 2)
+                            : null,
                       ),
                       fontSize: 19 - (showOtherCurrency ? 1 : 0),
                       fontWeight: FontWeight.bold,
@@ -74,29 +87,32 @@ class TransactionEntryAmount extends StatelessWidget {
             ),
           ],
         ),
-        // Original amount:
+        // Original amount (or unconverted status when rates are missing — T1):
         AnimatedSizeSwitcher(
-          child: showOtherCurrency
+          child: showUnconvertedLabel
               ? TextFont(
-                  key: ValueKey(1),
-                  text: convertToMoney(
-                    Provider.of<AllWallets>(context),
-                    transaction.amount.abs(),
-                    decimals: Provider.of<AllWallets>(context)
-                            .indexedByPk[transaction.walletFk]
-                            ?.decimals ??
-                        2,
-                    currencyKey: Provider.of<AllWallets>(context)
-                        .indexedByPk[transaction.walletFk]
-                        ?.currency,
-                    addCurrencyName: true,
-                  ),
-                  fontSize: 12,
-                  textColor: getTransactionAmountColor(context, transaction),
+                  key: ValueKey(2),
+                  text:
+                      '${resolved.sourceCurrencyKey?.toUpperCase() ?? ''} · ${'currency.unconverted'.tr()}',
+                  fontSize: 11,
+                  textColor: getColor(context, "textLight"),
                 )
-              : Container(
-                  key: ValueKey(0),
-                ),
+              : showOtherCurrency
+                  ? TextFont(
+                      key: ValueKey(1),
+                      text: convertToMoney(
+                        allWallets,
+                        transaction.amount.abs(),
+                        decimals: wallet?.decimals ?? 2,
+                        currencyKey: wallet?.currency,
+                        addCurrencyName: true,
+                      ),
+                      fontSize: 12,
+                      textColor: getTransactionAmountColor(context, transaction),
+                    )
+                  : Container(
+                      key: ValueKey(0),
+                    ),
         ),
       ],
     );

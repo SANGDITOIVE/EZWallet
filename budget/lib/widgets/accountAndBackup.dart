@@ -19,7 +19,6 @@ import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/importDB.dart';
 import 'package:budget/widgets/moreIcons.dart';
 import 'package:budget/widgets/navigationFramework.dart';
-import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/openSnackbar.dart';
@@ -206,7 +205,6 @@ Future<bool> signInGoogle(
 }
 
 void refreshUIAfterLoginChange() {
-  sidebarStateKey.currentState?.refreshState();
   accountsPageStateKey.currentState?.refreshState();
   settingsGoogleAccountLoginButtonKey.currentState?.refreshState();
 }
@@ -676,49 +674,6 @@ class GoogleAccountLoginButtonState extends State<GoogleAccountLoginButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.navigationSidebarButton == true) {
-      return AnimatedSwitcher(
-        duration: Duration(milliseconds: 600),
-        child: googleUser == null
-            ? getPlatform() == PlatformOS.isIOS
-                ? NavigationSidebarButton(
-                    key: ValueKey("login"),
-                    label: "backup".tr(),
-                    icon: MoreIcons.google_drive,
-                    iconScale: 0.87,
-                    onTap: loginWithSync,
-                    isSelected: false,
-                  )
-                : NavigationSidebarButton(
-                    key: ValueKey("login"),
-                    label: "login".tr(),
-                    icon: MoreIcons.google,
-                    onTap: loginWithSync,
-                    isSelected: false,
-                  )
-            : getPlatform() == PlatformOS.isIOS
-                ? NavigationSidebarButton(
-                    key: ValueKey("user"),
-                    label: "backup".tr(),
-                    icon: MoreIcons.google_drive,
-                    iconScale: 0.87,
-                    onTap: openPage,
-                    isSelected: widget.isButtonSelected,
-                  )
-                : NavigationSidebarButton(
-                    key: ValueKey("user"),
-                    label: googleUser!.displayName ?? "",
-                    icon: widget.forceButtonName == null
-                        ? appStateSettings["outlinedIcons"]
-                            ? Icons.person_outlined
-                            : Icons.person_rounded
-                        : MoreIcons.google_drive,
-                    iconScale: widget.forceButtonName == null ? 1 : 0.87,
-                    onTap: openPage,
-                    isSelected: widget.isButtonSelected,
-                  ),
-      );
-    }
     return googleUser == null
         ? getPlatform() == PlatformOS.isIOS
             ? SettingsContainerOpenPage(
@@ -923,7 +878,6 @@ class _BackupManagementState extends State<BackupManagement> {
                     // Only update global is the sidebar is shown
                     await updateSettings("backupSync", value,
                         pagesNeedingRefresh: [], updateGlobalState: false);
-                    sidebarStateKey.currentState?.refreshState();
                     setState(() {
                       backupSync = value;
                     });

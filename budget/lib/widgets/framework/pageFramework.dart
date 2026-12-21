@@ -1326,9 +1326,8 @@ bool getCenteredTitle(
           context: context, backButtonEnabled: backButtonEnabled) ==
       true) {
     return true;
-  } else if (enableDoubleColumn(context)) {
-    return true;
   }
+  // T8: Keep tablet page titles consistently left-aligned (matching Home & phone).
   return false;
 }
 

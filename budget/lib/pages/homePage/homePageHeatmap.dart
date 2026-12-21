@@ -1,4 +1,6 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/layout/nav_tokens.dart';
+import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -160,13 +162,23 @@ class HeatMap extends StatelessWidget {
         getColor(context, "lightDarkAccentHeavyLight");
     final ProTokens? pro = context.maybePro;
     final DateTime now = DateTime.now();
+    // T11: Clamp heatmap cell size strictly square on tablet (never stretch).
+    final double effectiveDayWidth = context.isTabletWindow
+        ? dayWidth.clamp(
+            NavTokens.heatmapMinDaySize,
+            NavTokens.heatmapMaxDaySize,
+          )
+        : dayWidth;
 
     return RepaintBoundary(
       child: Padding(
         padding: const EdgeInsetsDirectional.only(bottom: 13),
       child: Container(
-        height:
-            12 + 7 * dayWidth + 7 * 2 * dayPadding + bottomTitleSpacing + 15,
+        height: 12 +
+            7 * effectiveDayWidth +
+            7 * 2 * dayPadding +
+            bottomTitleSpacing +
+            15,
         margin: EdgeInsetsDirectional.symmetric(horizontal: 13),
         padding:
             EdgeInsetsDirectional.only(start: 0, end: 0, bottom: 12, top: 15),
@@ -268,8 +280,8 @@ class HeatMap extends StatelessWidget {
                                               context, day);
                                       },
                                       child: Container(
-                                        height: dayWidth,
-                                        width: dayWidth,
+                                        height: effectiveDayWidth,
+                                        width: effectiveDayWidth,
                                         decoration: BoxDecoration(
                                           border: Border.all(
                                             color: (pro != null &&
