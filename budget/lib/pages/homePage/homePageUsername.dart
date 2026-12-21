@@ -1,3 +1,4 @@
+import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
@@ -6,6 +7,7 @@ import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:timer_builder/timer_builder.dart';
 
 class HomePageUsername extends StatelessWidget {
   final AnimationController animationControllerHeader;
@@ -97,6 +99,27 @@ class HomePageUsername extends StatelessWidget {
             ),
           ),
         ),
+        // D2: Compact date/time directly under greeting on tablet ONLY (replaces sidebar clock).
+        if (context.isTabletWindow)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 9, end: 9, top: 4),
+            child: TimerBuilder.periodic(
+              const Duration(seconds: 30),
+              builder: (context) {
+                final DateTime now = DateTime.now();
+                final String locale = context.locale.toString();
+                final String dateLabel = DateFormat('EEEE, d MMM · HH:mm', locale)
+                    .format(now);
+                return TextFont(
+                  text: dateLabel,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  textColor: context.appTokens.textSecondary,
+                  maxLines: 1,
+                );
+              },
+            ),
+          ),
       ],
     );
   }
@@ -138,7 +161,10 @@ class PartyHat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (enabled == false || context.maybePro != null) return child;
+    // T12: Never overlap seasonal hat on tablet Home title (phone untouched).
+    if (enabled == false || context.maybePro != null || context.isTabletWindow) {
+      return child;
+    }
     String? hatIcon;
     if (DateTime.now().month == 12 && DateTime.now().day == 31) {
       hatIcon = "party-hat.png";

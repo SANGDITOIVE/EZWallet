@@ -45,7 +45,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/notificationsGlobal.dart';
-import 'package:budget/widgets/navigationSidebar.dart';
+import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/globalLoadingProgress.dart';
 import 'package:budget/struct/scrollBehaviorOverride.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -227,18 +227,13 @@ class App extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   const Positioned.fill(child: AppBackground()),
-                  Row(
-                    children: [
-                      NavigationSidebar(key: sidebarStateKey),
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            InitialPageRouteNavigator(),
-                            GlobalSnackbar(key: snackbarKey),
-                          ],
-                        ),
-                      ),
-                    ],
+                  AdaptiveNavShell(
+                    child: Stack(
+                      children: [
+                        InitialPageRouteNavigator(),
+                        GlobalSnackbar(key: snackbarKey),
+                      ],
+                    ),
                   ),
                   EnableSignInWithGoogleFlyIn(),
                   GlobalLoadingIndeterminate(key: loadingIndeterminateKey),

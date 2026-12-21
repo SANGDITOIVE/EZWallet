@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
@@ -35,9 +36,7 @@ class ProBlurSheetMarker extends InheritedWidget {
 }
 
 bool getIsFullScreen(context) {
-  return getWidthNavigationSidebar(context) > 0;
-  double maxWidth = 700;
-  return MediaQuery.sizeOf(context).width > maxWidth;
+  return isTabletWindowOf(context);
 }
 
 double getWidthBottomSheet(context) {

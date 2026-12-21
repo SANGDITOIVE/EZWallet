@@ -1067,7 +1067,9 @@ class _EzWalletPageRoute<T> extends PageRouteBuilder<T> {
     String? routeName,
   }) : super(
           opaque: true,
-          settings: routeName != null ? RouteSettings(name: routeName) : null,
+          settings: RouteSettings(
+            name: routeName ?? page.runtimeType.toString(),
+          ),
           transitionDuration: const Duration(milliseconds: 240),
           reverseTransitionDuration: const Duration(milliseconds: 200),
           pageBuilder: (context, animation, secondaryAnimation) => page,

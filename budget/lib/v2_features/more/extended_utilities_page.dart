@@ -2,16 +2,20 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/layout/nav_tokens.dart';
 import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
+import 'package:budget/database/tables.dart' show ObjectiveType;
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/budgetsListPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
+import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
+import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/notificationsPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
@@ -19,6 +23,7 @@ import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
+import 'package:budget/v2_features/home/ezwallet_tabs.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/v2_features/widgets/widget_localization.dart';
 import 'package:budget/v2_features/widgets/widgets_gallery_page.dart';
@@ -315,7 +320,9 @@ class ExtendedUtilitiesView extends StatelessWidget {
           ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              constraints: BoxConstraints(
+                maxWidth: hasSideNavigation ? NavTokens.listMaxWidth : 640,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -633,6 +640,72 @@ class ExtendedUtilitiesView extends StatelessWidget {
                     ],
                   ),
                   if (hasSideNavigation) ...[
+                    const SizedBox(height: 22),
+                    // D3 (TABLET ONLY): Keep former sidebar shortcuts reachable; phone untouched.
+                    _SectionHeading(
+                      text: isVi ? 'TỰ ĐỘNG & DỮ LIỆU' : 'AUTOMATION & DATA',
+                      color: sectionLabelColor,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _PlanTileCard(
+                            label: isVi ? 'Tự động & Đồng bộ' : 'Automation & Sync',
+                            bgColor: tokens.surface,
+                            borderColor: tokens.divider,
+                            textColor: cardTitleColor,
+                            icon: Icon(
+                              Icons.sync_rounded,
+                              size: 22,
+                              color: tokens.accent,
+                            ),
+                            onTap: () => _openPage(
+                              context,
+                              const EZwalletAutoSyncPage(showBackButton: true),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _PlanTileCard(
+                            label: isVi ? 'Sửa ngân sách' : 'Edit Budgets',
+                            bgColor: tokens.surface,
+                            borderColor: tokens.divider,
+                            textColor: cardTitleColor,
+                            icon: Icon(
+                              Icons.edit_note_rounded,
+                              size: 22,
+                              color: tokens.accent,
+                            ),
+                            onTap: () => _openPage(
+                              context,
+                              EditBudgetPage(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _PlanTileCard(
+                            label: isVi ? 'Sửa mục tiêu' : 'Edit Goals',
+                            bgColor: tokens.surface,
+                            borderColor: tokens.divider,
+                            textColor: cardTitleColor,
+                            icon: Icon(
+                              Icons.flag_outlined,
+                              size: 22,
+                              color: tokens.accent,
+                            ),
+                            onTap: () => _openPage(
+                              context,
+                              EditObjectivesPage(
+                                objectiveType: ObjectiveType.goal,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 24),
                     const SettingsPageContent(),
                   ],
