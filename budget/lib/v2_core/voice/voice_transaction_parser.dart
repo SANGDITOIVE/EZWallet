@@ -87,6 +87,8 @@ class VoiceParsedTransaction {
       stockTrade != null;
 }
 
+enum VoiceLoanIntent { lent, borrowed, repaid }
+
 class VoiceTransactionParser {
   const VoiceTransactionParser._();
 
@@ -108,21 +110,41 @@ class VoiceTransactionParser {
     unicode: true,
   );
 
-  static final RegExp _loanBorrowedOrRepaidRegex = RegExp(
-    r'(?:^|[\s,.!?;:])(đi vay|vay nợ|vay tiền|vay|mượn tiền|mượn nợ|mượn|nợ được trả|trả nợ|thu nợ|borrowed|borrow|debt repaid|repay debt)(?=$|[\s,.!?;:])',
+  static final RegExp _loanBorrowedRegex = RegExp(
+    r'(?:^|[\s,.!?;:])(đi vay|vay nợ|vay tiền|vay|mượn tiền|mượn nợ|mượn|borrowed|borrow)(?=$|[\s,.!?;:])',
     caseSensitive: false,
     unicode: true,
   );
 
-  /// Detects loan/debt voice intent.
-  /// Returns `true` when lending (`AddObjectivePage` `selectedIncome: true` / `loans.lent`),
-  /// `false` when borrowing/repaid debt (`selectedIncome: false`), or `null` if not a loan.
-  static bool? detectLoanIntent(String transcript) {
+  static final RegExp _loanRepaymentRegex = RegExp(
+    r'(?:^|[\s,.!?;:])(nợ được trả|trả nợ|đã trả nợ|thu nợ|nhận lại tiền cho vay|nhận lại tiền vay|đã trả lại tiền mượn|trả lại tiền mượn|debt repaid|repay debt)(?=$|[\s,.!?;:])',
+    caseSensitive: false,
+    unicode: true,
+  );
+
+  /// Classifies loan/debt voice intent into lending, borrowing, or repayment/collection.
+  static VoiceLoanIntent? detectLoanIntentKind(String transcript) {
     final text = transcript.trim().toLowerCase();
     if (text.isEmpty) return null;
-    if (_loanLentRegex.hasMatch(text)) return true;
-    if (_loanBorrowedOrRepaidRegex.hasMatch(text)) return false;
+    if (_loanRepaymentRegex.hasMatch(text)) return VoiceLoanIntent.repaid;
+    if (_loanLentRegex.hasMatch(text)) return VoiceLoanIntent.lent;
+    if (_loanBorrowedRegex.hasMatch(text)) return VoiceLoanIntent.borrowed;
     return null;
+  }
+
+  /// Detects loan creation voice intent for `AddObjectivePage`.
+  /// Returns `true` when lending (`loans.lent`), `false` when borrowing,
+  /// or `null` for non-loan phrases and debt repayments/collections.
+  static bool? detectLoanIntent(String transcript) {
+    switch (detectLoanIntentKind(transcript)) {
+      case VoiceLoanIntent.lent:
+        return true;
+      case VoiceLoanIntent.borrowed:
+        return false;
+      case VoiceLoanIntent.repaid:
+      case null:
+        return null;
+    }
   }
 
   /// 0-token deterministic local parser used both as offline fallback and as

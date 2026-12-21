@@ -85,32 +85,31 @@ class ExtendedUtilitiesView extends StatelessWidget {
     final bool showSubscriptions = !pinnedTabs.contains('subscriptions');
     final bool showScheduled = !pinnedTabs.contains('scheduled');
 
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final List<Widget> unpinnedMainCards = <Widget>[
       if (showHome)
         _PlanTileCard(
           label: isVi ? 'Trang chủ' : 'Home',
-          bgColor: isDark ? const Color(0xFF17243A) : const Color(0xFFE8F1FD),
-          borderColor:
-              isDark ? const Color(0xFF284166) : const Color(0xFFC5DBFA),
+          bgColor: pro?.surface ?? scheme.surface,
+          borderColor: pro?.borderSubtle ?? scheme.outlineVariant,
           textColor: cardTitleColor,
           icon: Icon(
             Icons.home_rounded,
             size: 24,
-            color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+            color: pro?.accent ?? scheme.primary,
           ),
           onTap: () => _switchToStackedPage(0),
         ),
       if (showTransactions)
         _PlanTileCard(
           label: isVi ? 'Giao dịch' : 'Transactions',
-          bgColor: isDark ? const Color(0xFF142A36) : const Color(0xFFE3F3FC),
-          borderColor:
-              isDark ? const Color(0xFF214A60) : const Color(0xFFBAE0F7),
+          bgColor: pro?.surface ?? scheme.surface,
+          borderColor: pro?.borderSubtle ?? scheme.outlineVariant,
           textColor: cardTitleColor,
           icon: Icon(
             Icons.payments_rounded,
             size: 23,
-            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+            color: pro?.info ?? scheme.secondary,
           ),
           onTap: () => _switchToStackedPage(1),
         ),
@@ -522,22 +521,16 @@ class ExtendedUtilitiesView extends StatelessWidget {
                             width: 36,
                             height: 36,
                             decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF2E2214)
-                                  : const Color(0xFFFFF3E0),
+                              color: scheme.secondaryContainer,
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: isDark
-                                    ? const Color(0xFF5A3F1E)
-                                    : const Color(0xFFFFD8A8),
+                                color: scheme.outlineVariant,
                               ),
                             ),
                             child: Icon(
                               Icons.receipt_long_rounded,
                               size: 20,
-                              color: isDark
-                                  ? const Color(0xFFFBBF24)
-                                  : const Color(0xFFD97706),
+                              color: scheme.onSecondaryContainer,
                             ),
                           ),
                     onTap: () => _openPage(

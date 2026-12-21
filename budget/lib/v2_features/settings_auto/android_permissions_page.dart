@@ -114,24 +114,28 @@ class _AndroidPermissionsAndSyncPageState
         body:
             'TK 123456789012 thay doi -500,000 VND. ND: Chuyen tien sang MoMo. SD: 4,200,000 VND',
         postedAt: now,
+        notify: false,
       );
       await bridge.enqueueSimulatedNotification(
         packageName: 'com.mservice.momotransfer',
         title: 'MoMo',
         body: 'Bạn đã nhận được +500.000đ từ BIDV',
         postedAt: now.add(const Duration(seconds: 25)),
+        notify: false,
       );
       await bridge.enqueueSimulatedNotification(
         packageName: 'com.VCB',
         title: 'VCB Digibank',
         body: 'SD TK 001122334455 -55,000 VND tai HIGHLANDS COFFEE',
         postedAt: now.add(const Duration(seconds: 40)),
+        notify: false,
       );
       await bridge.enqueueSimulatedNotification(
         packageName: 'com.VCB',
         title: 'VCB OTP',
         body: 'Ma xac thuc OTP cua quy khach la 482910. Khong chia se ma nay.',
         postedAt: now.add(const Duration(seconds: 45)),
+        notify: false,
       );
       inserted = await bridge.drainNativeQueueIntoPending();
     } else {

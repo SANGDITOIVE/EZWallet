@@ -69,7 +69,31 @@ void main() {
       );
       expect(
         VoiceTransactionParser.detectLoanIntent('Nợ được trả 1 triệu'),
-        isFalse,
+        isNull,
+      );
+      expect(
+        VoiceTransactionParser.detectLoanIntentKind('Nợ được trả 1 triệu'),
+        VoiceLoanIntent.repaid,
+      );
+      expect(
+        VoiceTransactionParser.detectLoanIntentKind('Đã trả nợ Minh 500k'),
+        VoiceLoanIntent.repaid,
+      );
+      expect(
+        VoiceTransactionParser.detectLoanIntentKind('Thu nợ Lan 300k'),
+        VoiceLoanIntent.repaid,
+      );
+      expect(
+        VoiceTransactionParser.detectLoanIntentKind(
+          'Nhận lại tiền cho vay 2 triệu',
+        ),
+        VoiceLoanIntent.repaid,
+      );
+      expect(
+        VoiceTransactionParser.detectLoanIntentKind(
+          'Đã trả lại tiền mượn 500k',
+        ),
+        VoiceLoanIntent.repaid,
       );
       expect(
         VoiceTransactionParser.detectLoanIntent('Đi vay tiền mua xe'),

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
@@ -900,52 +901,96 @@ class _SecuritiesWalletDetailPageState
         ),
         const SizedBox(height: 16),
         if (summary.holdings.isNotEmpty) ...[
-          Text(
-            stockTr(
-              context,
-              'v2.stocks.allocation_title',
-              vi: 'Phân bổ tỷ trọng cổ phiếu',
-              en: 'Stock allocation',
-            ),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 200,
-            child: PieChart(
-              PieChartData(
-                sectionsSpace: 2,
-                centerSpaceRadius: 42,
-                sections: [
-                  for (var i = 0; i < summary.holdings.length; i++)
-                    PieChartSectionData(
-                      color: palette[i % palette.length],
-                      value: summary.holdings[i].marketValueVnd.toDouble(),
-                      title: summary.holdings[i].symbol,
-                      radius: 56,
-                      titleStyle: const TextStyle(
-                        fontSize: 11,
+          Builder(
+            builder: (context) {
+              final pro = context.maybePro;
+              final scheme = Theme.of(context).colorScheme;
+              final cardBg = pro?.surface ?? scheme.surface;
+              final borderCol = pro?.borderSubtle ??
+                  (isDark ? Colors.white12 : Colors.black12);
+              final labelCol = pro?.textPrimary ?? scheme.onSurface;
+              final chartPalette = (pro != null && pro.categoryPalette.isNotEmpty)
+                  ? pro.categoryPalette
+                  : palette;
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderCol),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      stockTr(
+                        context,
+                        'v2.stocks.allocation_title',
+                        vi: 'Phân bổ tỷ trọng cổ phiếu',
+                        en: 'Stock allocation',
+                      ),
+                      style: TextStyle(
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                        color: labelCol,
                       ),
                     ),
-                ],
-              ),
-            ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 200,
+                      child: PieChart(
+                        PieChartData(
+                          sectionsSpace: 2,
+                          centerSpaceRadius: 42,
+                          sections: [
+                            for (var i = 0; i < summary.holdings.length; i++)
+                              PieChartSectionData(
+                                color: chartPalette[i % chartPalette.length],
+                                value: summary.holdings[i].marketValueVnd
+                                    .toDouble(),
+                                title: summary.holdings[i].symbol,
+                                radius: 56,
+                                borderSide: BorderSide(
+                                  color: cardBg,
+                                  width: 1.5,
+                                ),
+                                titleStyle: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: ThemeData.estimateBrightnessForColor(
+                                            chartPalette[
+                                                i % chartPalette.length],
+                                          ) ==
+                                          Brightness.dark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: 16),
         ],
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1A1D24) : Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
-          ),
+        Builder(
+          builder: (context) {
+            final pro = context.maybePro;
+            final scheme = Theme.of(context).colorScheme;
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: pro?.surface ?? scheme.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: pro?.borderSubtle ??
+                      (isDark ? Colors.white12 : Colors.black12),
+                ),
+              ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -981,6 +1026,8 @@ class _SecuritiesWalletDetailPageState
               ),
             ],
           ),
+        );
+          },
         ),
       ],
     );

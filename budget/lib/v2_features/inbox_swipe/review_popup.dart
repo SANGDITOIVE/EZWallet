@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
@@ -144,8 +145,19 @@ class TopRightReviewSquareButton extends ConsumerWidget {
     final pendingCount = ref.watch(
       inboxSwipeControllerProvider.select((s) => s.pendingCount),
     );
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pro = context.maybePro;
+    final isDark = theme.brightness == Brightness.dark;
     final isVi = isVietnameseLocale(context);
+    final accent = pro?.accent ?? scheme.primary;
+    final bgIdle = pro?.surface ??
+        (isDark ? Colors.white.withOpacity(0.08) : scheme.surface);
+    final borderIdle = pro?.borderSubtle ??
+        (isDark ? Colors.white.withOpacity(0.14) : scheme.outlineVariant);
+    final iconIdle = pro?.textSecondary ?? scheme.onSurfaceVariant;
+    final bgActive = accent.withOpacity(isDark ? 0.22 : 0.14);
+    final borderActive = accent.withOpacity(isDark ? 0.42 : 0.34);
 
     return Tooltip(
       message: isVi ? 'Duyệt giao dịch' : 'Review Transactions',
@@ -157,35 +169,23 @@ class TopRightReviewSquareButton extends ConsumerWidget {
           child: Badge.count(
             count: pendingCount,
             isLabelVisible: pendingCount > 0,
-            backgroundColor: NotionColors.coral,
+            backgroundColor: pro?.expense ?? NotionColors.coral,
             textColor: NotionColors.pureWhite,
             child: Container(
               width: 38,
               height: 38,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(NotionMetrics.radiusButton),
-                color: pendingCount > 0
-                    ? (isDark
-                        ? NotionColors.notionBlue.withOpacity(0.22)
-                        : NotionColors.skyTint)
-                    : (isDark
-                        ? Colors.white.withOpacity(0.08)
-                        : NotionColors.pureWhite),
+                color: pendingCount > 0 ? bgActive : bgIdle,
                 border: Border.all(
-                  color: pendingCount > 0
-                      ? NotionColors.notionBlue.withOpacity(0.35)
-                      : (isDark
-                          ? Colors.white.withOpacity(0.14)
-                          : NotionColors.hairlineBorder),
+                  color: pendingCount > 0 ? borderActive : borderIdle,
                   width: 1,
                 ),
               ),
               child: Icon(
                 Icons.fact_check_outlined,
                 size: 19,
-                color: pendingCount > 0
-                    ? NotionColors.notionBlue
-                    : (isDark ? Colors.white70 : NotionColors.charcoal),
+                color: pendingCount > 0 ? accent : iconIdle,
               ),
             ),
           ),

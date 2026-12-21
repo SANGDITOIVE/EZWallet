@@ -53,12 +53,38 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
   late String _walletId;
   late bool _isRefund;
   bool _isCategoryExpanded = false;
+  bool _isWalletExpanded = false;
 
   String get _selectedCategoryLabel {
     for (final cat in _categories) {
       if (cat.$1 == _categoryId) return cat.$2;
     }
     return _categoryId;
+  }
+
+  ({String walletPk, String name, String? iconName}) get _selectedWallet {
+    for (final w in _wallets) {
+      if (w.walletPk == _walletId) return w;
+    }
+    return _wallets.isNotEmpty
+        ? _wallets.first
+        : (
+            walletPk: _walletId,
+            name: 'v2.common.main_wallet'.tr(),
+            iconName: null,
+          );
+  }
+
+  Widget _buildWalletIcon(String? iconName, {double size = 20}) {
+    final brandId = BrandTagCodec.decodeWalletIcon(iconName);
+    if (brandId != null) {
+      return BrandIconWidget(brandId: brandId, size: size);
+    }
+    return Icon(
+      Icons.account_balance_wallet_rounded,
+      size: size,
+      color: NotionColors.notionBlue,
+    );
   }
 
   static List<(String, String)> _getDefaultCategories() => [
@@ -71,12 +97,17 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
         ('other', 'v2.cat.other'.tr()),
       ];
 
-  static List<(String, String)> _getFallbackWallets() => [
-        ('0', 'v2.common.main_wallet'.tr()),
-      ];
+  static List<({String walletPk, String name, String? iconName})>
+      _getFallbackWallets() => [
+            (
+              walletPk: '0',
+              name: 'v2.common.main_wallet'.tr(),
+              iconName: null,
+            ),
+          ];
 
   late List<(String, String)> _categories;
-  late List<(String, String)> _wallets;
+  late List<({String walletPk, String name, String? iconName})> _wallets;
 
   @override
   void initState() {
@@ -114,7 +145,13 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
       // Only show real wallets created by the user in SQLite — never inject
       // phantom bank/e-wallet entries (BIDV, MoMo, VCB, etc.).
       final realWallets = dbWallets.isNotEmpty
-          ? dbWallets.map((w) => (w.walletPk, w.name)).toList()
+          ? dbWallets
+              .map((w) => (
+                    walletPk: w.walletPk,
+                    name: w.name,
+                    iconName: w.iconName,
+                  ))
+              .toList()
           : _getFallbackWallets();
 
       String resolvedWalletId = _walletId;
@@ -500,25 +537,164 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'v2.quick_edit.wallet'.tr(),
-                      style: NotionTypography.caption(color: bodyColor)
-                          .copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final w in _wallets)
-                          _NotionSelectChip(
-                            label: w.$2,
-                            selected: _walletId == w.$1,
-                            isDark: isDark,
-                            onTap: () => setState(() => _walletId = w.$1),
-                          ),
-                      ],
+                    const SizedBox(height: 14),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: fieldBg,
+                        borderRadius:
+                            BorderRadius.circular(NotionMetrics.radiusCard),
+                        border: Border.all(
+                          color: _isWalletExpanded
+                              ? NotionColors.notionBlue.withOpacity(0.45)
+                              : borderColor,
+                          width: 1,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius:
+                            BorderRadius.circular(NotionMetrics.radiusCard - 1),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            InkWell(
+                              onTap: () => setState(() {
+                                _isWalletExpanded = !_isWalletExpanded;
+                              }),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 32,
+                                      height: 32,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? NotionColors.notionBlue
+                                                .withOpacity(0.18)
+                                            : NotionColors.skyTint,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: _buildWalletIcon(
+                                        _selectedWallet.iconName,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'v2.quick_edit.wallet'.tr(),
+                                            style: NotionTypography.caption(
+                                              color: bodyColor,
+                                            ).copyWith(
+                                                fontWeight: FontWeight.w600),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            _selectedWallet.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: NotionTypography.bodySm(
+                                              color: titleColor,
+                                            ).copyWith(
+                                                fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    AnimatedRotation(
+                                      turns: _isWalletExpanded ? 0.5 : 0.0,
+                                      duration: NotionMetrics.motionFast,
+                                      curve: Curves.easeOut,
+                                      child: Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 22,
+                                        color: bodyColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            AnimatedCrossFade(
+                              firstChild: const SizedBox.shrink(),
+                              secondChild: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: borderColor,
+                                  ),
+                                  for (final w in _wallets)
+                                    InkWell(
+                                      onTap: () => setState(() {
+                                        _walletId = w.walletPk;
+                                        _isWalletExpanded = false;
+                                      }),
+                                      child: Container(
+                                        color: _walletId == w.walletPk
+                                            ? (isDark
+                                                ? NotionColors.notionBlue
+                                                    .withOpacity(0.16)
+                                                : NotionColors.skyTint)
+                                            : Colors.transparent,
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 14, vertical: 10),
+                                        child: Row(
+                                          children: [
+                                            SizedBox(
+                                              width: 28,
+                                              height: 28,
+                                              child: Center(
+                                                child: _buildWalletIcon(
+                                                  w.iconName,
+                                                  size: 22,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Text(
+                                                w.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: NotionTypography.bodySm(
+                                                  color: titleColor,
+                                                ).copyWith(
+                                                  fontWeight:
+                                                      _walletId == w.walletPk
+                                                          ? FontWeight.w700
+                                                          : FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                            if (_walletId == w.walletPk)
+                                              const Icon(
+                                                Icons.check_rounded,
+                                                size: 18,
+                                                color: NotionColors.notionBlue,
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              crossFadeState: _isWalletExpanded
+                                  ? CrossFadeState.showSecond
+                                  : CrossFadeState.showFirst,
+                              duration: NotionMetrics.motionFast,
+                              sizeCurve: Curves.easeOutCubic,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),

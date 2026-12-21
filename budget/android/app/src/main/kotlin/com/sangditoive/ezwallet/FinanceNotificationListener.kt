@@ -3,9 +3,12 @@ package com.sangditoive.ezwallet
 import android.app.Notification
 import android.content.ComponentName
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.sangditoive.ezwallet.widgets.EzWidgetWorkScheduler
+import io.flutter.plugin.common.MethodChannel
 
 /**
  * Independent Android NotificationListenerService (`kehoach.md` Phase 3).
@@ -16,6 +19,32 @@ import com.sangditoive.ezwallet.widgets.EzWidgetWorkScheduler
 class FinanceNotificationListener : NotificationListenerService() {
 
     companion object {
+        private val mainHandler = Handler(Looper.getMainLooper())
+
+        @Volatile
+        private var channel: MethodChannel? = null
+
+        fun attachChannel(methodChannel: MethodChannel) {
+            channel = methodChannel
+        }
+
+        fun detachChannel(methodChannel: MethodChannel? = null) {
+            if (methodChannel == null || channel === methodChannel) {
+                channel = null
+            }
+        }
+
+        fun notifyFlutterNewNotification() {
+            val activeChannel = channel ?: return
+            mainHandler.post {
+                try {
+                    activeChannel.invokeMethod("onPendingNotificationsAvailable", null)
+                } catch (_: Throwable) {
+                    // Fail-safe when app is in background or Flutter engine is detaching.
+                }
+            }
+        }
+
         val SUPPORTED_PACKAGES = setOf(
             "com.VCB",                     // Vietcombank
             "com.vnpay.bidv",              // BIDV SmartBanking
@@ -58,6 +87,7 @@ class FinanceNotificationListener : NotificationListenerService() {
         )
         if (accepted) {
             EzWidgetWorkScheduler.triggerImmediateBackgroundSync(applicationContext)
+            notifyFlutterNewNotification()
         }
     }
 

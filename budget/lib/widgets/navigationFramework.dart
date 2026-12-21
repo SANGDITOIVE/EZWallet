@@ -56,7 +56,6 @@ import 'package:budget/widgets/notificationsSettings.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openContainerNavigation.dart';
 import 'package:budget/widgets/openPopup.dart';
-import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/ratingPopup.dart';
 import 'package:budget/widgets/selectAmount.dart';
@@ -562,16 +561,6 @@ class AddMoreThingsPopup extends StatelessWidget {
       showDuplicatedMessage: false,
       useCurrentDate: true,
       customAmount: customAmount,
-    );
-    openSnackbar(
-      SnackbarMessage(
-        icon: navBarIconsData["transactions"]!.iconData,
-        title: "created-transaction".tr(),
-        description: getTransactionLabelSync(
-          transactionWithCount.transaction,
-          categoriesIndexed[transactionWithCount.transaction.categoryFk],
-        ),
-      ),
     );
   }
 

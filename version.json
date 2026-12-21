@@ -1,12 +1,12 @@
 {
-  "versionCode": 2469,
-  "versionName": "5.16.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.16.1+2469/ezwallet-5.16.1.2469.apk",
-  "sha256": "18e2aa843bf6f6b203c23701ede0fea62d31f0b30851bd1197d6a109aa0547c1",
-  "changelog": "Khôi phục nguyên bản dải chọn danh mục uốn cong + blur + rung haptic khi nhấn dấu + trên điện thoại; giữ dải phẳng nhẹ tối ưu mượt chỉ cho tablet.",
+  "versionCode": 2470,
+  "versionName": "5.17.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.0+2470/ezwallet-5.17.0.2470.apk",
+  "sha256": "9bcbf4e36d333e49630303247afa580082848abf3787341ed641fefef01d5d65",
+  "changelog": "Sửa dứt điểm delay nhận diện thông báo & demo (push real-time từ Android + insert DB tức thì không chờ AI + Drift watch()), sửa che đáy trang Transactions, gộp chọn Ví/Tài khoản thành 1 block expand có icon đầy đủ trong Duyệt giao dịch, đồng bộ màu nút Duyệt giao dịch góc trên phải theo theme, xoá hoàn toàn snackbar ngang Đã thêm ... Hoàn tác và toast Đã tạo giao dịch (voice/thủ công/duyệt), đồng bộ PieChart màn chứng khoán + SlideToConfirm height 60 kèm nút X ở AddObjectivePage, sửa phân loại nợ được trả trong voice parser. Giữ nguyên dải category uốn cong + blur + rung haptic trên điện thoại.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-21T15:03:36.375668Z",
-  "version": "5.16.1",
-  "build": 2469,
-  "download_url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.16.1+2469/ezwallet-5.16.1.2469.apk"
+  "publishedAt": "2026-12-21T15:39:40.869358Z",
+  "version": "5.17.0",
+  "build": 2470,
+  "download_url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.0+2470/ezwallet-5.17.0.2470.apk"
 }

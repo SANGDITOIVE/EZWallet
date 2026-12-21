@@ -206,7 +206,7 @@ class InboxSwipePage extends ConsumerWidget {
       ),
     );
     if (result == null) return;
-    final undo = await controller.editAndApprove(
+    await controller.editAndApprove(
       item,
       merchantOrTitle: result.merchantOrTitle,
       amountMinor: result.amountMinor,
@@ -222,23 +222,6 @@ class InboxSwipePage extends ConsumerWidget {
       palette: DistortionWavePalette.green,
       waveStyle: DistortionWaveStyle.subtle,
     );
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 4),
-          content: Text(
-            'v2.inbox.approved_snackbar'.tr(args: [
-              VndAmountMapper.formatVnd(result.amountMinor),
-              result.merchantOrTitle,
-            ]),
-          ),
-          action: SnackBarAction(
-            label: 'v2.common.undo'.tr(),
-            onPressed: () => controller.undoApprove(undo),
-          ),
-        ),
-      );
   }
 
   String _categoryDisplay(String? id, Map<String, String> dbCategories) {

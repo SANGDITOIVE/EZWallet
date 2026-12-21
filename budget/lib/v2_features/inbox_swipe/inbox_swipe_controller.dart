@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -177,6 +178,7 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
   final VoidCallback? onLocalMutation;
   final Map<String, int> _dismissCounts = {};
   bool _isTriggeringVoiceSync = false;
+  StreamSubscription<List<PendingTransactionEntry>>? _pendingSub;
 
   InboxSwipeController({
     required this.db,
@@ -184,7 +186,28 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
     this.deviceId = 'local_device',
     this.onLocalMutation,
   })  : clock = clock ?? HlcClock(deviceId: deviceId),
-        super(const InboxSwipeState());
+        super(const InboxSwipeState()) {
+    _startWatchingPending();
+  }
+
+  void _startWatchingPending() {
+    _pendingSub?.cancel();
+    _pendingSub = (db.select(db.pendingTransactions)
+          ..where((t) => t.status.equals('pending'))
+          ..orderBy([(t) => OrderingTerm.desc(t.occurredAt)]))
+        .watch()
+        .listen((_) {
+      if (!mounted) return;
+      unawaited(refresh(skipVoiceSync: true));
+    }, onError: (_) {});
+  }
+
+  @override
+  void dispose() {
+    _pendingSub?.cancel();
+    _pendingSub = null;
+    super.dispose();
+  }
 
   Future<void> refresh({bool skipVoiceSync = false}) async {
     if (!skipVoiceSync && !_isTriggeringVoiceSync) {
@@ -231,6 +254,7 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
           ..orderBy([(c) => OrderingTerm.asc(c.order)]))
         .get();
 
+    if (!mounted) return;
     state = state.copyWith(
       items: grouped,
       isLoading: false,

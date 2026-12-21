@@ -30,6 +30,8 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL_WINDOW_INSETS = "com.sangditoive.ezwallet/window_insets"
     }
 
+    private var nativeQueueChannel: MethodChannel? = null
+
     private fun getVibratorCompat(): Vibrator? {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -182,8 +184,10 @@ class MainActivity : FlutterFragmentActivity() {
         }
         ShareIntentHandler.attachChannel(shareChannel)
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NATIVE_QUEUE)
-            .setMethodCallHandler { call, result ->
+        val channel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NATIVE_QUEUE)
+        nativeQueueChannel = channel
+        channel.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "readPendingNotifications" -> {
                         result.success(NativePendingQueueStore.readAll(applicationContext))
@@ -199,6 +203,7 @@ class MainActivity : FlutterFragmentActivity() {
                         val body = call.argument<String>("body") ?: ""
                         val postedAtMs = call.argument<Number>("postedAtMs")?.toLong()
                             ?: System.currentTimeMillis()
+                        val notify = call.argument<Boolean>("notify") ?: true
                         val accepted = NativePendingQueueStore.enqueue(
                             context = applicationContext,
                             packageName = pkg,
@@ -206,6 +211,9 @@ class MainActivity : FlutterFragmentActivity() {
                             rawText = body,
                             postedAtMs = postedAtMs
                         )
+                        if (accepted && notify) {
+                            FinanceNotificationListener.notifyFlutterNewNotification()
+                        }
                         result.success(accepted)
                     }
                     "isNotificationListenerEnabled" -> {
@@ -272,6 +280,7 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        FinanceNotificationListener.attachChannel(channel)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_IN_APP_UPDATE)
             .setMethodCallHandler { call, result ->
@@ -409,5 +418,17 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        FinanceNotificationListener.detachChannel(nativeQueueChannel)
+        nativeQueueChannel = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onDestroy() {
+        FinanceNotificationListener.detachChannel(nativeQueueChannel)
+        nativeQueueChannel = null
+        super.onDestroy()
     }
 }

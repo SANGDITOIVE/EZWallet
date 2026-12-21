@@ -310,7 +310,7 @@ class TransactionsListPageState extends State<TransactionsListPage>
                               ),
                               SliverToBoxAdapter(
                                 child: SizedBox(
-                                  height: 40,
+                                  height: 120 + MediaQuery.paddingOf(context).bottom,
                                 ),
                               ),
                             ],

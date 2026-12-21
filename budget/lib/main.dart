@@ -305,6 +305,23 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   Timer? _periodicSyncTimer;
   bool _updateDialogShownThisSession = false;
   bool _voiceOnboardingCheckedThisSession = false;
+  bool _isDrainingNativeQueue = false;
+
+  Future<void> _drainNativeQueueNow() async {
+    if (_isDrainingNativeQueue || !mounted || kIsWeb) return;
+    _isDrainingNativeQueue = true;
+    try {
+      final inserted = await NativeQueueBridge(
+        database,
+        prefs: sharedPreferences,
+      ).drainNativeQueueIntoPending();
+      if (inserted > 0 && mounted) {
+        await ref.read(inboxSwipeControllerProvider.notifier).refresh();
+      }
+    } finally {
+      _isDrainingNativeQueue = false;
+    }
+  }
 
   @override
   void initState() {
@@ -313,6 +330,11 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
       ReceiptOcrPipeline.shareChannel.setMethodCallHandler((call) async {
         if (call.method == 'onSharedImageAvailable') {
           await _drainSharedReceipts();
+        }
+      });
+      NativeQueueBridge.channel.setMethodCallHandler((call) async {
+        if (call.method == 'onPendingNotificationsAvailable') {
+          await _drainNativeQueueNow();
         }
       });
     }
@@ -455,6 +477,7 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
     V2ChangelogRecorder.onDatabaseChangedForWidgets = null;
     if (!kIsWeb) {
       ReceiptOcrPipeline.shareChannel.setMethodCallHandler(null);
+      NativeQueueBridge.channel.setMethodCallHandler(null);
     }
     _periodicSyncTimer?.cancel();
     super.dispose();

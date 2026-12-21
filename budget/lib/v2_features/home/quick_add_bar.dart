@@ -2450,13 +2450,6 @@ class _CategoryFirstTransactionFormPageState
         waveStyle: DistortionWaveStyle.subtle,
       );
       Navigator.of(context).pop();
-      openSnackbar(
-        SnackbarMessage(
-          icon: Icons.check_circle_rounded,
-          title: 'created-transaction'.tr(),
-          description: tx.name,
-        ),
-      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }

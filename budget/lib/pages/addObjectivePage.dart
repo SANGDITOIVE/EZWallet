@@ -1468,17 +1468,48 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                             heightFactor: 1.0,
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 420),
-                              child: SlideToConfirm(
-                                label: widget.objective == null
-                                    ? "loans.save-loan".tr()
-                                    : "save-changes".tr(),
-                                confirmingLabel: "saving".tr(),
-                                doneLabel: "saved".tr(),
-                                disabled: !(canAddObjective ?? false),
-                                resetAfter: null,
-                                onConfirm: () async {
-                                  await addObjective();
-                                },
+                              child: Row(
+                                children: [
+                                  Material(
+                                    color: Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? const Color(0xFF27272A)
+                                        : const Color(0xFFF4F4F5),
+                                    shape: const CircleBorder(),
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: () => Navigator.of(context).pop(),
+                                      child: SizedBox(
+                                        width: 60,
+                                        height: 60,
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          size: 24,
+                                          color: Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? const Color(0xFFF4F4F5)
+                                              : const Color(0xFF18181B),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: SlideToConfirm(
+                                      height: 60,
+                                      label: widget.objective == null
+                                          ? "loans.save-loan".tr()
+                                          : "save-changes".tr(),
+                                      confirmingLabel: "saving".tr(),
+                                      doneLabel: "saved".tr(),
+                                      disabled: !(canAddObjective ?? false),
+                                      resetAfter: null,
+                                      onConfirm: () async {
+                                        await addObjective();
+                                      },
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
