@@ -6,18 +6,19 @@
 //
 // Shared layout helper functions remain here so existing callers keep
 // importing them without churn.
-import 'package:budget/core/layout/nav_tokens.dart';
 import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:flutter/material.dart';
 
-/// Returns the reserved left content gutter on tablet windows (`>= 600dp`),
-/// or `0` on compact/phone windows (mobile layout stays 100% untouched).
+/// Returns the reserved left content gutter on tablet windows.
+///
+/// With the Tablet "Dock" redesign, both Bubble and Rail modes float over an
+/// edge-to-edge continuous background (fixes E4/E9 — zero blank white gutter).
+/// Phone (`< 600dp`) always returns `0`.
 double getWidthNavigationSidebar(BuildContext context) {
-  if (!isTabletWindowOf(context)) return 0;
-  return NavTokens.tabletContentLeftGutter;
+  return 0;
 }
 
 double getHeightNavigationSidebar(context) {

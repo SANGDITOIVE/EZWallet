@@ -15,6 +15,7 @@ class NativeWindowInsetsSnapshot {
     this.right = 0.0,
     this.tappableBottom = 0.0,
     this.navigationBarBottom = 0.0,
+    this.captionBottom = 0.0,
     this.systemGestureBottom = 0.0,
     this.imeBottom = 0.0,
   });
@@ -25,6 +26,7 @@ class NativeWindowInsetsSnapshot {
   final double right;
   final double tappableBottom;
   final double navigationBarBottom;
+  final double captionBottom;
   final double systemGestureBottom;
   final double imeBottom;
 
@@ -42,13 +44,14 @@ class NativeWindowInsetsSnapshot {
       right: read('right'),
       tappableBottom: read('tappableBottom'),
       navigationBarBottom: read('navigationBarBottom'),
+      captionBottom: read('captionBottom'),
       systemGestureBottom: read('systemGestureBottom'),
       imeBottom: read('imeBottom'),
     );
   }
 
   double get maxSystemBottom => math.max(
-        bottom,
+        math.max(bottom, captionBottom),
         math.max(tappableBottom, navigationBarBottom),
       );
 }

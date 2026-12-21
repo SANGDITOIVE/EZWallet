@@ -329,20 +329,23 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             val sysBars = insets.getInsets(
                                 WindowInsetsCompat.Type.systemBars() or
-                                    WindowInsetsCompat.Type.displayCutout()
+                                    WindowInsetsCompat.Type.displayCutout() or
+                                    WindowInsetsCompat.Type.captionBar()
                             )
                             val tappable = insets.getInsets(WindowInsetsCompat.Type.tappableElement())
                             val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
+                            val caption = insets.getInsets(WindowInsetsCompat.Type.captionBar())
                             val gestures = insets.getInsets(WindowInsetsCompat.Type.systemGestures())
                             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
                             result.success(
                                 mapOf(
                                     "top" to pxToDp(sysBars.top),
-                                    "bottom" to pxToDp(maxOf(sysBars.bottom, tappable.bottom, navBars.bottom)),
+                                    "bottom" to pxToDp(maxOf(sysBars.bottom, tappable.bottom, navBars.bottom, caption.bottom)),
                                     "left" to pxToDp(sysBars.left),
                                     "right" to pxToDp(sysBars.right),
                                     "tappableBottom" to pxToDp(tappable.bottom),
                                     "navigationBarBottom" to pxToDp(navBars.bottom),
+                                    "captionBottom" to pxToDp(caption.bottom),
                                     "systemGestureBottom" to pxToDp(gestures.bottom),
                                     "imeBottom" to pxToDp(ime.bottom)
                                 )

@@ -221,11 +221,12 @@ class _Pie3DPainter extends CustomPainter {
         sin(arc.midAngle) * explode * tilt + lift,
       );
 
-      final Color sideDark = Color.lerp(arc.color, Colors.black, 0.36)!;
-      final Color sideMid = Color.lerp(arc.color, Colors.black, 0.20)!;
+      final Color sideDark = Color.lerp(arc.color, Colors.black, isPro ? 0.42 : 0.36)!;
+      final Color sideMid = Color.lerp(arc.color, Colors.black, isPro ? 0.14 : 0.20)!;
+      final Color sideSpec = Color.lerp(arc.color, Colors.white, 0.10)!;
 
-      // Subdivide arc into small segments for smooth 3D wall extrusion
-      const int steps = 24;
+      // Subdivide arc into smooth segments; use higher resolution for large/full slices (E7).
+      final int steps = arc.sweepAngle >= (1.5 * pi) ? 48 : 24;
       for (int s = 0; s < steps; s++) {
         final double a1 = arc.startAngle + (arc.sweepAngle * s / steps);
         final double a2 = arc.startAngle + (arc.sweepAngle * (s + 1) / steps);
@@ -250,7 +251,9 @@ class _Pie3DPainter extends CustomPainter {
         final double lightFactor = isPro
             ? (1.0 - (cos(mid) + 1) / 2)
             : (cos(mid) + 1) / 2;
-        final wallColor = Color.lerp(sideDark, sideMid, lightFactor)!;
+        final Color wallColor = lightFactor > 0.78
+            ? Color.lerp(sideMid, sideSpec, (lightFactor - 0.78) / 0.22)!
+            : Color.lerp(sideDark, sideMid, (lightFactor / 0.78).clamp(0.0, 1.0))!;
         canvas.drawPath(
           path,
           Paint()
@@ -285,17 +288,44 @@ class _Pie3DPainter extends CustomPainter {
       final Color topHighlight = Color.lerp(
         arc.color,
         Colors.white,
-        isPro ? (isDark ? 0.12 : 0.22) : 0.24,
+        isPro
+            ? (isDark ? 0.16 : (isSingleFullSlice ? 0.34 : 0.24))
+            : 0.26,
+      )!;
+      final Color topShadow = Color.lerp(
+        arc.color,
+        Colors.black,
+        isSingleFullSlice ? 0.08 : 0.0,
       )!;
       final topPaint = Paint()
         ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [topHighlight, arc.color],
+          colors: [topHighlight, arc.color, topShadow],
+          stops: const [0.0, 0.58, 1.0],
         ).createShader(rect)
         ..style = PaintingStyle.fill;
 
       canvas.drawPath(path, topPaint);
+
+      // E7: Subtle top bevel rim so a 100% single-wallet disc clearly reads as 3D.
+      if (isSingleFullSlice && !isSelected) {
+        canvas.drawOval(
+          rect.deflate(0.6),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.1
+            ..shader = LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Colors.white.withOpacity(isDark ? 0.26 : 0.55),
+                Colors.white.withOpacity(0.0),
+                Colors.black.withOpacity(isDark ? 0.22 : 0.10),
+              ],
+            ).createShader(rect),
+        );
+      }
 
       // Token-driven separator (T10); omit radial seam when single 100% slice (T6).
       if (!isSingleFullSlice || isSelected) {

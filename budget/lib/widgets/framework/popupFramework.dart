@@ -182,12 +182,12 @@ class PopupFramework extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (outsideExtraWidget != null)
-                Transform.translate(
-                  offset: Offset(
-                      (getIsFullScreen(context) || showCloseButton) ? 20 : 0,
-                      0),
-                  child: outsideExtraWidget!,
-                ),
+                getIsFullScreen(context)
+                    ? outsideExtraWidget!
+                    : Transform.translate(
+                        offset: Offset(showCloseButton ? 20 : 0, 0),
+                        child: outsideExtraWidget!,
+                      ),
               if (getIsFullScreen(context) || showCloseButton)
                 IconButton(
                   iconSize: 25,

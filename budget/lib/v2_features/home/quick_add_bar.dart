@@ -40,6 +40,7 @@ import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/selectAmount.dart';
 import 'package:budget/widgets/tappable.dart';
+import 'package:budget/widgets/adaptive_nav/dock/dock_models.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
@@ -56,6 +57,7 @@ Future<void> showQuickAddFromBottomBar(
   BuildContext context, {
   VoidCallback? onScanCompleted,
   String? initialWalletPk,
+  bool autoStartVoice = false,
 }) async {
   final bool isSubPage = Navigator.of(context).canPop();
   final double bottomOffset = isSubPage
@@ -64,6 +66,7 @@ Future<void> showQuickAddFromBottomBar(
 
   await showGeneralDialog<void>(
     context: context,
+    useRootNavigator: true,
     barrierDismissible: true,
     barrierLabel: 'QuickAdd',
     barrierColor: Colors.black.withOpacity(0.45),
@@ -75,6 +78,7 @@ Future<void> showQuickAddFromBottomBar(
         animation: anim,
         onScanCompleted: onScanCompleted,
         initialWalletPk: initialWalletPk,
+        autoStartVoice: autoStartVoice,
       );
     },
     transitionBuilder: (ctx, anim, secondaryAnim, child) => child,
@@ -89,6 +93,7 @@ class _QuickAddBottomOverlay extends StatefulWidget {
   final Animation<double> animation;
   final VoidCallback? onScanCompleted;
   final String? initialWalletPk;
+  final bool autoStartVoice;
 
   const _QuickAddBottomOverlay({
     required this.bottomOffset,
@@ -96,6 +101,7 @@ class _QuickAddBottomOverlay extends StatefulWidget {
     required this.animation,
     this.onScanCompleted,
     this.initialWalletPk,
+    this.autoStartVoice = false,
   });
 
   @override
@@ -125,6 +131,13 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
   void initState() {
     super.initState();
     _loadDefaultLangAndPrewarm();
+    if (widget.autoStartVoice) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _voicePhase == _QuickVoicePhase.idle) {
+          unawaited(_startRecordingImmediate());
+        }
+      });
+    }
   }
 
   Future<void> _loadDefaultLangAndPrewarm() async {
@@ -530,8 +543,14 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
             child: Builder(
               builder: (context) {
                 final bool isTablet = MediaQuery.sizeOf(context).width >= 600;
-                final Alignment align =
-                    isTablet ? Alignment.bottomRight : Alignment.bottomCenter;
+                final DockSide tabletSide = isTablet
+                    ? DockSettings.fromSettings(appStateSettings).side
+                    : DockSide.right;
+                final Alignment align = isTablet
+                    ? (tabletSide == DockSide.left
+                        ? Alignment.bottomLeft
+                        : Alignment.bottomRight)
+                    : Alignment.bottomCenter;
                 final Widget cluster = Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -608,8 +627,12 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                     // Full-width morph only during downloading / processing.
                     Padding(
                       padding: EdgeInsets.only(
-                        left: isTablet ? 0 : NotionMetrics.screenPadding,
-                        right: isTablet ? 16 : NotionMetrics.screenPadding,
+                        left: isTablet
+                            ? (tabletSide == DockSide.left ? 16 : 0)
+                            : NotionMetrics.screenPadding,
+                        right: isTablet
+                            ? (tabletSide == DockSide.right ? 16 : 0)
+                            : NotionMetrics.screenPadding,
                       ),
                       child: AnimatedSize(
                         duration: const Duration(milliseconds: 220),
@@ -1152,7 +1175,20 @@ class _FlatTabletCategoryStrip extends StatelessWidget {
     return RepaintBoundary(
       child: SizedBox(
         height: 44,
-        child: ListView.separated(
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (Rect bounds) => const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: <Color>[
+              Colors.transparent,
+              Colors.white,
+              Colors.white,
+              Colors.transparent,
+            ],
+            stops: <double>[0.0, 0.04, 0.96, 1.0],
+          ).createShader(bounds),
+          child: ListView.separated(
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1197,6 +1233,7 @@ class _FlatTabletCategoryStrip extends StatelessWidget {
               ),
             );
           },
+        ),
         ),
       ),
     );

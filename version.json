@@ -1,12 +1,9 @@
 {
-  "version": "5.17.1",
-  "versionName": "5.17.1",
-  "build": 2471,
-  "versionCode": 2471,
-  "tag": "v5.17.1+2471",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.1%2B2471/ezwallet-5.17.1%2B2471.apk",
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.1%2B2471/ezwallet-5.17.1%2B2471.apk",
-  "sha256": "0489173e9c6428a75bb4364ba4f517cff40f9b8375c320dbf97913eb79027a28",
-  "releaseDate": "2026-12-21T16:37:08Z",
-  "changelog": "Sửa dứt điểm 8 mục tồn đọng (Việt hóa Entrade X, đồng bộ chart & icon theo theme, đưa Bill Splitter ra ngoài, dọn màu nền pastel Extended Utilities, ghim Loans lên thanh kéo nhanh + giọng nói trả nợ, thêm icon & đồng bộ màu QuickEditSheet, bỏ thông báo thừa khi lưu/tạo, sửa race drop thông báo ngân hàng real-time). Tối ưu tốc độ & độ chính xác nhận diện giọng nói (4 luồng STT, VAD nhạy hơn, fast-path 0-token & prompt gọn). Đặt font mặc định Inconsolata Monospace."
+  "versionCode": 2472,
+  "versionName": "5.18.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.0+2472/ezwallet-5.18.0.2472.apk",
+  "sha256": "0fbed52d6c9b451fbf5de8443c846174f1036382ffbe259da2ea753b957b9187",
+  "changelog": "Thiết kế lại Menu + Nhập giao dịch + Duyệt giao dịch trên Tablet (Dock): NavOrb + AddOrb bong bóng tròn cùng họ, chế độ Thanh cố định, vị trí Trái/Phải chung & kéo thả dọc, sửa E1–E9 (font nhãn nav, mũi tên Spend Pocket Light, nút bút chì bị cắt, scrim toàn màn hình, taskbar inset captionBar, chip danh mục bị cắt, đĩa 3D Net Worth, Review Queue cạnh-sang-cạnh 2 thẻ cạnh nhau, bỏ cột trắng). Điện thoại giữ nguyên 100% (0px diff).",
+  "forceUpdate": false,
+  "publishedAt": "2026-12-21T19:02:17.209183Z"
 }

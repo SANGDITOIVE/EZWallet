@@ -1,7 +1,10 @@
 // Path: lib/features/settings/pages/hub_appearance_page.dart
 import 'package:budget/colors.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/motion/motion_navigation.dart';
+import 'package:budget/widgets/adaptive_nav/dock/dock_models.dart';
+import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/theme/app_style.dart';
 import 'package:budget/features/settings/components/live_preview_card.dart';
@@ -1049,6 +1052,154 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
               updateGlobalState: true,
             );
             if (mounted) setState(() {});
+          },
+        ),
+        if (isTabletWindowOf(context)) _buildTabletDockSection(context),
+      ],
+    );
+  }
+
+  Widget _buildTabletDockSection(BuildContext context) {
+    final SettingsVisualTokens t = SettingsVisualTokens.of(context);
+    final DockSettings dock = DockSettings.fromSettings(appStateSettings);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: Text(
+            'settings_v3.dock.section_title'.tr(),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: t.textSecondary,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'settings_v3.dock.side'.tr(),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: t.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SettingsSegmentedTabs<DockSide>(
+                selected: dock.side,
+                onSelected: (DockSide next) async {
+                  HapticService.instance.play(Haptic.select);
+                  await updateSettings(
+                    DockSettingKeys.side,
+                    next.storageKey,
+                    updateGlobalState: false,
+                  );
+                  tabletDockSettingsRevision.value++;
+                  if (mounted) setState(() {});
+                },
+                items: <({DockSide value, String label})>[
+                  (value: DockSide.left, label: 'settings_v3.dock.side_left'.tr()),
+                  (value: DockSide.right, label: 'settings_v3.dock.side_right'.tr()),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'settings_v3.dock.mode'.tr(),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: t.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SettingsSegmentedTabs<DockMode>(
+                selected: dock.mode,
+                onSelected: (DockMode next) async {
+                  HapticService.instance.play(Haptic.select);
+                  await updateSettings(
+                    DockSettingKeys.mode,
+                    next.storageKey,
+                    updateGlobalState: false,
+                  );
+                  tabletDockSettingsRevision.value++;
+                  if (mounted) setState(() {});
+                },
+                items: <({DockMode value, String label})>[
+                  (value: DockMode.bubble, label: 'settings_v3.dock.mode_bubble'.tr()),
+                  (value: DockMode.rail, label: 'settings_v3.dock.mode_rail'.tr()),
+                ],
+              ),
+            ],
+          ),
+        ),
+        SettingRow.toggle(
+          title: 'settings_v3.dock.auto_dim'.tr(),
+          description: 'settings_v3.dock.auto_dim_desc'.tr(),
+          icon: Icons.opacity_rounded,
+          value: dock.autoDim,
+          highlighted: _isHighlighted('appearance.tablet_dock_auto_dim'),
+          onChanged: (bool val) async {
+            await updateSettings(
+              DockSettingKeys.autoDim,
+              val,
+              updateGlobalState: false,
+            );
+            tabletDockSettingsRevision.value++;
+            if (mounted) setState(() {});
+          },
+        ),
+        SettingRow.toggle(
+          title: 'settings_v3.dock.list_mode'.tr(),
+          description: 'settings_v3.dock.list_mode_desc'.tr(),
+          icon: Icons.view_agenda_outlined,
+          value: dock.listMode,
+          highlighted: _isHighlighted('appearance.tablet_dock_list_mode'),
+          onChanged: (bool val) async {
+            await updateSettings(
+              DockSettingKeys.listMode,
+              val,
+              updateGlobalState: false,
+            );
+            tabletDockSettingsRevision.value++;
+            if (mounted) setState(() {});
+          },
+        ),
+        SettingRow.nav(
+          title: 'settings_v3.dock.reset_pos'.tr(),
+          description: 'settings_v3.dock.reset_pos_desc'.tr(),
+          icon: Icons.restart_alt_rounded,
+          highlighted: _isHighlighted('appearance.tablet_dock_reset'),
+          onTap: () async {
+            HapticService.instance.play(Haptic.snap);
+            await updateSettings(
+              DockSettingKeys.offsetYMap,
+              <String, double>{},
+              updateGlobalState: false,
+            );
+            tabletDockSettingsRevision.value++;
+            if (!mounted) return;
+            openSnackbar(
+              SnackbarMessage(
+                title: 'settings_v3.dock.reset_done'.tr(),
+                icon: Icons.check_circle_outline_rounded,
+                timeout: const Duration(seconds: 2),
+              ),
+            );
+            setState(() {});
           },
         ),
       ],

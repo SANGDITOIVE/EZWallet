@@ -1,4 +1,5 @@
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
@@ -43,7 +44,7 @@ Future<T?> openPopup<T extends Object?>(
   minimizeKeyboard(context);
   return showGeneralDialog(
     context: context,
-    useRootNavigator: false,
+    useRootNavigator: isTabletWindowOf(context),
     barrierDismissible: barrierDismissible,
     barrierColor: Colors.black.withOpacity(0.4),
     barrierLabel: '',
@@ -378,7 +379,7 @@ Future<T?> openPopupCustom<T extends Object?>(
 }) {
   return showGeneralDialog(
     context: context,
-    useRootNavigator: false,
+    useRootNavigator: isTabletWindowOf(context),
     barrierDismissible: barrierDismissible,
     barrierColor: Colors.black.withOpacity(0.4),
     barrierLabel: '',
@@ -454,7 +455,7 @@ Future<T?> openPopupCustom<T extends Object?>(
 Future<T?> openLoadingPopup<T extends Object?>(BuildContext context) {
   return showGeneralDialog(
     context: context,
-    useRootNavigator: false,
+    useRootNavigator: isTabletWindowOf(context),
     barrierDismissible: false,
     barrierColor: Colors.black.withOpacity(0.4),
     barrierLabel: '',

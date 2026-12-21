@@ -32,6 +32,7 @@ import 'package:budget/widgets/util/keepAliveClientMixin.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/transactionEntry/swipeToSelectTransactions.dart';
 import 'package:budget/widgets/viewAllTransactionsButton.dart';
+import 'package:budget/widgets/adaptive_nav/dock/dock_avoidance.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -506,27 +507,30 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                                     ),
                                   ),
                                 ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const TopRightReviewSquareButton(),
-                                  Tooltip(
-                                    message: "edit-home".tr(),
-                                    child: IconButton(
-                                      padding:
-                                          const EdgeInsetsDirectional.all(15),
-                                      onPressed: () {
-                                        pushRoute(context, EditHomePage());
-                                      },
-                                      icon: Icon(
-                                        appStateSettings["outlinedIcons"]
-                                            ? Icons.more_vert_outlined
-                                            : Icons.more_vert_rounded,
-                                        color: tokens.textPrimary,
+                              DockAvoidanceTarget(
+                                avoidanceId: 'home_top_right_actions',
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const TopRightReviewSquareButton(),
+                                    Tooltip(
+                                      message: "edit-home".tr(),
+                                      child: IconButton(
+                                        padding:
+                                            const EdgeInsetsDirectional.all(15),
+                                        onPressed: () {
+                                          pushRoute(context, EditHomePage());
+                                        },
+                                        icon: Icon(
+                                          appStateSettings["outlinedIcons"]
+                                              ? Icons.more_vert_outlined
+                                              : Icons.more_vert_rounded,
+                                          color: tokens.textPrimary,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ],
                           ),

@@ -131,6 +131,12 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "ezwalletNavMigratedV2": true,
     "ezwalletNavMigratedV3": true,
     "ezwalletNavMigratedV4": true,
+    // Tablet-only Dock settings (hidden on compact/phone < 600dp)
+    "tabletDockSide": "right",
+    "tabletDockMode": "bubble",
+    "tabletDockAutoDim": true,
+    "tabletDockListMode": false,
+    "tabletDockOffsetYMap": {},
     "showTotalSpentForBudget": false,
     "showTotalSpentForObjective": true,
     "showCumulativeSpending": true,

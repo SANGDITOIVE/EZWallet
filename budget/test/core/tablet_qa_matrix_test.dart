@@ -9,7 +9,7 @@ import 'package:budget/core/navigation/app_destination.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_features/charts/pie_chart_3d.dart';
-import 'package:budget/widgets/adaptive_nav/action_orb.dart';
+import 'package:budget/widgets/adaptive_nav/dock/dock_orb.dart';
 import 'package:budget/widgets/adaptive_nav/floating_nav_pill.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -123,7 +123,7 @@ void main() {
 
       expect(find.text('PHONE_CONTENT'), findsOneWidget);
       expect(find.byType(TabletFloatingNavPill), findsNothing);
-      expect(find.byType(TabletActionOrb), findsNothing);
+      expect(find.byType(DockOrb), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -168,8 +168,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
-          expect(find.byType(TabletFloatingNavPill), findsOneWidget);
-          expect(find.byType(TabletActionOrb), findsOneWidget);
+          expect(find.byType(DockOrb), findsNWidgets(2));
           expect(find.byType(PageHeader), findsOneWidget);
         });
       }
@@ -200,7 +199,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(TabletFloatingNavPill), findsOneWidget);
+      expect(find.byType(DockOrb), findsNWidgets(2));
 
       // Resize down across 600dp to compact phone width
       await tester.binding.setSurfaceSize(const Size(420, 844));
@@ -213,7 +212,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(TabletFloatingNavPill), findsNothing);
+      expect(find.byType(DockOrb), findsNothing);
       expect(controller.text, 'Cafe sang 45k');
 
       // Resize back to tablet
@@ -227,7 +226,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.byType(TabletFloatingNavPill), findsOneWidget);
+      expect(find.byType(DockOrb), findsNWidgets(2));
       expect(controller.text, 'Cafe sang 45k');
     });
 

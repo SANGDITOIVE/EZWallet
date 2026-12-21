@@ -1,7 +1,9 @@
+import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
+import 'package:budget/v2_features/inbox_swipe/tablet_review_panel.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +30,13 @@ Future<void> showPendingReviewPopup(
   BuildContext context, {
   bool showRemindLater = true,
 }) async {
+  // Tablet (>= 600dp): edge-to-edge bottom panel (max 55%, up to 2 cards side-by-side).
+  // Phone (< 600dp): original modal sheet preserved 100% identically.
+  if (isTabletWindowOf(context)) {
+    await showTabletPendingReviewPanel(context);
+    return;
+  }
+
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

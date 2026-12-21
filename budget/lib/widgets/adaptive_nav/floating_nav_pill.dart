@@ -69,6 +69,7 @@ class TabletFloatingNavPill extends StatelessWidget {
     this.skinOverride,
     this.width = NavTokens.verticalPillWidth,
     this.itemHeight = NavTokens.verticalItemHeight,
+    this.indicatorOnLeft = true,
   });
 
   final List<TabletNavItem> items;
@@ -79,6 +80,7 @@ class TabletFloatingNavPill extends StatelessWidget {
   final TabletNavSkin? skinOverride;
   final double width;
   final double itemHeight;
+  final bool indicatorOnLeft;
 
   @override
   Widget build(BuildContext context) {
@@ -121,9 +123,14 @@ class TabletFloatingNavPill extends StatelessWidget {
                 ),
                 child: skin.showIndicatorBar
                     ? Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: indicatorOnLeft
+                            ? Alignment.centerLeft
+                            : Alignment.centerRight,
                         child: Container(
-                          margin: const EdgeInsets.only(left: 2.0),
+                          margin: EdgeInsets.only(
+                            left: indicatorOnLeft ? 2.0 : 0.0,
+                            right: indicatorOnLeft ? 0.0 : 2.0,
+                          ),
                           width: NavTokens.verticalIndicatorBarWidth,
                           height: NavTokens.verticalIndicatorBarHeight,
                           decoration: BoxDecoration(
@@ -192,11 +199,28 @@ class TabletFloatingNavPill extends StatelessWidget {
       ),
     );
 
+    // E1: Always provide a Material + clean DefaultTextStyle ancestor so
+    // labels never fall back to Flutter's monospace/yellow-underline style.
+    final TextStyle fallbackLabelStyle =
+        (Theme.of(context).textTheme.labelSmall ?? const TextStyle()).copyWith(
+      fontSize: NavTokens.verticalLabelFontSize,
+      fontWeight: FontWeight.w600,
+      decoration: TextDecoration.none,
+    );
+
     return Semantics(
       container: true,
       explicitChildNodes: true,
       label: semanticGroupLabel,
-      child: RepaintBoundary(child: surface),
+      child: RepaintBoundary(
+        child: Material(
+          type: MaterialType.transparency,
+          child: DefaultTextStyle(
+            style: fallbackLabelStyle,
+            child: surface,
+          ),
+        ),
+      ),
     );
   }
 }

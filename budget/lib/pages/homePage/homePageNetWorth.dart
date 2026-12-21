@@ -790,7 +790,14 @@ class _HeroQuickAction extends StatelessWidget {
     final Color bg = highlight
         ? pro.brandLime
         : (pro.isDark ? pro.surfaceHigh : pro.bgElevated);
-    final Color fg = highlight ? const Color(0xFF0A0B0D) : pro.textPrimary;
+    // E2: Derive icon contrast from resolved fill luminance so Pocket Light's
+    // dark accent (#0F0F12) renders a crisp white arrow instead of black-on-black,
+    // while OKX electric lime (#C3FF26) keeps high-contrast dark ink.
+    final Color fg = highlight
+        ? (bg.computeLuminance() > 0.5
+            ? const Color(0xFF0A0B0D)
+            : const Color(0xFFFFFFFF))
+        : pro.textPrimary;
     return Expanded(
       child: Column(
         mainAxisSize: MainAxisSize.min,

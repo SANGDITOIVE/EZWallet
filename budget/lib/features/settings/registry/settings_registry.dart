@@ -438,6 +438,67 @@ abstract final class SettingsRegistry {
       storageKeys: const <String>['increaseTextContrast'],
       keywords: const <String>['contrast', 'tuong phan', 'chu dam', 'accessibility'],
     ),
+    // Tablet-only Dock settings (hidden on compact/phone < 600dp)
+    SettingDescriptor(
+      id: 'appearance.tablet_dock_side',
+      titleKey: 'settings_v3.dock.side',
+      descriptionKey: 'settings_v3.dock.side_desc',
+      hub: SettingHub.appearance,
+      tabIndex: 2,
+      storageKeys: const <String>['tabletDockSide'],
+      visibility: (ctx) => ctx.isFullScreen,
+      keywords: const <String>[
+        'dock', 'orb', 'vi tri dock', 'trai', 'phai', 'left', 'right', 'tablet',
+      ],
+    ),
+    SettingDescriptor(
+      id: 'appearance.tablet_dock_mode',
+      titleKey: 'settings_v3.dock.mode',
+      descriptionKey: 'settings_v3.dock.mode_desc',
+      hub: SettingHub.appearance,
+      tabIndex: 2,
+      storageKeys: const <String>['tabletDockMode'],
+      visibility: (ctx) => ctx.isFullScreen,
+      keywords: const <String>[
+        'dock mode', 'bubble', 'rail', 'bong bong', 'thanh co dinh', 'kieu menu', 'tablet',
+      ],
+    ),
+    SettingDescriptor(
+      id: 'appearance.tablet_dock_auto_dim',
+      titleKey: 'settings_v3.dock.auto_dim',
+      descriptionKey: 'settings_v3.dock.auto_dim_desc',
+      hub: SettingHub.appearance,
+      tabIndex: 2,
+      storageKeys: const <String>['tabletDockAutoDim'],
+      visibility: (ctx) => ctx.isFullScreen,
+      keywords: const <String>[
+        'auto dim', 'opacity', 'tu mo', 'dock', 'tablet',
+      ],
+    ),
+    SettingDescriptor(
+      id: 'appearance.tablet_dock_list_mode',
+      titleKey: 'settings_v3.dock.list_mode',
+      descriptionKey: 'settings_v3.dock.list_mode_desc',
+      hub: SettingHub.appearance,
+      tabIndex: 2,
+      storageKeys: const <String>['tabletDockListMode'],
+      visibility: (ctx) => ctx.isFullScreen,
+      keywords: const <String>[
+        'list mode', 'accessibility', 'talkback', 'danh sach', 'dock', 'tablet',
+      ],
+    ),
+    SettingDescriptor(
+      id: 'appearance.tablet_dock_reset',
+      titleKey: 'settings_v3.dock.reset_pos',
+      descriptionKey: 'settings_v3.dock.reset_pos_desc',
+      hub: SettingHub.appearance,
+      tabIndex: 2,
+      storageKeys: const <String>['tabletDockOffsetYMap'],
+      visibility: (ctx) => ctx.isFullScreen,
+      keywords: const <String>[
+        'reset dock', 'dat lai vi tri', 'dock', 'tablet',
+      ],
+    ),
 
     // ── 2. AUTOMATION & NOTIFICATIONS (Tự động ghi nhận & Thông báo) ────────
     SettingDescriptor(

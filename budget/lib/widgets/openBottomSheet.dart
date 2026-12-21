@@ -138,7 +138,7 @@ Future openBottomSheet(
 
   return await showSlidingBottomSheet(
     context,
-    useRootNavigator: false,
+    useRootNavigator: isTabletWindowOf(context),
     resizeToAvoidBottomInset: resizeForKeyboard,
     // getOSInsideWeb() == "iOS" ? false : resizeForKeyboard,
     builder: (context) {

@@ -1,43 +1,55 @@
 // Path: lib/widgets/adaptive_nav/tablet_floating_nav_shell.dart
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/layout/app_insets.dart';
-import 'package:budget/core/layout/nav_tokens.dart';
 import 'package:budget/core/layout/window_size_class.dart';
-import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/navigation/app_destination.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
+import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
-import 'package:budget/widgets/adaptive_nav/action_orb.dart';
+import 'package:budget/widgets/adaptive_nav/dock/dock_models.dart';
+import 'package:budget/widgets/adaptive_nav/dock/tablet_dock.dart';
 import 'package:budget/widgets/adaptive_nav/floating_nav_pill.dart';
+import 'package:budget/widgets/adaptive_nav/tablet_nav_skin.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Current root stacked index mirrored for the tablet floating nav bar so
-/// selection is always derived from navigation state rather than sidebar memory.
+/// Current root stacked index mirrored for the tablet Dock so selection is
+/// always derived from navigation state rather than separate sidebar memory.
 final ValueNotifier<int> tabletNavCurrentPageNotifier = ValueNotifier<int>(0);
 
 /// Incremented whenever `CustomizeNavBarPage` saves or refreshes shortcuts.
 final ValueNotifier<int> tabletNavPrefsRevision = ValueNotifier<int>(0);
 
+/// Incremented whenever tablet Dock settings change (side, mode, auto-dim,
+/// list fallback, reset position) so `AdaptiveNavShell` rebuilds instantly.
+final ValueNotifier<int> tabletDockSettingsRevision = ValueNotifier<int>(0);
+
+/// Tracks active full-screen/modal overlays outside the navigator that should
+/// temporarily hide the tablet Dock.
+final ValueNotifier<int> tabletDockSuppressionCount = ValueNotifier<int>(0);
+
 /// Tracks the top-most route pushed on `navigatorKey` so pushed pages like
-/// `EZwalletAutoSyncPage` highlight `More` instead of stale tabs (fixes T3).
+/// `EZwalletAutoSyncPage` highlight `More` (fixes T3) AND detects open popup
+/// routes (bottom sheets, dialogs, Review Panel) so the tablet Dock hides cleanly.
 class TabletNavRouteObserver extends NavigatorObserver {
   final List<Route<dynamic>> _stack = <Route<dynamic>>[];
   final ValueNotifier<String?> topRouteName = ValueNotifier<String?>(null);
+  final ValueNotifier<bool> hasPopupOpen = ValueNotifier<bool>(false);
 
   void _syncTop() {
-    if (_stack.isEmpty) {
-      topRouteName.value = null;
-      return;
-    }
-    // Only report pushed sub-routes above the root page framework.
+    hasPopupOpen.value = _stack.any((Route<dynamic> r) => r is PopupRoute<dynamic>);
     if (_stack.length <= 1) {
       topRouteName.value = null;
       return;
@@ -82,11 +94,12 @@ final TabletNavRouteObserver tabletNavRouteObserver = TabletNavRouteObserver();
 ///
 /// - **Compact (`< 600dp`, phone):** renders [child] directly with ZERO wrapper
 ///   padding or overlays — mobile's horizontal U-notch `BottomNavBar` stays
-///   100% untouched.
-/// - **Medium / Expanded (`>= 600dp`, tablet):** reserves a left gutter and
-///   floats a detached `+` [TabletActionOrb] above a vertical
-///   [TabletFloatingNavPill], vertically centered within safe/taskbar insets
-///   resolved via [AppInsetsBridge].
+///   100% untouched (0px diff).
+/// - **Medium / Expanded (`>= 600dp`, tablet):** keeps [child] **full-width
+///   edge-to-edge** (fixes E4/E9 — zero blank white strip, full-window scrims),
+///   injects resolved Android taskbar `AppInsets` into `MediaQuery` (fixes E5),
+///   and floats the unified [TabletDock] (`NavOrb` + `AddOrb`, or fixed pill
+///   rail in Rail mode).
 class AdaptiveNavShell extends StatefulWidget {
   const AdaptiveNavShell({
     super.key,
@@ -103,16 +116,26 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     with WidgetsBindingObserver {
   String _lastCallerTabId = AppDestinations.home;
   NativeWindowInsetsSnapshot? _nativeInsets;
+  final ValueNotifier<bool> _isScrollingNotifier = ValueNotifier<bool>(false);
+  Timer? _scrollEndTimer;
+  List<TransactionCategory> _quickCategories = const <TransactionCategory>[];
+  bool _categoriesLoaded = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _refreshNativeInsets();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshNativeInsets();
+      _loadQuickCategories();
+    });
   }
 
   @override
   void dispose() {
+    _scrollEndTimer?.cancel();
+    _isScrollingNotifier.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -123,13 +146,71 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
   }
 
   Future<void> _refreshNativeInsets() async {
-    final snap = await AppInsetsBridge.fetch();
+    final NativeWindowInsetsSnapshot? snap = await AppInsetsBridge.fetch();
     if (!mounted) return;
     if (snap != null) {
       setState(() {
         _nativeInsets = snap;
       });
     }
+  }
+
+  Future<void> _loadQuickCategories() async {
+    if (_categoriesLoaded) return;
+    try {
+      final List<TransactionCategory> allCats =
+          await database.getAllCategories(includeSubCategories: false);
+      final List<TransactionCategory> loanCats = <TransactionCategory>[];
+      final List<TransactionCategory> otherCats = <TransactionCategory>[];
+      for (final TransactionCategory c in allCats) {
+        final String lower = c.name.toLowerCase();
+        final bool isLoanCat = lower.contains('cho vay') ||
+            lower.contains('vay nợ') ||
+            lower.contains('nợ được trả') ||
+            lower.contains('thu nợ') ||
+            lower.contains('trả nợ') ||
+            lower.contains('lent') ||
+            lower.contains('borrow') ||
+            lower.contains('loan');
+        if (isLoanCat) {
+          loanCats.add(c);
+        } else {
+          otherCats.add(c);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _quickCategories = <TransactionCategory>[...loanCats, ...otherCats]
+            .take(4)
+            .toList(growable: false);
+        _categoriesLoaded = true;
+      });
+    } catch (_) {
+      // Safe fallback when database global is not initialized (e.g. unit tests).
+    }
+  }
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification is ScrollStartNotification ||
+        notification is ScrollUpdateNotification) {
+      if (!_isScrollingNotifier.value) {
+        _isScrollingNotifier.value = true;
+      }
+      _scrollEndTimer?.cancel();
+      _scrollEndTimer = Timer(const Duration(milliseconds: 220), () {
+        if (mounted && _isScrollingNotifier.value) {
+          _isScrollingNotifier.value = false;
+        }
+      });
+    } else if (notification is ScrollEndNotification) {
+      _scrollEndTimer?.cancel();
+      _scrollEndTimer = Timer(const Duration(milliseconds: 180), () {
+        if (mounted && _isScrollingNotifier.value) {
+          _isScrollingNotifier.value = false;
+        }
+      });
+    }
+    return false;
   }
 
   void _scrollToTopForStackedIndex(int index) {
@@ -166,7 +247,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     }
 
     if (hasSubRoute) {
-      nav.popUntil((route) => route.isFirst);
+      nav.popUntil((Route<dynamic> route) => route.isFirst);
     }
     if (pinnedTabIds.contains(destinationId) ||
         destinationId == AppDestinations.more) {
@@ -179,13 +260,120 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     HapticService.instance.play(Haptic.select);
   }
 
-  void _onQuickAdd() {
-    final BuildContext? ctx = navigatorKey.currentContext;
-    if (ctx == null || !ctx.mounted) return;
-    showQuickAddFromBottomBar(
-      ctx,
-      onScanCompleted: () => showPendingReviewPopup(ctx),
+  void _saveDockNormalizedY(
+    Orientation orientation,
+    DockSide side,
+    double normalizedY,
+  ) {
+    final DockSettings current = DockSettings.fromSettings(appStateSettings);
+    final Map<String, double> nextMap =
+        current.withNormalizedY(orientation, side, normalizedY);
+    updateSettings(
+      DockSettingKeys.offsetYMap,
+      nextMap,
+      updateGlobalState: false,
     );
+    tabletDockSettingsRevision.value++;
+  }
+
+  List<BubbleItemData> _buildAddPrimaryItems(BuildContext context, bool isVi) {
+    final ProTokens? pro = context.maybePro;
+    final Color expenseColor =
+        pro?.expense ?? Theme.of(context).colorScheme.error;
+    final Color incomeColor =
+        pro?.income ?? const Color(0xFF1A7F37);
+    final Color transferColor =
+        pro?.info ?? Theme.of(context).colorScheme.primary;
+
+    BuildContext? navCtx() {
+      final BuildContext? c = navigatorKey.currentContext;
+      return (c != null && c.mounted) ? c : null;
+    }
+
+    return <BubbleItemData>[
+      BubbleItemData(
+        id: 'add_expense',
+        label: 'expense'.tr(),
+        icon: pro != null ? LucideIcons.trendingDown : Icons.trending_down_rounded,
+        accentColor: expenseColor,
+        onTap: () {
+          final BuildContext? ctx = navCtx();
+          if (ctx == null) return;
+          showCategoryFirstPickerAndForm(ctx, isIncome: false);
+        },
+      ),
+      BubbleItemData(
+        id: 'add_income',
+        label: 'income'.tr(),
+        icon: pro != null ? LucideIcons.trendingUp : Icons.trending_up_rounded,
+        accentColor: incomeColor,
+        onTap: () {
+          final BuildContext? ctx = navCtx();
+          if (ctx == null) return;
+          showCategoryFirstPickerAndForm(ctx, isIncome: true);
+        },
+      ),
+      BubbleItemData(
+        id: 'add_transfer',
+        label: 'transfer'.tr(),
+        icon: pro != null ? LucideIcons.arrowLeftRight : Icons.swap_horiz_rounded,
+        accentColor: transferColor,
+        onTap: () {
+          final BuildContext? ctx = navCtx();
+          if (ctx == null) return;
+          openQuickTransferSheet(ctx);
+        },
+      ),
+      BubbleItemData(
+        id: 'add_scan',
+        label: isVi ? 'Quét HĐ' : 'Scan',
+        icon: pro != null ? LucideIcons.camera : Icons.camera_alt_rounded,
+        onTap: () {
+          final BuildContext? ctx = navCtx();
+          if (ctx == null) return;
+          runQuickReceiptScan(
+            ctx,
+            onScanCompleted: () => showPendingReviewPopup(ctx),
+          );
+        },
+      ),
+      BubbleItemData(
+        id: 'add_voice',
+        label: isVi ? 'Giọng nói' : 'Voice',
+        icon: pro != null ? LucideIcons.mic : Icons.mic_rounded,
+        accentColor: const Color(0xFFDC2626),
+        onTap: () {
+          final BuildContext? ctx = navCtx();
+          if (ctx == null) return;
+          showQuickAddFromBottomBar(
+            ctx,
+            autoStartVoice: true,
+            onScanCompleted: () => showPendingReviewPopup(ctx),
+          );
+        },
+      ),
+    ];
+  }
+
+  List<BubbleItemData> _buildQuickCategoryItems() {
+    if (_quickCategories.isEmpty) return const <BubbleItemData>[];
+    return _quickCategories.map((TransactionCategory cat) {
+      return BubbleItemData(
+        id: 'cat_${cat.categoryPk}',
+        label: cat.name,
+        icon: cat.income ? Icons.south_west_rounded : Icons.label_outline_rounded,
+        isSecondary: true,
+        onTap: () {
+          final BuildContext? ctx = navigatorKey.currentContext;
+          if (ctx == null || !ctx.mounted) return;
+          showCategoryFirstTransactionForm(
+            ctx,
+            initialCategory: cat,
+            initialIsIncome: cat.income,
+          );
+        },
+      );
+    }).toList(growable: false);
   }
 
   @override
@@ -202,7 +390,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
       return widget.child;
     }
 
-    final mq = MediaQuery.of(context);
+    final MediaQueryData mq = MediaQuery.of(context);
     final AppInsets insets = resolveAppInsets(
       padding: mq.padding,
       viewPadding: mq.viewPadding,
@@ -211,48 +399,55 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
       native: _nativeInsets ?? AppInsetsBridge.cached,
     );
 
-    final bool shouldAnimate = ProExperienceScope.shouldAnimate(context);
-    final double leftGutter =
-        showTabletNav ? (NavTokens.tabletContentLeftGutter + insets.left) : 0.0;
-    final bool isVi =
-        (EasyLocalization.of(context)?.locale.languageCode ?? 'vi') == 'vi';
-    final String navGroupLabel =
-        isVi ? 'Điều hướng chính' : 'Main navigation';
+    // E5: Upgrade tablet subtree MediaQuery padding/viewPadding with native
+    // taskbar/cutout insets so EVERY sheet, Review Panel, and list clears it.
+    final MediaQueryData upgradedMq = mq.copyWith(
+      padding: EdgeInsets.fromLTRB(
+        math.max(mq.padding.left, insets.left),
+        math.max(mq.padding.top, insets.top),
+        math.max(mq.padding.right, insets.right),
+        math.max(mq.padding.bottom, insets.bottom),
+      ),
+      viewPadding: EdgeInsets.fromLTRB(
+        math.max(mq.viewPadding.left, insets.left),
+        math.max(mq.viewPadding.top, insets.top),
+        math.max(mq.viewPadding.right, insets.right),
+        math.max(mq.viewPadding.bottom, insets.bottom),
+      ),
+    );
+
+    final bool isVi = isVietnameseLocale(context);
+    final String navGroupLabel = isVi ? 'Điều hướng chính' : 'Main navigation';
+    final String addGroupLabel = isVi ? 'Nhập giao dịch nhanh' : 'Quick add';
+    final String navTooltip = isVi ? 'Menu điều hướng' : 'Navigation menu';
     final String addTooltip = 'add-transaction'.tr();
 
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        // Main app content shifted past the floating left nav pill & orb.
-        AnimatedPadding(
-          duration: shouldAnimate ? NavTokens.morphDuration : Duration.zero,
-          curve: NavTokens.morphCurve,
-          padding: EdgeInsets.only(left: leftGutter),
-          child: widget.child,
-        ),
+    // E4 & E9: ZERO blank gutter around widget.child. Content + scrims span 100%.
+    return MediaQuery(
+      data: upgradedMq,
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScrollNotification,
+            child: widget.child,
+          ),
 
-        // Floating vertical menu pill + detached '+' ActionOrb (tablet only).
-        if (showTabletNav)
-          Positioned(
-            left: insets.left + NavTokens.navEdgeMargin,
-            top: math.max(12.0, insets.top + 8.0),
-            bottom: math.max(12.0, insets.bottom + 8.0),
-            child: IgnorePointer(
-              ignoring: lockAppWaitForRestart == true,
-              child: AnimatedOpacity(
-                duration: shouldAnimate
-                    ? NavTokens.morphDuration
-                    : Duration.zero,
-                curve: NavTokens.morphCurve,
-                opacity: lockAppWaitForRestart == true ? 0.3 : 1.0,
-                child: ValueListenableBuilder<int>(
+          if (showTabletNav)
+            ValueListenableBuilder<int>(
+              valueListenable: tabletDockSettingsRevision,
+              builder: (BuildContext context, _, __) {
+                final DockSettings dockSettings =
+                    DockSettings.fromSettings(appStateSettings);
+
+                return ValueListenableBuilder<int>(
                   valueListenable: tabletNavPrefsRevision,
-                  builder: (context, _, __) {
+                  builder: (BuildContext context, _, __) {
                     final NavPrefs prefs = NavPrefs.fromSettings();
                     final List<String> pinnedIds = prefs.pinnedTabIds;
                     final List<String> slotIds = prefs.barSlotIds;
 
-                    final List<TabletNavItem> items = slotIds.map((id) {
+                    final List<TabletNavItem> items = slotIds.map((String id) {
                       final NavBarIconData data =
                           navBarIconsData[id] ?? navBarIconsData['more']!;
                       return TabletNavItem.fromNavKey(
@@ -264,10 +459,10 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
 
                     return ValueListenableBuilder<int>(
                       valueListenable: tabletNavCurrentPageNotifier,
-                      builder: (context, currentPage, _) {
+                      builder: (BuildContext context, int currentPage, _) {
                         return ValueListenableBuilder<String?>(
                           valueListenable: tabletNavRouteObserver.topRouteName,
-                          builder: (context, topRoute, _) {
+                          builder: (BuildContext context, String? topRoute, _) {
                             final String selectedId = destinationForRoute(
                               stackedIndex: currentPage,
                               routeName: topRoute,
@@ -278,44 +473,67 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
                               _lastCallerTabId = selectedId;
                             }
 
-                            return Center(
-                              child: SingleChildScrollView(
-                                physics: const ClampingScrollPhysics(),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    TabletActionOrb(
-                                      tooltip: addTooltip,
-                                      onPressed: _onQuickAdd,
-                                    ),
-                                    const SizedBox(
-                                      height: NavTokens.actionOrbGapToPill,
-                                    ),
-                                    TabletFloatingNavPill(
-                                      items: items,
-                                      selectedId: selectedId,
-                                      semanticGroupLabel: navGroupLabel,
-                                      positionLabelBuilder: (index, total) =>
-                                          isVi
+                            final TabletNavItem activeNavItem = items.firstWhere(
+                              (TabletNavItem it) => it.id == selectedId,
+                              orElse: () => items.last,
+                            );
+                            final TabletNavSkin navSkin =
+                                TabletNavSkin.of(context);
+                            final IconData currentIcon =
+                                activeNavItem.resolveIcon(navSkin);
+
+                            return ValueListenableBuilder<bool>(
+                              valueListenable:
+                                  tabletNavRouteObserver.hasPopupOpen,
+                              builder:
+                                  (BuildContext context, bool popupOpen, _) {
+                                return ValueListenableBuilder<int>(
+                                  valueListenable: tabletDockSuppressionCount,
+                                  builder: (BuildContext context, int supCount,
+                                      _) {
+                                    final bool suppressed =
+                                        lockAppWaitForRestart == true ||
+                                            popupOpen ||
+                                            supCount > 0;
+                                    return TabletDock(
+                                      settings: dockSettings,
+                                      insets: insets.toEdgeInsets(),
+                                      navItems: items,
+                                      selectedNavId: selectedId,
+                                      currentNavIcon: currentIcon,
+                                      onSelectNav: (String id) =>
+                                          _onSelectDestination(id, pinnedIds),
+                                      addPrimaryItems:
+                                          _buildAddPrimaryItems(context, isVi),
+                                      addSecondaryItems:
+                                          _buildQuickCategoryItems(),
+                                      navTooltip: navTooltip,
+                                      addTooltip: addTooltip,
+                                      navGroupLabel: navGroupLabel,
+                                      addGroupLabel: addGroupLabel,
+                                      positionLabelBuilder:
+                                          (int index, int total) => isVi
                                               ? '$index trên $total'
                                               : '$index of $total',
-                                      onSelect: (id) =>
-                                          _onSelectDestination(id, pinnedIds),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                                      onSaveNormalizedY: _saveDockNormalizedY,
+                                      isScrollingNotifier: _isScrollingNotifier,
+                                      isSuppressed: suppressed,
+                                      isVi: isVi,
+                                    );
+                                  },
+                                );
+                              },
                             );
                           },
                         );
                       },
                     );
                   },
-                ),
-              ),
+                );
+              },
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }
