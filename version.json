@@ -4,8 +4,8 @@
   "build": 2471,
   "versionCode": 2471,
   "tag": "v5.17.1+2471",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.1%2B2471/ezwallet-5.17.1.2471.apk",
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.1%2B2471/ezwallet-5.17.1.2471.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.1%2B2471/ezwallet-5.17.1%2B2471.apk",
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.17.1%2B2471/ezwallet-5.17.1%2B2471.apk",
   "sha256": "0489173e9c6428a75bb4364ba4f517cff40f9b8375c320dbf97913eb79027a28",
   "releaseDate": "2026-12-21T16:37:08Z",
   "changelog": "Sửa dứt điểm 8 mục tồn đọng (Việt hóa Entrade X, đồng bộ chart & icon theo theme, đưa Bill Splitter ra ngoài, dọn màu nền pastel Extended Utilities, ghim Loans lên thanh kéo nhanh + giọng nói trả nợ, thêm icon & đồng bộ màu QuickEditSheet, bỏ thông báo thừa khi lưu/tạo, sửa race drop thông báo ngân hàng real-time). Tối ưu tốc độ & độ chính xác nhận diện giọng nói (4 luồng STT, VAD nhạy hơn, fast-path 0-token & prompt gọn). Đặt font mặc định Inconsolata Monospace."
