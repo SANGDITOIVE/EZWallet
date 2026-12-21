@@ -795,80 +795,170 @@ class _AddWalletPageState extends State<AddWalletPage> {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(
-                  bottom: 10,
                   start: 20,
                   end: 20,
+                  bottom: 12,
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(bottom: 14),
-                      child: TextFont(
-                        text: "starting-at".tr() + " ",
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                      ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: getColor(context, "lightDarkAccent"),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white12
+                          : Colors.black12,
                     ),
-                    Flexible(
-                      child: TappableTextEntry(
-                        title: convertToMoney(
-                          Provider.of<AllWallets>(context),
-                          currencyKey: selectedCurrency,
-                          initialBalance,
-                          decimals: selectedDecimals,
+                  ),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  TextFont(
+                                    text: "Số dư ban đầu",
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  TextFont(
+                                    text: "Chạm vào số tiền để chỉnh",
+                                    fontSize: 11.5,
+                                    textColor: getColor(context, "textLight"),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Flexible(
+                              child: TappableTextEntry(
+                                title: convertToMoney(
+                                  Provider.of<AllWallets>(context),
+                                  currencyKey: selectedCurrency,
+                                  initialBalance,
+                                  decimals: selectedDecimals,
+                                ),
+                                placeholder: convertToMoney(
+                                  Provider.of<AllWallets>(context),
+                                  currencyKey: selectedCurrency,
+                                  initialBalance,
+                                ),
+                                showPlaceHolderWhenTextEquals: convertToMoney(
+                                  Provider.of<AllWallets>(context),
+                                  currencyKey: selectedCurrency,
+                                  0,
+                                ),
+                                onTap: () {
+                                  openEnterInitialBalanceBottomSheet();
+                                },
+                                fontSize: 26,
+                                fontWeight: FontWeight.bold,
+                                internalPadding: EdgeInsetsDirectional.symmetric(
+                                    vertical: 2, horizontal: 6),
+                                padding: EdgeInsetsDirectional.symmetric(
+                                    vertical: 4, horizontal: 2),
+                              ),
+                            ),
+                          ],
                         ),
-                        placeholder: convertToMoney(
-                          Provider.of<AllWallets>(context),
-                          currencyKey: selectedCurrency,
-                          initialBalance,
-                        ),
-                        showPlaceHolderWhenTextEquals: convertToMoney(
-                          Provider.of<AllWallets>(context),
-                          currencyKey: selectedCurrency,
-                          0,
-                        ),
-                        onTap: () {
-                          openEnterInitialBalanceBottomSheet();
+                      ),
+                      Divider(
+                        height: 1,
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white10
+                            : Colors.black12,
+                      ),
+                      Tappable(
+                        borderRadius: 18,
+                        color: Colors.transparent,
+                        onTap: () async {
+                          openDecimalPrecisionPopup();
                         },
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        internalPadding: EdgeInsetsDirectional.symmetric(
-                            vertical: 2, horizontal: 4),
-                        padding: EdgeInsetsDirectional.symmetric(
-                            vertical: 10, horizontal: 3),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+                          child: Row(
+                            children: [
+                              Icon(
+                                appStateSettings["outlinedIcons"]
+                                    ? Symbols.decimal_increase_sharp
+                                    : Symbols.decimal_increase_rounded,
+                                size: 20,
+                                color: getColor(context, "textLight"),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    TextFont(
+                                      text: "decimal-precision".tr(),
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    TextFont(
+                                      text: selectedDecimals == 0
+                                          ? "Số nguyên (phù hợp VNĐ)"
+                                          : "Hiển thị $selectedDecimals chữ số sau dấu phẩy",
+                                      fontSize: 11.5,
+                                      textColor: getColor(context, "textLight"),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: TextFont(
+                                  text: "$selectedDecimals",
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  textColor:
+                                      Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: getColor(context, "textLight"),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          if (widget.wallet == null)
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 24,
-                  end: 24,
-                  bottom: 10,
-                ),
-                child: SettingsContainer(
-                  isOutlinedColumn: false,
-                  isOutlined: true,
-                  onTap: () async {
-                    openDecimalPrecisionPopup();
-                  },
-                  title: "decimal-precision".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Symbols.decimal_increase_sharp
-                      : Symbols.decimal_increase_rounded,
-                  iconScale: 1,
-                  isWideOutlined: true,
-                  horizontalPadding: 15,
-                ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: 22,
+                end: 22,
+                top: 4,
+                bottom: 2,
+              ),
+              child: TextFont(
+                text: "Đơn vị tiền tệ",
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                textColor: getColor(context, "textLight"),
               ),
             ),
-          SliverToBoxAdapter(child: SizedBox(height: 10)),
+          ),
           CurrencyPicker(
             showExchangeRateInfoNotice: true,
             onSelected: setSelectedCurrency,

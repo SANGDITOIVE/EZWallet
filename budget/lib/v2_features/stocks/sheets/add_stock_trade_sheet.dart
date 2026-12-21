@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/stocks/vn_trading_calendar.dart';
+import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
@@ -375,7 +377,21 @@ class _AddStockTradeSheetState extends ConsumerState<AddStockTradeSheet> {
             .read(stockMarketSyncControllerProvider.notifier)
             .refreshAll(force: false, extraSymbols: [sym]));
       }
-      if (mounted) Navigator.of(context).pop(true);
+      if (mounted) {
+        HapticService.instance.play(Haptic.success);
+        final isInflow = _side == StockTradeSide.sell ||
+            _side == StockTradeSide.cashDividend ||
+            _side == StockTradeSide.stockDividend;
+        showDistortionWaveOverlay(
+          context,
+          type: DistortionWaveType.vertical,
+          palette: isInflow
+              ? DistortionWavePalette.green
+              : DistortionWavePalette.colorful,
+          waveStyle: DistortionWaveStyle.subtle,
+        );
+        Navigator.of(context).pop(true);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -570,7 +586,7 @@ class _AddStockTradeSheetState extends ConsumerState<AddStockTradeSheet> {
                       controller: _symbolCtrl,
                       textCapitalization: TextCapitalization.characters,
                       decoration: InputDecoration(
-                        labelText: 'Mã cổ phiếu (VD: FPT, VCB, HPG)',
+                        labelText: 'Mã cổ phiếu / ETF (VD: FPT, E1VFVN30)',
                         prefixIcon: const Icon(Icons.search_rounded),
                         suffixIcon: quote != null && quote.price > 0
                             ? Padding(
@@ -618,11 +634,39 @@ class _AddStockTradeSheetState extends ConsumerState<AddStockTradeSheet> {
                           itemCount: _symbolResults.length,
                           itemBuilder: (_, idx) {
                             final item = _symbolResults[idx];
+                            final typeUpper = item.stockType.toUpperCase();
+                            final isFund =
+                                typeUpper == 'ETF' || typeUpper == 'UNIT_TRUST';
                             return ListTile(
                               dense: true,
-                              title: Text(
-                                '${item.symbol}  ·  ${item.board}',
-                                style: const TextStyle(fontWeight: FontWeight.w700),
+                              title: Row(
+                                children: [
+                                  Text(
+                                    '${item.symbol}  ·  ${item.board}',
+                                    style: const TextStyle(fontWeight: FontWeight.w700),
+                                  ),
+                                  if (isFund) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.indigo.withOpacity(0.16),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        typeUpper == 'ETF' ? 'ETF' : 'CCQ',
+                                        style: const TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.indigoAccent,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                               subtitle: Text(
                                 item.organShortName.isNotEmpty

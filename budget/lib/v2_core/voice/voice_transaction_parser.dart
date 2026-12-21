@@ -6,10 +6,11 @@ import '../../database/tables.dart';
 import '../../v2_data/parsers/local_category_matcher.dart';
 import '../ai/multi_ai_client.dart';
 import '../brands/brand_catalog.dart';
+import '../stocks/stock_accounting_engine.dart';
 import 'voice_brand_learner.dart';
 import 'voice_text_cleaner.dart';
 
-enum VoiceTxKind { expense, income, transfer }
+enum VoiceTxKind { expense, income, transfer, stockBuy, stockSell }
 
 extension VoiceTxKindX on VoiceTxKind {
   String get directionValue {
@@ -20,8 +21,34 @@ extension VoiceTxKindX on VoiceTxKind {
         return 'income';
       case VoiceTxKind.transfer:
         return 'transfer';
+      case VoiceTxKind.stockBuy:
+        return 'stock_buy';
+      case VoiceTxKind.stockSell:
+        return 'stock_sell';
     }
   }
+}
+
+/// Structured stock trade extracted from voice transcript (e.g.
+/// "nay tôi mua mã MBB giá 20.500đ 50 cổ bằng tiền BIDV").
+class VoiceParsedStockTrade {
+  final StockTradeSide side;
+  final String symbol;
+  final int quantity;
+  final int priceVnd;
+  final String? securitiesWalletPk;
+  final String? fundingWalletPk;
+
+  const VoiceParsedStockTrade({
+    required this.side,
+    required this.symbol,
+    required this.quantity,
+    required this.priceVnd,
+    this.securitiesWalletPk,
+    this.fundingWalletPk,
+  });
+
+  bool get isSell => side == StockTradeSide.sell;
 }
 
 class VoiceParsedTransaction {
@@ -36,6 +63,7 @@ class VoiceParsedTransaction {
   final String rawTranscript;
   final String cleanedTranscript;
   final bool usedAi;
+  final VoiceParsedStockTrade? stockTrade;
 
   const VoiceParsedTransaction({
     required this.kind,
@@ -49,10 +77,14 @@ class VoiceParsedTransaction {
     required this.rawTranscript,
     required this.cleanedTranscript,
     this.usedAi = false,
+    this.stockTrade,
   });
 
   bool get isTransfer => kind == VoiceTxKind.transfer;
   bool get isIncome => kind == VoiceTxKind.income;
+  bool get isStockTrade =>
+      (kind == VoiceTxKind.stockBuy || kind == VoiceTxKind.stockSell) &&
+      stockTrade != null;
 }
 
 class VoiceTransactionParser {
@@ -79,11 +111,38 @@ class VoiceTransactionParser {
     required List<MerchantCategoryRuleEntry> learnedRules,
     SharedPreferences? prefs,
     String? fallbackWalletPk,
+    Set<String> securitiesWalletPks = const {},
   }) async {
     await BrandCatalogService.instance.ensureLoaded();
     await VoiceBrandLearner.instance.ensureLoaded(prefs);
     final cleaned = VoiceTextCleaner.clean(rawTranscript);
     final lower = cleaned.toLowerCase();
+
+    // 0. Vietnam stock trade detection (highest priority when user mentions ticker + cp/cổ/giá)
+    final stockTrade = _tryParseStockTradeLocal(
+      cleaned: cleaned,
+      lower: lower,
+      wallets: wallets,
+      securitiesWalletPks: securitiesWalletPks,
+      fallbackWalletPk: fallbackWalletPk,
+    );
+    if (stockTrade != null) {
+      final isSell = stockTrade.isSell;
+      final gross = stockTrade.quantity * stockTrade.priceVnd;
+      return VoiceParsedTransaction(
+        kind: isSell ? VoiceTxKind.stockSell : VoiceTxKind.stockBuy,
+        title:
+            '${isSell ? 'Bán' : 'Mua'} ${stockTrade.quantity} ${stockTrade.symbol}',
+        amountMinor: gross,
+        walletId: stockTrade.securitiesWalletPk ?? fallbackWalletPk,
+        toWalletId: stockTrade.fundingWalletPk,
+        note: cleaned,
+        rawTranscript: rawTranscript,
+        cleanedTranscript: cleaned,
+        usedAi: false,
+        stockTrade: stockTrade,
+      );
+    }
 
     // 1. Direction detection
     final VoiceTxKind kind;
@@ -213,6 +272,7 @@ class VoiceTransactionParser {
     SharedPreferences? prefs,
     MultiAiClient? aiClient,
     String? fallbackWalletPk,
+    Set<String> securitiesWalletPks = const {},
   }) async {
     final sp = prefs ?? await SharedPreferences.getInstance();
     final local = await parseLocal(
@@ -222,6 +282,7 @@ class VoiceTransactionParser {
       learnedRules: learnedRules,
       prefs: sp,
       fallbackWalletPk: fallbackWalletPk,
+      securitiesWalletPks: securitiesWalletPks,
     );
 
     final client = aiClient ??
@@ -239,6 +300,10 @@ class VoiceTransactionParser {
         .take(30)
         .join(', ');
     final walletNames = wallets.map((w) => w.name).take(15).join(', ');
+    final secWalletNames = wallets
+        .where((w) => securitiesWalletPks.contains(w.walletPk))
+        .map((w) => w.name)
+        .join(', ');
     final brandHint = local.brandId != null
         ? (BrandCatalogService.instance.byId(local.brandId)?.name ??
             local.brandId!)
@@ -249,20 +314,23 @@ class VoiceTransactionParser {
         : '';
 
     const systemPrompt =
-        'You extract ONE Vietnamese personal finance transaction from a speech transcript. '
+        'You extract ONE Vietnamese personal finance transaction or stock trade from a speech transcript. '
         'Correct STT spelling & phonetic brand names (e.g. "ghờ ét 25"->"GS25", "xơ cờ kây"->"Circle K", "phở"). '
+        'If the user buys/sells a Vietnam stock or ETF (e.g. MBB, FPT, E1VFVN30), set kind="stock_buy" or "stock_sell" and fill stock_symbol, stock_qty, stock_price (VND integer per share). '
         'Reply strictly with a single JSON object with keys: '
-        '{"kind":"expense|income|transfer","title":"short clean title","amount":integer_vnd,'
+        '{"kind":"expense|income|transfer|stock_buy|stock_sell","title":"short clean title","amount":integer_vnd,'
         '"category_name":"exact name from list","wallet_name":"exact name from list or empty",'
         '"to_wallet_name":"exact name from list or empty","note":"item list or extra details",'
-        '"brand_query":"merchant brand name if any"}.';
+        '"brand_query":"merchant brand name if any","stock_symbol":"ticker or empty","stock_qty":integer_or_0,"stock_price":integer_vnd_or_0}.';
 
     final userPrompt =
         'Text: "${local.cleanedTranscript}"\n'
         'Categories: [$catNames]\n'
         'Wallets: [$walletNames]\n'
+        '${secWalletNames.isNotEmpty ? 'SecuritiesWallets: [$secWalletNames]\n' : ''}'
         'LocalBrandHint: $brandHint\n'
         'LocalAmountHint: ${local.amountMinor}'
+        '${local.stockTrade != null ? '\nLocalStockHint: ${local.stockTrade!.side.wireValue} ${local.stockTrade!.symbol} qty=${local.stockTrade!.quantity} price=${local.stockTrade!.priceVnd}' : ''}'
         '${learnedHint.isNotEmpty ? '\nLearnedBrands: $learnedHint' : ''}';
 
     try {
@@ -278,7 +346,11 @@ class VoiceTransactionParser {
       final json = res.json;
       final kindStr = (json['kind'] ?? '').toString().toLowerCase().trim();
       final VoiceTxKind kind;
-      if (kindStr == 'transfer') {
+      if (kindStr == 'stock_buy') {
+        kind = VoiceTxKind.stockBuy;
+      } else if (kindStr == 'stock_sell') {
+        kind = VoiceTxKind.stockSell;
+      } else if (kindStr == 'transfer') {
         kind = VoiceTxKind.transfer;
       } else if (kindStr == 'income') {
         kind = VoiceTxKind.income;
@@ -286,6 +358,61 @@ class VoiceTransactionParser {
         kind = VoiceTxKind.expense;
       } else {
         kind = local.kind;
+      }
+
+      if (kind == VoiceTxKind.stockBuy || kind == VoiceTxKind.stockSell) {
+        final rawSym = (json['stock_symbol'] ?? '').toString().trim();
+        final symbol = rawSym.isNotEmpty
+            ? normalizeVnTickerAlias(rawSym)
+            : (local.stockTrade?.symbol ?? '');
+        final aiQty = _parseJsonInt(json['stock_qty']) ?? 0;
+        final aiPrice = _parseJsonInt(json['stock_price']) ?? 0;
+        final qty = aiQty > 0 ? aiQty : (local.stockTrade?.quantity ?? 0);
+        final price = aiPrice > 0 ? aiPrice : (local.stockTrade?.priceVnd ?? 0);
+        if (symbol.isNotEmpty) {
+          final isSell = kind == VoiceTxKind.stockSell;
+          final matchedAiWallet = _matchWalletByName(
+            (json['wallet_name'] ?? '').toString().trim(),
+            wallets,
+          );
+          final matchedAiToWallet = _matchWalletByName(
+            (json['to_wallet_name'] ?? '').toString().trim(),
+            wallets,
+          );
+          String? secPk = local.stockTrade?.securitiesWalletPk;
+          String? fundPk = local.stockTrade?.fundingWalletPk;
+          for (final candidate in [matchedAiWallet, matchedAiToWallet]) {
+            if (candidate == null) continue;
+            if (securitiesWalletPks.contains(candidate)) {
+              secPk = candidate;
+            } else {
+              fundPk ??= candidate;
+            }
+          }
+          secPk ??= securitiesWalletPks.isNotEmpty
+              ? securitiesWalletPks.first
+              : fallbackWalletPk;
+          final st = VoiceParsedStockTrade(
+            side: isSell ? StockTradeSide.sell : StockTradeSide.buy,
+            symbol: symbol,
+            quantity: qty,
+            priceVnd: price,
+            securitiesWalletPk: secPk,
+            fundingWalletPk: fundPk == secPk ? null : fundPk,
+          );
+          return VoiceParsedTransaction(
+            kind: kind,
+            title: '${isSell ? 'Bán' : 'Mua'} $qty $symbol',
+            amountMinor: qty * price,
+            walletId: secPk,
+            toWalletId: st.fundingWalletPk,
+            note: local.cleanedTranscript,
+            rawTranscript: rawTranscript,
+            cleanedTranscript: local.cleanedTranscript,
+            usedAi: true,
+            stockTrade: st,
+          );
+        }
       }
 
       final aiTitle = (json['title'] ?? '').toString().trim();
@@ -351,6 +478,194 @@ class VoiceTransactionParser {
     } catch (_) {
       return local;
     }
+  }
+
+  /// Deterministic offline extractor for spoken Vietnam stock trades, e.g.:
+  /// - "nay tôi mua mã MBB giá 20.500đ 50 cổ bằng tiền BIDV"
+  /// - "bán 100 cổ phiếu FPT giá 132.5 chuyển về Vietcombank"
+  static VoiceParsedStockTrade? _tryParseStockTradeLocal({
+    required String cleaned,
+    required String lower,
+    required List<TransactionWallet> wallets,
+    required Set<String> securitiesWalletPks,
+    String? fallbackWalletPk,
+  }) {
+    final hasBuy = RegExp(
+      r'(?:^|[\s,.!?;:])(mua|khớp mua|vào lệnh mua)(?=$|[\s,.!?;:])',
+      caseSensitive: false,
+      unicode: true,
+    ).hasMatch(lower);
+    final hasSell = RegExp(
+      r'(?:^|[\s,.!?;:])(bán|khớp bán|chốt lời|cắt lỗ|vào lệnh bán)(?=$|[\s,.!?;:])',
+      caseSensitive: false,
+      unicode: true,
+    ).hasMatch(lower);
+    if (!hasBuy && !hasSell) return null;
+
+    final hasStockCue = RegExp(
+      r'(?:^|[\s,.!?;:])(cổ phiếu|cổ|cp|mã|etf|chứng khoán|lô|khớp)(?=$|[\s,.!?;:])',
+      caseSensitive: false,
+      unicode: true,
+    ).hasMatch(lower);
+    if (!hasStockCue) return null;
+
+    final isSell = hasSell && !hasBuy;
+    final side = isSell ? StockTradeSide.sell : StockTradeSide.buy;
+
+    // 1. Ticker symbol extraction
+    const stopWords = {
+      'MUA', 'BAN', 'GIA', 'CO', 'CP', 'MA', 'CUA', 'VAO', 'RA', 'TU', 'BANG',
+      'TIEN', 'SANG', 'QUA', 'VE', 'DEN', 'NAY', 'HOM', 'TOI', 'MINH', 'VUA',
+      'MOI', 'THI', 'VOI', 'HET', 'TON', 'MAT', 'LO', 'ETF', 'CK', 'CHO', 'DA',
+      'DUOC', 'KHOANG', 'TAM', 'NGHIN', 'NGAN', 'TRIEU', 'DONG', 'VND',
+    };
+    String symbol = '';
+    final explicitTicker = RegExp(
+      r'(?:mã|cổ phiếu|chứng chỉ quỹ|etf)\s+([A-Za-z][A-Za-z0-9]{2,9})\b',
+      caseSensitive: false,
+      unicode: true,
+    ).firstMatch(cleaned);
+    if (explicitTicker != null) {
+      final candidate = explicitTicker.group(1)!.toUpperCase();
+      if (!stopWords.contains(candidate)) {
+        symbol = normalizeVnTickerAlias(candidate);
+      }
+    }
+    if (symbol.isEmpty) {
+      final tokens = RegExp(r'\b([A-Z][A-Z0-9]{2,8})\b').allMatches(cleaned);
+      for (final m in tokens) {
+        final c = m.group(1)!.toUpperCase();
+        if (stopWords.contains(c)) continue;
+        // Skip bank wallet names like BIDV/MB/VCB when preceded by "bằng tiền/từ/về"
+        final before = cleaned
+            .substring(m.start > 18 ? m.start - 18 : 0, m.start)
+            .toLowerCase();
+        if (RegExp(r'(bằng tiền|bằng|từ|về|sang|qua)\s*$').hasMatch(before)) {
+          continue;
+        }
+        symbol = normalizeVnTickerAlias(c);
+        break;
+      }
+    }
+    if (symbol.isEmpty) return null;
+
+    // 2. Price extraction (VND per share)
+    int priceVnd = 0;
+    final priceMatch = RegExp(
+      r'giá\s+(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(đ|đồng|vnd|d|k|nghìn|ngàn|tr|triệu)?',
+      caseSensitive: false,
+      unicode: true,
+    ).firstMatch(lower);
+    if (priceMatch != null) {
+      final rawNum = priceMatch.group(1)!;
+      final unit = (priceMatch.group(2) ?? '').toLowerCase();
+      if (RegExp(r'^\d{1,3}(?:[.,]\d{3})+$').hasMatch(rawNum)) {
+        priceVnd = int.tryParse(rawNum.replaceAll(RegExp(r'[.,]'), '')) ?? 0;
+      } else {
+        final d = double.tryParse(rawNum.replaceAll(',', '.')) ?? 0.0;
+        if (unit == 'k' || unit == 'nghìn' || unit == 'ngàn') {
+          priceVnd = (d * 1000).round();
+        } else if (unit == 'tr' || unit == 'triệu') {
+          priceVnd = (d * 1000000).round();
+        } else if (d > 0 && d < 500) {
+          // Common VN stock shorthand: "giá 20.5" -> 20,500 VND
+          priceVnd = (d * 1000).round();
+        } else {
+          priceVnd = d.round();
+        }
+      }
+    }
+
+    // 3. Quantity extraction
+    int quantity = 0;
+    final qtyLot = RegExp(
+      r'(\d+)\s*lô(?=$|[\s,.!?;:])',
+      caseSensitive: false,
+      unicode: true,
+    ).firstMatch(lower);
+    if (qtyLot != null) {
+      quantity = (int.tryParse(qtyLot.group(1)!) ?? 0) * 100;
+    } else {
+      final qtyMatch = RegExp(
+        r'(\d{1,3}(?:[.,]\d{3})*|\d+)\s*(?:cổ phiếu|cổ|cp)(?=$|[\s,.!?;:])',
+        caseSensitive: false,
+        unicode: true,
+      ).firstMatch(lower);
+      if (qtyMatch != null) {
+        quantity =
+            int.tryParse(qtyMatch.group(1)!.replaceAll(RegExp(r'[.,]'), '')) ??
+                0;
+      } else {
+        final qtyBefore = RegExp(
+          r'(?:số lượng|sl)\s*[:=]?\s*(\d{1,3}(?:[.,]\d{3})*|\d+)',
+          caseSensitive: false,
+          unicode: true,
+        ).firstMatch(lower);
+        if (qtyBefore != null) {
+          quantity = int.tryParse(
+                  qtyBefore.group(1)!.replaceAll(RegExp(r'[.,]'), '')) ??
+              0;
+        }
+      }
+    }
+
+    // Require at least symbol + (qty or price) to avoid false positives on regular shopping.
+    if (quantity <= 0 && priceVnd <= 0) return null;
+
+    // 4. Identify securities wallet vs funding/destination bank wallet (e.g. "bằng tiền BIDV")
+    String? secWalletPk;
+    String? fundingWalletPk;
+
+    final secWallets =
+        wallets.where((w) => securitiesWalletPks.contains(w.walletPk)).toList();
+    final normalWallets = wallets
+        .where((w) => !securitiesWalletPks.contains(w.walletPk))
+        .toList();
+
+    final normText = BrandCatalogService.normalize(lower);
+    for (final w in secWallets) {
+      final wn = BrandCatalogService.normalize(w.name);
+      if (wn.length >= 2 && normText.contains(wn)) {
+        secWalletPk = w.walletPk;
+        break;
+      }
+    }
+    secWalletPk ??= (fallbackWalletPk != null &&
+            securitiesWalletPks.contains(fallbackWalletPk))
+        ? fallbackWalletPk
+        : (secWallets.isNotEmpty ? secWallets.first.walletPk : null);
+
+    // Extract explicit funding/destination hint after "bằng tiền|từ|bằng|về|sang|qua"
+    final fundCue = RegExp(
+      r'(?:bằng tiền|chuyển từ|từ ví|từ tài khoản|từ|bằng|chuyển về|rút về|về ví|về|sang)\s+(.+)$',
+      caseSensitive: false,
+      unicode: true,
+    ).firstMatch(lower);
+    final fundSearchText = fundCue?.group(1) ?? lower;
+    final normFund = BrandCatalogService.normalize(fundSearchText);
+    for (final w in normalWallets) {
+      final wn = BrandCatalogService.normalize(w.name);
+      if (wn.length >= 2 && normFund.contains(wn)) {
+        fundingWalletPk = w.walletPk;
+        break;
+      }
+    }
+    if (fundingWalletPk == null && fundCue != null && normalWallets.isNotEmpty) {
+      fundingWalletPk = LocalCategoryMatcher.matchExistingWalletPk(
+        rawWalletIdOrHint: fundSearchText,
+        userWallets: normalWallets,
+        fallbackWalletPk: null,
+      );
+    }
+
+    return VoiceParsedStockTrade(
+      side: side,
+      symbol: symbol,
+      quantity: quantity,
+      priceVnd: priceVnd,
+      securitiesWalletPk: secWalletPk,
+      fundingWalletPk: fundingWalletPk,
+    );
   }
 
   static int? _parseJsonInt(dynamic raw) {

@@ -1,9 +1,9 @@
 {
-    "versionName": "5.14.1",
-    "versionCode": 2465,
-    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.14.1%2B2465/ezwallet-5.14.1%2B2465.apk",
-    "sha256": "8597f47df5a1f93ad649ff53e2407117028b7fe9c171007cefd4e6cdf85cf6e2",
-    "changelog": "Hoàn thiện toàn bộ các hạng mục rà soát v5.14.1: sửa lỗi P0 quét lệnh CK đã khớp từ Quick Add/Shell bị rơi kết quả và định tuyến ảnh Gallery qua màn crop có nhận diện lệnh CK; bổ sung preset khung chụp (Bill dọc / Lệnh CK ngang / Đặt lại) ngay trên viewfinder camera; sửa tìm mã offline bỏ dấu tiếng Việt; sửa quy đổi tỷ giá đa tiền tệ cho ví CK; sửa đếm tổng mã thật & tách debounce 5s riêng cho chỉ số; thêm cảnh báo dữ liệu cũ > 1 ngày giao dịch, thanh tỷ trọng 3 phần (Tiền / CP / Margin), nút Nạp/Rút tiền, nút Mua/Bán nhanh trên từng mã, biểu đồ tăng trưởng tài sản từ portfolio_daily_snapshots, thông số khối ngoại (Mua/Bán/Ròng), nút Cổ tức, chi tiết nắm giữ theo từng ví CK, nút Thêm cổ phiếu đầu tiên, 48 khóa song ngữ v2.stocks.* (VI/EN), backfill Delta Sync và mở rộng bộ kiểm thử.",
+    "versionName": "5.14.2",
+    "versionCode": 2466,
+    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.14.2%2B2466/ezwallet-5.14.2%2B2466.apk",
+    "sha256": "e8a562e8d955dfc9be6b21c90456854f39095ef4c45c2c868f2fd398c2377e21",
+    "changelog": "Hỗ trợ tìm kiếm ETF (gồm cả từ khóa 'etf', hiển thị nhãn ETF/CCQ, tự động hiện ETF ngay cả khi ô tìm kiếm trống và sửa lỗi gõ/nhận diện nhầm EF1VFVN30 -> E1VFVN30); thêm hiệu ứng lan tỏa (distortion wave) & rung phản hồi khi ghi nhận lệnh chứng khoán giống giao dịch thường; hỗ trợ ghi nhận lệnh mua/bán cổ phiếu/ETF bằng giọng nói kèm tùy chọn tự động chuyển khoản từ/về ví ngân hàng (VD: BIDV -> Entrade X); bố cục lại khu vực Số dư ban đầu & chữ số thập phân trong trang Thêm ví; gom gọn 3 nút thao tác ví chứng khoán trên 1 hàng (nút Cập nhật dạng icon-only + Nạp/Rút + Sổ tiền mặt); tinh gọn camera quét bill/lệnh CK (xóa nhãn 'Quét thông minh', gộp còn 1 thanh chọn chế độ gọn gàng và 1 nút quét chính trên màn crop ảnh).",
     "forceUpdate": false,
-    "publishedAt": "2026-12-21T09:57:36Z"
+    "publishedAt": "2026-12-21T10:35:00Z"
 }

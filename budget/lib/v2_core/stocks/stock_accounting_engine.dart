@@ -8,6 +8,18 @@ const String kStockMarginSymbol = '__MARGIN__';
 const String kStockTradeCashExcludeTag = 'stock_trade_cash';
 const String kTransferExcludedTag = 'transfer_excluded';
 
+/// Normalizes common typo/alias tickers (especially ETFs) to official HOSE/HNX/UPCOM codes.
+String normalizeVnTickerAlias(String raw) {
+  final upper = raw.trim().toUpperCase();
+  const aliases = <String, String>{
+    'EF1VFVN30': 'E1VFVN30',
+    'EF1VFVN': 'E1VFVN30',
+    'VFVN30': 'E1VFVN30',
+    'VN30ETF': 'E1VFVN30',
+  };
+  return aliases[upper] ?? upper;
+}
+
 /// Supported `stock_trades.side` values.
 enum StockTradeSide {
   buy('buy'),

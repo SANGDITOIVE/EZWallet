@@ -28,6 +28,8 @@ import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
 import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
 import 'package:budget/v2_features/stocks/sheets/add_stock_trade_sheet.dart';
+import 'package:budget/v2_features/stocks/sheets/voice_stock_trade_confirm_sheet.dart';
+import 'package:budget/v2_data/stocks/stock_dao.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -343,6 +345,8 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
     final categories = await database.getAllCategories(includeSubCategories: false);
     final wallets = await database.getAllWallets();
     final rules = await database.select(database.merchantCategoryRules).get();
+    final secConfigs = await database.getActiveSecuritiesConfigs();
+    final securitiesWalletPks = secConfigs.map((c) => c.walletPk).toSet();
     final fallbackWalletPk = widget.initialWalletPk ??
         (appStateSettings["selectedWalletPk"]?.toString()) ??
         (wallets.isNotEmpty ? wallets.first.walletPk : null);
@@ -351,14 +355,27 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
     if (!mounted) return;
 
     if (!online) {
-      setState(() => _processingSubtitle = 'Đang lưu tạm vào Tab Duyệt...');
       final localParsed = await VoiceTransactionParser.parseLocal(
         rawTranscript: transcript,
         categories: categories,
         wallets: wallets,
         learnedRules: rules,
         fallbackWalletPk: fallbackWalletPk,
+        securitiesWalletPks: securitiesWalletPks,
       );
+      if (!mounted) return;
+      if (localParsed.isStockTrade && localParsed.stockTrade != null) {
+        final parentCtx = widget.parentContext;
+        Navigator.of(context).pop();
+        if (!parentCtx.mounted) return;
+        await showVoiceStockTradeConfirmSheet(
+          parentCtx,
+          trade: localParsed.stockTrade!,
+          rawTranscript: localParsed.rawTranscript,
+        );
+        return;
+      }
+      setState(() => _processingSubtitle = 'Đang lưu tạm vào Tab Duyệt...');
       await VoiceOfflineSyncService.saveOfflineDraft(
         db: database,
         parsed: localParsed,
@@ -384,12 +401,22 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       wallets: wallets,
       learnedRules: rules,
       fallbackWalletPk: fallbackWalletPk,
+      securitiesWalletPks: securitiesWalletPks,
     );
     if (!mounted) return;
 
     final parentCtx = widget.parentContext;
     Navigator.of(context).pop();
     if (!parentCtx.mounted) return;
+
+    if (parsed.isStockTrade && parsed.stockTrade != null) {
+      await showVoiceStockTradeConfirmSheet(
+        parentCtx,
+        trade: parsed.stockTrade!,
+        rawTranscript: parsed.rawTranscript,
+      );
+      return;
+    }
 
     if (parsed.isTransfer) {
       final allWallets = Provider.of<AllWallets>(parentCtx, listen: false);

@@ -14,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import '../../struct/databaseGlobal.dart';
-import '../../v2_core/ai/ai_provider_config.dart';
 import '../../v2_core/ai/ai_receipt_scanner.dart';
 import '../../v2_core/localization/v2_locale.dart';
 import '../../v2_core/widgets/distortion_wave.dart';
@@ -899,6 +898,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     final bytes = _galleryRawBytes;
     return Column(
       children: [
+        // Top bar: clean single row (back | title | reset)
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
           child: Row(
@@ -911,7 +911,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  isVi ? 'Kéo khung để chọn vùng quét' : 'Adjust crop frame',
+                  isVi ? 'Chọn vùng quét' : 'Crop area',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 15.5,
@@ -931,44 +931,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
             ],
           ),
         ),
-        // Preset pills for quick framing
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _HintPill(
-                  label: isVi ? 'Bill dọc' : 'Bill',
-                  selected: _galleryCropFrame == ScanFramePresets.billVertical,
-                  onTap: () => setState(
-                    () => _galleryCropFrame = ScanFramePresets.billVertical,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _HintPill(
-                  label: isVi ? 'Lệnh CK' : 'Stock Order',
-                  selected: _galleryCropFrame == ScanFramePresets.stockOrder,
-                  onTap: () {
-                    setState(() {
-                      _galleryCropFrame = ScanFramePresets.stockOrder;
-                      _scanHint = ReceiptScanHint.stockTradeOrder;
-                    });
-                  },
-                ),
-                const SizedBox(width: 8),
-                _HintPill(
-                  label: isVi ? 'Toàn ảnh' : 'Full image',
-                  selected: _galleryCropFrame == ScanFramePresets.full,
-                  onTap: () => setState(
-                    () => _galleryCropFrame = ScanFramePresets.full,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         Expanded(
           child: bytes == null
               ? const SizedBox.shrink()
@@ -998,45 +961,35 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildHintSelectorRow(isVi),
+              _buildHintSelectorRow(isVi, forGallery: true),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _confirmGalleryCrop(useFullImage: true),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white24),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Text(isVi ? 'Quét toàn ảnh' : 'Scan full'),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => _confirmGalleryCrop(
+                    useFullImage: _galleryCropFrame == ScanFramePresets.full,
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _scannerAccent(context),
+                    foregroundColor: _scannerOnAccent(context),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton.icon(
-                      onPressed: () => _confirmGalleryCrop(useFullImage: false),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _scannerAccent(context),
-                        foregroundColor: _scannerOnAccent(context),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      icon: const Icon(Icons.crop_rounded, size: 18),
-                      label: Text(
-                        isVi ? 'Quét vùng đã chọn' : 'Scan selection',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
+                  icon: Icon(
+                    _galleryCropFrame == ScanFramePresets.full
+                        ? Icons.document_scanner_rounded
+                        : Icons.crop_rounded,
+                    size: 18,
                   ),
-                ],
+                  label: Text(
+                    _galleryCropFrame == ScanFramePresets.full
+                        ? (isVi ? 'Quét ảnh này' : 'Scan image')
+                        : (isVi ? 'Quét vùng đã chọn' : 'Scan selection'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
             ],
           ),
@@ -1045,43 +998,69 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     );
   }
 
-  Widget _buildHintSelectorRow(bool isVi) {
-    return Wrap(
-      spacing: 7,
-      runSpacing: 6,
-      alignment: WrapAlignment.center,
-      children: [
-        _HintPill(
-          label: isVi ? 'Tự động' : 'Auto',
-          selected: _scanHint == ReceiptScanHint.auto,
-          onTap: () => setState(() => _scanHint = ReceiptScanHint.auto),
+  Widget _buildHintSelectorRow(bool isVi, {bool forGallery = false}) {
+    void selectMode(ReceiptScanHint hint) {
+      setState(() {
+        _scanHint = hint;
+        final preset = hint == ReceiptScanHint.stockTradeOrder
+            ? ScanFramePresets.stockOrder
+            : (hint == ReceiptScanHint.auto
+                ? (forGallery
+                    ? ScanFramePresets.full
+                    : ScanFramePresets.billVertical)
+                : ScanFramePresets.billVertical);
+        if (forGallery) {
+          _galleryCropFrame = preset;
+        } else {
+          _cameraFrame = preset;
+        }
+      });
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.10),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withOpacity(0.14)),
         ),
-        _HintPill(
-          label: isVi ? 'Bill CK' : 'Transfer Bill',
-          selected: _scanHint == ReceiptScanHint.transferBill,
-          onTap: () => setState(() => _scanHint = ReceiptScanHint.transferBill),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _HintPill(
+              label: isVi ? 'Tự động' : 'Auto',
+              selected: _scanHint == ReceiptScanHint.auto,
+              onTap: () => selectMode(ReceiptScanHint.auto),
+            ),
+            const SizedBox(width: 4),
+            _HintPill(
+              label: isVi ? 'Bill' : 'Bill',
+              selected: _scanHint == ReceiptScanHint.transferBill,
+              onTap: () => selectMode(ReceiptScanHint.transferBill),
+            ),
+            const SizedBox(width: 4),
+            _HintPill(
+              label: isVi ? 'Hóa đơn' : 'Receipt',
+              selected: _scanHint == ReceiptScanHint.shoppingReceipt,
+              onTap: () => selectMode(ReceiptScanHint.shoppingReceipt),
+            ),
+            const SizedBox(width: 4),
+            _HintPill(
+              label: isVi ? 'Lệnh CK' : 'Order',
+              selected: _scanHint == ReceiptScanHint.stockTradeOrder,
+              onTap: () => selectMode(ReceiptScanHint.stockTradeOrder),
+            ),
+          ],
         ),
-        _HintPill(
-          label: isVi ? 'Hóa đơn' : 'Shopping',
-          selected: _scanHint == ReceiptScanHint.shoppingReceipt,
-          onTap: () => setState(() => _scanHint = ReceiptScanHint.shoppingReceipt),
-        ),
-        _HintPill(
-          label: isVi ? 'Lệnh khớp CK' : 'Stock Order',
-          selected: _scanHint == ReceiptScanHint.stockTradeOrder,
-          onTap: () => setState(() {
-            _scanHint = ReceiptScanHint.stockTradeOrder;
-            _cameraFrame = ScanFramePresets.stockOrder;
-          }),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildViewfinder(BuildContext context, bool isVi) {
     final ctrl = _cameraController;
     final hasLivePreview = ctrl != null && ctrl.value.isInitialized;
-    final activeSlots = AiProviderConfig.activeSlots(_prefs);
 
     return Stack(
       fit: StackFit.expand,
@@ -1207,69 +1186,19 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
             onChanged: (next) => setState(() => _cameraFrame = next),
           ),
 
-        // Top bar: close | status badge | SINGLE Flash toggle
+        // Top bar: clean Close (left) & single Flash toggle (right)
         Positioned(
           top: 10,
           left: 14,
           right: 14,
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _CircleIconBtn(
                 icon: Icons.close_rounded,
                 tooltip: isVi ? 'Đóng' : 'Close',
                 onTap: () => Navigator.of(context).pop(),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.46),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: Colors.white.withOpacity(0.18),
-                        width: 0.9,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: activeSlots.isNotEmpty
-                                ? _scannerAccent(context)
-                                : Colors.white54,
-                          ),
-                        ),
-                        const SizedBox(width: 7),
-                        Flexible(
-                          child: Text(
-                            activeSlots.isNotEmpty
-                                ? (isVi ? 'Quét thông minh' : 'Smart Scan')
-                                : (isVi ? 'Quét bill & lệnh CK' : 'Bill & Order Scan'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.1,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
               _CircleIconBtn(
                 icon: _flashMode == FlashMode.torch
                     ? Icons.flash_on_rounded
@@ -1284,7 +1213,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
           ),
         ),
 
-        // Bottom control deck: hint pills + zoom slider + Gallery | Shutter | Reset frame
+        // Bottom control deck: single clean mode strip + zoom slider + Gallery | Shutter | Reset frame
         Positioned(
           left: 0,
           right: 0,
@@ -1305,39 +1234,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (hasLivePreview) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _HintPill(
-                        label: isVi ? 'Bill dọc' : 'Bill vertical',
-                        selected: _cameraFrame == ScanFramePresets.billVertical,
-                        onTap: () => setState(
-                          () => _cameraFrame = ScanFramePresets.billVertical,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      _HintPill(
-                        label: isVi ? 'Lệnh CK ngang' : 'Order wide',
-                        selected: _cameraFrame == ScanFramePresets.stockOrder,
-                        onTap: () => setState(() {
-                          _cameraFrame = ScanFramePresets.stockOrder;
-                          _scanHint = ReceiptScanHint.stockTradeOrder;
-                        }),
-                      ),
-                      const SizedBox(width: 6),
-                      _HintPill(
-                        label: isVi ? 'Đặt lại' : 'Reset',
-                        selected: _cameraFrame == ScanFramePresets.full,
-                        onTap: () => setState(
-                          () => _cameraFrame = ScanFramePresets.full,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                _buildHintSelectorRow(isVi),
+                _buildHintSelectorRow(isVi, forGallery: false),
                 const SizedBox(height: 10),
                 if (hasLivePreview && _maxZoom > _minZoom + 0.1)
                   Padding(

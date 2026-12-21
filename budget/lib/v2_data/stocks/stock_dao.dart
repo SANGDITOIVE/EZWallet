@@ -147,8 +147,45 @@ extension StockDatabaseDao on FinanceDatabase {
     return s.trim();
   }
 
-  /// Fast offline search over `stock_symbols_cache` prioritizing exact ticker
-  /// match, ticker prefix, then accent-insensitive company name substring.
+  /// Known ticker typo / alias corrections (e.g. `EF1VFVN30` -> `E1VFVN30`).
+  static const Map<String, String> _knownTickerAliases = {
+    'EF1VFVN30': 'E1VFVN30',
+    'EF1VFVN': 'E1VFVN30',
+    'VFVN30': 'E1VFVN30',
+    'E1VF': 'E1VFVN30',
+    'VN30ETF': 'E1VFVN30',
+    'DIAMOND': 'FUEVFVND',
+    'VNDIAMOND': 'FUEVFVND',
+  };
+
+  /// Computes a small Levenshtein distance capped at [maxDist] for fuzzy ticker matching.
+  static int _editDistance(String a, String b, {int maxDist = 2}) {
+    if ((a.length - b.length).abs() > maxDist) return maxDist + 1;
+    final prev = List<int>.generate(b.length + 1, (i) => i);
+    final curr = List<int>.filled(b.length + 1, 0);
+    for (var i = 1; i <= a.length; i++) {
+      curr[0] = i;
+      var minInRow = curr[0];
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a.codeUnitAt(i - 1) == b.codeUnitAt(j - 1) ? 0 : 1;
+        final del = prev[j] + 1;
+        final ins = curr[j - 1] + 1;
+        final sub = prev[j - 1] + cost;
+        final best = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+        curr[j] = best;
+        if (best < minInRow) minInRow = best;
+      }
+      if (minInRow > maxDist) return maxDist + 1;
+      for (var j = 0; j <= b.length; j++) {
+        prev[j] = curr[j];
+      }
+    }
+    return prev[b.length];
+  }
+
+  /// Fast offline search over `stock_symbols_cache` supporting STOCK + ETF,
+  /// prioritizing exact ticker match, ticker prefix, accent-insensitive name,
+  /// and fuzzy/alias ETF lookup (e.g. `EF1VFVN30` -> `E1VFVN30`).
   Future<List<StockSymbolCacheEntry>> searchStockSymbolsOffline(
     String rawQuery, {
     int limit = 25,
@@ -156,29 +193,66 @@ extension StockDatabaseDao on FinanceDatabase {
     final qRaw = rawQuery.trim();
     if (qRaw.isEmpty) {
       return (select(stockSymbolsCache)
-            ..where((t) => t.stockType.equals('STOCK'))
-            ..orderBy([(t) => OrderingTerm.asc(t.symbol)])
+            ..where((t) => t.stockType.isIn(const ['STOCK', 'ETF']))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.symbol),
+            ])
             ..limit(limit))
           .get();
     }
     final q = normalizeSearchText(qRaw);
     final qUpper = qRaw.toUpperCase();
+    final aliasTarget = _knownTickerAliases[qUpper];
     final allRows = await select(stockSymbolsCache).get();
+
+    bool isEquityOrFund(StockSymbolCacheEntry e) {
+      final t = e.stockType.toUpperCase();
+      return t == 'STOCK' || t == 'ETF' || t == 'UNIT_TRUST';
+    }
+
     final rows = allRows.where((e) {
-      if (e.symbol.toUpperCase().contains(qUpper)) return true;
+      final sym = e.symbol.toUpperCase();
+      if (aliasTarget != null && sym == aliasTarget) return true;
+      if (q == 'etf' && e.stockType.toUpperCase() == 'ETF') return true;
+      if (sym.contains(qUpper)) return true;
       if (normalizeSearchText(e.organShortName).contains(q)) return true;
       if (normalizeSearchText(e.organName).contains(q)) return true;
       if (normalizeSearchText(e.enOrganName).contains(q)) return true;
       return false;
     }).toList();
 
+    // If no exact/substring match and query looks like a ticker, run a light fuzzy
+    // fallback (edit distance <= 2) over STOCK & ETF tickers so typos like
+    // "EF1VFVN30" still surface "E1VFVN30".
+    if (rows.isEmpty &&
+        qUpper.length >= 4 &&
+        RegExp(r'^[A-Z0-9]+$').hasMatch(qUpper)) {
+      final maxD = qUpper.length >= 6 ? 2 : 1;
+      final fuzzyHits = <(int, StockSymbolCacheEntry)>[];
+      for (final e in allRows) {
+        if (!isEquityOrFund(e)) continue;
+        final d = _editDistance(qUpper, e.symbol.toUpperCase(), maxDist: maxD);
+        if (d <= maxD) fuzzyHits.add((d, e));
+      }
+      fuzzyHits.sort((a, b) {
+        final cmp = a.$1.compareTo(b.$1);
+        if (cmp != 0) return cmp;
+        return a.$2.symbol.compareTo(b.$2.symbol);
+      });
+      return fuzzyHits.take(limit).map((e) => e.$2).toList(growable: false);
+    }
+
     int rank(StockSymbolCacheEntry e) {
       final sym = e.symbol.toUpperCase();
+      final isEtf = e.stockType.toUpperCase() == 'ETF';
+      final isCore = e.stockType.toUpperCase() == 'STOCK' || isEtf;
+      if (aliasTarget != null && sym == aliasTarget) return 0;
       if (sym == qUpper) return 0;
-      if (sym.startsWith(qUpper)) return e.stockType == 'STOCK' ? 1 : 2;
-      if (sym.contains(qUpper)) return e.stockType == 'STOCK' ? 3 : 4;
-      if (normalizeSearchText(e.organShortName).contains(q)) return 5;
-      return 6;
+      if (q == 'etf' && isEtf) return 1;
+      if (sym.startsWith(qUpper)) return isCore ? 1 : 3;
+      if (sym.contains(qUpper)) return isCore ? 2 : 4;
+      if (normalizeSearchText(e.organShortName).contains(q)) return isCore ? 5 : 6;
+      return isCore ? 6 : 7;
     }
 
     rows.sort((a, b) {

@@ -8,6 +8,7 @@ import 'package:budget/v2_data/stocks/stock_dao.dart';
 import 'package:budget/v2_data/stocks/stock_market_models.dart';
 import 'package:budget/v2_data/stocks/stock_market_provider.dart';
 import 'package:budget/v2_data/stocks/stock_market_repository.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift_dev/api/migrations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/open.dart';
@@ -329,6 +330,25 @@ void main() {
         force: true,
       );
       expect(cachedCandles.candles.single.close, 1620.5);
+
+      // Verify ETF search (empty query includes ETFs, 'etf' keyword, EF1VFVN30 alias)
+      await db.into(db.stockSymbolsCache).insertOnConflictUpdate(
+            StockSymbolsCacheCompanion.insert(
+              symbol: 'E1VFVN30',
+              organName: 'Quỹ ETF DCVFMVN30',
+              organShortName: const Value('ETF VN30'),
+              enOrganName: const Value('DCVFMVN30 ETF'),
+              board: 'HSX',
+              stockType: 'ETF',
+              updatedAt: clock,
+            ),
+          );
+      final emptyRes = await db.searchStockSymbolsOffline('');
+      expect(emptyRes.any((e) => e.symbol == 'E1VFVN30'), isTrue);
+      final etfKeywordRes = await db.searchStockSymbolsOffline('etf');
+      expect(etfKeywordRes.any((e) => e.symbol == 'E1VFVN30'), isTrue);
+      final aliasRes = await db.searchStockSymbolsOffline('EF1VFVN30');
+      expect(aliasRes.first.symbol, 'E1VFVN30');
 
       await db.close();
     });

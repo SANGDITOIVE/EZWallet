@@ -327,55 +327,107 @@ class _SecuritiesWalletDetailPageState
                             style: TextStyle(fontSize: 10.5, color: textSecondary),
                           ),
                         ],
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        const SizedBox(height: 12),
+                        Row(
                           children: [
-                            OutlinedButton.icon(
-                              onPressed: _refresh,
-                              icon: const Icon(Icons.sync_rounded, size: 16),
-                              label: Text(
-                                stockTr(
-                                  context,
-                                  'v2.stocks.refresh_prices',
-                                  vi: 'Cập nhật giá',
-                                  en: 'Refresh prices',
+                            Tooltip(
+                              message: stockTr(
+                                context,
+                                'v2.stocks.refresh_prices',
+                                vi: 'Cập nhật giá',
+                                en: 'Refresh prices',
+                              ),
+                              child: OutlinedButton(
+                                onPressed: _refresh,
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(44, 42),
+                                  maximumSize: const Size(44, 42),
+                                  padding: EdgeInsets.zero,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
                                 ),
+                                child: syncState.isRefreshing
+                                    ? const SizedBox(
+                                        width: 16,
+                                        height: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.sync_rounded, size: 18),
                               ),
                             ),
                             if (wallet != null) ...[
-                              OutlinedButton.icon(
-                                onPressed: () => openBottomSheet(
-                                  context,
-                                  fullSnap: true,
-                                  TransferBalancePopup(
-                                    wallet: wallet,
-                                    allowEditWallet: false,
-                                  ),
-                                ),
-                                icon: const Icon(Icons.compare_arrows_rounded, size: 16),
-                                label: Text(
-                                  stockTr(
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => openBottomSheet(
                                     context,
-                                    'v2.stocks.transfer_cash',
-                                    vi: 'Nạp / Rút tiền',
-                                    en: 'Deposit / Withdraw',
+                                    fullSnap: true,
+                                    TransferBalancePopup(
+                                      wallet: wallet,
+                                      allowEditWallet: false,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 42),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.compare_arrows_rounded,
+                                    size: 16,
+                                  ),
+                                  label: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      stockTr(
+                                        context,
+                                        'v2.stocks.transfer_cash',
+                                        vi: 'Nạp / Rút',
+                                        en: 'Transfer',
+                                      ),
+                                      maxLines: 1,
+                                    ),
                                   ),
                                 ),
                               ),
-                              OutlinedButton.icon(
-                                onPressed: () => pushRoute(
-                                  context,
-                                  WalletDetailsPage(wallet: wallet),
-                                ),
-                                icon: const Icon(Icons.account_balance_wallet_rounded, size: 16),
-                                label: Text(
-                                  stockTr(
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => pushRoute(
                                     context,
-                                    'v2.stocks.cash_ledger',
-                                    vi: 'Sổ tiền mặt',
-                                    en: 'Cash ledger',
+                                    WalletDetailsPage(wallet: wallet),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 42),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.account_balance_wallet_rounded,
+                                    size: 16,
+                                  ),
+                                  label: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      stockTr(
+                                        context,
+                                        'v2.stocks.cash_ledger',
+                                        vi: 'Sổ tiền mặt',
+                                        en: 'Cash ledger',
+                                      ),
+                                      maxLines: 1,
+                                    ),
                                   ),
                                 ),
                               ),
