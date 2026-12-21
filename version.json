@@ -1,7 +1,7 @@
 {
   "versionCode": 2472,
   "versionName": "5.18.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.0+2472/ezwallet-5.18.0.2472.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.0%2B2472/ezwallet-5.18.0%2B2472.apk",
   "sha256": "0fbed52d6c9b451fbf5de8443c846174f1036382ffbe259da2ea753b957b9187",
   "changelog": "Thiết kế lại Menu + Nhập giao dịch + Duyệt giao dịch trên Tablet (Dock): NavOrb + AddOrb bong bóng tròn cùng họ, chế độ Thanh cố định, vị trí Trái/Phải chung & kéo thả dọc, sửa E1–E9 (font nhãn nav, mũi tên Spend Pocket Light, nút bút chì bị cắt, scrim toàn màn hình, taskbar inset captionBar, chip danh mục bị cắt, đĩa 3D Net Worth, Review Queue cạnh-sang-cạnh 2 thẻ cạnh nhau, bỏ cột trắng). Điện thoại giữ nguyên 100% (0px diff).",
   "forceUpdate": false,
