@@ -2,12 +2,14 @@ import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../v2_core/brands/brand_catalog.dart';
 import '../../v2_core/brands/brand_widgets.dart';
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
+import '../../v2_core/widgets/slide_to_confirm.dart';
 import '../../v2_data/parsers/local_category_matcher.dart';
 import 'inbox_swipe_controller.dart';
 
@@ -83,7 +85,9 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
     _wallets = _getFallbackWallets();
     final p = widget.item.primary;
     _titleCtrl = TextEditingController(text: p.merchantOrTitle);
-    _amountCtrl = TextEditingController(text: p.amountMinor.toString());
+    _amountCtrl = TextEditingController(
+      text: _formatVndDigits(p.amountMinor.toString()),
+    );
     _isRefund = widget.item.isRefund;
     _direction = _isRefund ? 'income' : p.direction;
     _categoryId = _isRefund ? 'refund' : (p.suggestedCategoryId ?? 'other');
@@ -289,6 +293,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                     TextField(
                       controller: _amountCtrl,
                       keyboardType: TextInputType.number,
+                      inputFormatters: const [_VndThousandsDotFormatter()],
                       style: V2Theme.tabularAmountStyle(context, fontSize: 17),
                       decoration: notionFieldDecoration(
                         'v2.quick_edit.amount_label'.tr(),
@@ -520,47 +525,42 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            SizedBox(
-              height: NotionMetrics.preferredTapTarget,
-              child: FilledButton.icon(
-                onPressed: () {
-                  final parsedAmount = int.tryParse(
-                          _amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
-                      widget.item.primary.amountMinor;
-                  Navigator.of(context).pop(
-                    QuickEditResult(
-                      merchantOrTitle: _titleCtrl.text.trim().isEmpty
-                          ? widget.item.primary.merchantOrTitle
-                          : _titleCtrl.text.trim(),
-                      amountMinor: parsedAmount,
-                      direction: _isRefund ? 'income' : _direction,
-                      walletId: _walletId,
-                      categoryId: _isRefund ? 'refund' : _categoryId,
-                      isRefund: _isRefund,
-                    ),
-                  );
-                },
-                style: FilledButton.styleFrom(
-                  backgroundColor: widget.approveOnSave
-                      ? const Color(0xFF16A34A)
-                      : NotionColors.notionBlue,
-                  foregroundColor: NotionColors.pureWhite,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius.circular(NotionMetrics.radiusButton),
+            SlideToConfirm(
+              height: 54,
+              label: widget.approveOnSave
+                  ? (isVietnameseLocale(context)
+                      ? 'Trượt để xác nhận & lưu'
+                      : 'Slide to confirm & save')
+                  : (isVietnameseLocale(context)
+                      ? 'Trượt để lưu thay đổi'
+                      : 'Slide to save changes'),
+              confirmingLabel: isVietnameseLocale(context)
+                  ? 'Đang lưu...'
+                  : 'Saving...',
+              doneLabel: isVietnameseLocale(context)
+                  ? 'Đã lưu'
+                  : 'Saved',
+              resetAfter: null,
+              onConfirm: () async {
+                final parsedAmount = int.tryParse(
+                      _amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+                    ) ??
+                    widget.item.primary.amountMinor;
+                await Future<void>.delayed(const Duration(milliseconds: 120));
+                if (!context.mounted) return;
+                Navigator.of(context).pop(
+                  QuickEditResult(
+                    merchantOrTitle: _titleCtrl.text.trim().isEmpty
+                        ? widget.item.primary.merchantOrTitle
+                        : _titleCtrl.text.trim(),
+                    amountMinor: parsedAmount,
+                    direction: _isRefund ? 'income' : _direction,
+                    walletId: _walletId,
+                    categoryId: _isRefund ? 'refund' : _categoryId,
+                    isRefund: _isRefund,
                   ),
-                ),
-                icon: const Icon(Icons.check_rounded, size: 19),
-                label: Text(
-                  widget.approveOnSave
-                      ? (isVietnameseLocale(context)
-                          ? 'Xong & Lưu'
-                          : 'Done & Save')
-                      : 'v2.common.save_changes'.tr(),
-                  style: NotionTypography.button(color: NotionColors.pureWhite),
-                ),
-              ),
+                );
+              },
             ),
           ],
         ),
@@ -614,6 +614,37 @@ class _NotionSelectChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+String _formatVndDigits(String rawDigits) {
+  final digits = rawDigits.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return '';
+  final buf = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    final posFromRight = digits.length - i;
+    buf.write(digits[i]);
+    if (posFromRight > 1 && posFromRight % 3 == 1) {
+      buf.write('.');
+    }
+  }
+  return buf.toString();
+}
+
+class _VndThousandsDotFormatter extends TextInputFormatter {
+  const _VndThousandsDotFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final formatted = _formatVndDigits(newValue.text);
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }

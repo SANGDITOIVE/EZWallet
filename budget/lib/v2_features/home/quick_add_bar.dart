@@ -18,6 +18,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
+import 'package:budget/v2_core/widgets/slide_to_confirm.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_core/voice/voice_brand_learner.dart';
 import 'package:budget/v2_core/voice/voice_model_manager.dart';
@@ -31,9 +32,11 @@ import 'package:budget/v2_features/stocks/sheets/add_stock_trade_sheet.dart';
 import 'package:budget/v2_features/stocks/sheets/voice_stock_trade_confirm_sheet.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
 import 'package:budget/widgets/categoryIcon.dart';
+import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openSnackbar.dart';
+import 'package:budget/widgets/selectAmount.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -2314,18 +2317,40 @@ class _CategoryFirstTransactionFormPageState
                                   : null,
                             ),
                             onPressed: () {
-                              final evaluated =
-                                  _evaluateAmount(_amountCtrl.text);
-                              if (evaluated != null) {
-                                final formatted = _ThousandsDotInputFormatter
-                                    .formatDigits(evaluated.round().toString());
-                                _amountCtrl.value = TextEditingValue(
-                                  text: formatted,
-                                  selection: TextSelection.collapsed(
-                                    offset: formatted.length,
+                              final initialVal =
+                                  _evaluateAmount(_amountCtrl.text) ?? 0;
+                              openBottomSheet(
+                                context,
+                                PopupFramework(
+                                  title: 'enter-amount'.tr(),
+                                  hasPadding: false,
+                                  underTitleSpace: false,
+                                  child: SelectAmount(
+                                    amountPassed: initialVal > 0
+                                        ? initialVal.toStringAsFixed(0)
+                                        : '0',
+                                    setSelectedAmount: (amount, _) {
+                                      final formatted =
+                                          _ThousandsDotInputFormatter
+                                              .formatDigits(
+                                        amount.abs().round().toString(),
+                                      );
+                                      _amountCtrl.value = TextEditingValue(
+                                        text: formatted,
+                                        selection: TextSelection.collapsed(
+                                          offset: formatted.length,
+                                        ),
+                                      );
+                                    },
+                                    next: () {
+                                      Navigator.of(context).pop();
+                                    },
+                                    nextLabel: 'done'.tr(),
+                                    walletPkForCurrency: _selectedWalletPk,
+                                    allowZero: false,
                                   ),
-                                );
-                              }
+                                ),
+                              );
                             },
                           ),
                         ),
@@ -2611,41 +2636,71 @@ class _CategoryFirstTransactionFormPageState
             ),
           ),
 
-          // Sticky Create / Cancel buttons
+          // Sticky Slide-to-Confirm + Circular Cancel (X) bar
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: Row(
                 children: [
-                  FilledButton(
-                    onPressed: _saving ? null : _saveTransaction,
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
+                  Expanded(
+                    child: SlideToConfirm(
+                      height: 54,
+                      label: isVietnameseLocale(context)
+                          ? 'Trượt để lưu'
+                          : 'Slide to save',
+                      confirmingLabel: isVietnameseLocale(context)
+                          ? 'Đang lưu...'
+                          : 'Saving...',
+                      doneLabel: isVietnameseLocale(context)
+                          ? 'Đã lưu'
+                          : 'Saved',
+                      disabled: _saving,
+                      resetAfter: const Duration(milliseconds: 1800),
+                      onConfirm: () async {
+                        final parsedAmount = _evaluateAmount(_amountCtrl.text);
+                        if (parsedAmount == null || parsedAmount <= 0) {
+                          _amountShakeCtrl.shake();
+                          openSnackbar(
+                            SnackbarMessage(
+                              icon: Icons.warning_amber_rounded,
+                              title: 'please-enter-amount'.tr(),
+                            ),
+                          );
+                          throw StateError('invalid_amount');
+                        }
+                        await _saveTransaction();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: Material(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF18181B)
+                          : const Color(0xFFF4F4F5),
+                      shape: CircleBorder(
+                        side: BorderSide(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF27272A)
+                              : const Color(0xFFE4E4E7),
+                          width: 1,
+                        ),
+                      ),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 22,
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFFA1A1AA)
+                              : const Color(0xFF52525B),
+                        ),
                       ),
                     ),
-                    child: _saving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            'create'.tr(),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text('cancel'.tr()),
                   ),
                 ],
               ),

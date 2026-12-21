@@ -470,6 +470,7 @@ class StockAccountingEngine {
     required List<StockTradeRecord> trades,
     required Map<String, StockQuoteSnapshot> quotesBySymbol,
     DateTime? asOf,
+    Set<String> hiddenPnlTradeIds = const {},
   }) {
     final now = asOf ?? DateTime.now();
     final sorted = List<StockTradeRecord>.from(trades)
@@ -495,7 +496,9 @@ class StockAccountingEngine {
           if (marginDebt < 0) marginDebt = 0;
           break;
         case StockTradeSide.marginInterest:
-          marginInterestPaid += t.grossAmountVnd + t.feeVnd;
+          if (!hiddenPnlTradeIds.contains(t.id)) {
+            marginInterestPaid += t.grossAmountVnd + t.feeVnd;
+          }
           break;
         case StockTradeSide.buy:
           if (t.quantity <= 0) break;
@@ -520,7 +523,9 @@ class StockAccountingEngine {
           final gross = t.grossAmountVnd > 0 ? t.grossAmountVnd : t.quantity * t.priceVnd;
           final netProceeds = gross - t.feeVnd - t.taxVnd;
           final costRemoved = avgBefore * soldQty;
-          st.realizedPnl += (netProceeds - costRemoved).round();
+          if (!hiddenPnlTradeIds.contains(t.id)) {
+            st.realizedPnl += (netProceeds - costRemoved).round();
+          }
           st.totalQty -= soldQty;
           st.costBasis -= costRemoved;
           if (st.totalQty <= 0) {
@@ -548,7 +553,9 @@ class StockAccountingEngine {
         case StockTradeSide.cashDividend:
           final sym = t.symbol.toUpperCase();
           final st = states.putIfAbsent(sym, () => _MutableSymbolState(sym));
-          st.dividendsNet += (t.grossAmountVnd - t.taxVnd - t.feeVnd);
+          if (!hiddenPnlTradeIds.contains(t.id)) {
+            st.dividendsNet += (t.grossAmountVnd - t.taxVnd - t.feeVnd);
+          }
           break;
         case StockTradeSide.stockDividend:
           if (t.quantity <= 0) break;

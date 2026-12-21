@@ -467,179 +467,51 @@ class _NotionEmptyReviewState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = isDark
-        ? Colors.white.withOpacity(0.10)
-        : NotionColors.hairlineBorder;
     final titleColor = isDark ? Colors.white : NotionColors.inkBlack;
-    final bodyColor = isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
+    final bodyColor = isDark ? const Color(0xFFA1A1AA) : NotionColors.graphite;
+    final iconBg = isDark
+        ? Colors.white.withOpacity(0.06)
+        : Colors.black.withOpacity(0.04);
+    final iconColor = isDark ? const Color(0xFFD4D4D8) : const Color(0xFF52525B);
 
     return Center(
-      child: SingleChildScrollView(
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(maxWidth: 420),
-          padding: const EdgeInsets.all(24),
-          decoration: NotionSurface.cardDecoration(
-            context,
-            borderColor: borderColor,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 68,
-                    height: 68,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? NotionColors.notionBlue.withOpacity(0.16)
-                          : NotionColors.skyTint,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: NotionColors.notionBlue.withOpacity(0.22),
-                        width: 1,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.mark_email_read_outlined,
-                      size: 32,
-                      color: NotionColors.notionBlue,
-                    ),
-                  ),
-                  Positioned(
-                    right: -6,
-                    top: -6,
-                    child: Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: NotionColors.marigold,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF161616)
-                              : NotionColors.pureWhite,
-                          width: 2,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.check_rounded,
-                        size: 14,
-                        color: NotionColors.inkBlack,
-                      ),
-                    ),
-                  ),
-                ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(16),
               ),
-              const SizedBox(height: 18),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: NotionSurface.pillDecoration(
-                  backgroundColor: isDark
-                      ? NotionColors.incomeGreen.withOpacity(0.18)
-                      : NotionColors.incomeGreen.withOpacity(0.10),
-                ),
-                child: Text(
-                  isVi ? 'Tất cả đã gọn gàng' : 'All clear',
-                  style: NotionTypography.caption(
-                    color: isDark
-                        ? const Color(0xFF6EE7A0)
-                        : NotionColors.incomeGreen,
-                  ).copyWith(fontWeight: FontWeight.w600),
-                ),
+              child: Icon(
+                Icons.inbox_outlined,
+                size: 26,
+                color: iconColor,
               ),
-              const SizedBox(height: 12),
-              Text(
-                isVi ? 'Không có giao dịch chờ duyệt' : 'No pending transactions',
-                textAlign: TextAlign.center,
-                style: NotionTypography.sectionTitle(color: titleColor),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              isVi ? 'Không có giao dịch chờ duyệt' : 'No pending transactions',
+              textAlign: TextAlign.center,
+              style: NotionTypography.sectionTitle(color: titleColor).copyWith(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w600,
               ),
-              const SizedBox(height: 8),
-              Text(
-                isVi
-                    ? 'Biến động số dư ngân hàng và giao dịch tự động sẽ xuất hiện tại đây để bạn kiểm tra và lưu nhanh.'
-                    : 'Bank balance alerts and automatic transactions will appear here for quick review and saving.',
-                textAlign: TextAlign.center,
-                style: NotionTypography.bodySm(color: bodyColor),
-              ),
-              const SizedBox(height: 20),
-              Divider(height: 1, thickness: 1, color: borderColor),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  _FeaturePill(
-                    icon: Icons.account_balance_outlined,
-                    label: isVi ? 'Ngân hàng' : 'Bank sync',
-                    bg: isDark
-                        ? NotionColors.notionBlue.withOpacity(0.16)
-                        : NotionColors.skyTint,
-                    fg: NotionColors.notionBlue,
-                  ),
-                  _FeaturePill(
-                    icon: Icons.auto_awesome_outlined,
-                    label: isVi ? 'Tự phân loại' : 'Auto-tag',
-                    bg: isDark
-                        ? NotionColors.marigold.withOpacity(0.18)
-                        : NotionColors.marigold.withOpacity(0.16),
-                    fg: isDark
-                        ? NotionColors.marigold
-                        : const Color(0xFF8A5A00),
-                  ),
-                  _FeaturePill(
-                    icon: Icons.fact_check_outlined,
-                    label: isVi ? 'Kiểm tra & Lưu' : 'Review & Save',
-                    bg: isDark
-                        ? NotionColors.incomeGreen.withOpacity(0.18)
-                        : NotionColors.incomeGreen.withOpacity(0.10),
-                    fg: isDark
-                        ? const Color(0xFF6EE7A0)
-                        : NotionColors.incomeGreen,
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              isVi
+                  ? 'Giao dịch tự động từ ngân hàng sẽ hiển thị ở đây.'
+                  : 'Automatic bank transactions will appear here.',
+              textAlign: TextAlign.center,
+              style: NotionTypography.bodySm(color: bodyColor),
+            ),
+          ],
         ),
-      ),
-    );
-  }
-}
-
-class _FeaturePill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color bg;
-  final Color fg;
-
-  const _FeaturePill({
-    required this.icon,
-    required this.label,
-    required this.bg,
-    required this.fg,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: NotionSurface.pillDecoration(backgroundColor: bg),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: NotionTypography.caption(color: fg)
-                .copyWith(fontWeight: FontWeight.w600),
-          ),
-        ],
       ),
     );
   }

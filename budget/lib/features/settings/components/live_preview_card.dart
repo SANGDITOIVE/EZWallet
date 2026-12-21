@@ -77,7 +77,9 @@ class LivePreviewCard extends StatelessWidget {
     final Color pillFg = previewPro != null
         ? (previewSpec!.buttonStyle == ProButtonStyle.pillMonochrome
             ? previewPro.pillSelectedFg
-            : previewPro.textOnAccent)
+            : (previewPro.brandLime.computeLuminance() > 0.45
+                ? const Color(0xFF0A0B0D)
+                : previewPro.textOnAccent))
         : Theme.of(context).colorScheme.onPrimary;
 
     final String activeBadge = isPro

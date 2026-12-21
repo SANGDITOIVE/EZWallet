@@ -86,7 +86,7 @@ class ProStyleSpec {
 
   static const ProStyleSpec okx = ProStyleSpec(
     id: ProStyle.okx,
-    displayName: 'OKX',
+    displayName: 'Web3',
     bodyFont: 'Inter',
     displayFont: 'Inter',
     cardRadius: 16.0,

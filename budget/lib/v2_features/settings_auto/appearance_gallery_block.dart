@@ -355,7 +355,7 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                     label: 'Pro',
                     subtitle: activeProStyle == ProStyle.pocketGlass
                         ? (isVi ? 'Pocket Glass' : 'Pocket Glass')
-                        : (isVi ? 'OKX tối giản' : 'OKX minimal'),
+                        : (isVi ? 'Web3 tối giản' : 'Web3 minimal'),
                     selected: isPro,
                     isDark: isDark,
                     accentColor: scheme.primary,
@@ -444,7 +444,7 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
                 children: [
                   Expanded(
                     child: _ProVariantPreviewCard(
-                      label: 'OKX',
+                      label: 'Web3',
                       subtitle: isVi ? 'Đen · Lime' : 'Obsidian · Lime',
                       selected: activeProStyle == ProStyle.okx,
                       isDark: isDark,
@@ -526,10 +526,10 @@ class _AppearanceGalleryBlockState extends State<AppearanceGalleryBlock> {
               const SizedBox(height: 10),
               _ProOptionToggleRow(
                 icon: Icons.blur_off_rounded,
-                title: isVi ? 'Kính nhẹ' : 'Light glass',
+                title: isVi ? 'Chế độ tiết kiệm hiệu năng' : 'Performance mode',
                 subtitle: isVi
-                    ? 'Tắt hiệu ứng mờ nền (tăng độ mượt & tiết kiệm pin)'
-                    : 'Disable backdrop blur for smoother performance',
+                    ? 'Tắt làm mờ nền để tăng độ mượt và tiết kiệm pin'
+                    : 'Disable backdrop blur for smoother performance and battery life',
                 value: lightGlassEnabled,
                 onChanged: _toggleProLightGlass,
                 titleColor: titleColor,

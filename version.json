@@ -1,9 +1,12 @@
 {
-    "versionName": "5.14.2",
-    "versionCode": 2466,
-    "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.14.2%2B2466/ezwallet-5.14.2%2B2466.apk",
-    "sha256": "e8a562e8d955dfc9be6b21c90456854f39095ef4c45c2c868f2fd398c2377e21",
-    "changelog": "Hỗ trợ tìm kiếm ETF (gồm cả từ khóa 'etf', hiển thị nhãn ETF/CCQ, tự động hiện ETF ngay cả khi ô tìm kiếm trống và sửa lỗi gõ/nhận diện nhầm EF1VFVN30 -> E1VFVN30); thêm hiệu ứng lan tỏa (distortion wave) & rung phản hồi khi ghi nhận lệnh chứng khoán giống giao dịch thường; hỗ trợ ghi nhận lệnh mua/bán cổ phiếu/ETF bằng giọng nói kèm tùy chọn tự động chuyển khoản từ/về ví ngân hàng (VD: BIDV -> Entrade X); bố cục lại khu vực Số dư ban đầu & chữ số thập phân trong trang Thêm ví; gom gọn 3 nút thao tác ví chứng khoán trên 1 hàng (nút Cập nhật dạng icon-only + Nạp/Rút + Sổ tiền mặt); tinh gọn camera quét bill/lệnh CK (xóa nhãn 'Quét thông minh', gộp còn 1 thanh chọn chế độ gọn gàng và 1 nút quét chính trên màn crop ảnh).",
-    "forceUpdate": false,
-    "publishedAt": "2026-12-21T10:35:00Z"
+  "versionCode": 2467,
+  "versionName": "5.15.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.15.0+2467/ezwallet-5.15.0.2467.apk",
+  "sha256": "dae5ecd925eaf3eb19d84170474387daa018e5c076e86dc785243c8074b285f9",
+  "changelog": "Cập nhật Slide to Confirm (KokonutUI + rung haptic), sửa nút máy tính add-expense, tối giản màn Duyệt giao dịch (đổi ✓ sang O, format số tiền, bỏ Auto Box & thiết kế lại empty state), đổi tên theme OKX thành Web3 + sửa màu chữ tương phản + đổi nhãn Chế độ tiết kiệm hiệu năng, thêm nhấn giữ ẩn lệnh khỏi Sổ lệnh & lãi/lỗ chứng khoán.",
+  "forceUpdate": false,
+  "publishedAt": "2026-12-21T13:39:57.1778341Z",
+  "version": "5.15.0",
+  "build": 2467,
+  "download_url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.15.0+2467/ezwallet-5.15.0.2467.apk"
 }

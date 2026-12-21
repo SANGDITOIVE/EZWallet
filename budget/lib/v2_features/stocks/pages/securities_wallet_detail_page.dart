@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -76,6 +77,7 @@ class _SecuritiesWalletDetailPageState
     final allWallets =
         ref.watch(allWalletsStreamForStocksProvider).valueOrNull ?? const [];
     final allTrades = ref.watch(allStockTradesProvider).valueOrNull ?? const [];
+    final hiddenTradeIds = ref.watch(hiddenStockTradeIdsProvider);
     final syncState = ref.watch(stockMarketSyncControllerProvider);
 
     TransactionWallet? wallet;
@@ -98,6 +100,7 @@ class _SecuritiesWalletDetailPageState
 
     final filteredTrades = allTrades.where((t) {
       if (t.deleted) return false;
+      if (hiddenTradeIds.contains(t.id)) return false;
       if (widget.walletPk != null) return t.walletFk == widget.walletPk;
       return valuation.configs.containsKey(t.walletFk);
     }).toList(growable: false);
@@ -721,6 +724,49 @@ class _SecuritiesWalletDetailPageState
               walletPk: t.walletFk,
               editingTrade: t,
             ),
+            onLongPress: () async {
+              HapticFeedback.mediumImpact();
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (dialogCtx) => AlertDialog(
+                  title: Text(
+                    stockTr(
+                      dialogCtx,
+                      'v2.stocks.hide_trade_title',
+                      vi: 'Ẩn khỏi sổ lệnh & lãi/lỗ?',
+                      en: 'Hide from orders & P&L?',
+                    ),
+                  ),
+                  content: Text(
+                    stockTr(
+                      dialogCtx,
+                      'v2.stocks.hide_trade_desc',
+                      vi: 'Lệnh "${t.symbol == kStockMarginSymbol ? side.labelVi : t.symbol}" sẽ biến mất khỏi Sổ lệnh và không tính vào lãi/lỗ ở tab Tổng quan.\n\nSố dư tiền mặt và số lượng cổ phiếu đã thay đổi từ mua/bán vẫn giữ nguyên.',
+                      en: 'Order "${t.symbol == kStockMarginSymbol ? side.labelEn : t.symbol}" will disappear from Orders and be excluded from Overview P&L.\n\nCash balance and share holdings from buy/sell remain unchanged.',
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogCtx).pop(false),
+                      child: Text(
+                        stockTr(dialogCtx, 'v2.common.cancel',
+                            vi: 'Hủy', en: 'Cancel'),
+                      ),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(dialogCtx).pop(true),
+                      child: Text(
+                        stockTr(dialogCtx, 'v2.stocks.hide_trade_confirm',
+                            vi: 'Ẩn lệnh', en: 'Hide order'),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) {
+                await hideStockTradeFromLedger(ref, t.id);
+              }
+            },
             leading: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(

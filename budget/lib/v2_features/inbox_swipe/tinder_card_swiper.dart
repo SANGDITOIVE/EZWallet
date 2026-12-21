@@ -506,8 +506,8 @@ class ReviewCardActionButtons extends StatelessWidget {
                   onTap: onApprove,
                   child: const Center(
                     child: Icon(
-                      Icons.check_rounded,
-                      size: 28,
+                      Icons.circle_outlined,
+                      size: 25,
                       color: Colors.white,
                     ),
                   ),

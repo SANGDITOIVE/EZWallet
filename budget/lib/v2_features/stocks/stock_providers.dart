@@ -105,11 +105,45 @@ class PortfolioValuationState {
   );
 }
 
+const String kHiddenStockTradeIdsSettingKey = 'hiddenStockTradeIds';
+
+Set<String> _readHiddenStockTradeIdsFromSettings() {
+  try {
+    final raw = appStateSettings[kHiddenStockTradeIdsSettingKey];
+    if (raw is List) {
+      return raw
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toSet();
+    }
+  } catch (_) {}
+  return <String>{};
+}
+
+/// Persisted set of stock trade IDs soft-hidden from Sổ lệnh and excluded
+/// from Overview P&L / dividends / margin interest while keeping cash balance
+/// and share holdings unchanged.
+final hiddenStockTradeIdsProvider = StateProvider<Set<String>>((ref) {
+  return _readHiddenStockTradeIdsFromSettings();
+});
+
+Future<void> hideStockTradeFromLedger(WidgetRef ref, String tradeId) async {
+  final current = Set<String>.from(ref.read(hiddenStockTradeIdsProvider));
+  if (!current.add(tradeId)) return;
+  ref.read(hiddenStockTradeIdsProvider.notifier).state = current;
+  await updateSettings(
+    kHiddenStockTradeIdsSettingKey,
+    current.toList(growable: false),
+    updateGlobalState: false,
+  );
+}
+
 final portfolioValuationProvider = Provider<PortfolioValuationState>((ref) {
   final configs = ref.watch(walletStockConfigsProvider).valueOrNull ?? const {};
   if (configs.isEmpty) return PortfolioValuationState.empty;
 
   final trades = ref.watch(allStockTradesProvider).valueOrNull ?? const [];
+  final hiddenIds = ref.watch(hiddenStockTradeIdsProvider);
   final quotesRows = ref.watch(stockQuotesMapProvider).valueOrNull ?? const {};
   final cashByWallet =
       ref.watch(walletCashBalancesVndProvider).valueOrNull ?? const {};
@@ -135,6 +169,7 @@ final portfolioValuationProvider = Provider<PortfolioValuationState>((ref) {
       cashVnd: cashByWallet[entry.key] ?? 0,
       trades: tradesByWallet[entry.key] ?? const [],
       quotesBySymbol: quoteSnapshots,
+      hiddenPnlTradeIds: hiddenIds,
     );
   }
 

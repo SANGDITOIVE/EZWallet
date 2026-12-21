@@ -118,7 +118,11 @@ class SettingsVisualTokens {
         accent: pro.accent,
         accentSoft: pro.accentSoft,
         primaryButtonBg: isPillPrimary ? pro.pillSelectedBg : pro.brandLime,
-        primaryButtonFg: isPillPrimary ? pro.pillSelectedFg : pro.textOnAccent,
+        primaryButtonFg: isPillPrimary
+            ? pro.pillSelectedFg
+            : (pro.brandLime.computeLuminance() > 0.45
+                ? const Color(0xFF0A0B0D)
+                : pro.textOnAccent),
         secondaryButtonBg: pro.surfaceHigh,
         secondaryButtonFg: pro.textPrimary,
         secondaryButtonBorder: pro.borderSubtle,

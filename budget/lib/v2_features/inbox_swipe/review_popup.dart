@@ -64,19 +64,46 @@ Future<void> showPendingReviewPopup(
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 12, 10),
+              padding: const EdgeInsets.fromLTRB(20, 10, 12, 8),
               child: Row(
                 children: [
-                  Text(
-                    'Auto Box',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                      color: isDark ? Colors.white : NotionColors.inkBlack,
+                  Expanded(
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final count = ref.watch(
+                          inboxSwipeControllerProvider
+                              .select((s) => s.pendingCount),
+                        );
+                        final isVi = isVietnameseLocale(context);
+                        final subtitle = isVi
+                            ? (count > 0
+                                ? '$count giao dịch chờ duyệt'
+                                : '0 chờ duyệt')
+                            : (count > 0 ? '$count pending' : '0 pending');
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              isVi ? 'Duyệt giao dịch' : 'Review Queue',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: NotionTypography.pageTitle(
+                                color: isDark
+                                    ? Colors.white
+                                    : NotionColors.inkBlack,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: NotionTypography.caption(color: mutedText),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
-                  const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.of(sheetCtx).pop(),
                     constraints: const BoxConstraints(
@@ -95,6 +122,7 @@ Future<void> showPendingReviewPopup(
             Divider(height: 1, thickness: 1, color: borderColor),
             const Expanded(
               child: InboxSwipePage(
+                showTitle: false,
                 embeddedInCashew: true,
                 bottomListPadding: 24,
               ),
