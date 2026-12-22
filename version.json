@@ -1,7 +1,7 @@
 {
   "versionCode": 2473,
   "versionName": "5.18.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.1%2B2473/ezwallet-5.18.1.2473.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.1%2B2473/ezwallet-5.18.1%2B2473.apk",
   "sha256": "3439921051eb0c8292bd9854c3322bf727160dd75cb704784f6392a36dad18b5",
   "changelog": "Sửa giao diện Tablet/Mobile & bản địa hóa (v5.18.1+2473): tùy chỉnh Menu bar trên Tablet; dải danh mục nhanh trượt cong mờ 2 biên (tự ưu tiên mục hay dùng + ghim trong Cài đặt) cho cả Tablet & Mobile; sửa List menu mode không tràn taskbar & Fixed rail không đè bubble; bỏ MAIN TABS bị trùng & section AUTOMATION & DATA trên Tablet; thu gọn thanh X + Trượt lưu max 420dp theo cạnh Dock trên tablet ngang; hỗ trợ nhấn giữ (hold-to-talk) nút Voice & sửa nút Stop đỏ không bấm được trên Tablet (Phone giữ nguyên 100%); đổi 'Chọn brand' -> 'Thương hiệu' / 'Brand', 'CK' -> 'Stock', dịch toàn bộ trang Thêm tài khoản & bỏ dòng mô tả thừa.",
   "forceUpdate": false,
