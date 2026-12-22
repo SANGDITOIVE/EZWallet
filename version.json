@@ -1,14 +1,9 @@
 {
-  "versionCode": 2475,
-  "versionName": "5.18.3",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.3%2B2475/ezwallet-5.18.3%2B2475.apk",
-  "sha256": "7d4d6da89ba85687f49b7dbeb6baeb7ccbd6f01183c4f2070ad6d9901791500b",
-  "changelog": "Tablet: Sửa luồng ghi âm giọng nói & dải danh mục nhanh:\n- Giữ hoặc chạm nút Voice trên Tablet sẽ ghi âm trực tiếp ngay tại vị trí bong bóng Voice (không rơi xuống góc dưới và không nhảy sang thanh ngang của điện thoại).\n- Nút Voice tự biến thành hình vuông đỏ Stop ngay tại chỗ, khung sóng âm hiển thị liền kề bên cạnh (đã bỏ nút X thoát — thả tay để tự nhận diện, hoặc chạm nút Stop đỏ để xác nhận).\n- Tối ưu mượt 60–120fps dải kéo chọn danh mục nhanh trên Tablet (bỏ đo GlobalKey.localToGlobal mỗi frame, bỏ Opacity saveLayer trên từng pill, cache widget và tính vị trí bằng toán thuần).\n- Không thay đổi bất kỳ giao diện nào trên điện thoại (0px diff).",
+  "versionCode": 2476,
+  "versionName": "5.18.4",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.4%2B2476/ezwallet-5.18.4.2476.apk",
+  "sha256": "c0899c9c4e66ba626e73c1b00b2735fafedbe2baad95076dbe704be072bc5aeb",
+  "changelog": "Sửa triệt để lỗi đồng bộ ví/màn hình chính, tách cài đặt ghim ví khỏi sync, backfill an toàn toàn bộ giao dịch cũ, gom batch changelog & tải song song Google Drive, làm mới Net Worth sau sync, và thêm cơ chế Máy chính / Máy phụ kèm đối chiếu trước khi đẩy snapshot sạch.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-22T08:42:40.840144Z",
-  "version": "5.18.3",
-  "build": 2475,
-  "tag": "v5.18.3+2475",
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.3%2B2475/ezwallet-5.18.3%2B2475.apk",
-  "url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.3%2B2475/ezwallet-5.18.3%2B2475.apk"
+  "publishedAt": "2026-12-22T10:04:30.795044Z"
 }

@@ -2817,6 +2817,12 @@ class FinanceDatabase extends _$FinanceDatabase {
     wallet = wallet.copyWith(
         dateTimeModified: Value(customDateTimeModified ?? DateTime.now()));
     final String resolvedPk = insert ? uuid.v4() : wallet.walletPk;
+    if (insert) {
+      wallet = wallet.copyWith(
+        walletPk: resolvedPk,
+        homePageWidgetDisplay: Value(defaultWalletHomePageWidgetDisplay),
+      );
+    }
     WalletsCompanion companionToInsert = wallet.toCompanion(true);
 
     if (insert) {

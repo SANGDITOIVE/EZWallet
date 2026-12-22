@@ -26,6 +26,7 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/periodCyclePicker.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ConsumerState, ConsumerStatefulWidget;
@@ -69,6 +70,23 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
   List<WalletWithDetails>? _lastWalletDetails;
   double? _lastKnownNetWorth;
   int? _lastKnownTxCount;
+  int _lastSyncRevision = -1;
+
+  void _invalidateStreamsForSyncIfNeeded(int syncRevision) {
+    if (_lastSyncRevision == -1) {
+      _lastSyncRevision = syncRevision;
+      return;
+    }
+    if (_lastSyncRevision != syncRevision) {
+      _lastSyncRevision = syncRevision;
+      _walletsDetailStream = null;
+      _totalNetWorthStream = null;
+      _cachedAllWallets = null;
+      _cachedTotalWalletKey = null;
+      _lastKnownNetWorth = null;
+      _lastKnownTxCount = null;
+    }
+  }
 
   @override
   void initState() {
@@ -118,6 +136,9 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
     final allWallets = Provider.of<AllWallets>(context);
     final bool useAllWallets = appStateSettings["netWorthAllWallets"] == true;
     final stockValuation = ref.watch(portfolioValuationProvider);
+    final int syncRevision =
+        ref.watch(syncControllerProvider.select((s) => s.syncRevision));
+    _invalidateStreamsForSyncIfNeeded(syncRevision);
 
     return KeepAliveClientMixin(
       child: StreamBuilder<List<TransactionWallet>>(

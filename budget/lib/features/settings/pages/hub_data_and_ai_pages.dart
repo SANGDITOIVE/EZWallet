@@ -39,8 +39,38 @@ class DataSyncHubPage extends ConsumerStatefulWidget {
 
 class _DataSyncHubPageState extends ConsumerState<DataSyncHubPage> {
   late int _tabIndex = widget.initialTab.clamp(0, 2);
+  late SyncDeviceRole _deviceRole =
+      SyncDeviceRolePrefs.read(sharedPreferences);
+  SyncComparisonReport? _comparisonReport;
+  bool _isComparing = false;
+  String? _compareError;
 
   bool _isHighlighted(String id) => widget.highlightSettingId == id;
+
+  Future<void> _setDeviceRole(SyncDeviceRole nextRole) async {
+    await SyncDeviceRolePrefs.write(sharedPreferences, nextRole);
+    if (!mounted) return;
+    setState(() => _deviceRole = nextRole);
+  }
+
+  Future<void> _runComparison() async {
+    if (_isComparing) return;
+    setState(() {
+      _isComparing = true;
+      _compareError = null;
+    });
+    try {
+      final report =
+          await ref.read(deltaSyncEngineProvider).compareLocalAndRemote();
+      if (!mounted) return;
+      setState(() => _comparisonReport = report);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _compareError = e.toString());
+    } finally {
+      if (mounted) setState(() => _isComparing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,102 +132,351 @@ class _DataSyncHubPageState extends ConsumerState<DataSyncHubPage> {
             : authState.platformLabel)
         : 'v2.auto.oauth_not_configured'.tr();
 
-    return SettingGroupCard(
-      title: 'settings_v3.data.tab_sync'.tr(),
+    final bool isVi = isVietnameseLocale(context);
+    final bool isPrimary = _deviceRole == SyncDeviceRole.primary;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingRow(
-          title: 'v2.auto.drive_sync_title'.tr(),
-          description: subtitle,
-          icon: Icons.cloud_sync_outlined,
-          trailing: chip,
-          highlighted: _isHighlighted('sync.drive_account'),
+        SettingGroupCard(
+          title: 'settings_v3.data.tab_sync'.tr(),
+          children: <Widget>[
+            SettingRow(
+              title: 'v2.auto.drive_sync_title'.tr(),
+              description: subtitle,
+              icon: Icons.cloud_sync_outlined,
+              trailing: chip,
+              highlighted: _isHighlighted('sync.drive_account'),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (syncState.message != null &&
+                      syncState.message!.isNotEmpty) ...<Widget>[
+                    Text(
+                      syncState.message!,
+                      style: TextStyle(fontSize: 12.5, color: t.textSecondary),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (authState.needsOneTapReauth)
+                    SettingsButton(
+                      label: 'v2.auto.reauth_one_tap'.tr(),
+                      icon: Icons.refresh_rounded,
+                      role: SettingsButtonRole.primary,
+                      onPressed: () => ref
+                          .read(authControllerProvider.notifier)
+                          .reauthenticateOneTap(),
+                    )
+                  else if (authState.status == AuthStatus.unauthenticated ||
+                      authState.status == AuthStatus.error)
+                    SettingsButton(
+                      label: 'v2.auto.sign_in_drive'.tr(),
+                      icon: Icons.login_rounded,
+                      role: SettingsButtonRole.primary,
+                      onPressed: () =>
+                          ref.read(authControllerProvider.notifier).signIn(),
+                    )
+                  else ...<Widget>[
+                    SettingsButton(
+                      label: syncState.phase == SyncUiPhase.syncing
+                          ? 'v2.auto.syncing'.tr()
+                          : 'v2.auto.sync_now'.tr(),
+                      icon: Icons.sync_rounded,
+                      role: SettingsButtonRole.primary,
+                      isBusy: syncState.phase == SyncUiPhase.syncing,
+                      onPressed: () async {
+                        await ref
+                            .read(syncControllerProvider.notifier)
+                            .onPullToRefresh();
+                        if (mounted && authState.canSync) {
+                          await _runComparison();
+                        }
+                      },
+                    ),
+                    if (authState.canSync) ...<Widget>[
+                      const SizedBox(height: 10),
+                      SettingsButton(
+                        label: _isComparing
+                            ? (isVi
+                                ? 'Đang đối chiếu...'
+                                : 'Comparing...')
+                            : (isVi
+                                ? 'Kiểm tra đối chiếu Drive'
+                                : 'Compare with Google Drive'),
+                        icon: Icons.compare_arrows_rounded,
+                        role: SettingsButtonRole.secondary,
+                        isBusy: _isComparing,
+                        onPressed: _isComparing ? null : _runComparison,
+                      ),
+                      const SizedBox(height: 10),
+                      SettingsButton(
+                        label: isVi
+                            ? (isPrimary
+                                ? 'Đẩy lại snapshot sạch từ máy này'
+                                : 'Đẩy snapshot sạch (đã khóa trên Máy phụ)')
+                            : (isPrimary
+                                ? 'Push clean snapshot from this device'
+                                : 'Push clean snapshot (locked on Secondary)'),
+                        icon: isPrimary
+                            ? Icons.cleaning_services_outlined
+                            : Icons.lock_outline_rounded,
+                        role: SettingsButtonRole.secondary,
+                        onPressed: (!isPrimary ||
+                                syncState.phase == SyncUiPhase.syncing)
+                            ? null
+                            : () => _confirmForcePushCleanSnapshot(context),
+                      ),
+                      if (!isPrimary) ...<Widget>[
+                        const SizedBox(height: 6),
+                        Text(
+                          isVi
+                              ? 'Thiết bị này đang là Máy phụ để tránh vô tình ghi đè/xóa giao dịch cũ trên Drive. Chỉ bật Máy chính trên thiết bị giữ dữ liệu gốc đầy đủ.'
+                              : 'This device is set to Secondary to prevent accidentally overwriting Drive history. Switch to Primary only on your main device.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: t.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ],
+                  if (kEnableLegacyCashewSync) ...<Widget>[
+                    const SizedBox(height: 12),
+                    GoogleAccountLoginButton(
+                      isOutlinedButton: false,
+                      forceButtonName: 'google-drive'.tr(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              if (syncState.message != null &&
-                  syncState.message!.isNotEmpty) ...<Widget>[
-                Text(
-                  syncState.message!,
-                  style: TextStyle(fontSize: 12.5, color: t.textSecondary),
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (authState.needsOneTapReauth)
-                SettingsButton(
-                  label: 'v2.auto.reauth_one_tap'.tr(),
-                  icon: Icons.refresh_rounded,
-                  role: SettingsButtonRole.primary,
-                  onPressed: () => ref
-                      .read(authControllerProvider.notifier)
-                      .reauthenticateOneTap(),
-                )
-              else if (authState.status == AuthStatus.unauthenticated ||
-                  authState.status == AuthStatus.error)
-                SettingsButton(
-                  label: 'v2.auto.sign_in_drive'.tr(),
-                  icon: Icons.login_rounded,
-                  role: SettingsButtonRole.primary,
-                  onPressed: () =>
-                      ref.read(authControllerProvider.notifier).signIn(),
-                )
-              else ...<Widget>[
-                SettingsButton(
-                  label: syncState.phase == SyncUiPhase.syncing
-                      ? 'v2.auto.syncing'.tr()
-                      : 'v2.auto.sync_now'.tr(),
-                  icon: Icons.sync_rounded,
-                  role: SettingsButtonRole.primary,
-                  isBusy: syncState.phase == SyncUiPhase.syncing,
-                  onPressed: () => ref
-                      .read(syncControllerProvider.notifier)
-                      .onPullToRefresh(),
-                ),
-                if (authState.canSync) ...<Widget>[
+        const SizedBox(height: 16),
+        SettingGroupCard(
+          title: isVi ? 'Vai trò thiết bị đồng bộ' : 'Sync device role',
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  SettingsSegmentedTabs<SyncDeviceRole>(
+                    selected: _deviceRole,
+                    onSelected: _setDeviceRole,
+                    items: <({SyncDeviceRole value, String label})>[
+                      (
+                        value: SyncDeviceRole.primary,
+                        label: isVi ? 'Máy chính' : 'Primary',
+                      ),
+                      (
+                        value: SyncDeviceRole.secondary,
+                        label: isVi ? 'Máy phụ' : 'Secondary',
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
-                  SettingsButton(
-                    label: isVietnameseLocale(context)
-                        ? 'Đẩy lại snapshot sạch từ máy này'
-                        : 'Push clean snapshot from this device',
-                    icon: Icons.cleaning_services_outlined,
-                    role: SettingsButtonRole.secondary,
-                    onPressed: syncState.phase == SyncUiPhase.syncing
-                        ? null
-                        : () => _confirmForcePushCleanSnapshot(context),
+                  Text(
+                    isPrimary
+                        ? (isVi
+                            ? 'Máy chính giữ dữ liệu gốc đầy đủ (điện thoại chính). Có thể đẩy snapshot sạch lên Drive sau khi xác nhận đối chiếu.'
+                            : 'Primary holds the authoritative dataset (main phone). Can push a clean snapshot to Drive after comparison check.')
+                        : (isVi
+                            ? 'Máy phụ (ví dụ máy tính bảng) chỉ đồng bộ hai chiều dạng delta op, không thể xóa hàng loạt lịch sử trên Drive.'
+                            : 'Secondary (e.g. tablet) only performs safe two-way delta sync and cannot bulk-delete Drive history.'),
+                    style: TextStyle(fontSize: 12.5, color: t.textSecondary),
                   ),
                 ],
-              ],
-              if (kEnableLegacyCashewSync) ...<Widget>[
-                const SizedBox(height: 12),
-                GoogleAccountLoginButton(
-                  isOutlinedButton: false,
-                  forceButtonName: 'google-drive'.tr(),
-                ),
-              ],
+              ),
+            ),
+          ],
+        ),
+        if (_comparisonReport != null || _compareError != null) ...<Widget>[
+          const SizedBox(height: 16),
+          SettingGroupCard(
+            title: isVi
+                ? 'Đối chiếu: Máy này vs Google Drive'
+                : 'Comparison: Local vs Google Drive',
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: _compareError != null
+                    ? Text(
+                        _compareError!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      )
+                    : _buildComparisonTable(context, _comparisonReport!, isVi),
+              ),
             ],
           ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildComparisonTable(
+    BuildContext context,
+    SyncComparisonReport report,
+    bool isVi,
+  ) {
+    final SettingsVisualTokens t = SettingsVisualTokens.of(context);
+    final Color errorColor = Theme.of(context).colorScheme.error;
+
+    Widget row(String label, int localVal, int remoteVal) {
+      final bool behind = localVal < remoteVal;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 13, color: t.textPrimary),
+              ),
+            ),
+            SizedBox(
+              width: 72,
+              child: Text(
+                '$localVal',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: behind ? errorColor : t.textPrimary,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 72,
+              child: Text(
+                '$remoteVal',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: t.textSecondary,
+                ),
+              ),
+            ),
+          ],
         ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                isVi ? 'Loại dữ liệu' : 'Entity',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: t.textSecondary,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 72,
+              child: Text(
+                isVi ? 'Máy này' : 'Local',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: t.textSecondary,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: 72,
+              child: Text(
+                'Drive',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: t.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const Divider(height: 12),
+        row(isVi ? 'Ví / Tài khoản' : 'Wallets', report.local.wallets,
+            report.remote.wallets),
+        row(isVi ? 'Giao dịch' : 'Transactions', report.local.transactions,
+            report.remote.transactions),
+        row(isVi ? 'Khoản vay / Mục tiêu' : 'Loans / Goals',
+            report.local.objectives, report.remote.objectives),
+        row(isVi ? 'Lệnh chứng khoán' : 'Stock trades',
+            report.local.stockTrades, report.remote.stockTrades),
+        const SizedBox(height: 8),
+        Text(
+          isVi
+              ? 'File changelog đang chờ trên Drive: ${report.changelogFilesCount}'
+              : 'Pending changelog files on Drive: ${report.changelogFilesCount}',
+          style: TextStyle(fontSize: 12, color: t.textSecondary),
+        ),
+        if (report.transactionsMissingLocally > 0) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            isVi
+                ? 'Cảnh báo: Máy này đang thiếu ${report.transactionsMissingLocally} giao dịch so với Drive. Hãy bấm "Đồng bộ ngay" để kéo đủ dữ liệu trước.'
+                : 'Warning: This device is missing ${report.transactionsMissingLocally} transactions compared to Drive. Tap "Sync now" first.',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: errorColor,
+            ),
+          ),
+        ],
       ],
     );
   }
 
   Future<void> _confirmForcePushCleanSnapshot(BuildContext context) async {
     final bool isVi = isVietnameseLocale(context);
+    if (_deviceRole != SyncDeviceRole.primary) return;
+
+    // Always compare local vs Drive counts before allowing a destructive push.
+    await _runComparison();
+    if (!mounted) return;
+    final SyncComparisonReport? report = _comparisonReport;
+    final int missingTx = report?.transactionsMissingLocally ?? 0;
+    final bool hasRisk = report != null && report.isLocalBehindRemote;
+
     final bool? confirmed = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) {
+        final Color errorColor = Theme.of(dialogContext).colorScheme.error;
         return AlertDialog(
           title: Text(
-            isVi
-                ? 'Đẩy lại snapshot sạch?'
-                : 'Push clean snapshot?',
+            hasRisk
+                ? (isVi
+                    ? 'Cảnh báo: Máy này đang ít dữ liệu hơn Drive!'
+                    : 'Warning: Local has fewer items than Drive!')
+                : (isVi
+                    ? 'Đẩy lại snapshot sạch?'
+                    : 'Push clean snapshot?'),
+            style: hasRisk ? TextStyle(color: errorColor) : null,
           ),
           content: Text(
-            isVi
-                ? 'Toàn bộ dữ liệu hiện tại trên thiết bị này sẽ trở thành bản gốc mới trên Google Drive, đồng thời dọn sạch các file changelog cũ. Các thiết bị khác sẽ tự động bỏ các mục ma khi đồng bộ lại.'
-                : 'All current data on this device will replace the baseline snapshot on Google Drive and clear old changelog files. Other devices will remove stale ghost items on their next sync.',
+            hasRisk
+                ? (isVi
+                    ? 'Máy này có ${report.local.transactions} giao dịch trong khi Drive có ${report.remote.transactions} giao dịch (thiếu $missingTx).\n\nNếu tiếp tục, $missingTx giao dịch cũ trên Drive sẽ bị đánh dấu XÓA (tombstone) và lan sang tất cả thiết bị khác!\n\nBạn có chắc chắn muốn ghi đè không?'
+                    : 'This device has ${report.local.transactions} transactions while Drive has ${report.remote.transactions} ($missingTx missing).\n\nContinuing will mark $missingTx transactions on Drive as DELETED across all devices!\n\nAre you sure you want to overwrite Drive?')
+                : (isVi
+                    ? 'Toàn bộ dữ liệu hiện tại trên thiết bị này sẽ trở thành bản gốc mới trên Google Drive, đồng thời dọn sạch các file changelog cũ. Các thiết bị khác sẽ tự động bỏ các mục ma khi đồng bộ lại.'
+                    : 'All current data on this device will replace the baseline snapshot on Google Drive and clear old changelog files. Other devices will remove stale ghost items on their next sync.'),
           ),
           actions: <Widget>[
             TextButton(
@@ -205,8 +484,15 @@ class _DataSyncHubPageState extends ConsumerState<DataSyncHubPage> {
               child: Text(isVi ? 'Hủy' : 'Cancel'),
             ),
             FilledButton(
+              style: hasRisk
+                  ? FilledButton.styleFrom(backgroundColor: errorColor)
+                  : null,
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(isVi ? 'Đẩy lại ngay' : 'Push now'),
+              child: Text(
+                hasRisk
+                    ? (isVi ? 'Vẫn ghi đè (nguy hiểm)' : 'Overwrite anyway')
+                    : (isVi ? 'Đẩy lại ngay' : 'Push now'),
+              ),
             ),
           ],
         );
@@ -216,6 +502,9 @@ class _DataSyncHubPageState extends ConsumerState<DataSyncHubPage> {
     await ref
         .read(syncControllerProvider.notifier)
         .forcePushCleanSnapshot(isVietnamese: isVi);
+    if (mounted) {
+      await _runComparison();
+    }
   }
 
   Widget _buildBackupTab(BuildContext context) {

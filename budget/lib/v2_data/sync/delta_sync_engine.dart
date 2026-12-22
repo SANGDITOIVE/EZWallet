@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../v2_core/auth/auth_service.dart';
 import '../../v2_core/config/feature_flags.dart';
@@ -12,6 +13,86 @@ import 'drive_sync_gateway.dart';
 import 'hlc_clock.dart';
 import 'ledger_snapshot.dart';
 import 'v2_changelog_recorder.dart';
+
+/// Per-device role for safe multi-device sync (`Primary` vs `Secondary`).
+///
+/// Stored strictly locally in [SharedPreferences] — never synced to Drive.
+enum SyncDeviceRole {
+  primary,
+  secondary;
+
+  String get storageValue => name;
+
+  static SyncDeviceRole fromStorage(String? raw) {
+    if (raw == 'primary') return SyncDeviceRole.primary;
+    return SyncDeviceRole.secondary;
+  }
+}
+
+class SyncDeviceRolePrefs {
+  static const String storageKey = 'ezwallet_sync_device_role_v1';
+
+  static SyncDeviceRole read(SharedPreferences? prefs) {
+    if (prefs == null) return SyncDeviceRole.secondary;
+    return SyncDeviceRole.fromStorage(prefs.getString(storageKey));
+  }
+
+  static Future<void> write(SharedPreferences prefs, SyncDeviceRole role) async {
+    await prefs.setString(storageKey, role.storageValue);
+  }
+}
+
+class SyncEntityCounts {
+  final int wallets;
+  final int transactions;
+  final int objectives;
+  final int stockTrades;
+
+  const SyncEntityCounts({
+    this.wallets = 0,
+    this.transactions = 0,
+    this.objectives = 0,
+    this.stockTrades = 0,
+  });
+
+  factory SyncEntityCounts.fromSnapshot(LedgerSnapshot snapshot) {
+    return SyncEntityCounts(
+      wallets: snapshot.activeByType('wallet').length,
+      transactions: snapshot.activeByType('transaction').length,
+      objectives: snapshot.activeByType('objective').length,
+      stockTrades: snapshot.activeByType('stock_trade').length,
+    );
+  }
+}
+
+class SyncComparisonReport {
+  final SyncEntityCounts local;
+  final SyncEntityCounts remote;
+  final int changelogFilesCount;
+  final DateTime? remoteCompactedAt;
+  final bool hasRemoteSnapshot;
+
+  const SyncComparisonReport({
+    required this.local,
+    required this.remote,
+    required this.changelogFilesCount,
+    this.remoteCompactedAt,
+    required this.hasRemoteSnapshot,
+  });
+
+  /// Positive when local has fewer transactions than Drive (pushing a clean
+  /// snapshot would emit delete tombstones for this many transactions).
+  int get transactionsMissingLocally =>
+      (remote.transactions - local.transactions) > 0
+          ? (remote.transactions - local.transactions)
+          : 0;
+
+  bool get isLocalBehindRemote =>
+      local.transactions < remote.transactions ||
+      local.wallets < remote.wallets ||
+      local.objectives < remote.objectives ||
+      local.stockTrades < remote.stockTrades;
+}
 
 class SyncRunResult {
   final int pushedOps;
@@ -41,6 +122,11 @@ abstract class LocalDeltaStore {
   Future<LedgerSnapshot> readLocalSnapshot();
   Future<void> consumeMcpInboxPayload(Map<String, dynamic> payload);
   Future<void> ensureCatalogOps(HlcClock clock);
+  Future<int> ensureMissingHistoryOps(
+    HlcClock clock,
+    LedgerSnapshot knownSnapshot,
+  );
+  Future<SyncEntityCounts> countLocalEntities();
   Future<LedgerSnapshot> buildCleanSnapshotFromLocal(
     HlcClock clock, {
     LedgerSnapshot? previousRemoteSnapshot,
@@ -87,6 +173,17 @@ class InMemoryLocalDeltaStore implements LocalDeltaStore {
   Future<void> ensureCatalogOps(HlcClock clock) async {}
 
   @override
+  Future<int> ensureMissingHistoryOps(
+    HlcClock clock,
+    LedgerSnapshot knownSnapshot,
+  ) async =>
+      0;
+
+  @override
+  Future<SyncEntityCounts> countLocalEntities() async =>
+      SyncEntityCounts.fromSnapshot(_snapshot);
+
+  @override
   Future<LedgerSnapshot> buildCleanSnapshotFromLocal(
     HlcClock clock, {
     LedgerSnapshot? previousRemoteSnapshot,
@@ -110,6 +207,8 @@ class InMemoryLocalDeltaStore implements LocalDeltaStore {
 class DeltaSyncEngine {
   static const int compactionFileThreshold = 50;
   static const Duration compactionMaxAge = Duration(days: 7);
+  static const int batchUploadThreshold = 20;
+  static const int maxOpsPerBatchFile = 100;
 
   final DriveSyncGateway gateway;
   final LocalDeltaStore localStore;
@@ -202,13 +301,13 @@ class DeltaSyncEngine {
 
     final remoteOps = <DeltaOp>[];
     for (final file in changelogFiles) {
-      try {
-        final op =
-            DeltaOp.fromJson(jsonDecode(file.content) as Map<String, dynamic>);
-        clock.receive(HlcTimestamp.parse(op.hlcTimestamp));
-        remoteOps.add(op);
-      } catch (_) {
-        // Ignore corrupt single changelog file rather than failing full sync
+      for (final op in _decodeChangelogFile(file.content)) {
+        try {
+          clock.receive(HlcTimestamp.parse(op.hlcTimestamp));
+          remoteOps.add(op);
+        } catch (_) {
+          // Ignore corrupt single op timestamp rather than failing full sync
+        }
       }
     }
 
@@ -220,16 +319,32 @@ class DeltaSyncEngine {
 
     // Merge local + remote snapshot entities + remote, freshly-pushed, and mid-flight ops via LWW
     final baseMerged = _mergeSnapshots(localSnapshot, remoteSnapshot);
-    final finalMerged = baseMerged.applyOps([...remoteOps, ...pushedOps]);
-    final safeLocalMerged = midFlightUnsynced.isEmpty
+    var finalMerged = baseMerged.applyOps([...remoteOps, ...pushedOps]);
+    var safeLocalMerged = midFlightUnsynced.isEmpty
         ? finalMerged
         : finalMerged.applyOps(midFlightUnsynced);
     await localStore.applyMergedSnapshot(safeLocalMerged);
 
-    // 4. Auto Compaction if > 50 files OR > 7 days since last compaction
+    // 3b. Safely backfill historical transactions/pending/rules that exist
+    // locally but are completely absent from the merged snapshot (including
+    // remote delete tombstones, so deleted records are NEVER resurrected).
+    final backfilledCount =
+        await localStore.ensureMissingHistoryOps(clock, safeLocalMerged);
+    if (backfilledCount > 0) {
+      final backfilledPushed = await _pushUnsyncedOps();
+      if (backfilledPushed.isNotEmpty) {
+        pushedOps.addAll(backfilledPushed);
+        finalMerged = finalMerged.applyOps(backfilledPushed);
+        safeLocalMerged = safeLocalMerged.applyOps(backfilledPushed);
+        await localStore.applyMergedSnapshot(safeLocalMerged);
+      }
+    }
+
+    // 4. Auto Compaction if > 50 files OR > 50 ops OR > 7 days since last compaction
     final age = _nowUtc().difference(remoteSnapshot.compactedAt);
     final needsCompaction =
         changelogFiles.length > compactionFileThreshold ||
+            remoteOps.length > compactionFileThreshold ||
             (changelogFiles.isNotEmpty && age >= compactionMaxAge);
 
     var compacted = false;
@@ -292,12 +407,12 @@ class DeltaSyncEngine {
           remoteSnapshot ?? LedgerSnapshot.empty(now: _nowUtc());
       final remoteOps = <DeltaOp>[];
       for (final file in changelogFiles) {
-        try {
-          final op =
-              DeltaOp.fromJson(jsonDecode(file.content) as Map<String, dynamic>);
-          clock.receive(HlcTimestamp.parse(op.hlcTimestamp));
-          remoteOps.add(op);
-        } catch (_) {}
+        for (final op in _decodeChangelogFile(file.content)) {
+          try {
+            clock.receive(HlcTimestamp.parse(op.hlcTimestamp));
+            remoteOps.add(op);
+          } catch (_) {}
+        }
       }
       if (remoteOps.isNotEmpty) {
         mergedRemote = mergedRemote.applyOps(remoteOps);
@@ -327,19 +442,101 @@ class DeltaSyncEngine {
     }
   }
 
+  /// Fetches read-only counts comparing this device's local SQLite database
+  /// against the current Google Drive snapshot + pending changelog files.
+  Future<SyncComparisonReport> compareLocalAndRemote() async {
+    final localCounts = await localStore.countLocalEntities();
+    final remoteSnapshot = await gateway.readLatestSnapshot();
+    final changelogFiles = await gateway.listChangelogFiles();
+    var mergedRemote =
+        remoteSnapshot ?? LedgerSnapshot.empty(now: _nowUtc());
+    final remoteOps = <DeltaOp>[];
+    for (final file in changelogFiles) {
+      remoteOps.addAll(_decodeChangelogFile(file.content));
+    }
+    if (remoteOps.isNotEmpty) {
+      mergedRemote = mergedRemote.applyOps(remoteOps);
+    }
+    return SyncComparisonReport(
+      local: localCounts,
+      remote: SyncEntityCounts.fromSnapshot(mergedRemote),
+      changelogFilesCount: changelogFiles.length,
+      remoteCompactedAt: remoteSnapshot?.compactedAt,
+      hasRemoteSnapshot: remoteSnapshot != null,
+    );
+  }
+
+  /// Decodes either a legacy single-op changelog JSON file or a v1 batch file
+  /// (`{"batch_version": 1, "ops": [...]}`).
+  static List<DeltaOp> _decodeChangelogFile(String content) {
+    try {
+      final decoded = jsonDecode(content);
+      if (decoded is Map<String, dynamic>) {
+        final opsRaw = decoded['ops'];
+        if (opsRaw is List) {
+          final out = <DeltaOp>[];
+          for (final item in opsRaw) {
+            if (item is Map<String, dynamic>) {
+              try {
+                out.add(DeltaOp.fromJson(item));
+              } catch (_) {}
+            } else if (item is Map) {
+              try {
+                out.add(DeltaOp.fromJson(Map<String, dynamic>.from(item)));
+              } catch (_) {}
+            }
+          }
+          return out;
+        }
+        return [DeltaOp.fromJson(decoded)];
+      }
+    } catch (_) {
+      // Ignore corrupt single changelog file rather than failing full sync.
+    }
+    return const [];
+  }
+
   Future<List<DeltaOp>> _pushUnsyncedOps() async {
     final unsynced = await localStore.getUnsyncedOps();
     if (unsynced.isEmpty) return const [];
     final pushed = <DeltaOp>[];
     final pushedIds = <String>[];
-    for (final op in unsynced) {
-      await gateway.uploadChangelogFile(
-        op.driveFileName,
-        jsonEncode(op.toJson()),
-      );
-      pushed.add(op);
-      pushedIds.add(op.opId);
+
+    if (unsynced.length >= batchUploadThreshold) {
+      for (var i = 0; i < unsynced.length; i += maxOpsPerBatchFile) {
+        final end = (i + maxOpsPerBatchFile < unsynced.length)
+            ? i + maxOpsPerBatchFile
+            : unsynced.length;
+        final chunk = unsynced.sublist(i, end);
+        final first = chunk.first;
+        final last = chunk.last;
+        final shortId = last.opId.length >= 8
+            ? last.opId.substring(0, 8)
+            : last.opId;
+        final fileName =
+            'batch_${first.hlcTimestamp}_${first.deviceId}_$shortId.json'
+                .replaceAll(':', '-');
+        final body = jsonEncode(<String, dynamic>{
+          'batch_version': 1,
+          'device_id': first.deviceId,
+          'count': chunk.length,
+          'ops': chunk.map((op) => op.toJson()).toList(growable: false),
+        });
+        await gateway.uploadChangelogFile(fileName, body);
+        pushed.addAll(chunk);
+        pushedIds.addAll(chunk.map((op) => op.opId));
+      }
+    } else {
+      for (final op in unsynced) {
+        await gateway.uploadChangelogFile(
+          op.driveFileName,
+          jsonEncode(op.toJson()),
+        );
+        pushed.add(op);
+        pushedIds.add(op.opId);
+      }
     }
+
     if (pushedIds.isNotEmpty) {
       await localStore.markOpsSynced(pushedIds, _nowUtc());
     }
@@ -381,12 +578,14 @@ class SyncUiState {
   final SyncUiPhase phase;
   final DateTime? lastSyncedAt;
   final int pendingLocalOps;
+  final int syncRevision;
   final String? message;
 
   const SyncUiState({
     required this.phase,
     this.lastSyncedAt,
     this.pendingLocalOps = 0,
+    this.syncRevision = 0,
     this.message,
   });
 
@@ -394,6 +593,7 @@ class SyncUiState {
     SyncUiPhase? phase,
     DateTime? lastSyncedAt,
     int? pendingLocalOps,
+    int? syncRevision,
     String? message,
     bool clearMessage = false,
   }) {
@@ -401,6 +601,7 @@ class SyncUiState {
       phase: phase ?? this.phase,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       pendingLocalOps: pendingLocalOps ?? this.pendingLocalOps,
+      syncRevision: syncRevision ?? this.syncRevision,
       message: clearMessage ? null : (message ?? this.message),
     );
   }
@@ -450,6 +651,7 @@ class SyncController extends StateNotifier<SyncUiState> {
         phase: SyncUiPhase.idle,
         lastSyncedAt: DateTime.now().toUtc(),
         pendingLocalOps: pending.length,
+        syncRevision: state.syncRevision + 1,
         message: result.compacted
             ? 'v2.sync.synced_and_compacted'
                 .tr(args: ['${result.compactedFilesRemoved}'])
@@ -489,6 +691,7 @@ class SyncController extends StateNotifier<SyncUiState> {
         phase: SyncUiPhase.idle,
         lastSyncedAt: DateTime.now().toUtc(),
         pendingLocalOps: pending.length,
+        syncRevision: state.syncRevision + 1,
         message: isVietnamese
             ? 'Đã đẩy snapshot sạch từ máy này (${result.compactedFilesRemoved} file cũ đã dọn).'
             : 'Pushed clean snapshot from this device (${result.compactedFilesRemoved} old changelog files cleared).',

@@ -159,7 +159,67 @@ class GoogleDriveRestGateway implements DriveSyncGateway {
     http.Client? httpClient,
   }) : _httpClient = httpClient ?? http.Client();
 
+  static const int _maxConcurrentRequests = 5;
+  static const int _maxRetryAttempts = 3;
+
   Future<Map<String, String>> _headers() => authService.getAuthHeaders();
+
+  bool _isTransientStatus(int statusCode) =>
+      statusCode == 429 ||
+      statusCode == 500 ||
+      statusCode == 502 ||
+      statusCode == 503 ||
+      statusCode == 504;
+
+  Future<T> _withRetry<T>(Future<T> Function() action) async {
+    Object? lastError;
+    for (var attempt = 0; attempt < _maxRetryAttempts; attempt++) {
+      try {
+        return await action();
+      } on SyncNetworkException catch (e) {
+        lastError = e;
+        if (attempt == _maxRetryAttempts - 1 ||
+            !e.message.contains('429') &&
+                !e.message.contains('500') &&
+                !e.message.contains('502') &&
+                !e.message.contains('503') &&
+                !e.message.contains('504')) {
+          rethrow;
+        }
+      } on SocketException catch (e) {
+        lastError = e;
+        if (attempt == _maxRetryAttempts - 1) rethrow;
+      } on http.ClientException catch (e) {
+        lastError = e;
+        if (attempt == _maxRetryAttempts - 1) rethrow;
+      }
+      final delayMs = 400 * (attempt + 1) * (attempt + 1);
+      await Future<void>.delayed(Duration(milliseconds: delayMs));
+    }
+    throw lastError ?? const SyncNetworkException('Drive request failed');
+  }
+
+  Future<List<R>> _mapWithConcurrency<T, R>(
+    List<T> items,
+    Future<R> Function(T item) task, {
+    int concurrency = _maxConcurrentRequests,
+  }) async {
+    if (items.isEmpty) return const [];
+    final results = List<R?>.filled(items.length, null);
+    var nextIndex = 0;
+    Future<void> worker() async {
+      while (true) {
+        final idx = nextIndex++;
+        if (idx >= items.length) return;
+        results[idx] = await task(items[idx]);
+      }
+    }
+
+    final workerCount =
+        items.length < concurrency ? items.length : concurrency;
+    await Future.wait(List.generate(workerCount, (_) => worker()));
+    return results.cast<R>();
+  }
 
   Future<String> _ensureFolder(String name, {String? parentId}) async {
     final headers = await _headers();
@@ -226,26 +286,42 @@ class GoogleDriveRestGateway implements DriveSyncGateway {
       _throwIfAuthOrHttpError(res);
       final decoded = jsonDecode(res.body) as Map<String, dynamic>;
       final files = (decoded['files'] as List?) ?? const [];
+      final eligible = <Map<String, dynamic>>[];
       for (final raw in files) {
-        final id = raw['id'].toString();
-        final name = raw['name'].toString();
+        final map = raw as Map<String, dynamic>;
+        final name = map['name'].toString();
         if (!name.endsWith('.json') || name.endsWith('.tmp.json')) continue;
-        final contentRes = await _httpClient.get(
-          Uri.https('www.googleapis.com', '/drive/v3/files/$id', {'alt': 'media'}),
-          headers: headers,
-        );
-        _throwIfAuthOrHttpError(contentRes);
-        results.add(
-          DriveSyncFile(
+        eligible.add(map);
+      }
+      final downloaded = await _mapWithConcurrency<Map<String, dynamic>, DriveSyncFile>(
+        eligible,
+        (raw) async {
+          final id = raw['id'].toString();
+          final name = raw['name'].toString();
+          final contentRes = await _withRetry(() async {
+            final r = await _httpClient.get(
+              Uri.https('www.googleapis.com', '/drive/v3/files/$id', {'alt': 'media'}),
+              headers: headers,
+            );
+            if (_isTransientStatus(r.statusCode)) {
+              throw SyncNetworkException(
+                'Drive API error ${r.statusCode}: ${r.body}',
+              );
+            }
+            return r;
+          });
+          _throwIfAuthOrHttpError(contentRes);
+          return DriveSyncFile(
             id: id,
             name: name,
             modifiedTime:
                 DateTime.tryParse((raw['modifiedTime'] ?? '').toString()) ??
                     DateTime.now().toUtc(),
             content: utf8.decode(contentRes.bodyBytes),
-          ),
-        );
-      }
+          );
+        },
+      );
+      results.addAll(downloaded);
       pageToken = decoded['nextPageToken']?.toString();
     } while (pageToken != null && pageToken.isNotEmpty);
     return results;
@@ -362,18 +438,27 @@ class GoogleDriveRestGateway implements DriveSyncGateway {
 
   @override
   Future<void> deleteChangelogFiles(List<String> fileIds) async {
+    if (fileIds.isEmpty) return;
     final headers = await _headers();
-    for (final id in fileIds) {
-      final res = await _httpClient.delete(
-        Uri.https('www.googleapis.com', '/drive/v3/files/$id'),
-        headers: headers,
-      );
+    await _mapWithConcurrency<String, void>(fileIds, (id) async {
+      final res = await _withRetry(() async {
+        final r = await _httpClient.delete(
+          Uri.https('www.googleapis.com', '/drive/v3/files/$id'),
+          headers: headers,
+        );
+        if (_isTransientStatus(r.statusCode)) {
+          throw SyncNetworkException(
+            'Drive API error ${r.statusCode}: ${r.body}',
+          );
+        }
+        return r;
+      });
       if (res.statusCode != HttpStatus.noContent &&
           res.statusCode != HttpStatus.ok &&
           res.statusCode != HttpStatus.notFound) {
         _throwIfAuthOrHttpError(res);
       }
-    }
+    });
   }
 
   @override

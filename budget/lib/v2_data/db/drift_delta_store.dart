@@ -196,6 +196,119 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     }
   }
 
+  /// Safely backfills historical `transactions`, `pending_transactions`,
+  /// `merchant_category_rules`, and `ignore_rules` that exist locally but are
+  /// completely absent from [knownSnapshot] (never resurrecting tombstones).
+  ///
+  /// Must be called *after* pulling remote snapshot + changelog so remote
+  /// delete tombstones are present in [knownSnapshot].
+  @override
+  Future<int> ensureMissingHistoryOps(
+    HlcClock clock,
+    LedgerSnapshot knownSnapshot,
+  ) async {
+    final entries = <SyncChangelogCompanion>[];
+
+    void queueIfMissing(
+      String entityType,
+      String entityId,
+      Map<String, dynamic> payload,
+    ) {
+      if (entityId.trim().isEmpty) return;
+      final key = '$entityType:$entityId';
+      // Skip if already present in snapshot — including delete tombstones!
+      if (knownSnapshot.entities.containsKey(key)) return;
+      entries.add(
+        SyncChangelogCompanion.insert(
+          opId: _uuid.v4(),
+          deviceId: deviceId,
+          entityType: entityType,
+          entityId: entityId,
+          opType: 'upsert',
+          payloadJson: jsonEncode(payload),
+          hlcTimestamp: clock.tick().serialize(),
+        ),
+      );
+    }
+
+    final txs = await db.select(db.transactions).get();
+    for (final tx in txs) {
+      queueIfMissing(
+        'transaction',
+        tx.transactionPk,
+        V2ChangelogRecorder.transactionPayload(tx),
+      );
+    }
+
+    final pendings = await db.select(db.pendingTransactions).get();
+    for (final p in pendings) {
+      queueIfMissing('pending_transaction', p.id, <String, dynamic>{
+        'id': p.id,
+        'source': p.source,
+        'raw_app_pkg': p.rawAppPkg,
+        'merchant_or_title': p.merchantOrTitle,
+        'amount_minor': p.amountMinor,
+        'direction': p.direction,
+        'paired_pending_id': p.pairedPendingId,
+        'suggested_wallet_id': p.suggestedWalletId,
+        'suggested_category_id': p.suggestedCategoryId,
+        'confidence': p.confidence,
+        'dedupe_hash': p.dedupeHash,
+        'status': p.status,
+        'occurred_at': p.occurredAt.toUtc().toIso8601String(),
+        'created_at': p.createdAt.toUtc().toIso8601String(),
+        'sanitized_snippet': p.sanitizedSnippet,
+      });
+    }
+
+    final merchantRules = await db.select(db.merchantCategoryRules).get();
+    for (final r in merchantRules) {
+      queueIfMissing('merchant_rule', r.id, <String, dynamic>{
+        'id': r.id,
+        'normalized_merchant': r.normalizedMerchant,
+        'category_id': r.categoryId,
+        'wallet_id': r.walletId,
+        'hit_count': r.hitCount,
+        'updated_at': r.updatedAt.toUtc().toIso8601String(),
+      });
+    }
+
+    final ignoreRules = await db.select(db.ignoreRules).get();
+    for (final r in ignoreRules) {
+      queueIfMissing('ignore_rule', r.id, <String, dynamic>{
+        'id': r.id,
+        'package_name': r.packageName,
+        'keyword_regex': r.keywordRegex,
+        'hit_count': r.hitCount,
+        'enabled': r.enabled,
+      });
+    }
+
+    if (entries.isEmpty) return 0;
+    await db.batch((batch) {
+      batch.insertAll(
+        db.syncChangelog,
+        entries,
+        mode: InsertMode.insertOrReplace,
+      );
+    });
+    return entries.length;
+  }
+
+  @override
+  Future<SyncEntityCounts> countLocalEntities() async {
+    final wallets = await db.select(db.wallets).get();
+    final txs = await db.select(db.transactions).get();
+    final objectives = await db.select(db.objectives).get();
+    final stockTrades = await db.select(db.stockTrades).get();
+    return SyncEntityCounts(
+      wallets: wallets.length,
+      transactions: txs.length,
+      objectives: objectives.length,
+      stockTrades: stockTrades.where((t) => !t.deleted).length,
+    );
+  }
+
   Future<void> _appendIfCatalogChanged({
     required LedgerSnapshot snapshot,
     required HlcClock clock,
@@ -1048,12 +1161,9 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     final order = _parseNullableInt(data['order']);
     final dateCreated = _parseNullableUtcDate(data['date_created']);
     final dateTimeModified = _parseNullableUtcDate(data['date_time_modified']);
-    final widgetDisplay = data.containsKey('home_page_widget_display')
-        ? (data['home_page_widget_display'] as List?)
-            ?.map((e) => _parseEnumByIndex(e, HomePageWidgetDisplay.values))
-            .whereType<HomePageWidgetDisplay>()
-            .toList()
-        : null;
+    // home_page_widget_display is intentionally treated as local per-device UI
+    // state: existing wallets preserve their local pin settings, and newly
+    // synced wallets default to showing in both WalletSwitcher and WalletList.
 
     final existing = await (db.select(db.wallets)
           ..where((w) => w.walletPk.equals(rec.entityId)))
@@ -1082,9 +1192,6 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
           dateTimeModified: data.containsKey('date_time_modified')
               ? Value(dateTimeModified)
               : const Value.absent(),
-          homePageWidgetDisplay: data.containsKey('home_page_widget_display')
-              ? Value(widgetDisplay)
-              : const Value.absent(),
         ),
       );
       return;
@@ -1105,7 +1212,7 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             dateTimeModified: dateTimeModified != null
                 ? Value(dateTimeModified)
                 : const Value.absent(),
-            homePageWidgetDisplay: Value(widgetDisplay),
+            homePageWidgetDisplay: Value(defaultWalletHomePageWidgetDisplay),
           ),
           mode: InsertMode.insertOrIgnore,
         );
@@ -1833,6 +1940,7 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             order: 0,
             currency: const Value('vnd'),
             decimals: const Value(0),
+            homePageWidgetDisplay: Value(defaultWalletHomePageWidgetDisplay),
           ),
           mode: InsertMode.insertOrIgnore,
         );

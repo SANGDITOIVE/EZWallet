@@ -268,8 +268,8 @@ class V2ChangelogRecorder {
       'currency': wallet.currency,
       'currency_format': wallet.currencyFormat,
       'decimals': wallet.decimals,
-      'home_page_widget_display':
-          wallet.homePageWidgetDisplay?.map((e) => e.index).toList(),
+      // home_page_widget_display is per-device UI pin state and intentionally
+      // excluded from cross-device sync payloads.
     };
   }
 
