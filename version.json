@@ -1,14 +1,14 @@
 {
-  "versionCode": 2474,
-  "versionName": "5.18.2",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.2%2B2474/ezwallet-5.18.2%2B2474.apk",
-  "sha256": "1f1e87fbd605db4bc8e45375810dfb1ce7d47b41b717af912aee2294acf88444",
-  "changelog": "Sửa triệt để lỗi đồng bộ làm mất hoặc hồi sinh categories, wallets, budgets, objectives, transactions:\n- Ghi đầy đủ vào sync_changelog cho tất cả thao tác batch, merge, xóa (forceDeleteBudgets, forceDeleteObjectives, subcategory con), move/shift/fixOrder.\n- Tắt cơ chế Cashew cũ tự chạm dateTimeModified của category mỗi khi tạo/sửa giao dịch (tránh ghi đè tombstone và hoàn tác chỉnh sửa danh mục).\n- Chuẩn hóa timestamp UTC theo giây nguyên khớp Drift SQLite để tránh phát op trùng lặp.\n- Đồng bộ đầy đủ trường cho wallet, category, budget (giữ số tiền thực), objective, associated_title, category_budget_limit; giữ nguyên các trường tùy chọn của giao dịch khi nhận payload cũ.\n- Lưu merged_into trong tombstone khi gộp danh mục/ví để các máy tự chuyển giao dịch còn sót sang đích mới và tuyệt đối không tạo lại danh mục/ví ma.\n- Đọc lại unsynced ops giữa chừng khi đang sync tránh ghi đè thao tác vừa sửa; thêm phân trang nextPageToken cho Google Drive.\n- Thêm nút 'Đẩy lại snapshot sạch từ máy này' trong Cài đặt → Dữ liệu & Đồng bộ.",
+  "versionCode": 2475,
+  "versionName": "5.18.3",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.3%2B2475/ezwallet-5.18.3%2B2475.apk",
+  "sha256": "7d4d6da89ba85687f49b7dbeb6baeb7ccbd6f01183c4f2070ad6d9901791500b",
+  "changelog": "Tablet: Sửa luồng ghi âm giọng nói & dải danh mục nhanh:\n- Giữ hoặc chạm nút Voice trên Tablet sẽ ghi âm trực tiếp ngay tại vị trí bong bóng Voice (không rơi xuống góc dưới và không nhảy sang thanh ngang của điện thoại).\n- Nút Voice tự biến thành hình vuông đỏ Stop ngay tại chỗ, khung sóng âm hiển thị liền kề bên cạnh (đã bỏ nút X thoát — thả tay để tự nhận diện, hoặc chạm nút Stop đỏ để xác nhận).\n- Tối ưu mượt 60–120fps dải kéo chọn danh mục nhanh trên Tablet (bỏ đo GlobalKey.localToGlobal mỗi frame, bỏ Opacity saveLayer trên từng pill, cache widget và tính vị trí bằng toán thuần).\n- Không thay đổi bất kỳ giao diện nào trên điện thoại (0px diff).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-22T06:54:47.013011Z",
-  "version": "5.18.2",
-  "build": 2474,
-  "tag": "v5.18.2+2474",
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.2%2B2474/ezwallet-5.18.2%2B2474.apk",
-  "url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.2%2B2474/ezwallet-5.18.2%2B2474.apk"
+  "publishedAt": "2026-12-22T08:42:40.840144Z",
+  "version": "5.18.3",
+  "build": 2475,
+  "tag": "v5.18.3+2475",
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.3%2B2475/ezwallet-5.18.3%2B2475.apk",
+  "url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.3%2B2475/ezwallet-5.18.3%2B2475.apk"
 }
