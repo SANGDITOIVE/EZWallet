@@ -26,6 +26,7 @@ import 'package:budget/v2_core/voice/voice_model_manager.dart';
 import 'package:budget/v2_core/voice/voice_offline_sync_service.dart';
 import 'package:budget/v2_core/voice/voice_stt_isolate.dart';
 import 'package:budget/v2_core/voice/voice_transaction_parser.dart';
+import 'package:budget/v2_features/home/quick_categories_service.dart';
 import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
 import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
@@ -41,6 +42,7 @@ import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/selectAmount.dart';
 import 'package:budget/widgets/tappable.dart';
 import 'package:budget/widgets/adaptive_nav/dock/dock_models.dart';
+import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
@@ -50,6 +52,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
 import 'package:math_expressions/math_expressions.dart';
 import 'package:provider/provider.dart';
 
+/// Signals fired by Tablet's hold-to-talk Voice bubble so release/cancel
+/// cleanly controls the active `_QuickAddBottomOverlay` recording session.
+final ValueNotifier<int> voiceHoldReleaseRevision = ValueNotifier<int>(0);
+final ValueNotifier<int> voiceHoldCancelRevision = ValueNotifier<int>(0);
+
 /// Shows the horizontal quick-add bar sliding up from the bottom menu bar:
 /// - Optional horizontal category suggestion bubbles on top
 /// - Full-width horizontal rectangular cluster: [ Spend | Income | Transfer | Camera (icon only) ]
@@ -58,31 +65,43 @@ Future<void> showQuickAddFromBottomBar(
   VoidCallback? onScanCompleted,
   String? initialWalletPk,
   bool autoStartVoice = false,
+  bool isHoldSession = false,
 }) async {
+  final bool isTablet = MediaQuery.sizeOf(context).width >= 600;
   final bool isSubPage = Navigator.of(context).canPop();
-  final double bottomOffset = isSubPage
-      ? max(16.0, MediaQuery.paddingOf(context).bottom + 16.0) + 74.0
-      : max(10.0, MediaQuery.paddingOf(context).bottom + 6.0) + 96.0;
+  final double bottomOffset = isTablet
+      ? max(16.0, MediaQuery.paddingOf(context).bottom + 16.0)
+      : (isSubPage
+          ? max(16.0, MediaQuery.paddingOf(context).bottom + 16.0) + 74.0
+          : max(10.0, MediaQuery.paddingOf(context).bottom + 6.0) + 96.0);
 
-  await showGeneralDialog<void>(
-    context: context,
-    useRootNavigator: true,
-    barrierDismissible: true,
-    barrierLabel: 'QuickAdd',
-    barrierColor: Colors.black.withOpacity(0.45),
-    transitionDuration: const Duration(milliseconds: 240),
-    pageBuilder: (dialogCtx, anim, secondaryAnim) {
-      return _QuickAddBottomOverlay(
-        bottomOffset: bottomOffset,
-        parentContext: context,
-        animation: anim,
-        onScanCompleted: onScanCompleted,
-        initialWalletPk: initialWalletPk,
-        autoStartVoice: autoStartVoice,
-      );
-    },
-    transitionBuilder: (ctx, anim, secondaryAnim, child) => child,
-  );
+  tabletDockSuppressionCount.value++;
+  try {
+    await showGeneralDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: true,
+      barrierLabel: 'QuickAdd',
+      barrierColor: Colors.black.withOpacity(0.45),
+      transitionDuration: const Duration(milliseconds: 240),
+      pageBuilder: (dialogCtx, anim, secondaryAnim) {
+        return _QuickAddBottomOverlay(
+          bottomOffset: bottomOffset,
+          parentContext: context,
+          animation: anim,
+          onScanCompleted: onScanCompleted,
+          initialWalletPk: initialWalletPk,
+          autoStartVoice: autoStartVoice,
+          isHoldSession: isHoldSession,
+        );
+      },
+      transitionBuilder: (ctx, anim, secondaryAnim, child) => child,
+    );
+  } finally {
+    if (tabletDockSuppressionCount.value > 0) {
+      tabletDockSuppressionCount.value--;
+    }
+  }
 }
 
 enum _QuickVoicePhase { idle, downloading, recording, processing }
@@ -94,6 +113,7 @@ class _QuickAddBottomOverlay extends StatefulWidget {
   final VoidCallback? onScanCompleted;
   final String? initialWalletPk;
   final bool autoStartVoice;
+  final bool isHoldSession;
 
   const _QuickAddBottomOverlay({
     required this.bottomOffset,
@@ -102,6 +122,7 @@ class _QuickAddBottomOverlay extends StatefulWidget {
     this.onScanCompleted,
     this.initialWalletPk,
     this.autoStartVoice = false,
+    this.isHoldSession = false,
   });
 
   @override
@@ -131,12 +152,38 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
   void initState() {
     super.initState();
     _loadDefaultLangAndPrewarm();
+    if (widget.isHoldSession) {
+      voiceHoldReleaseRevision.addListener(_onExternalHoldRelease);
+      voiceHoldCancelRevision.addListener(_onExternalHoldCancel);
+    }
     if (widget.autoStartVoice) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _voicePhase == _QuickVoicePhase.idle) {
           unawaited(_startRecordingImmediate());
         }
       });
+    }
+  }
+
+  void _onExternalHoldRelease() {
+    if (!mounted) return;
+    if (_voicePhase != _QuickVoicePhase.recording) return;
+    if (_isStartingRecording) {
+      _pendingStopAfterStart = true;
+    } else {
+      unawaited(_finalizeAndProcessVoice());
+    }
+  }
+
+  void _onExternalHoldCancel() {
+    if (!mounted) return;
+    if (_voicePhase == _QuickVoicePhase.recording) {
+      _cancelledDuringStart = _isStartingRecording;
+      _stopElapsedTimer();
+      unawaited(_stt.cancelRecording());
+    }
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
     }
   }
 
@@ -152,6 +199,10 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
 
   @override
   void dispose() {
+    if (widget.isHoldSession) {
+      voiceHoldReleaseRevision.removeListener(_onExternalHoldRelease);
+      voiceHoldCancelRevision.removeListener(_onExternalHoldCancel);
+    }
     _elapsedTimer?.cancel();
     _toastTimer?.cancel();
     if (_stt.isRecording) {
@@ -555,69 +606,35 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Phone: curved focus strip with blur & haptics; Tablet: flat lightweight strip
+                    // Curved focus strip with dimmed edges & smart pinned+most-used order (Mobile & Tablet)
                     if (showCategoryStrip)
-                      FutureBuilder<List<TransactionCategory>>(
-                        future: database.getAllCategories(
-                            includeSubCategories: false),
-                        builder: (ctx, snap) {
-                          final allCats = snap.data ?? const <TransactionCategory>[];
-                          final loanCats = <TransactionCategory>[];
-                          final otherCats = <TransactionCategory>[];
-                          for (final c in allCats) {
-                            final lower = c.name.toLowerCase();
-                            final isLoanCat = lower.contains('cho vay') ||
-                                lower.contains('vay nợ') ||
-                                lower.contains('nợ được trả') ||
-                                lower.contains('thu nợ') ||
-                                lower.contains('trả nợ') ||
-                                lower.contains('lent') ||
-                                lower.contains('borrow') ||
-                                lower.contains('loan');
-                            if (isLoanCat) {
-                              loanCats.add(c);
-                            } else {
-                              otherCats.add(c);
-                            }
-                          }
-                          final cats = <TransactionCategory>[
-                            ...loanCats,
-                            ...otherCats,
-                          ].take(10).toList();
-                          if (cats.isEmpty) return const SizedBox.shrink();
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: isTablet
-                                ? _FlatTabletCategoryStrip(
-                                    categories: cats,
-                                    isDark: isDark,
-                                    onSelect: (cat) {
-                                      HapticService.instance
-                                          .play(Haptic.select);
-                                      Navigator.of(context).pop();
-                                      showCategoryFirstTransactionForm(
-                                        widget.parentContext,
-                                        initialCategory: cat,
-                                        initialIsIncome: cat.income,
-                                        initialWalletPk: widget.initialWalletPk,
-                                      );
-                                    },
-                                  )
-                                : _CurvedFocusCategoryStrip(
-                                    categories: cats,
-                                    isDark: isDark,
-                                    onSelect: (cat) {
-                                      HapticService.instance
-                                          .play(Haptic.select);
-                                      Navigator.of(context).pop();
-                                      showCategoryFirstTransactionForm(
-                                        widget.parentContext,
-                                        initialCategory: cat,
-                                        initialIsIncome: cat.income,
-                                        initialWalletPk: widget.initialWalletPk,
-                                      );
-                                    },
-                                  ),
+                      ValueListenableBuilder<int>(
+                        valueListenable: quickCategoriesRevision,
+                        builder: (ctx, _, __) {
+                          return FutureBuilder<List<TransactionCategory>>(
+                            future: loadSmartQuickCategories(limit: 12),
+                            builder: (ctx, snap) {
+                              final cats =
+                                  snap.data ?? const <TransactionCategory>[];
+                              if (cats.isEmpty) return const SizedBox.shrink();
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: CurvedFocusCategoryStrip(
+                                  categories: cats,
+                                  isDark: isDark,
+                                  onSelect: (cat) {
+                                    HapticService.instance.play(Haptic.select);
+                                    Navigator.of(context).pop();
+                                    showCategoryFirstTransactionForm(
+                                      widget.parentContext,
+                                      initialCategory: cat,
+                                      initialIsIncome: cat.income,
+                                      initialWalletPk: widget.initialWalletPk,
+                                    );
+                                  },
+                                ),
+                              );
+                            },
                           );
                         },
                       ),
@@ -743,6 +760,45 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                               NotionMetrics.radiusCard),
                                           child: Row(
                                             children: [
+                                              if (isRecording && isTablet) ...[
+                                                // Explicit cancel button while recording (Tablet only)
+                                                SizedBox(
+                                                  width: 48,
+                                                  height: double.infinity,
+                                                  child: Material(
+                                                    color: Colors.transparent,
+                                                    child: InkWell(
+                                                      onTap: () {
+                                                        HapticService.instance
+                                                            .play(Haptic.tap);
+                                                        _cancelledDuringStart =
+                                                            _isStartingRecording;
+                                                        _pendingStopAfterStart =
+                                                            false;
+                                                        _stopElapsedTimer();
+                                                        unawaited(_stt
+                                                            .cancelRecording());
+                                                        if (Navigator.of(
+                                                                context)
+                                                            .canPop()) {
+                                                          Navigator.of(context)
+                                                              .pop();
+                                                        }
+                                                      },
+                                                      child: Center(
+                                                        child: Icon(
+                                                          Icons.close_rounded,
+                                                          size: 21,
+                                                          color: isDark
+                                                              ? Colors.white70
+                                                              : Colors.black54,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                _ClusterDivider(isDark: isDark),
+                                              ],
                                               Expanded(
                                                 child: AnimatedSwitcher(
                                                   duration: const Duration(
@@ -942,82 +998,119 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                 ),
                                               ),
                                               _ClusterDivider(isDark: isDark),
-                                              // Persistent Mic cell (zero-delay Listener for both Hold and Tap modes)
+                                              // Persistent Mic / Stop cell:
+                                              // - When recording: crisp dedicated InkWell Stop button (never stuck on pointer state).
+                                              // - When idle: zero-delay Listener for both Hold and Tap modes.
                                               SizedBox(
-                                                width: 58,
+                                                width: isRecording && isTablet
+                                                    ? 64
+                                                    : 58,
                                                 height: double.infinity,
-                                                child: Listener(
-                                                  behavior:
-                                                      HitTestBehavior.opaque,
-                                                  onPointerDown:
-                                                      _onMicPointerDown,
-                                                  onPointerUp: _onMicPointerUp,
-                                                  onPointerCancel:
-                                                      _onMicPointerCancel,
-                                                  child: Center(
-                                                    child: AnimatedContainer(
-                                                      duration: const Duration(
-                                                          milliseconds: 160),
-                                                      curve:
-                                                          Curves.easeOutCubic,
-                                                      width:
-                                                          isRecording ? 46 : 42,
-                                                      height:
-                                                          isRecording ? 46 : 42,
-                                                      decoration: BoxDecoration(
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                                NotionMetrics
-                                                                    .radiusButton),
-                                                        color: isRecording
-                                                            ? VoiceRecordingBlock
-                                                                .swiftMemoRed
-                                                            : VoiceRecordingBlock
-                                                                .swiftMemoRed
-                                                                .withOpacity(
-                                                                    isDark
-                                                                        ? 0.22
-                                                                        : 0.12),
-                                                        border: Border.all(
-                                                          color: isRecording
-                                                              ? VoiceRecordingBlock
-                                                                  .swiftMemoRed
-                                                              : VoiceRecordingBlock
+                                                child: isRecording
+                                                    ? Material(
+                                                        color: Colors.transparent,
+                                                        child: InkWell(
+                                                          onTap: () {
+                                                            _activePointerId =
+                                                                null;
+                                                            _stopOnPointerUp =
+                                                                false;
+                                                            if (_isStartingRecording) {
+                                                              _pendingStopAfterStart =
+                                                                  true;
+                                                            } else {
+                                                              unawaited(
+                                                                  _finalizeAndProcessVoice());
+                                                            }
+                                                          },
+                                                          child: Center(
+                                                            child: Container(
+                                                              width: 46,
+                                                              height: 46,
+                                                              decoration:
+                                                                  BoxDecoration(
+                                                                borderRadius:
+                                                                    BorderRadius.circular(
+                                                                        NotionMetrics
+                                                                            .radiusButton),
+                                                                color: VoiceRecordingBlock
+                                                                    .swiftMemoRed,
+                                                                boxShadow: [
+                                                                  BoxShadow(
+                                                                    color: VoiceRecordingBlock
+                                                                        .swiftMemoRed
+                                                                        .withOpacity(
+                                                                            0.40),
+                                                                    blurRadius:
+                                                                        12,
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                              child: Icon(
+                                                                Icons
+                                                                    .stop_rounded,
+                                                                size: isTablet
+                                                                    ? 26
+                                                                    : 24,
+                                                                color: Colors
+                                                                    .white,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      )
+                                                    : Listener(
+                                                        behavior: HitTestBehavior
+                                                            .opaque,
+                                                        onPointerDown:
+                                                            _onMicPointerDown,
+                                                        onPointerUp:
+                                                            _onMicPointerUp,
+                                                        onPointerCancel:
+                                                            _onMicPointerCancel,
+                                                        child: Center(
+                                                          child:
+                                                              AnimatedContainer(
+                                                            duration:
+                                                                const Duration(
+                                                                    milliseconds:
+                                                                        160),
+                                                            curve: Curves
+                                                                .easeOutCubic,
+                                                            width: 42,
+                                                            height: 42,
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                      NotionMetrics
+                                                                          .radiusButton),
+                                                              color: VoiceRecordingBlock
                                                                   .swiftMemoRed
                                                                   .withOpacity(
-                                                                      0.42),
+                                                                      isDark
+                                                                          ? 0.22
+                                                                          : 0.12),
+                                                              border: Border.all(
+                                                                color: VoiceRecordingBlock
+                                                                    .swiftMemoRed
+                                                                    .withOpacity(
+                                                                        0.42),
+                                                              ),
+                                                            ),
+                                                            child: Icon(
+                                                              pro != null
+                                                                  ? LucideIcons
+                                                                      .mic
+                                                                  : Icons
+                                                                      .mic_rounded,
+                                                              size: 21,
+                                                              color: VoiceRecordingBlock
+                                                                  .swiftMemoRed,
+                                                            ),
+                                                          ),
                                                         ),
-                                                        boxShadow: isRecording
-                                                            ? [
-                                                                BoxShadow(
-                                                                  color: VoiceRecordingBlock
-                                                                      .swiftMemoRed
-                                                                      .withOpacity(
-                                                                          0.40),
-                                                                  blurRadius:
-                                                                      12,
-                                                                ),
-                                                              ]
-                                                            : null,
                                                       ),
-                                                      child: Icon(
-                                                        isRecording
-                                                            ? Icons.stop_rounded
-                                                            : (pro != null
-                                                                ? LucideIcons
-                                                                    .mic
-                                                                : Icons
-                                                                    .mic_rounded),
-                                                        size:
-                                                            isRecording ? 24 : 21,
-                                                        color: isRecording
-                                                            ? Colors.white
-                                                            : VoiceRecordingBlock
-                                                                .swiftMemoRed,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
                                               ),
                                             ],
                                           ),
@@ -1045,7 +1138,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                           child: isTablet
                               ? ConstrainedBox(
                                   constraints:
-                                      const BoxConstraints(maxWidth: 400),
+                                      const BoxConstraints(maxWidth: 420),
                                   child: cluster,
                                 )
                               : cluster,
@@ -1142,337 +1235,6 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _FlatTabletCategoryStrip extends StatelessWidget {
-  final List<TransactionCategory> categories;
-  final bool isDark;
-  final ValueChanged<TransactionCategory> onSelect;
-
-  const _FlatTabletCategoryStrip({
-    required this.categories,
-    required this.isDark,
-    required this.onSelect,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final ProTokens? pro = context.maybePro;
-    final Color pillBg = pro != null
-        ? pro.surfaceHigh
-        : (isDark ? const Color(0xE61E212B) : Colors.white.withOpacity(0.95));
-    final Color pillBorder = pro != null
-        ? pro.borderSubtle
-        : (isDark
-            ? Colors.white.withOpacity(0.18)
-            : Colors.black.withOpacity(0.08));
-    final Color textColor = pro?.textPrimary ??
-        (isDark ? Colors.white : const Color(0xFF1A1D26));
-
-    return RepaintBoundary(
-      child: SizedBox(
-        height: 44,
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (Rect bounds) => const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: <Color>[
-              Colors.transparent,
-              Colors.white,
-              Colors.white,
-              Colors.transparent,
-            ],
-            stops: <double>[0.0, 0.04, 0.96, 1.0],
-          ).createShader(bounds),
-          child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: categories.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final cat = categories[i];
-            return Center(
-              child: Material(
-                color: pillBg,
-                shape: StadiumBorder(
-                  side: BorderSide(color: pillBorder, width: 1),
-                ),
-                child: InkWell(
-                  customBorder: const StadiumBorder(),
-                  onTap: () => onSelect(cat),
-                  child: SizedBox(
-                    height: 38,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _CategoryPickerGlyph(
-                            category: cat,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 7),
-                          Text(
-                            cat.name,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: textColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CurvedFocusCategoryStrip extends StatefulWidget {
-  final List<TransactionCategory> categories;
-  final bool isDark;
-  final ValueChanged<TransactionCategory> onSelect;
-
-  const _CurvedFocusCategoryStrip({
-    required this.categories,
-    required this.isDark,
-    required this.onSelect,
-  });
-
-  @override
-  State<_CurvedFocusCategoryStrip> createState() =>
-      _CurvedFocusCategoryStripState();
-}
-
-class _CurvedFocusCategoryStripState extends State<_CurvedFocusCategoryStrip> {
-  final ScrollController _scrollController = ScrollController();
-  late final List<GlobalKey> _itemKeys;
-  int _lastHapticStep = -1;
-  bool _wasAtMin = true;
-  bool _wasAtMax = false;
-  DateTime _lastTickAt = DateTime.fromMillisecondsSinceEpoch(0);
-
-  @override
-  void initState() {
-    super.initState();
-    _itemKeys = List<GlobalKey>.generate(
-      widget.categories.length,
-      (_) => GlobalKey(),
-    );
-    _scrollController.addListener(_handleScrollHaptics);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  void _handleScrollHaptics() {
-    if (!_scrollController.hasClients) return;
-    final ScrollPosition pos = _scrollController.position;
-    final double px = pos.pixels;
-    final double minPx = pos.minScrollExtent;
-    final double maxPx = pos.maxScrollExtent;
-    if (maxPx <= minPx) return;
-
-    // Stronger haptic when hitting min/start or max/end edge
-    final bool atMin = px <= minPx + 1.0;
-    final bool atMax = px >= maxPx - 1.0;
-    if (atMin && !_wasAtMin) {
-      _wasAtMin = true;
-      HapticService.instance.play(Haptic.snap);
-      return;
-    } else if (!atMin) {
-      _wasAtMin = false;
-    }
-    if (atMax && !_wasAtMax) {
-      _wasAtMax = true;
-      HapticService.instance.play(Haptic.snap);
-      return;
-    } else if (!atMax) {
-      _wasAtMax = false;
-    }
-
-    // Subtle tick as each category pill passes across the viewport
-    const double approxItemWidth = 96.0;
-    final int step = ((px - minPx) / approxItemWidth).round();
-    if (step != _lastHapticStep) {
-      final DateTime now = DateTime.now();
-      if (now.difference(_lastTickAt).inMilliseconds >= 55) {
-        _lastHapticStep = step;
-        _lastTickAt = now;
-        HapticService.instance.play(Haptic.select);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.removeListener(_handleScrollHaptics);
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 54,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final double viewportWidth = constraints.maxWidth;
-          final double halfViewport = viewportWidth / 2;
-          final double edgePad = max(24.0, viewportWidth * 0.14);
-
-          return ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (Rect bounds) {
-              return const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Colors.transparent,
-                  Colors.white,
-                  Colors.white,
-                  Colors.transparent,
-                ],
-                stops: [0.0, 0.16, 0.84, 1.0],
-              ).createShader(bounds);
-            },
-            child: AnimatedBuilder(
-              animation: _scrollController,
-              builder: (context, _) {
-                final RenderBox? listBox =
-                    context.findRenderObject() as RenderBox?;
-                return ListView.separated(
-                  controller: _scrollController,
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: EdgeInsets.symmetric(horizontal: edgePad),
-                  itemCount: widget.categories.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) {
-                    final cat = widget.categories[i];
-
-                    // Compute normalized horizontal offset from viewport center (-1..1)
-                    double normOffset = 0.0;
-                    final itemContext = _itemKeys[i].currentContext;
-                    if (itemContext != null &&
-                        listBox != null &&
-                        listBox.hasSize) {
-                      final RenderBox? itemBox =
-                          itemContext.findRenderObject() as RenderBox?;
-                      if (itemBox != null && itemBox.hasSize) {
-                        final Offset itemGlobalCenter = itemBox.localToGlobal(
-                          Offset(itemBox.size.width / 2, 0),
-                        );
-                        final Offset itemLocalCenter =
-                            listBox.globalToLocal(itemGlobalCenter);
-                        normOffset = ((itemLocalCenter.dx - halfViewport) /
-                                max(1.0, halfViewport))
-                            .clamp(-1.15, 1.15);
-                      }
-                    }
-
-                    final double absOffset = normOffset.abs();
-                    // Gentle downward arc + subtle wheel tilt + center focus scale
-                    final double arcDropY = absOffset * absOffset * 9.0;
-                    final double tiltRad = normOffset * 0.055;
-                    final double scale =
-                        (1.0 - absOffset * 0.13).clamp(0.85, 1.0);
-                    final double pillOpacity =
-                        (1.0 - absOffset * 0.42).clamp(0.45, 1.0);
-
-                    return Center(
-                      child: KeyedSubtree(
-                        key: _itemKeys[i],
-                        child: Transform(
-                          alignment: Alignment.center,
-                          transform: Matrix4.identity()
-                            ..translate(0.0, arcDropY)
-                            ..rotateZ(tiltRad)
-                            ..scale(scale, scale),
-                          child: Opacity(
-                            opacity: pillOpacity,
-                            child: GestureDetector(
-                              onTap: () => widget.onSelect(cat),
-                              child: Builder(builder: (context) {
-                                final ProTokens? pro = context.maybePro;
-                                final Widget pillBody = Container(
-                                  height: 40,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 13,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(20),
-                                    color: pro != null
-                                        ? pro.surfaceHigh
-                                        : (widget.isDark
-                                            ? const Color(0xCC1E212B)
-                                            : Colors.white.withOpacity(0.92)),
-                                    border: Border.all(
-                                      color: pro != null
-                                          ? pro.borderSubtle
-                                          : (widget.isDark
-                                              ? Colors.white.withOpacity(0.20)
-                                              : Colors.black.withOpacity(0.08)),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _CategoryPickerGlyph(
-                                        category: cat,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 7),
-                                      Text(
-                                        cat.name,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: pro?.textPrimary ??
-                                              (widget.isDark
-                                                  ? Colors.white
-                                                  : const Color(0xFF1A1D26)),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (pro != null) {
-                                  return pillBody;
-                                }
-                                return ClipRRect(
-                                  borderRadius: BorderRadius.circular(20),
-                                  child: BackdropFilter(
-                                    filter: ImageFilter.blur(
-                                        sigmaX: 16, sigmaY: 16),
-                                    child: pillBody,
-                                  ),
-                                );
-                              }),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-          );
-        },
       ),
     );
   }
@@ -2912,72 +2674,94 @@ class _CategoryFirstTransactionFormPageState
           ),
 
           // Sticky Circular Cancel (X) on the LEFT + Bi-directional Slide-to-Confirm
+          // On tablet landscape: compact max 420dp aligned to the Tablet Dock side.
           SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: Material(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF18181B)
-                          : const Color(0xFFF4F4F5),
-                      shape: CircleBorder(
-                        side: BorderSide(
+              child: Builder(
+                builder: (context) {
+                  final bool isTablet = MediaQuery.sizeOf(context).width >= 600;
+                  final DockSide dockSide =
+                      DockSettings.fromSettings(appStateSettings).side;
+                  final Widget actionRow = Row(
+                    children: [
+                      SizedBox(
+                        width: 60,
+                        height: 60,
+                        child: Material(
                           color: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF3F3F46)
-                              : const Color(0xFFD4D4D8),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => Navigator.of(context).pop(),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 24,
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFFE4E4E7)
-                              : const Color(0xFF27272A),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: SlideToConfirm(
-                      height: 60,
-                      label: isVietnameseLocale(context)
-                          ? 'Trượt để lưu'
-                          : 'Slide to save',
-                      confirmingLabel: isVietnameseLocale(context)
-                          ? 'Đang lưu...'
-                          : 'Saving...',
-                      doneLabel: isVietnameseLocale(context)
-                          ? 'Đã lưu'
-                          : 'Saved',
-                      disabled: _saving,
-                      resetAfter: const Duration(milliseconds: 1800),
-                      onConfirm: () async {
-                        final parsedAmount = _evaluateAmount(_amountCtrl.text);
-                        if (parsedAmount == null || parsedAmount <= 0) {
-                          _amountShakeCtrl.shake();
-                          openSnackbar(
-                            SnackbarMessage(
-                              icon: Icons.warning_amber_rounded,
-                              title: 'please-enter-amount'.tr(),
+                              ? const Color(0xFF18181B)
+                              : const Color(0xFFF4F4F5),
+                          shape: CircleBorder(
+                            side: BorderSide(
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? const Color(0xFF3F3F46)
+                                  : const Color(0xFFD4D4D8),
+                              width: 1.2,
                             ),
-                          );
-                          throw StateError('invalid_amount');
-                        }
-                        await _saveTransaction();
-                      },
+                          ),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => Navigator.of(context).pop(),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 24,
+                              color: Theme.of(context).brightness ==
+                                      Brightness.dark
+                                  ? const Color(0xFFE4E4E7)
+                                  : const Color(0xFF27272A),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SlideToConfirm(
+                          height: 60,
+                          label: isVietnameseLocale(context)
+                              ? 'Trượt để lưu'
+                              : 'Slide to save',
+                          confirmingLabel: isVietnameseLocale(context)
+                              ? 'Đang lưu...'
+                              : 'Saving...',
+                          doneLabel: isVietnameseLocale(context)
+                              ? 'Đã lưu'
+                              : 'Saved',
+                          disabled: _saving,
+                          resetAfter: const Duration(milliseconds: 1800),
+                          onConfirm: () async {
+                            final parsedAmount =
+                                _evaluateAmount(_amountCtrl.text);
+                            if (parsedAmount == null || parsedAmount <= 0) {
+                              _amountShakeCtrl.shake();
+                              openSnackbar(
+                                SnackbarMessage(
+                                  icon: Icons.warning_amber_rounded,
+                                  title: 'please-enter-amount'.tr(),
+                                ),
+                              );
+                              throw StateError('invalid_amount');
+                            }
+                            await _saveTransaction();
+                          },
+                        ),
+                      ),
+                    ],
+                  );
+                  if (!isTablet) return actionRow;
+                  return Align(
+                    alignment: dockSide == DockSide.left
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
+                    heightFactor: 1.0,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: actionRow,
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -816,21 +817,12 @@ class _AddWalletPageState extends State<AddWalletPage> {
                         child: Row(
                           children: [
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  TextFont(
-                                    text: "Số dư ban đầu",
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  TextFont(
-                                    text: "Chạm vào số tiền để chỉnh",
-                                    fontSize: 11.5,
-                                    textColor: getColor(context, "textLight"),
-                                  ),
-                                ],
+                              child: TextFont(
+                                text: isVietnameseLocale(context)
+                                    ? "Số dư ban đầu"
+                                    : "Initial balance",
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             Flexible(
@@ -899,9 +891,15 @@ class _AddWalletPageState extends State<AddWalletPage> {
                                       fontWeight: FontWeight.w600,
                                     ),
                                     TextFont(
-                                      text: selectedDecimals == 0
-                                          ? "Số nguyên (phù hợp VNĐ)"
-                                          : "Hiển thị $selectedDecimals chữ số sau dấu phẩy",
+                                      text: isVietnameseLocale(context)
+                                          ? (selectedDecimals == 0
+                                              ? "Số nguyên (phù hợp VNĐ)"
+                                              : "Hiển thị $selectedDecimals chữ số sau dấu phẩy")
+                                          : (selectedDecimals == 0
+                                              ? "Whole numbers (recommended for VND)"
+                                              : (selectedDecimals == 1
+                                                  ? "Show 1 decimal place"
+                                                  : "Show $selectedDecimals decimal places")),
                                       fontSize: 11.5,
                                       textColor: getColor(context, "textLight"),
                                     ),
@@ -952,7 +950,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                 bottom: 2,
               ),
               child: TextFont(
-                text: "Đơn vị tiền tệ",
+                text: isVietnameseLocale(context) ? "Đơn vị tiền tệ" : "Currency",
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 textColor: getColor(context, "textLight"),
@@ -980,6 +978,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
   }
 
   Widget _buildAccountTypeSelector(BuildContext context) {
+    final isVi = isVietnameseLocale(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
     final cardBg = getColor(context, "lightDarkAccent");
@@ -1051,21 +1050,22 @@ class _AddWalletPageState extends State<AddWalletPage> {
         option(
           securities: false,
           icon: Icons.account_balance_wallet_rounded,
-          title: "Ví thường",
-          subtitle: "Tiền mặt / NH",
+          title: isVi ? "Ví thường" : "Regular",
+          subtitle: isVi ? "Tiền mặt / NH" : "Cash / Bank",
         ),
         const SizedBox(width: 8),
         option(
           securities: true,
           icon: Icons.candlestick_chart_rounded,
-          title: "Chứng khoán",
-          subtitle: "Tiền + CP + Margin",
+          title: isVi ? "Chứng khoán" : "Securities",
+          subtitle: isVi ? "Tiền + CP + Margin" : "Cash + Stocks + Margin",
         ),
       ],
     );
   }
 
   Widget _buildSecuritiesConfigCard(BuildContext context) {
+    final isVi = isVietnameseLocale(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
 
@@ -1116,14 +1116,17 @@ class _AddWalletPageState extends State<AddWalletPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const TextFont(
-                          text: "Cấu hình phí, thuế & Margin",
+                        TextFont(
+                          text: isVi
+                              ? "Cấu hình phí, thuế & Margin"
+                              : "Fees, Tax & Margin",
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
                         TextFont(
-                          text:
-                              "Mua ${_buyFeeCtrl.text}% · Bán ${_sellFeeCtrl.text}% + ${_sellTaxCtrl.text}% · Cổ tức ${_divTaxCtrl.text}%",
+                          text: isVi
+                              ? "Mua ${_buyFeeCtrl.text}% · Bán ${_sellFeeCtrl.text}% + ${_sellTaxCtrl.text}% · Cổ tức ${_divTaxCtrl.text}%"
+                              : "Buy ${_buyFeeCtrl.text}% · Sell ${_sellFeeCtrl.text}% + ${_sellTaxCtrl.text}% · Div ${_divTaxCtrl.text}%",
                           fontSize: 11,
                           textColor: getColor(context, "textLight"),
                           maxLines: 1,
@@ -1148,32 +1151,36 @@ class _AddWalletPageState extends State<AddWalletPage> {
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      rateField("Phí mua", _buyFeeCtrl),
+                      rateField(isVi ? "Phí mua" : "Buy fee", _buyFeeCtrl),
                       const SizedBox(width: 8),
-                      rateField("Phí bán", _sellFeeCtrl),
+                      rateField(isVi ? "Phí bán" : "Sell fee", _sellFeeCtrl),
                       const SizedBox(width: 8),
-                      rateField("Thuế bán", _sellTaxCtrl),
+                      rateField(isVi ? "Thuế bán" : "Sell tax", _sellTaxCtrl),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      rateField("Thuế cổ tức", _divTaxCtrl),
+                      rateField(isVi ? "Thuế cổ tức" : "Dividend tax", _divTaxCtrl),
                       const SizedBox(width: 8),
-                      rateField("Lãi Margin/năm", _marginRateCtrl),
+                      rateField(isVi ? "Lãi Margin/năm" : "Margin rate/yr", _marginRateCtrl),
                     ],
                   ),
                   const SizedBox(height: 8),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: const Text(
-                      "Tính cổ tức tiền là thu nhập",
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    title: Text(
+                      isVi
+                          ? "Tính cổ tức tiền là thu nhập"
+                          : "Count cash dividends as income",
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
-                    subtitle: const Text(
-                      "Sau khấu trừ thuế TNCN tại nguồn (mặc định 5%)",
-                      style: TextStyle(fontSize: 11),
+                    subtitle: Text(
+                      isVi
+                          ? "Sau khấu trừ thuế TNCN tại nguồn (mặc định 5%)"
+                          : "After withholding tax (default 5%)",
+                      style: const TextStyle(fontSize: 11),
                     ),
                     value: _countDividendAsIncome,
                     onChanged: (v) {
@@ -1184,13 +1191,17 @@ class _AddWalletPageState extends State<AddWalletPage> {
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: const Text(
-                      "Loại tiền mua/bán CP khỏi chi tiêu",
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    title: Text(
+                      isVi
+                          ? "Loại tiền mua/bán CP khỏi chi tiêu"
+                          : "Exclude stock trades from spending",
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
-                    subtitle: const Text(
-                      "Khuyến nghị bật để ngân sách không bị đội ảo",
-                      style: TextStyle(fontSize: 11),
+                    subtitle: Text(
+                      isVi
+                          ? "Khuyến nghị bật để ngân sách không bị đội ảo"
+                          : "Recommended so budgets stay accurate",
+                      style: const TextStyle(fontSize: 11),
                     ),
                     value: _excludeTradesFromSpending,
                     onChanged: (v) {

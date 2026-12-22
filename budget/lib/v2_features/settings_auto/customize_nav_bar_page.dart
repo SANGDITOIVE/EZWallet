@@ -5,6 +5,7 @@ import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
+import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
@@ -83,6 +84,7 @@ Future<void> saveCustomNavBarTabs(List<String> orderedKeys) async {
 
   pageNavigationFrameworkKey.currentState?.refreshNavBar();
   settingsPageStateKey.currentState?.refreshState();
+  tabletNavPrefsRevision.value++;
 }
 
 /// Payload carried during drag-and-drop in [CustomizeNavBarPage].

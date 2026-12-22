@@ -1,4 +1,5 @@
 // Path: lib/widgets/adaptive_nav/dock/bubble_menu.dart
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -77,10 +78,61 @@ class _BubbleItemState extends State<BubbleItem> {
   bool _hovered = false;
   bool _focused = false;
   bool _pressed = false;
+  Timer? _holdTimer;
+  int? _holdPointerId;
+  bool _holdTriggered = false;
+
+  @override
+  void dispose() {
+    _holdTimer?.cancel();
+    super.dispose();
+  }
 
   void _trigger() {
     HapticService.instance.play(Haptic.select);
     widget.onSelect();
+  }
+
+  void _onHoldPointerDown(PointerDownEvent event) {
+    if (widget.data.onHoldStart == null || _holdPointerId != null) return;
+    _holdPointerId = event.pointer;
+    _holdTriggered = false;
+    if (!_pressed) setState(() => _pressed = true);
+    _holdTimer?.cancel();
+    _holdTimer = Timer(const Duration(milliseconds: 240), () {
+      if (!mounted || _holdPointerId == null) return;
+      _holdTriggered = true;
+      HapticService.instance.play(Haptic.snap);
+      widget.data.onHoldStart?.call();
+    });
+  }
+
+  void _onHoldPointerUp(PointerUpEvent event) {
+    if (event.pointer != _holdPointerId) return;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    final bool wasHold = _holdTriggered;
+    _holdPointerId = null;
+    _holdTriggered = false;
+    if (mounted && _pressed) setState(() => _pressed = false);
+    if (wasHold) {
+      widget.data.onHoldEnd?.call();
+    } else {
+      _trigger();
+    }
+  }
+
+  void _onHoldPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _holdPointerId) return;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    final bool wasHold = _holdTriggered;
+    _holdPointerId = null;
+    _holdTriggered = false;
+    if (mounted && _pressed) setState(() => _pressed = false);
+    if (wasHold) {
+      widget.data.onHoldCancel?.call();
+    }
   }
 
   @override
@@ -262,21 +314,29 @@ class _BubbleItemState extends State<BubbleItem> {
               },
             ),
           },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (_) {
-              if (!_pressed) setState(() => _pressed = true);
-            },
-            onTapUp: (_) {
-              if (_pressed) setState(() => _pressed = false);
-            },
-            onTapCancel: () {
-              if (_pressed) setState(() => _pressed = false);
-            },
-            onTap: _trigger,
-            onLongPress: widget.data.onLongPress,
-            child: row,
-          ),
+          child: widget.data.onHoldStart != null
+              ? Listener(
+                  behavior: HitTestBehavior.opaque,
+                  onPointerDown: _onHoldPointerDown,
+                  onPointerUp: _onHoldPointerUp,
+                  onPointerCancel: _onHoldPointerCancel,
+                  child: row,
+                )
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (_) {
+                    if (!_pressed) setState(() => _pressed = true);
+                  },
+                  onTapUp: (_) {
+                    if (_pressed) setState(() => _pressed = false);
+                  },
+                  onTapCancel: () {
+                    if (_pressed) setState(() => _pressed = false);
+                  },
+                  onTap: _trigger,
+                  onLongPress: widget.data.onLongPress,
+                  child: row,
+                ),
         ),
       ),
     );
@@ -293,6 +353,9 @@ class BubbleMenu extends StatefulWidget {
     required this.side,
     required this.items,
     this.secondaryItems = const <BubbleItemData>[],
+    this.bottomStrip,
+    this.bottomStripBuilder,
+    this.bottomStripMaxWidth = 380.0,
     required this.bounds,
     this.safeInsets = EdgeInsets.zero,
     required this.skin,
@@ -301,12 +364,16 @@ class BubbleMenu extends StatefulWidget {
     required this.onDismiss,
     this.useListFallback = false,
     this.isVi = true,
+    this.suppressVisuals = false,
   });
 
   final Offset anchor;
   final DockSide side;
   final List<BubbleItemData> items;
   final List<BubbleItemData> secondaryItems;
+  final Widget? bottomStrip;
+  final Widget Function(VoidCallback dismiss)? bottomStripBuilder;
+  final double bottomStripMaxWidth;
   final Rect bounds;
   final EdgeInsets safeInsets;
   final DockSkin skin;
@@ -315,6 +382,7 @@ class BubbleMenu extends StatefulWidget {
   final VoidCallback onDismiss;
   final bool useListFallback;
   final bool isVi;
+  final bool suppressVisuals;
 
   @override
   State<BubbleMenu> createState() => _BubbleMenuState();
@@ -428,20 +496,31 @@ class _BubbleMenuState extends State<BubbleMenu>
   }
 
   Widget _buildArcBubbles(BuildContext context, bool shouldAnimate) {
+    final bool hasBottomStrip =
+        widget.bottomStrip != null || widget.bottomStripBuilder != null;
+    final double bottomReserve = hasBottomStrip ? 68.0 : 0.0;
+    final EdgeInsets arcSafeInsets = EdgeInsets.fromLTRB(
+      widget.safeInsets.left,
+      widget.safeInsets.top,
+      widget.safeInsets.right,
+      widget.safeInsets.bottom + bottomReserve,
+    );
     final List<BubblePlacement> primaryPlacements = layoutArc(
       anchor: widget.anchor,
       side: widget.side,
       itemCount: widget.items.length,
       bounds: widget.bounds,
-      safeInsets: widget.safeInsets,
+      safeInsets: arcSafeInsets,
     );
-    final List<BubblePlacement> secondaryPlacements = layoutSecondaryBubbles(
-      primaryPlacements: primaryPlacements,
-      side: widget.side,
-      count: widget.secondaryItems.length,
-      bounds: widget.bounds,
-      safeInsets: widget.safeInsets,
-    );
+    final List<BubblePlacement> secondaryPlacements = hasBottomStrip
+        ? const <BubblePlacement>[]
+        : layoutSecondaryBubbles(
+            primaryPlacements: primaryPlacements,
+            side: widget.side,
+            count: widget.secondaryItems.length,
+            bounds: widget.bounds,
+            safeInsets: widget.safeInsets,
+          );
 
     final double totalMs = math.max(1.0, _ctrl.duration!.inMilliseconds.toDouble());
     final int itemMs = DockTokens.bubbleOpenDuration.inMilliseconds;
@@ -483,7 +562,7 @@ class _BubbleMenuState extends State<BubbleMenu>
               width: p.diameter + estimatedChipW,
               height: p.diameter,
               child: Opacity(
-                opacity: raw.clamp(0.0, 1.0),
+                opacity: widget.suppressVisuals ? 0.0 : raw.clamp(0.0, 1.0),
                 child: Align(
                   alignment: p.labelOnLeft
                       ? Alignment.centerRight
@@ -509,7 +588,8 @@ class _BubbleMenuState extends State<BubbleMenu>
         }
 
         // Secondary quick category bubbles (independent from txn type)
-        for (int j = 0; j < widget.secondaryItems.length; j++) {
+        if (!hasBottomStrip)
+          for (int j = 0; j < widget.secondaryItems.length; j++) {
           final int idx = widget.items.length + j;
           final BubbleItemData data = widget.secondaryItems[j];
           final BubblePlacement p = secondaryPlacements[j];
@@ -566,6 +646,59 @@ class _BubbleMenuState extends State<BubbleMenu>
           );
         }
 
+        if (hasBottomStrip && primaryPlacements.isNotEmpty) {
+          final Rect safe = Rect.fromLTRB(
+            widget.bounds.left + widget.safeInsets.left,
+            widget.bounds.top + widget.safeInsets.top,
+            math.max(
+              widget.bounds.left + widget.safeInsets.left + 140.0,
+              widget.bounds.right - widget.safeInsets.right,
+            ),
+            math.max(
+              widget.bounds.top + widget.safeInsets.top + 80.0,
+              widget.bounds.bottom - widget.safeInsets.bottom,
+            ),
+          );
+          double minPrimaryX = double.infinity;
+          double maxPrimaryX = double.negativeInfinity;
+          double maxPrimaryY = double.negativeInfinity;
+          for (final BubblePlacement p in primaryPlacements) {
+            minPrimaryX = math.min(minPrimaryX, p.bubbleRect.left);
+            maxPrimaryX = math.max(maxPrimaryX, p.bubbleRect.right);
+            maxPrimaryY = math.max(maxPrimaryY, p.bubbleRect.bottom);
+          }
+          const double stripH = 54.0;
+          final double stripW = math.min(widget.bottomStripMaxWidth, math.max(140.0, safe.width - 16.0));
+          final double centerX = (minPrimaryX + maxPrimaryX) / 2.0;
+          final double left = (centerX - stripW / 2.0).clamp(
+            safe.left + 8.0,
+            math.max(safe.left + 8.0, safe.right - 8.0 - stripW),
+          );
+          final double desiredTop = maxPrimaryY + 12.0;
+          final double top = desiredTop.clamp(
+            safe.top + 8.0,
+            math.max(safe.top + 8.0, safe.bottom - stripH - 8.0),
+          );
+          final Widget builtStrip = widget.bottomStripBuilder != null
+              ? widget.bottomStripBuilder!(widget.onDismiss)
+              : widget.bottomStrip!;
+          children.add(
+            Positioned(
+              left: left,
+              top: top,
+              width: stripW,
+              height: stripH,
+              child: IgnorePointer(
+                ignoring: widget.suppressVisuals,
+                child: Opacity(
+                  opacity: widget.suppressVisuals ? 0.0 : _ctrl.value.clamp(0.0, 1.0),
+                  child: builtStrip,
+                ),
+              ),
+            ),
+          );
+        }
+
         return Stack(children: children);
       },
     );
@@ -591,8 +724,12 @@ class _BubbleMenuState extends State<BubbleMenu>
         : (widget.anchor.dx + DockTokens.orbDiameter / 2.0 + 12.0)
             .clamp(safe.left, safe.right - panelW);
     final double maxH = math.max(160.0, safe.height - 16.0);
-    final double top = (widget.anchor.dy - math.min(maxH, 320.0) / 2.0)
-        .clamp(safe.top, math.max(safe.top, safe.bottom - math.min(maxH, 320.0)));
+    // Align vertically near anchor within strict safe top..bottom bounds so
+    // the panel can NEVER overflow into the bottom taskbar regardless of item count.
+    final double normalizedAnchorY = safe.height <= 0
+        ? 0.5
+        : ((widget.anchor.dy - safe.top) / safe.height).clamp(0.0, 1.0);
+    final Alignment panelAlign = Alignment(0.0, (normalizedAnchorY * 2.0 - 1.0).clamp(-1.0, 1.0));
 
     final List<BubbleItemData> allItems = <BubbleItemData>[
       ...widget.items,
@@ -626,27 +763,38 @@ class _BubbleMenuState extends State<BubbleMenu>
       children: <Widget>[
         Positioned(
           left: left,
-          top: top,
-          child: shouldAnimate
-              ? AnimatedBuilder(
-                  animation: _ctrl,
-                  builder: (_, Widget? child) {
-                    final double t =
-                        Curves.easeOutCubic.transform(_ctrl.value.clamp(0.0, 1.0));
-                    return Opacity(
-                      opacity: t,
-                      child: Transform.scale(
-                        scale: 0.94 + 0.06 * t,
-                        alignment: widget.side == DockSide.right
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: panelBody,
-                )
-              : panelBody,
+          top: safe.top + 8.0,
+          bottom: math.max(0.0, widget.bounds.bottom - safe.bottom) + 8.0,
+          width: panelW,
+          child: Align(
+            alignment: panelAlign,
+            child: IgnorePointer(
+              ignoring: widget.suppressVisuals,
+              child: Opacity(
+                opacity: widget.suppressVisuals ? 0.0 : 1.0,
+                child: shouldAnimate
+                    ? AnimatedBuilder(
+                        animation: _ctrl,
+                        builder: (_, Widget? child) {
+                          final double t =
+                              Curves.easeOutCubic.transform(_ctrl.value.clamp(0.0, 1.0));
+                          return Opacity(
+                            opacity: t,
+                            child: Transform.scale(
+                              scale: 0.94 + 0.06 * t,
+                              alignment: widget.side == DockSide.right
+                                  ? Alignment.centerRight
+                                  : Alignment.centerLeft,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: panelBody,
+                      )
+                    : panelBody,
+              ),
+            ),
+          ),
         ),
       ],
     );

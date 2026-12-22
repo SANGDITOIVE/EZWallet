@@ -179,6 +179,9 @@ class BubbleItemData {
     this.isSecondary = false,
     this.tooltip,
     this.onLongPress,
+    this.onHoldStart,
+    this.onHoldEnd,
+    this.onHoldCancel,
     this.iconScale = 1.0,
     this.customGlyph,
   });
@@ -192,6 +195,9 @@ class BubbleItemData {
   final bool isSecondary;
   final String? tooltip;
   final VoidCallback? onLongPress;
+  final VoidCallback? onHoldStart;
+  final VoidCallback? onHoldEnd;
+  final VoidCallback? onHoldCancel;
   final double iconScale;
   final Widget? customGlyph;
 }

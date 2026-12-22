@@ -8,11 +8,11 @@ import 'package:flutter/material.dart';
 /// `Theme.of(context).colorScheme` — never hard-coded here.
 abstract final class NavTokens {
   // Tablet vertical floating pill
-  static const double verticalPillWidth = 68.0;
+  static const double verticalPillWidth = 76.0;
   static const double verticalPillCornerRadius = 24.0;
   static const double verticalPillVerticalPadding = 8.0;
   static const double verticalPillHorizontalPadding = 4.0;
-  static const double verticalItemHeight = 60.0;
+  static const double verticalItemHeight = 62.0;
   static const double verticalItemMinTouchTarget = 48.0;
   static const double verticalIconSize = 24.0;
   static const double verticalLabelFontSize = 11.0;

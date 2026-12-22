@@ -1,4 +1,5 @@
 import 'package:budget/v2_core/brands/brand_catalog.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
@@ -297,7 +298,13 @@ class BrandSuggestionStrip extends StatelessWidget {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              selectedItem == null ? 'Chọn brand' : 'Đổi brand',
+                              () {
+                                final isVi = isVietnameseLocale(context);
+                                if (selectedItem == null) {
+                                  return isVi ? 'Thương hiệu' : 'Brand';
+                                }
+                                return isVi ? 'Đổi thương hiệu' : 'Change brand';
+                              }(),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -413,6 +420,7 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isVi = isVietnameseLocale(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF16181F) : Colors.white;
     final cardBg = isDark ? const Color(0xFF222531) : const Color(0xFFF4F6FA);
@@ -454,8 +462,10 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
                     Expanded(
                       child: Text(
                         widget.preferBanks
-                            ? 'Chọn ngân hàng / thương hiệu'
-                            : 'Chọn thương hiệu',
+                            ? (isVi
+                                ? 'Chọn ngân hàng / thương hiệu'
+                                : 'Choose bank / brand')
+                            : (isVi ? 'Chọn thương hiệu' : 'Choose brand'),
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -468,7 +478,7 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
                         onPressed: () =>
                             Navigator.of(context).pop(kBrandPickerCleared),
                         icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        label: const Text('Bỏ chọn'),
+                        label: Text(isVi ? 'Bỏ chọn' : 'Clear'),
                         style: TextButton.styleFrom(
                           foregroundColor: Colors.redAccent,
                         ),
@@ -482,7 +492,9 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
                   controller: _searchCtrl,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: 'Tìm BIDV, Circle K, Highlands, MoMo...',
+                    hintText: isVi
+                        ? 'Tìm BIDV, Circle K, Highlands, MoMo...'
+                        : 'Search BIDV, Circle K, Highlands, MoMo...',
                     prefixIcon: const Icon(Icons.search_rounded, size: 20),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
@@ -514,7 +526,9 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: [
                     _CategoryChip(
-                      label: 'Tất cả (${BrandCatalogService.instance.allItems.length})',
+                      label: isVi
+                          ? 'Tất cả (${BrandCatalogService.instance.allItems.length})'
+                          : 'All (${BrandCatalogService.instance.allItems.length})',
                       selected: _selectedCategory == null,
                       primary: primary,
                       isDark: isDark,
@@ -522,7 +536,7 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
                     ),
                     for (final cat in categories)
                       _CategoryChip(
-                        label: _categoryLabelsVi[cat] ?? cat,
+                        label: isVi ? (_categoryLabelsVi[cat] ?? cat) : cat,
                         selected: _selectedCategory == cat,
                         primary: primary,
                         isDark: isDark,
@@ -534,14 +548,16 @@ class _BrandPickerSheetState extends State<_BrandPickerSheet> {
               const SizedBox(height: 10),
               Expanded(
                 child: results.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Không tìm thấy thương hiệu phù hợp',
-                          style: TextStyle(
-                            color: isDark ? Colors.white54 : Colors.black45,
+                      ? Center(
+                          child: Text(
+                            isVi
+                                ? 'Không tìm thấy thương hiệu phù hợp'
+                                : 'No matching brands found',
+                            style: TextStyle(
+                              color: isDark ? Colors.white54 : Colors.black45,
+                            ),
                           ),
-                        ),
-                      )
+                        )
                     : GridView.builder(
                         controller: scrollController,
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),

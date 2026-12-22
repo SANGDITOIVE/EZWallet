@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:budget/core/haptics/haptic_service.dart';
+import 'package:budget/core/layout/nav_tokens.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/widgets/adaptive_nav/dock/bubble_menu.dart';
 import 'package:budget/widgets/adaptive_nav/dock/dock_avoidance.dart';
@@ -30,6 +31,8 @@ class TabletDock extends StatefulWidget {
     required this.onSelectNav,
     required this.addPrimaryItems,
     this.addSecondaryItems = const <BubbleItemData>[],
+    this.addBottomStrip,
+    this.addBottomStripBuilder,
     required this.navTooltip,
     required this.addTooltip,
     required this.navGroupLabel,
@@ -38,6 +41,7 @@ class TabletDock extends StatefulWidget {
     required this.onSaveNormalizedY,
     this.isScrollingNotifier,
     this.isSuppressed = false,
+    this.isHoldOverlayActive = false,
     this.isVi = true,
     this.skinOverride,
     this.avoidanceRegistry,
@@ -52,6 +56,8 @@ class TabletDock extends StatefulWidget {
   final ValueChanged<String> onSelectNav;
   final List<BubbleItemData> addPrimaryItems;
   final List<BubbleItemData> addSecondaryItems;
+  final Widget? addBottomStrip;
+  final Widget Function(VoidCallback dismiss)? addBottomStripBuilder;
   final String navTooltip;
   final String addTooltip;
   final String navGroupLabel;
@@ -61,6 +67,7 @@ class TabletDock extends StatefulWidget {
       onSaveNormalizedY;
   final ValueNotifier<bool>? isScrollingNotifier;
   final bool isSuppressed;
+  final bool isHoldOverlayActive;
   final bool isVi;
   final DockSkin? skinOverride;
   final DockAvoidanceRegistry? avoidanceRegistry;
@@ -104,7 +111,7 @@ class _TabletDockState extends State<TabletDock> {
       oldWidget.isScrollingNotifier?.removeListener(_onScrollChanged);
       widget.isScrollingNotifier?.addListener(_onScrollChanged);
     }
-    if ((widget.isSuppressed ||
+    if ((widget.isSuppressed && !widget.isHoldOverlayActive ||
             oldWidget.settings.mode != widget.settings.mode ||
             oldWidget.settings.side != widget.settings.side) &&
         _openMenu != _OpenMenu.none) {
@@ -192,7 +199,9 @@ class _TabletDockState extends State<TabletDock> {
   double _clusterHeight() {
     if (widget.settings.mode == DockMode.rail) {
       final double pillH =
-          widget.navItems.length * 60.0 + 16.0 + 2.0; // matches FloatingNavPill
+          widget.navItems.length * NavTokens.verticalItemHeight +
+              NavTokens.verticalPillVerticalPadding * 2 +
+              2.0; // matches FloatingNavPill
       return DockTokens.orbDiameter + DockTokens.orbGap + pillH;
     }
     return DockTokens.verticalClusterHeight;
@@ -200,7 +209,7 @@ class _TabletDockState extends State<TabletDock> {
 
   double _clusterWidth() {
     if (widget.settings.mode == DockMode.rail) {
-      return 68.0;
+      return NavTokens.verticalPillWidth;
     }
     return DockTokens.orbDiameter;
   }
@@ -425,13 +434,17 @@ class _TabletDockState extends State<TabletDock> {
             children: <Widget>[
               // 1. Full-window scrim (covers status bar + entire content + edge area)
               DockScrim(
-                visible: _openMenu != _OpenMenu.none && !widget.isSuppressed,
+                visible: _openMenu != _OpenMenu.none &&
+                    !widget.isSuppressed &&
+                    !widget.isHoldOverlayActive,
                 color: skin.scrimColor,
                 onDismiss: _closeMenu,
               ),
 
               // 2. Expanded BubbleMenu (Nav OR Add — strictly one open at a time)
-              if (_openMenu == _OpenMenu.nav && !widget.isSuppressed)
+              if (_openMenu == _OpenMenu.nav &&
+                  !widget.isSuppressed &&
+                  !widget.isHoldOverlayActive)
                 BubbleMenu(
                   key: ValueKey<String>('bubble_nav_${side.storageKey}'),
                   anchor: Offset(orbCenterX, navOrbCenterY),
@@ -447,29 +460,56 @@ class _TabletDockState extends State<TabletDock> {
                   onDismiss: _closeMenu,
                 ),
 
-              if (_openMenu == _OpenMenu.add && !widget.isSuppressed)
-                BubbleMenu(
-                  key: ValueKey<String>('bubble_add_${side.storageKey}'),
-                  anchor: widget.settings.mode == DockMode.rail
+              if (_openMenu == _OpenMenu.add &&
+                  (!widget.isSuppressed || widget.isHoldOverlayActive))
+                () {
+                  // Reserve space for the Fixed rail pill + AddOrb in Rail mode so
+                  // neither the arc bubbles nor the curved quick-category strip overlap it.
+                  final double railClearance =
+                      widget.settings.mode == DockMode.rail
+                          ? (clusterW + DockTokens.edgeMargin + 14.0)
+                          : 0.0;
+                  final EdgeInsets addSafeInsets = widget.settings.mode == DockMode.rail
+                      ? EdgeInsets.fromLTRB(
+                          widget.insets.left +
+                              (side == DockSide.left ? railClearance : 0.0),
+                          widget.insets.top,
+                          widget.insets.right +
+                              (side == DockSide.right ? railClearance : 0.0),
+                          widget.insets.bottom,
+                        )
+                      : widget.insets;
+                  final Offset addAnchor = widget.settings.mode == DockMode.rail
                       ? Offset(
                           side == DockSide.left
-                              ? orbCenterX + 44.0
-                              : orbCenterX - 44.0,
+                              ? (widget.insets.left + railClearance + 28.0)
+                              : (windowSize.width -
+                                  widget.insets.right -
+                                  railClearance -
+                                  28.0),
                           addOrbCenterY,
                         )
-                      : Offset(orbCenterX, addOrbCenterY),
-                  side: side,
-                  items: widget.addPrimaryItems,
-                  secondaryItems: widget.addSecondaryItems,
-                  bounds: bounds,
-                  safeInsets: widget.insets,
-                  skin: skin,
-                  semanticGroupLabel: widget.addGroupLabel,
-                  positionLabelBuilder: widget.positionLabelBuilder,
-                  useListFallback: accessibleNav,
-                  isVi: widget.isVi,
-                  onDismiss: _closeMenu,
-                ),
+                      : Offset(orbCenterX, addOrbCenterY);
+                  return BubbleMenu(
+                    key: ValueKey<String>('bubble_add_${side.storageKey}'),
+                    anchor: addAnchor,
+                    side: side,
+                    items: widget.addPrimaryItems,
+                    secondaryItems: widget.addSecondaryItems,
+                    bottomStrip: accessibleNav ? null : widget.addBottomStrip,
+                    bottomStripBuilder:
+                        accessibleNav ? null : widget.addBottomStripBuilder,
+                    bounds: bounds,
+                    safeInsets: addSafeInsets,
+                    skin: skin,
+                    semanticGroupLabel: widget.addGroupLabel,
+                    positionLabelBuilder: widget.positionLabelBuilder,
+                    useListFallback: accessibleNav,
+                    isVi: widget.isVi,
+                    suppressVisuals: widget.isHoldOverlayActive,
+                    onDismiss: _closeMenu,
+                  );
+                }(),
 
               // 3. Dock anchor orbs (or Rail pill + AddOrb)
               AnimatedPositioned(

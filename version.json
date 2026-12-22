@@ -1,9 +1,9 @@
 {
-  "versionCode": 2472,
-  "versionName": "5.18.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.0%2B2472/ezwallet-5.18.0%2B2472.apk",
-  "sha256": "0fbed52d6c9b451fbf5de8443c846174f1036382ffbe259da2ea753b957b9187",
-  "changelog": "Thiết kế lại Menu + Nhập giao dịch + Duyệt giao dịch trên Tablet (Dock): NavOrb + AddOrb bong bóng tròn cùng họ, chế độ Thanh cố định, vị trí Trái/Phải chung & kéo thả dọc, sửa E1–E9 (font nhãn nav, mũi tên Spend Pocket Light, nút bút chì bị cắt, scrim toàn màn hình, taskbar inset captionBar, chip danh mục bị cắt, đĩa 3D Net Worth, Review Queue cạnh-sang-cạnh 2 thẻ cạnh nhau, bỏ cột trắng). Điện thoại giữ nguyên 100% (0px diff).",
+  "versionCode": 2473,
+  "versionName": "5.18.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.1%2B2473/ezwallet-5.18.1.2473.apk",
+  "sha256": "3439921051eb0c8292bd9854c3322bf727160dd75cb704784f6392a36dad18b5",
+  "changelog": "Sửa giao diện Tablet/Mobile & bản địa hóa (v5.18.1+2473): tùy chỉnh Menu bar trên Tablet; dải danh mục nhanh trượt cong mờ 2 biên (tự ưu tiên mục hay dùng + ghim trong Cài đặt) cho cả Tablet & Mobile; sửa List menu mode không tràn taskbar & Fixed rail không đè bubble; bỏ MAIN TABS bị trùng & section AUTOMATION & DATA trên Tablet; thu gọn thanh X + Trượt lưu max 420dp theo cạnh Dock trên tablet ngang; hỗ trợ nhấn giữ (hold-to-talk) nút Voice & sửa nút Stop đỏ không bấm được trên Tablet (Phone giữ nguyên 100%); đổi 'Chọn brand' -> 'Thương hiệu' / 'Brand', 'CK' -> 'Stock', dịch toàn bộ trang Thêm tài khoản & bỏ dòng mô tả thừa.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-21T19:02:17.209183Z"
+  "publishedAt": "2026-12-22T06:54:47.013011Z"
 }

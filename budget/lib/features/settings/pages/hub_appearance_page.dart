@@ -22,6 +22,7 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/theme/app_icon_presets.dart';
 import 'package:budget/v2_core/widgets/app_background.dart';
+import 'package:budget/v2_features/home/quick_categories_service.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -952,20 +953,29 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
             );
           },
         ),
-        if (!getIsFullScreen(context))
-          SettingRow.nav(
-            title: 'settings_v3.layout.customize_nav'.tr(),
-            description: 'settings_v3.layout.customize_nav_desc'.tr(),
-            icon: Icons.view_carousel_outlined,
-            highlighted: _isHighlighted('appearance.customize_nav_bar'),
-            onTap: () {
-              Navigator.of(context).push(
-                ProPageRoute<void>(
-                  builder: (_) => const CustomizeNavBarPage(),
-                ),
-              );
-            },
-          ),
+        SettingRow.nav(
+          title: 'settings_v3.layout.customize_nav'.tr(),
+          description: 'settings_v3.layout.customize_nav_desc'.tr(),
+          icon: Icons.view_carousel_outlined,
+          highlighted: _isHighlighted('appearance.customize_nav_bar'),
+          onTap: () {
+            Navigator.of(context).push(
+              ProPageRoute<void>(
+                builder: (_) => const CustomizeNavBarPage(),
+              ),
+            );
+          },
+        ),
+        SettingRow.nav(
+          title: isVietnameseLocale(context)
+              ? 'Danh mục nhanh'
+              : 'Quick Categories',
+          description: isVietnameseLocale(context)
+              ? 'Ghim & sắp xếp danh mục trên dải trượt cong (tự ưu tiên mục hay dùng)'
+              : 'Pin & order categories in the curved quick strip (auto-fills most used)',
+          icon: Icons.push_pin_outlined,
+          onTap: () => showQuickCategoriesSettingsSheet(context),
+        ),
         if (showHeaderHeight)
           SettingRow.value(
             title: 'header-height'.tr(),

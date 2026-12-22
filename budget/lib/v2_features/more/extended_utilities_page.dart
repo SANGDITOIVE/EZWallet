@@ -8,15 +8,12 @@ import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
-import 'package:budget/database/tables.dart' show ObjectiveType;
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/budgetsListPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
-import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
-import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/notificationsPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
@@ -24,7 +21,6 @@ import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
-import 'package:budget/v2_features/home/ezwallet_tabs.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/v2_features/widgets/widget_localization.dart';
 import 'package:budget/v2_features/widgets/widgets_gallery_page.dart';
@@ -71,10 +67,9 @@ class ExtendedUtilitiesView extends StatelessWidget {
     final subtitleColor = tokens.textSecondary;
     final cardTitleColor = tokens.textPrimary;
 
-    // Tabs currently pinned on the bottom menu bar are hidden from "More" ("Thêm")
-    // and vice versa (mutual exclusion).
-    final Set<String> pinnedTabs =
-        hasSideNavigation ? <String>{} : getActiveNavBarTabKeys().toSet();
+    // Tabs currently pinned on the bottom menu bar / tablet dock are hidden from
+    // "More" ("Thêm") and vice versa (mutual exclusion).
+    final Set<String> pinnedTabs = getActiveNavBarTabKeys().toSet();
 
     final bool showHome = !pinnedTabs.contains('home');
     final bool showTransactions = !pinnedTabs.contains('transactions');
@@ -678,74 +673,6 @@ class ExtendedUtilitiesView extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (hasSideNavigation) ...[
-                    const SizedBox(height: 22),
-                    // D3 (TABLET ONLY): Keep former sidebar shortcuts reachable; phone untouched.
-                    _SectionHeading(
-                      text: isVi ? 'TỰ ĐỘNG & DỮ LIỆU' : 'AUTOMATION & DATA',
-                      color: sectionLabelColor,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _PlanTileCard(
-                            label: isVi ? 'Tự động & Đồng bộ' : 'Automation & Sync',
-                            bgColor: tokens.surface,
-                            borderColor: tokens.divider,
-                            textColor: cardTitleColor,
-                            icon: Icon(
-                              Icons.sync_rounded,
-                              size: 22,
-                              color: tokens.accent,
-                            ),
-                            onTap: () => _openPage(
-                              context,
-                              const EZwalletAutoSyncPage(showBackButton: true),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _PlanTileCard(
-                            label: isVi ? 'Sửa ngân sách' : 'Edit Budgets',
-                            bgColor: tokens.surface,
-                            borderColor: tokens.divider,
-                            textColor: cardTitleColor,
-                            icon: Icon(
-                              Icons.edit_note_rounded,
-                              size: 22,
-                              color: tokens.accent,
-                            ),
-                            onTap: () => _openPage(
-                              context,
-                              EditBudgetPage(),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _PlanTileCard(
-                            label: isVi ? 'Sửa mục tiêu' : 'Edit Goals',
-                            bgColor: tokens.surface,
-                            borderColor: tokens.divider,
-                            textColor: cardTitleColor,
-                            icon: Icon(
-                              Icons.flag_outlined,
-                              size: 22,
-                              color: tokens.accent,
-                            ),
-                            onTap: () => _openPage(
-                              context,
-                              EditObjectivesPage(
-                                objectiveType: ObjectiveType.goal,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                 ],
               ),
             ),

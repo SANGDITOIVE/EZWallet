@@ -10,11 +10,11 @@ import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
-import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
+import 'package:budget/v2_features/home/quick_categories_service.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/widgets/adaptive_nav/dock/dock_models.dart';
 import 'package:budget/widgets/adaptive_nav/dock/tablet_dock.dart';
@@ -119,12 +119,13 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
   final ValueNotifier<bool> _isScrollingNotifier = ValueNotifier<bool>(false);
   Timer? _scrollEndTimer;
   List<TransactionCategory> _quickCategories = const <TransactionCategory>[];
-  bool _categoriesLoaded = false;
+  bool _isVoiceHoldOverlayActive = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    quickCategoriesRevision.addListener(_onQuickCategoriesChanged);
     _refreshNativeInsets();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshNativeInsets();
@@ -134,10 +135,15 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
 
   @override
   void dispose() {
+    quickCategoriesRevision.removeListener(_onQuickCategoriesChanged);
     _scrollEndTimer?.cancel();
     _isScrollingNotifier.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onQuickCategoriesChanged() {
+    unawaited(_loadQuickCategories());
   }
 
   @override
@@ -156,38 +162,12 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
   }
 
   Future<void> _loadQuickCategories() async {
-    if (_categoriesLoaded) return;
-    try {
-      final List<TransactionCategory> allCats =
-          await database.getAllCategories(includeSubCategories: false);
-      final List<TransactionCategory> loanCats = <TransactionCategory>[];
-      final List<TransactionCategory> otherCats = <TransactionCategory>[];
-      for (final TransactionCategory c in allCats) {
-        final String lower = c.name.toLowerCase();
-        final bool isLoanCat = lower.contains('cho vay') ||
-            lower.contains('vay nợ') ||
-            lower.contains('nợ được trả') ||
-            lower.contains('thu nợ') ||
-            lower.contains('trả nợ') ||
-            lower.contains('lent') ||
-            lower.contains('borrow') ||
-            lower.contains('loan');
-        if (isLoanCat) {
-          loanCats.add(c);
-        } else {
-          otherCats.add(c);
-        }
-      }
-      if (!mounted) return;
-      setState(() {
-        _quickCategories = <TransactionCategory>[...loanCats, ...otherCats]
-            .take(4)
-            .toList(growable: false);
-        _categoriesLoaded = true;
-      });
-    } catch (_) {
-      // Safe fallback when database global is not initialized (e.g. unit tests).
-    }
+    final List<TransactionCategory> cats =
+        await loadSmartQuickCategories(limit: 12);
+    if (!mounted) return;
+    setState(() {
+      _quickCategories = cats;
+    });
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
@@ -351,6 +331,37 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
             onScanCompleted: () => showPendingReviewPopup(ctx),
           );
         },
+        onHoldStart: () {
+          final BuildContext? ctx = navCtx();
+          if (ctx == null) return;
+          if (mounted) {
+            setState(() => _isVoiceHoldOverlayActive = true);
+          }
+          unawaited(
+            showQuickAddFromBottomBar(
+              ctx,
+              autoStartVoice: true,
+              isHoldSession: true,
+              onScanCompleted: () => showPendingReviewPopup(ctx),
+            ).whenComplete(() {
+              if (mounted && _isVoiceHoldOverlayActive) {
+                setState(() => _isVoiceHoldOverlayActive = false);
+              }
+            }),
+          );
+        },
+        onHoldEnd: () {
+          voiceHoldReleaseRevision.value++;
+          if (mounted) {
+            setState(() => _isVoiceHoldOverlayActive = false);
+          }
+        },
+        onHoldCancel: () {
+          voiceHoldCancelRevision.value++;
+          if (mounted) {
+            setState(() => _isVoiceHoldOverlayActive = false);
+          }
+        },
       ),
     ];
   }
@@ -507,6 +518,34 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
                                           _buildAddPrimaryItems(context, isVi),
                                       addSecondaryItems:
                                           _buildQuickCategoryItems(),
+                                      addBottomStripBuilder: _quickCategories
+                                              .isEmpty
+                                          ? null
+                                          : (VoidCallback dismiss) =>
+                                              CurvedFocusCategoryStrip(
+                                                categories: _quickCategories,
+                                                isDark: Theme.of(context)
+                                                        .brightness ==
+                                                    Brightness.dark,
+                                                onSelect:
+                                                    (TransactionCategory cat) {
+                                                  HapticService.instance
+                                                      .play(Haptic.select);
+                                                  dismiss();
+                                                  final BuildContext? ctx =
+                                                      navigatorKey
+                                                          .currentContext;
+                                                  if (ctx == null ||
+                                                      !ctx.mounted) {
+                                                    return;
+                                                  }
+                                                  showCategoryFirstTransactionForm(
+                                                    ctx,
+                                                    initialCategory: cat,
+                                                    initialIsIncome: cat.income,
+                                                  );
+                                                },
+                                              ),
                                       navTooltip: navTooltip,
                                       addTooltip: addTooltip,
                                       navGroupLabel: navGroupLabel,
@@ -518,6 +557,8 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
                                       onSaveNormalizedY: _saveDockNormalizedY,
                                       isScrollingNotifier: _isScrollingNotifier,
                                       isSuppressed: suppressed,
+                                      isHoldOverlayActive:
+                                          _isVoiceHoldOverlayActive,
                                       isVi: isVi,
                                     );
                                   },

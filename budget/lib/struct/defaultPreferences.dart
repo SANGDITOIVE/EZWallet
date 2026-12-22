@@ -137,6 +137,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "tabletDockAutoDim": true,
     "tabletDockListMode": false,
     "tabletDockOffsetYMap": {},
+    "pinnedQuickCategoryPks": <String>[],
     "showTotalSpentForBudget": false,
     "showTotalSpentForObjective": true,
     "showCumulativeSpending": true,

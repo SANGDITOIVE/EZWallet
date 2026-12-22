@@ -18,6 +18,7 @@ import 'package:budget/widgets/extraInfoBoxes.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/iconButtonScaled.dart';
 import 'package:budget/widgets/incomeExpenseTabSelector.dart';
+import 'package:budget/widgets/adaptive_nav/dock/dock_models.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -1464,7 +1465,13 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                             MediaQuery.paddingOf(context).bottom + 12,
                           ),
                           child: Align(
-                            alignment: Alignment.center,
+                            alignment: MediaQuery.sizeOf(context).width >= 600
+                                ? (DockSettings.fromSettings(appStateSettings)
+                                            .side ==
+                                        DockSide.left
+                                    ? Alignment.centerLeft
+                                    : Alignment.centerRight)
+                                : Alignment.center,
                             heightFactor: 1.0,
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 420),

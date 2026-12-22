@@ -503,7 +503,7 @@ class _SecuritiesBadgePill extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        'CK',
+        isVietnameseLocale(context) ? 'CK' : 'Stock',
         style: TextStyle(
           fontSize: 9.5,
           fontWeight: FontWeight.w800,
