@@ -242,6 +242,37 @@ class V2ChangelogRecorder {
     } catch (_) {}
   }
 
+  /// Formats a [DateTime] at whole-second UTC precision to match Drift's
+  /// default SQLite integer-seconds timestamp storage so `ensureCatalogOps`
+  /// never emits spurious duplicate ops after a SQLite round-trip.
+  static String? _isoUtcSeconds(DateTime? dt) {
+    if (dt == null) return null;
+    final secs = dt.toUtc().millisecondsSinceEpoch ~/ 1000;
+    return DateTime.fromMillisecondsSinceEpoch(secs * 1000, isUtc: true)
+        .toIso8601String();
+  }
+
+  static Map<String, dynamic> walletPayload(
+    TransactionWallet wallet, {
+    String? entityId,
+  }) {
+    final pk = entityId ?? wallet.walletPk;
+    return <String, dynamic>{
+      'wallet_pk': pk,
+      'name': wallet.name,
+      'colour': wallet.colour,
+      'icon_name': wallet.iconName,
+      'date_created': _isoUtcSeconds(wallet.dateCreated),
+      'date_time_modified': _isoUtcSeconds(wallet.dateTimeModified),
+      'order': wallet.order,
+      'currency': wallet.currency,
+      'currency_format': wallet.currencyFormat,
+      'decimals': wallet.decimals,
+      'home_page_widget_display':
+          wallet.homePageWidgetDisplay?.map((e) => e.index).toList(),
+    };
+  }
+
   static Future<void> recordWalletUpsert(
     FinanceDatabase db,
     TransactionWallet wallet, {
@@ -254,14 +285,29 @@ class V2ChangelogRecorder {
       entityType: 'wallet',
       entityId: pk,
       opType: 'upsert',
-      payload: <String, dynamic>{
-        'wallet_pk': pk,
-        'name': wallet.name,
-        'currency': wallet.currency,
-        'decimals': wallet.decimals,
-      },
+      payload: walletPayload(wallet, entityId: pk),
       notify: notify,
     );
+  }
+
+  static Map<String, dynamic> categoryPayload(
+    TransactionCategory category, {
+    String? entityId,
+  }) {
+    final pk = entityId ?? category.categoryPk;
+    return <String, dynamic>{
+      'category_pk': pk,
+      'name': category.name,
+      'colour': category.colour,
+      'icon_name': category.iconName,
+      'emoji_icon_name': category.emojiIconName,
+      'date_created': _isoUtcSeconds(category.dateCreated),
+      'date_time_modified': _isoUtcSeconds(category.dateTimeModified),
+      'order': category.order,
+      'income': category.income,
+      'method_added': category.methodAdded?.index,
+      'main_category_pk': category.mainCategoryPk,
+    };
   }
 
   static Future<void> recordCategoryUpsert(
@@ -276,15 +322,42 @@ class V2ChangelogRecorder {
       entityType: 'category',
       entityId: pk,
       opType: 'upsert',
-      payload: <String, dynamic>{
-        'category_pk': pk,
-        'name': category.name,
-        'income': category.income,
-        'colour': category.colour,
-        'main_category_pk': category.mainCategoryPk,
-      },
+      payload: categoryPayload(category, entityId: pk),
       notify: notify,
     );
+  }
+
+  static Map<String, dynamic> budgetPayload(
+    Budget budget, {
+    String? entityId,
+  }) {
+    final pk = entityId ?? budget.budgetPk;
+    return <String, dynamic>{
+      'budget_pk': pk,
+      'name': budget.name,
+      'amount': budget.amount,
+      'amount_minor': VndAmountMapper.toMinorInt(budget.amount),
+      'colour': budget.colour,
+      'start_date': _isoUtcSeconds(budget.startDate),
+      'end_date': _isoUtcSeconds(budget.endDate),
+      'wallet_fks': budget.walletFks ?? const <String>[],
+      'category_fks': budget.categoryFks ?? const <String>[],
+      'category_fks_exclude': budget.categoryFksExclude ?? const <String>[],
+      'income': budget.income,
+      'archived': budget.archived,
+      'added_transactions_only': budget.addedTransactionsOnly,
+      'period_length': budget.periodLength,
+      'reoccurrence': budget.reoccurrence?.index,
+      'date_created': _isoUtcSeconds(budget.dateCreated),
+      'date_time_modified': _isoUtcSeconds(budget.dateTimeModified),
+      'pinned': budget.pinned,
+      'order': budget.order,
+      'wallet_fk': budget.walletFk,
+      'budget_transaction_filters':
+          budget.budgetTransactionFilters?.map((e) => e.index).toList(),
+      'member_transaction_filters': budget.memberTransactionFilters,
+      'is_absolute_spending_limit': budget.isAbsoluteSpendingLimit,
+    };
   }
 
   static Future<void> recordBudgetUpsert(
@@ -299,21 +372,33 @@ class V2ChangelogRecorder {
       entityType: 'budget',
       entityId: pk,
       opType: 'upsert',
-      payload: <String, dynamic>{
-        'budget_pk': pk,
-        'name': budget.name,
-        'amount_minor': VndAmountMapper.toMinorInt(budget.amount),
-        'start_date': budget.startDate.toUtc().toIso8601String(),
-        'end_date': budget.endDate.toUtc().toIso8601String(),
-        'wallet_fks': budget.walletFks ?? const <String>[],
-        'category_fks': budget.categoryFks ?? const <String>[],
-        'category_fks_exclude': budget.categoryFksExclude ?? const <String>[],
-        'income': budget.income,
-        'archived': budget.archived,
-        'period_length': budget.periodLength,
-      },
+      payload: budgetPayload(budget, entityId: pk),
       notify: notify,
     );
+  }
+
+  static Map<String, dynamic> objectivePayload(
+    Objective objective, {
+    String? entityId,
+  }) {
+    final pk = entityId ?? objective.objectivePk;
+    return <String, dynamic>{
+      'objective_pk': pk,
+      'type': objective.type.index,
+      'name': objective.name,
+      'amount': objective.amount,
+      'order': objective.order,
+      'colour': objective.colour,
+      'date_created': _isoUtcSeconds(objective.dateCreated),
+      'end_date': _isoUtcSeconds(objective.endDate),
+      'date_time_modified': _isoUtcSeconds(objective.dateTimeModified),
+      'icon_name': objective.iconName,
+      'emoji_icon_name': objective.emojiIconName,
+      'income': objective.income,
+      'pinned': objective.pinned,
+      'archived': objective.archived,
+      'wallet_fk': objective.walletFk,
+    };
   }
 
   static Future<void> recordObjectiveUpsert(
@@ -328,22 +413,254 @@ class V2ChangelogRecorder {
       entityType: 'objective',
       entityId: pk,
       opType: 'upsert',
-      payload: <String, dynamic>{
-        'objective_pk': pk,
-        'type': objective.type.index,
-        'name': objective.name,
-        'amount': objective.amount,
-        'order': objective.order,
-        'colour': objective.colour,
-        'date_created': objective.dateCreated.toUtc().toIso8601String(),
-        'end_date': objective.endDate?.toUtc().toIso8601String(),
-        'icon_name': objective.iconName,
-        'emoji_icon_name': objective.emojiIconName,
-        'income': objective.income,
-        'pinned': objective.pinned,
-        'archived': objective.archived,
-        'wallet_fk': objective.walletFk,
-      },
+      payload: objectivePayload(objective, entityId: pk),
+      notify: notify,
+    );
+  }
+
+  static Map<String, dynamic> associatedTitlePayload(
+    TransactionAssociatedTitle title, {
+    String? entityId,
+  }) {
+    final pk = entityId ?? title.associatedTitlePk;
+    return <String, dynamic>{
+      'associated_title_pk': pk,
+      'category_fk': title.categoryFk,
+      'title': title.title,
+      'date_created': _isoUtcSeconds(title.dateCreated),
+      'date_time_modified': _isoUtcSeconds(title.dateTimeModified),
+      'order': title.order,
+      'is_exact_match': title.isExactMatch,
+    };
+  }
+
+  static Future<void> recordAssociatedTitleUpsert(
+    FinanceDatabase db,
+    TransactionAssociatedTitle title, {
+    String? entityId,
+    bool notify = true,
+  }) {
+    final pk = entityId ?? title.associatedTitlePk;
+    return _appendOp(
+      db,
+      entityType: 'associated_title',
+      entityId: pk,
+      opType: 'upsert',
+      payload: associatedTitlePayload(title, entityId: pk),
+      notify: notify,
+    );
+  }
+
+  static Map<String, dynamic> categoryBudgetLimitPayload(
+    CategoryBudgetLimit limit, {
+    String? entityId,
+  }) {
+    final pk = entityId ?? limit.categoryLimitPk;
+    return <String, dynamic>{
+      'category_limit_pk': pk,
+      'category_fk': limit.categoryFk,
+      'budget_fk': limit.budgetFk,
+      'amount': limit.amount,
+      'date_time_modified': _isoUtcSeconds(limit.dateTimeModified),
+      'wallet_fk': limit.walletFk,
+    };
+  }
+
+  static Future<void> recordCategoryBudgetLimitUpsert(
+    FinanceDatabase db,
+    CategoryBudgetLimit limit, {
+    String? entityId,
+    bool notify = true,
+  }) {
+    final pk = entityId ?? limit.categoryLimitPk;
+    return _appendOp(
+      db,
+      entityType: 'category_budget_limit',
+      entityId: pk,
+      opType: 'upsert',
+      payload: categoryBudgetLimitPayload(limit, entityId: pk),
+      notify: notify,
+    );
+  }
+
+  static Future<void> _appendBatchOps(
+    FinanceDatabase db,
+    List<({String entityType, String entityId, Map<String, dynamic> payload})>
+        items, {
+    bool notify = true,
+  }) async {
+    if (items.isEmpty) return;
+    if (notify) {
+      onDatabaseChangedForWidgets?.call();
+    }
+    if (!kEnableV2DeltaSync) return;
+    final activeClock = clock;
+    final entries = <SyncChangelogCompanion>[];
+    for (final item in items) {
+      if (item.entityId.trim().isEmpty) continue;
+      entries.add(
+        SyncChangelogCompanion.insert(
+          opId: _uuid.v4(),
+          deviceId: activeClock.deviceId,
+          entityType: item.entityType,
+          entityId: item.entityId,
+          opType: 'upsert',
+          payloadJson: jsonEncode(item.payload),
+          hlcTimestamp: activeClock.tick().serialize(),
+        ),
+      );
+    }
+    if (entries.isEmpty) return;
+    try {
+      await db.batch((batch) {
+        batch.insertAll(
+          db.syncChangelog,
+          entries,
+          mode: InsertMode.insertOrReplace,
+        );
+      });
+      if (notify) {
+        onLocalMutation?.call();
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> recordBatchTransactionsUpsertFromRows(
+    FinanceDatabase db,
+    List<Transaction> txs, {
+    bool notify = true,
+  }) {
+    return _appendBatchOps(
+      db,
+      txs
+          .map(
+            (tx) => (
+              entityType: 'transaction',
+              entityId: tx.transactionPk,
+              payload: transactionPayload(tx),
+            ),
+          )
+          .toList(growable: false),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordBatchWalletsUpsert(
+    FinanceDatabase db,
+    List<TransactionWallet> list, {
+    bool notify = true,
+  }) {
+    return _appendBatchOps(
+      db,
+      list
+          .map(
+            (w) => (
+              entityType: 'wallet',
+              entityId: w.walletPk,
+              payload: walletPayload(w),
+            ),
+          )
+          .toList(growable: false),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordBatchCategoriesUpsert(
+    FinanceDatabase db,
+    List<TransactionCategory> list, {
+    bool notify = true,
+  }) {
+    return _appendBatchOps(
+      db,
+      list
+          .map(
+            (c) => (
+              entityType: 'category',
+              entityId: c.categoryPk,
+              payload: categoryPayload(c),
+            ),
+          )
+          .toList(growable: false),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordBatchBudgetsUpsert(
+    FinanceDatabase db,
+    List<Budget> list, {
+    bool notify = true,
+  }) {
+    return _appendBatchOps(
+      db,
+      list
+          .map(
+            (b) => (
+              entityType: 'budget',
+              entityId: b.budgetPk,
+              payload: budgetPayload(b),
+            ),
+          )
+          .toList(growable: false),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordBatchObjectivesUpsert(
+    FinanceDatabase db,
+    List<Objective> list, {
+    bool notify = true,
+  }) {
+    return _appendBatchOps(
+      db,
+      list
+          .map(
+            (o) => (
+              entityType: 'objective',
+              entityId: o.objectivePk,
+              payload: objectivePayload(o),
+            ),
+          )
+          .toList(growable: false),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordBatchAssociatedTitlesUpsert(
+    FinanceDatabase db,
+    List<TransactionAssociatedTitle> list, {
+    bool notify = true,
+  }) {
+    return _appendBatchOps(
+      db,
+      list
+          .map(
+            (t) => (
+              entityType: 'associated_title',
+              entityId: t.associatedTitlePk,
+              payload: associatedTitlePayload(t),
+            ),
+          )
+          .toList(growable: false),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordBatchCategoryBudgetLimitsUpsert(
+    FinanceDatabase db,
+    List<CategoryBudgetLimit> list, {
+    bool notify = true,
+  }) {
+    return _appendBatchOps(
+      db,
+      list
+          .map(
+            (l) => (
+              entityType: 'category_budget_limit',
+              entityId: l.categoryLimitPk,
+              payload: categoryBudgetLimitPayload(l),
+            ),
+          )
+          .toList(growable: false),
       notify: notify,
     );
   }
@@ -415,6 +732,7 @@ class V2ChangelogRecorder {
     FinanceDatabase db, {
     required String entityType,
     required String entityId,
+    Map<String, dynamic> payload = const <String, dynamic>{},
     bool notify = true,
   }) {
     return _appendOp(
@@ -422,7 +740,7 @@ class V2ChangelogRecorder {
       entityType: entityType,
       entityId: entityId,
       opType: 'delete',
-      payload: const <String, dynamic>{},
+      payload: payload,
       notify: notify,
     );
   }
@@ -439,6 +757,10 @@ class V2ChangelogRecorder {
         return 'budget';
       case DeleteLogType.Objective:
         return 'objective';
+      case DeleteLogType.TransactionAssociatedTitle:
+        return 'associated_title';
+      case DeleteLogType.CategoryBudgetLimit:
+        return 'category_budget_limit';
       default:
         return null;
     }

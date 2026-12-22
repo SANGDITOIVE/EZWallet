@@ -22,6 +22,7 @@ import 'package:flutter/foundation.dart';
 import 'schema_versions.dart';
 import 'package:flutter/material.dart' show DateTimeRange;
 import 'package:budget/pages/activityPage.dart';
+import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_data/db/v2_tables.dart';
 import 'package:budget/v2_data/stocks/stock_tables.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
@@ -2292,6 +2293,8 @@ class FinanceDatabase extends _$FinanceDatabase {
         where: (b) => b.budgetPk.equals(budgetPk),
       );
     });
+    final updatedBudgets = await select(budgets).get();
+    await V2ChangelogRecorder.recordBatchBudgetsUpsert(this, updatedBudgets);
   }
 
   Future moveObjective(String objectivePk, int newPosition, int oldPosition,
@@ -2340,6 +2343,11 @@ class FinanceDatabase extends _$FinanceDatabase {
         where: (b) => b.objectivePk.equals(objectivePk),
       );
     });
+    final updatedObjectives = await (select(objectives)
+          ..where((t) => t.type.equals(objectiveType.index)))
+        .get();
+    await V2ChangelogRecorder.recordBatchObjectivesUpsert(
+        this, updatedObjectives);
   }
 
   Future<bool> shiftBudgets(int direction, int pastIndexIncluding) async {
@@ -2361,6 +2369,11 @@ class FinanceDatabase extends _$FinanceDatabase {
           ),
         );
       }
+      final updatedBudgets = await (select(budgets)
+            ..where((b) => b.order.isBiggerOrEqualValue(
+                pastIndexIncluding + direction)))
+          .get();
+      await V2ChangelogRecorder.recordBatchBudgetsUpsert(this, updatedBudgets);
     } else {
       return false;
     }
@@ -2388,6 +2401,13 @@ class FinanceDatabase extends _$FinanceDatabase {
           ),
         );
       }
+      final updatedObjectives = await (select(objectives)
+            ..where((t) =>
+                t.type.equals(objectiveType.index) &
+                t.order.isBiggerOrEqualValue(pastIndexIncluding + direction)))
+          .get();
+      await V2ChangelogRecorder.recordBatchObjectivesUpsert(
+          this, updatedObjectives);
     } else {
       return false;
     }
@@ -2658,6 +2678,8 @@ class FinanceDatabase extends _$FinanceDatabase {
         where: (w) => w.walletPk.equals(walletPk),
       );
     });
+    final updatedWallets = await select(wallets).get();
+    await V2ChangelogRecorder.recordBatchWalletsUpsert(this, updatedWallets);
   }
 
   Future<bool> shiftWallets(int direction, int pastIndexIncluding) async {
@@ -2679,6 +2701,11 @@ class FinanceDatabase extends _$FinanceDatabase {
           ),
         );
       }
+      final updatedWallets = await (select(wallets)
+            ..where((w) => w.order.isBiggerOrEqualValue(
+                pastIndexIncluding + direction)))
+          .get();
+      await V2ChangelogRecorder.recordBatchWalletsUpsert(this, updatedWallets);
     } else {
       return false;
     }
@@ -2697,7 +2724,8 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   Future<bool> createDeleteLog(DeleteLogType type, String deletedPk,
-      {Transaction? transaction}) async {
+      {Transaction? transaction,
+      Map<String, dynamic> metadata = const <String, dynamic>{}}) async {
     if (type == DeleteLogType.Transaction) {
       Transaction? transactionToDelete =
           await database.tryGetTransactionFromPk(deletedPk);
@@ -2717,6 +2745,7 @@ class FinanceDatabase extends _$FinanceDatabase {
         this,
         entityType: v2EntityType,
         entityId: deletedPk,
+        payload: metadata,
       );
     }
     // print((await getAllDeleteLogs()).length);
@@ -2724,7 +2753,8 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   Future<bool> createDeleteLogs(
-      DeleteLogType type, List<String> deletedPks) async {
+      DeleteLogType type, List<String> deletedPks,
+      {Map<String, dynamic> metadata = const <String, dynamic>{}}) async {
     List<DeleteLogsCompanion> deleteLogsToInsert = [];
     Map<String, Transaction?> fetchedTransactions = {};
 
@@ -2760,6 +2790,7 @@ class FinanceDatabase extends _$FinanceDatabase {
           this,
           entityType: v2EntityType,
           entityId: pk,
+          payload: metadata,
           notify: false,
         );
       }
@@ -2895,14 +2926,20 @@ class FinanceDatabase extends _$FinanceDatabase {
     CategoryBudgetLimitsCompanion companionToInsert =
         categoryLimit.toCompanion(true);
 
+    final String resolvedPk = insert ? uuid.v4() : categoryLimit.categoryLimitPk;
     if (insert) {
-      // Use auto incremented ID when inserting
       companionToInsert =
-          companionToInsert.copyWith(categoryLimitPk: Value.absent());
+          companionToInsert.copyWith(categoryLimitPk: Value(resolvedPk));
     }
 
-    return into(categoryBudgetLimits)
+    final result = await into(categoryBudgetLimits)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+    await V2ChangelogRecorder.recordCategoryBudgetLimitUpsert(
+      this,
+      categoryLimit,
+      entityId: resolvedPk,
+    );
+    return result;
   }
 
   Stream<List<TransactionAssociatedTitleWithCategory>> watchAllAssociatedTitles(
@@ -3186,7 +3223,7 @@ class FinanceDatabase extends _$FinanceDatabase {
   Future<int> createOrUpdateAssociatedTitle(
     TransactionAssociatedTitle associatedTitle, {
     insert = false,
-  }) {
+  }) async {
     associatedTitle =
         associatedTitle.copyWith(title: associatedTitle.title.trim());
     associatedTitle =
@@ -3194,14 +3231,21 @@ class FinanceDatabase extends _$FinanceDatabase {
     AssociatedTitlesCompanion companionToInsert =
         associatedTitle.toCompanion(true);
 
+    final String resolvedPk =
+        insert ? uuid.v4() : associatedTitle.associatedTitlePk;
     if (insert) {
-      // Use auto incremented ID when inserting
       companionToInsert =
-          companionToInsert.copyWith(associatedTitlePk: Value.absent());
+          companionToInsert.copyWith(associatedTitlePk: Value(resolvedPk));
     }
 
-    return into(associatedTitles)
+    final result = await into(associatedTitles)
         .insert((companionToInsert), mode: InsertMode.insertOrReplace);
+    await V2ChangelogRecorder.recordAssociatedTitleUpsert(
+      this,
+      associatedTitle,
+      entityId: resolvedPk,
+    );
+    return result;
   }
 
   Future moveAssociatedTitle(
@@ -3251,6 +3295,9 @@ class FinanceDatabase extends _$FinanceDatabase {
         where: (t) => t.associatedTitlePk.equals(associatedTitlePk),
       );
     });
+    final updatedTitles = await select(associatedTitles).get();
+    await V2ChangelogRecorder.recordBatchAssociatedTitlesUpsert(
+        this, updatedTitles);
   }
 
   Future<bool> fixOrderBudgets() async {
@@ -3272,6 +3319,7 @@ class FinanceDatabase extends _$FinanceDatabase {
       await batch((batch) {
         batch.insertAll(budgets, budgetsList, mode: InsertMode.replace);
       });
+      await V2ChangelogRecorder.recordBatchBudgetsUpsert(this, budgetsList);
     }
     return true;
   }
@@ -3297,6 +3345,8 @@ class FinanceDatabase extends _$FinanceDatabase {
       await batch((batch) {
         batch.insertAll(objectives, objectivesList, mode: InsertMode.replace);
       });
+      await V2ChangelogRecorder.recordBatchObjectivesUpsert(
+          this, objectivesList);
     }
     return true;
   }
@@ -3324,6 +3374,8 @@ class FinanceDatabase extends _$FinanceDatabase {
       await batch((batch) {
         batch.insertAll(categories, categoriesList, mode: InsertMode.replace);
       });
+      await V2ChangelogRecorder.recordBatchCategoriesUpsert(
+          this, categoriesList);
     }
     return true;
   }
@@ -3347,6 +3399,7 @@ class FinanceDatabase extends _$FinanceDatabase {
       await batch((batch) {
         batch.insertAll(wallets, walletsList, mode: InsertMode.replace);
       });
+      await V2ChangelogRecorder.recordBatchWalletsUpsert(this, walletsList);
     }
     return true;
   }
@@ -3376,6 +3429,12 @@ class FinanceDatabase extends _$FinanceDatabase {
     }
 
     if (duplicatedTitles.length > 0) {
+      if (titlesToDelete.isNotEmpty) {
+        await createDeleteLogs(
+          DeleteLogType.TransactionAssociatedTitle,
+          titlesToDelete.toList(),
+        );
+      }
       await batch((batch) {
         batch.deleteWhere(
             associatedTitles, (t) => t.associatedTitlePk.isIn(titlesToDelete));
@@ -3407,6 +3466,8 @@ class FinanceDatabase extends _$FinanceDatabase {
         batch.insertAll(associatedTitles, associatedTitlesList,
             mode: InsertMode.replace);
       });
+      await V2ChangelogRecorder.recordBatchAssociatedTitlesUpsert(
+          this, associatedTitlesList);
     }
 
     return true;
@@ -3431,6 +3492,8 @@ class FinanceDatabase extends _$FinanceDatabase {
         batch.insertAll(associatedTitles, associatedTitlesNeedUpdating,
             mode: InsertMode.replace);
       });
+      await V2ChangelogRecorder.recordBatchAssociatedTitlesUpsert(
+          this, associatedTitlesNeedUpdating);
     } else {
       return false;
     }
@@ -3550,10 +3613,12 @@ class FinanceDatabase extends _$FinanceDatabase {
         categoryInUse = await getCategoryInstance(transaction.categoryFk);
       }
 
-      await createOrUpdateCategory(
-        categoryInUse.copyWith(dateTimeModified: Value(DateTime.now())),
-        updateSharedEntry: false,
-      );
+      if (kEnableLegacyCashewSync) {
+        await createOrUpdateCategory(
+          categoryInUse.copyWith(dateTimeModified: Value(DateTime.now())),
+          updateSharedEntry: false,
+        );
+      }
     } catch (e) {
       throw ("category-no-longer-exists");
     }
@@ -3563,10 +3628,12 @@ class FinanceDatabase extends _$FinanceDatabase {
       try {
         TransactionCategory subCategoryInUse =
             await getCategoryInstance(transaction.subCategoryFk!);
-        await createOrUpdateCategory(
-          subCategoryInUse.copyWith(dateTimeModified: Value(DateTime.now())),
-          updateSharedEntry: false,
-        );
+        if (kEnableLegacyCashewSync) {
+          await createOrUpdateCategory(
+            subCategoryInUse.copyWith(dateTimeModified: Value(DateTime.now())),
+            updateSharedEntry: false,
+          );
+        }
       } catch (e) {
         print("subcategory no longer exists");
         transaction = transaction.copyWith(subCategoryFk: Value(null));
@@ -3873,10 +3940,15 @@ class FinanceDatabase extends _$FinanceDatabase {
   // This is good for a migration!
   Future<bool> updateBatchTransactionsOnly(
       List<Transaction> transactionsInserting) async {
+    if (transactionsInserting.isEmpty) return true;
     await batch((batch) {
       batch.insertAll(transactions, transactionsInserting,
           mode: InsertMode.insertOrReplace);
     });
+    await V2ChangelogRecorder.recordBatchTransactionsUpsertFromRows(
+      this,
+      transactionsInserting,
+    );
     return true;
   }
 
@@ -3898,55 +3970,80 @@ class FinanceDatabase extends _$FinanceDatabase {
 
   Future<bool> createBatchAssociatedTitlesOnly(
       List<AssociatedTitlesCompanion> titlesInserting) async {
+    if (titlesInserting.isEmpty) return true;
+    final normalized = titlesInserting
+        .map(
+          (c) => c.associatedTitlePk.present
+              ? c
+              : c.copyWith(associatedTitlePk: Value(uuid.v4())),
+        )
+        .toList();
     await batch((batch) {
-      batch.insertAll(associatedTitles, titlesInserting,
-          mode: InsertMode.insert);
+      batch.insertAll(associatedTitles, normalized, mode: InsertMode.insert);
     });
+    final pks = normalized.map((c) => c.associatedTitlePk.value).toList();
+    final inserted = await (select(associatedTitles)
+          ..where((t) => t.associatedTitlePk.isIn(pks)))
+        .get();
+    await V2ChangelogRecorder.recordBatchAssociatedTitlesUpsert(this, inserted);
     return true;
   }
 
   Future<bool> updateBatchWalletsOnly(
       List<TransactionWallet> walletsInserting) async {
+    if (walletsInserting.isEmpty) return true;
     await batch((batch) {
       batch.insertAll(wallets, walletsInserting,
           mode: InsertMode.insertOrReplace);
     });
+    await V2ChangelogRecorder.recordBatchWalletsUpsert(this, walletsInserting);
     return true;
   }
 
   Future<bool> updateBatchCategoriesOnly(
       List<TransactionCategory> categoriesInserting) async {
+    if (categoriesInserting.isEmpty) return true;
     await batch((batch) {
       batch.insertAll(categories, categoriesInserting,
           mode: InsertMode.insertOrReplace);
     });
+    await V2ChangelogRecorder.recordBatchCategoriesUpsert(
+        this, categoriesInserting);
     return true;
   }
 
   // This doesn't handle order of budgets!
   Future<bool> updateBatchBudgetsOnly(List<Budget> budgetsInserting) async {
+    if (budgetsInserting.isEmpty) return true;
     await batch((batch) {
       batch.insertAll(budgets, budgetsInserting,
           mode: InsertMode.insertOrReplace);
     });
+    await V2ChangelogRecorder.recordBatchBudgetsUpsert(this, budgetsInserting);
     return true;
   }
 
   Future<bool> updateBatchCategoryLimitsOnly(
       List<CategoryBudgetLimit> limitsInserting) async {
+    if (limitsInserting.isEmpty) return true;
     await batch((batch) {
       batch.insertAll(categoryBudgetLimits, limitsInserting,
           mode: InsertMode.insertOrReplace);
     });
+    await V2ChangelogRecorder.recordBatchCategoryBudgetLimitsUpsert(
+        this, limitsInserting);
     return true;
   }
 
   Future<bool> updateBatchObjectivesOnly(
       List<Objective> objectivesInserting) async {
+    if (objectivesInserting.isEmpty) return true;
     await batch((batch) {
       batch.insertAll(objectives, objectivesInserting,
           mode: InsertMode.insertOrReplace);
     });
+    await V2ChangelogRecorder.recordBatchObjectivesUpsert(
+        this, objectivesInserting);
     return true;
   }
 
@@ -3962,10 +4059,13 @@ class FinanceDatabase extends _$FinanceDatabase {
   // This doesn't handle order of titles!
   Future<bool> updateBatchAssociatedTitlesOnly(
       List<TransactionAssociatedTitle> associatedTitlesInserting) async {
+    if (associatedTitlesInserting.isEmpty) return true;
     await batch((batch) {
       batch.insertAll(associatedTitles, associatedTitlesInserting,
           mode: InsertMode.insertOrReplace);
     });
+    await V2ChangelogRecorder.recordBatchAssociatedTitlesUpsert(
+        this, associatedTitlesInserting);
     return true;
   }
 
@@ -4843,6 +4943,13 @@ class FinanceDatabase extends _$FinanceDatabase {
         where: (c) => c.categoryPk.equals(categoryPk),
       );
     });
+    final updatedCategories = await (select(categories)
+          ..where((c) => mainCategoryPk == null
+              ? onlyShowMainCategoryListing(c)
+              : c.mainCategoryPk.equals(mainCategoryPk)))
+        .get();
+    await V2ChangelogRecorder.recordBatchCategoriesUpsert(
+        this, updatedCategories);
   }
 
   Future<bool> shiftCategories(int direction, int pastIndexIncluding,
@@ -4868,6 +4975,15 @@ class FinanceDatabase extends _$FinanceDatabase {
           ),
         );
       }
+      final updatedCategories = await (select(categories)
+            ..where((c) =>
+                (mainCategoryPk == null
+                    ? onlyShowMainCategoryListing(c)
+                    : c.mainCategoryPk.equals(mainCategoryPk)) &
+                c.order.isBiggerOrEqualValue(pastIndexIncluding + direction)))
+          .get();
+      await V2ChangelogRecorder.recordBatchCategoriesUpsert(
+          this, updatedCategories);
     } else {
       return false;
     }
@@ -5010,18 +5126,16 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   Future forceDeleteBudgets(List<String> budgetPks) async {
-    final res =
-        await (delete(budgets)..where((t) => t.budgetPk.isIn(budgetPks))).go();
-    V2ChangelogRecorder.notifyMutation();
-    return res;
+    if (budgetPks.isEmpty) return 0;
+    await createDeleteLogs(DeleteLogType.Budget, budgetPks);
+    return (delete(budgets)..where((t) => t.budgetPk.isIn(budgetPks))).go();
   }
 
   Future forceDeleteObjectives(List<String> objectivePks) async {
-    final res = await (delete(objectives)
-          ..where((t) => t.objectivePk.isIn(objectivePks)))
+    if (objectivePks.isEmpty) return 0;
+    await createDeleteLogs(DeleteLogType.Objective, objectivePks);
+    return (delete(objectives)..where((t) => t.objectivePk.isIn(objectivePks)))
         .go();
-    V2ChangelogRecorder.notifyMutation();
-    return res;
   }
 
   Future deleteCategoryBudgetLimit(String categoryLimitPk) async {
@@ -5053,19 +5167,26 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   //delete category given key
-  Future deleteCategory(String categoryPk, int order) async {
+  Future deleteCategory(
+    String categoryPk,
+    int order, {
+    String? mergedInto,
+  }) async {
+    final List<TransactionCategory> subCategoriesToDelete =
+        await (select(categories)
+              ..where((c) => c.mainCategoryPk.equals(categoryPk)))
+            .get();
+    for (final sub in subCategoriesToDelete) {
+      await deleteCategoryTitles(sub.categoryPk);
+      await deleteCategoryTransactions(sub.categoryPk);
+      await unAssignSubCategoryFromTransactions(sub.categoryPk);
+      await deleteCategoryBudgetLimitsInCategory(sub.categoryPk);
+    }
+
     await deleteCategoryTitles(categoryPk);
     await deleteCategoryTransactions(categoryPk);
     await unAssignSubCategoryFromTransactions(categoryPk);
     await deleteCategoryBudgetLimitsInCategory(categoryPk);
-    // List<Transaction> sharedTransactionsInCategory =
-    //     await getAllTransactionsSharedInCategory(categoryPk);
-    // print(sharedTransactionsInCategory);
-    // await Future.wait([
-    //   for (Transaction transaction in sharedTransactionsInCategory)
-    //     // delete shared transactions one by one, need to update the server
-    //     deleteTransaction(transaction.transactionPk)
-    // ]);
     TransactionCategory category = await getCategoryInstance(categoryPk);
     if (category.mainCategoryPk != null) {
       // a subcategory
@@ -5073,9 +5194,21 @@ class FinanceDatabase extends _$FinanceDatabase {
     } else {
       await shiftCategories(-1, order);
     }
-    // print("DELETING");
-    // print(categoryPk);
-    await createDeleteLog(DeleteLogType.TransactionCategory, categoryPk);
+    final metadata = (mergedInto != null && mergedInto.isNotEmpty)
+        ? <String, dynamic>{'merged_into': mergedInto}
+        : const <String, dynamic>{};
+    await createDeleteLog(
+      DeleteLogType.TransactionCategory,
+      categoryPk,
+      metadata: metadata,
+    );
+    if (subCategoriesToDelete.isNotEmpty) {
+      await createDeleteLogs(
+        DeleteLogType.TransactionCategory,
+        subCategoriesToDelete.map((c) => c.categoryPk).toList(),
+        metadata: metadata,
+      );
+    }
     // Delete any category with same key, or subcategory with that key
     return (delete(categories)
           ..where((c) =>
@@ -5129,7 +5262,7 @@ class FinanceDatabase extends _$FinanceDatabase {
             .get();
     List<String> limitPks =
         limitsToDelete.map((limit) => limit.categoryLimitPk).toList();
-    await createDeleteLogs(DeleteLogType.TransactionAssociatedTitle, limitPks);
+    await createDeleteLogs(DeleteLogType.CategoryBudgetLimit, limitPks);
     return (delete(categoryBudgetLimits)
           ..where((t) => t.budgetFk.equals(budgetPk)))
         .go();
@@ -5142,14 +5275,18 @@ class FinanceDatabase extends _$FinanceDatabase {
             .get();
     List<String> limitPks =
         limitsToDelete.map((limit) => limit.categoryLimitPk).toList();
-    await createDeleteLogs(DeleteLogType.TransactionAssociatedTitle, limitPks);
+    await createDeleteLogs(DeleteLogType.CategoryBudgetLimit, limitPks);
     return (delete(categoryBudgetLimits)
           ..where((t) => t.categoryFk.equals(categoryPk)))
         .go();
   }
 
   //delete wallet given key
-  Future deleteWallet(String walletPk, int order) async {
+  Future deleteWallet(
+    String walletPk,
+    int order, {
+    String? mergedInto,
+  }) async {
     TransactionWallet? newPrimaryCandidate;
 
     if (walletPk == "0") {
@@ -5167,7 +5304,14 @@ class FinanceDatabase extends _$FinanceDatabase {
     }
     await database.deleteWalletsTransactions(walletPk);
     await database.shiftWallets(-1, order);
-    await createDeleteLog(DeleteLogType.TransactionWallet, walletPk);
+    final metadata = (mergedInto != null && mergedInto.isNotEmpty)
+        ? <String, dynamic>{'merged_into': mergedInto}
+        : const <String, dynamic>{};
+    await createDeleteLog(
+      DeleteLogType.TransactionWallet,
+      walletPk,
+      metadata: metadata,
+    );
     await (delete(wallets)..where((w) => w.walletPk.equals(walletPk))).go();
 
     if (newPrimaryCandidate != null && walletPk == "0") {
@@ -5187,7 +5331,11 @@ class FinanceDatabase extends _$FinanceDatabase {
     // Force move transactions over from old to new "0"
     await database.transferTransactionsOnly(sourceWallet.walletPk, "0");
     // Delete the duplicate, the old
-    await database.deleteWallet(sourceWallet.walletPk, sourceWallet.order);
+    await database.deleteWallet(
+      sourceWallet.walletPk,
+      sourceWallet.order,
+      mergedInto: "0",
+    );
     await database.fixOrderWallets();
   }
 
@@ -5407,6 +5555,7 @@ class FinanceDatabase extends _$FinanceDatabase {
     await database.deleteCategory(
       subCategoryFrom.categoryPk,
       subCategoryFrom.order,
+      mergedInto: subCategoryTo.categoryPk,
     );
   }
 
@@ -5493,8 +5642,7 @@ class FinanceDatabase extends _$FinanceDatabase {
     List<TransactionCategory> allSubCategories = await database
         .getAllSubCategoriesOfMainCategory(categoryFrom.categoryPk);
     List<TransactionCategory> categoriesEdited = [];
-    int order =
-        await database.getAmountOfSubCategories(categoryFrom.categoryPk);
+    int order = await database.getAmountOfSubCategories(categoryTo.categoryPk);
     for (TransactionCategory category in allSubCategories) {
       categoriesEdited.add(
         category.copyWith(
@@ -5508,7 +5656,11 @@ class FinanceDatabase extends _$FinanceDatabase {
     await updateBatchCategoriesOnly(categoriesEdited);
 
     // Delete the old category
-    await database.deleteCategory(categoryFrom.categoryPk, categoryFrom.order);
+    await database.deleteCategory(
+      categoryFrom.categoryPk,
+      categoryFrom.order,
+      mergedInto: categoryTo.categoryPk,
+    );
   }
 
   Stream<double?> totalDoubleStream(List<Stream<double?>> mergedStreams) {

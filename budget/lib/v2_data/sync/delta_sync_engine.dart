@@ -41,6 +41,11 @@ abstract class LocalDeltaStore {
   Future<LedgerSnapshot> readLocalSnapshot();
   Future<void> consumeMcpInboxPayload(Map<String, dynamic> payload);
   Future<void> ensureCatalogOps(HlcClock clock);
+  Future<LedgerSnapshot> buildCleanSnapshotFromLocal(
+    HlcClock clock, {
+    LedgerSnapshot? previousRemoteSnapshot,
+  });
+  Future<void> replaceWithCleanSnapshot(LedgerSnapshot snapshot);
 }
 
 class InMemoryLocalDeltaStore implements LocalDeltaStore {
@@ -80,6 +85,25 @@ class InMemoryLocalDeltaStore implements LocalDeltaStore {
 
   @override
   Future<void> ensureCatalogOps(HlcClock clock) async {}
+
+  @override
+  Future<LedgerSnapshot> buildCleanSnapshotFromLocal(
+    HlcClock clock, {
+    LedgerSnapshot? previousRemoteSnapshot,
+  }) async {
+    return LedgerSnapshot(
+      version: _snapshot.version,
+      compactedAt: DateTime.now().toUtc(),
+      lastHlc: clock.tick().serialize(),
+      entities: Map<String, SyncEntityRecord>.from(_snapshot.entities),
+    );
+  }
+
+  @override
+  Future<void> replaceWithCleanSnapshot(LedgerSnapshot snapshot) async {
+    _snapshot = snapshot;
+    _syncedOpIds.addAll(_pendingOps.map((e) => e.opId));
+  }
 }
 
 /// Phase 2 Delta Sync + Compaction engine (`kehoach.md` Section 4 Phase 2).
@@ -100,9 +124,11 @@ class DeltaSyncEngine {
   }) : _nowUtc = nowUtc ?? (() => DateTime.now().toUtc());
 
   bool _isSyncing = false;
+  bool _resyncRequested = false;
 
   Future<SyncRunResult> syncNow() async {
     if (_isSyncing) {
+      _resyncRequested = true;
       final snap = await localStore.readLocalSnapshot();
       return SyncRunResult(
         pushedOps: 0,
@@ -116,51 +142,154 @@ class DeltaSyncEngine {
 
     _isSyncing = true;
     try {
-      final initialLocalSnapshot = await localStore.readLocalSnapshot();
-      if (initialLocalSnapshot.lastHlc.isNotEmpty) {
+      SyncRunResult? lastResult;
+      do {
+        _resyncRequested = false;
+        lastResult = await _syncNowPass();
+      } while (_resyncRequested);
+      return lastResult;
+    } finally {
+      _isSyncing = false;
+    }
+  }
+
+  Future<SyncRunResult> _syncNowPass() async {
+    final initialLocalSnapshot = await localStore.readLocalSnapshot();
+    if (initialLocalSnapshot.lastHlc.isNotEmpty) {
+      try {
+        clock.receive(HlcTimestamp.parse(initialLocalSnapshot.lastHlc));
+      } catch (_) {}
+    }
+
+    // 0. Ensure wallet/category/budget/objective/title/limit metadata ops exist
+    // without resurrecting tombstoned entities.
+    await localStore.ensureCatalogOps(clock);
+
+    // 1. Push unsynced local changelog ops (append-only)
+    final pushedOps = <DeltaOp>[];
+    pushedOps.addAll(await _pushUnsyncedOps());
+
+    // 2. Consume MCP Inbox items if present; push resulting DeltaOps BEFORE marking processed
+    final mcpFiles = await gateway.listMcpInboxFiles();
+    var mcpConsumed = 0;
+    for (final file in mcpFiles) {
+      try {
+        final decoded = jsonDecode(file.content) as Map<String, dynamic>;
+        await localStore.consumeMcpInboxPayload(decoded);
+        pushedOps.addAll(await _pushUnsyncedOps());
+        await gateway.markMcpInboxProcessed(file);
+        mcpConsumed++;
+      } catch (_) {
+        // Leave malformed or mid-failure MCP file untouched rather than dropping data
+      }
+    }
+
+    // 3. Pull remote snapshot + remote changelog
+    final remoteSnapshot =
+        await gateway.readLatestSnapshot() ?? LedgerSnapshot.empty(now: _nowUtc());
+    final localSnapshot = await localStore.readLocalSnapshot();
+    if (localSnapshot.lastHlc.isNotEmpty) {
+      try {
+        clock.receive(HlcTimestamp.parse(localSnapshot.lastHlc));
+      } catch (_) {}
+    }
+    if (remoteSnapshot.lastHlc.isNotEmpty) {
+      try {
+        clock.receive(HlcTimestamp.parse(remoteSnapshot.lastHlc));
+      } catch (_) {}
+    }
+    final changelogFiles = await gateway.listChangelogFiles();
+
+    final remoteOps = <DeltaOp>[];
+    for (final file in changelogFiles) {
+      try {
+        final op =
+            DeltaOp.fromJson(jsonDecode(file.content) as Map<String, dynamic>);
+        clock.receive(HlcTimestamp.parse(op.hlcTimestamp));
+        remoteOps.add(op);
+      } catch (_) {
+        // Ignore corrupt single changelog file rather than failing full sync
+      }
+    }
+
+    // Re-read any local unsynced ops created WHILE Drive network I/O was in flight
+    // so mid-sync user edits are never overwritten by an older snapshot.
+    // Note: ignore ops already pending from failed MCP uploads in this pass so we
+    // never spin-loop synchronously when the network is down.
+    final midFlightUnsynced = await localStore.getUnsyncedOps();
+
+    // Merge local + remote snapshot entities + remote, freshly-pushed, and mid-flight ops via LWW
+    final baseMerged = _mergeSnapshots(localSnapshot, remoteSnapshot);
+    final finalMerged = baseMerged.applyOps([...remoteOps, ...pushedOps]);
+    final safeLocalMerged = midFlightUnsynced.isEmpty
+        ? finalMerged
+        : finalMerged.applyOps(midFlightUnsynced);
+    await localStore.applyMergedSnapshot(safeLocalMerged);
+
+    // 4. Auto Compaction if > 50 files OR > 7 days since last compaction
+    final age = _nowUtc().difference(remoteSnapshot.compactedAt);
+    final needsCompaction =
+        changelogFiles.length > compactionFileThreshold ||
+            (changelogFiles.isNotEmpty && age >= compactionMaxAge);
+
+    var compacted = false;
+    var removedCount = 0;
+    if (needsCompaction) {
+      final compactedSnapshot = LedgerSnapshot(
+        version: finalMerged.version,
+        compactedAt: _nowUtc(),
+        lastHlc: finalMerged.lastHlc,
+        entities: finalMerged.entities,
+      );
+      await gateway.writeAtomicSnapshot(compactedSnapshot);
+      final idsToDelete = changelogFiles.map((e) => e.id).toList();
+      await gateway.deleteChangelogFiles(idsToDelete);
+      final postCompactLocal = midFlightUnsynced.isEmpty
+          ? compactedSnapshot
+          : compactedSnapshot.applyOps(midFlightUnsynced);
+      await localStore.applyMergedSnapshot(postCompactLocal);
+      compacted = true;
+      removedCount = idsToDelete.length;
+    }
+
+    return SyncRunResult(
+      pushedOps: pushedOps.length,
+      pulledOps: remoteOps.length,
+      compacted: compacted,
+      compactedFilesRemoved: removedCount,
+      mcpInboxConsumed: mcpConsumed,
+      snapshot: await localStore.readLocalSnapshot(),
+    );
+  }
+
+  /// Replaces the Drive snapshot and changelog with a clean authoritative snapshot
+  /// built strictly from this device's current local SQLite database. Any entities
+  /// present on remote that no longer exist locally are emitted as tombstones with
+  /// a strictly newer HLC so other devices remove stale ghosts on their next sync.
+  Future<SyncRunResult> forcePushCleanSnapshot() async {
+    var waitCount = 0;
+    while (_isSyncing && waitCount < 50) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      waitCount++;
+    }
+    _isSyncing = true;
+    try {
+      final remoteSnapshot = await gateway.readLatestSnapshot();
+      final changelogFiles = await gateway.listChangelogFiles();
+      final localBase = await localStore.readLocalSnapshot();
+      if (localBase.lastHlc.isNotEmpty) {
         try {
-          clock.receive(HlcTimestamp.parse(initialLocalSnapshot.lastHlc));
+          clock.receive(HlcTimestamp.parse(localBase.lastHlc));
         } catch (_) {}
       }
-
-      // 0. Ensure wallet/category/budget metadata ops exist for clean cross-device & MCP views
-      await localStore.ensureCatalogOps(clock);
-
-      // 1. Push unsynced local changelog ops (append-only)
-      final pushedOps = <DeltaOp>[];
-      pushedOps.addAll(await _pushUnsyncedOps());
-
-      // 2. Consume MCP Inbox items if present; push resulting DeltaOps BEFORE marking processed
-      final mcpFiles = await gateway.listMcpInboxFiles();
-      var mcpConsumed = 0;
-      for (final file in mcpFiles) {
-        try {
-          final decoded = jsonDecode(file.content) as Map<String, dynamic>;
-          await localStore.consumeMcpInboxPayload(decoded);
-          pushedOps.addAll(await _pushUnsyncedOps());
-          await gateway.markMcpInboxProcessed(file);
-          mcpConsumed++;
-        } catch (_) {
-          // Leave malformed or mid-failure MCP file untouched rather than dropping data
-        }
-      }
-
-      // 3. Pull remote snapshot + remote changelog
-      final remoteSnapshot =
-          await gateway.readLatestSnapshot() ?? LedgerSnapshot.empty(now: _nowUtc());
-      final localSnapshot = await localStore.readLocalSnapshot();
-      if (localSnapshot.lastHlc.isNotEmpty) {
-        try {
-          clock.receive(HlcTimestamp.parse(localSnapshot.lastHlc));
-        } catch (_) {}
-      }
-      if (remoteSnapshot.lastHlc.isNotEmpty) {
+      if (remoteSnapshot != null && remoteSnapshot.lastHlc.isNotEmpty) {
         try {
           clock.receive(HlcTimestamp.parse(remoteSnapshot.lastHlc));
         } catch (_) {}
       }
-      final changelogFiles = await gateway.listChangelogFiles();
 
+      var mergedRemote =
+          remoteSnapshot ?? LedgerSnapshot.empty(now: _nowUtc());
       final remoteOps = <DeltaOp>[];
       for (final file in changelogFiles) {
         try {
@@ -168,46 +297,30 @@ class DeltaSyncEngine {
               DeltaOp.fromJson(jsonDecode(file.content) as Map<String, dynamic>);
           clock.receive(HlcTimestamp.parse(op.hlcTimestamp));
           remoteOps.add(op);
-        } catch (_) {
-          // Ignore corrupt single changelog file rather than failing full sync
-        }
+        } catch (_) {}
+      }
+      if (remoteOps.isNotEmpty) {
+        mergedRemote = mergedRemote.applyOps(remoteOps);
       }
 
-      // Merge local + remote snapshot entities + remote & freshly-pushed ops via LWW
-      final baseMerged = _mergeSnapshots(localSnapshot, remoteSnapshot);
-      final finalMerged = baseMerged.applyOps([...remoteOps, ...pushedOps]);
-      await localStore.applyMergedSnapshot(finalMerged);
-
-      // 4. Auto Compaction if > 50 files OR > 7 days since last compaction
-      final age = _nowUtc().difference(remoteSnapshot.compactedAt);
-      final needsCompaction =
-          changelogFiles.length > compactionFileThreshold ||
-              (changelogFiles.isNotEmpty && age >= compactionMaxAge);
-
-      var compacted = false;
-      var removedCount = 0;
-      if (needsCompaction) {
-        final compactedSnapshot = LedgerSnapshot(
-          version: finalMerged.version,
-          compactedAt: _nowUtc(),
-          lastHlc: finalMerged.lastHlc,
-          entities: finalMerged.entities,
-        );
-        await gateway.writeAtomicSnapshot(compactedSnapshot);
-        final idsToDelete = changelogFiles.map((e) => e.id).toList();
+      final cleanSnapshot = await localStore.buildCleanSnapshotFromLocal(
+        clock,
+        previousRemoteSnapshot: mergedRemote,
+      );
+      await gateway.writeAtomicSnapshot(cleanSnapshot);
+      final idsToDelete = changelogFiles.map((e) => e.id).toList();
+      if (idsToDelete.isNotEmpty) {
         await gateway.deleteChangelogFiles(idsToDelete);
-        await localStore.applyMergedSnapshot(compactedSnapshot);
-        compacted = true;
-        removedCount = idsToDelete.length;
       }
+      await localStore.replaceWithCleanSnapshot(cleanSnapshot);
 
       return SyncRunResult(
-        pushedOps: pushedOps.length,
-        pulledOps: remoteOps.length,
-        compacted: compacted,
-        compactedFilesRemoved: removedCount,
-        mcpInboxConsumed: mcpConsumed,
-        snapshot: await localStore.readLocalSnapshot(),
+        pushedOps: cleanSnapshot.entities.length,
+        pulledOps: 0,
+        compacted: true,
+        compactedFilesRemoved: idsToDelete.length,
+        mcpInboxConsumed: 0,
+        snapshot: cleanSnapshot,
       );
     } finally {
       _isSyncing = false;
@@ -341,6 +454,44 @@ class SyncController extends StateNotifier<SyncUiState> {
             ? 'v2.sync.synced_and_compacted'
                 .tr(args: ['${result.compactedFilesRemoved}'])
             : 'v2.sync.synced_with_trigger'.tr(args: [_triggerLabel(trigger)]),
+      );
+      return result;
+    } on AuthReauthRequiredException catch (e) {
+      state = state.copyWith(
+        phase: SyncUiPhase.needsReauth,
+        message: e.message,
+      );
+      return null;
+    } on SyncNetworkException catch (e) {
+      state = state.copyWith(
+        phase: SyncUiPhase.offline,
+        message: e.message,
+      );
+      return null;
+    } catch (e) {
+      state = state.copyWith(
+        phase: SyncUiPhase.error,
+        message: e.toString(),
+      );
+      return null;
+    }
+  }
+
+  Future<SyncRunResult?> forcePushCleanSnapshot({
+    bool isVietnamese = false,
+  }) async {
+    _debounceTimer?.cancel();
+    state = state.copyWith(phase: SyncUiPhase.syncing, clearMessage: true);
+    try {
+      final result = await _engine.forcePushCleanSnapshot();
+      final pending = await _engine.localStore.getUnsyncedOps();
+      state = state.copyWith(
+        phase: SyncUiPhase.idle,
+        lastSyncedAt: DateTime.now().toUtc(),
+        pendingLocalOps: pending.length,
+        message: isVietnamese
+            ? 'Đã đẩy snapshot sạch từ máy này (${result.compactedFilesRemoved} file cũ đã dọn).'
+            : 'Pushed clean snapshot from this device (${result.compactedFilesRemoved} old changelog files cleared).',
       );
       return result;
     } on AuthReauthRequiredException catch (e) {

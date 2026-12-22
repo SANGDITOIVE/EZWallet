@@ -77,87 +77,67 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     final snapshot = await readLocalSnapshot();
     final wallets = await db.select(db.wallets).get();
     for (final w in wallets) {
-      final payload = <String, dynamic>{
-        'wallet_pk': w.walletPk,
-        'name': w.name,
-        'currency': w.currency,
-        'decimals': w.decimals,
-      };
       await _appendIfCatalogChanged(
         snapshot: snapshot,
         clock: clock,
         entityType: 'wallet',
         entityId: w.walletPk,
-        payload: payload,
+        payload: V2ChangelogRecorder.walletPayload(w),
       );
     }
 
     final categories = await db.select(db.categories).get();
     for (final c in categories) {
-      final payload = <String, dynamic>{
-        'category_pk': c.categoryPk,
-        'name': c.name,
-        'income': c.income,
-        'colour': c.colour,
-        'main_category_pk': c.mainCategoryPk,
-      };
       await _appendIfCatalogChanged(
         snapshot: snapshot,
         clock: clock,
         entityType: 'category',
         entityId: c.categoryPk,
-        payload: payload,
+        payload: V2ChangelogRecorder.categoryPayload(c),
       );
     }
 
     final budgets = await db.select(db.budgets).get();
     for (final b in budgets) {
-      final payload = <String, dynamic>{
-        'budget_pk': b.budgetPk,
-        'name': b.name,
-        'amount_minor': VndAmountMapper.toMinorInt(b.amount),
-        'start_date': b.startDate.toUtc().toIso8601String(),
-        'end_date': b.endDate.toUtc().toIso8601String(),
-        'wallet_fks': b.walletFks ?? const <String>[],
-        'category_fks': b.categoryFks ?? const <String>[],
-        'category_fks_exclude': b.categoryFksExclude ?? const <String>[],
-        'income': b.income,
-        'archived': b.archived,
-        'period_length': b.periodLength,
-      };
       await _appendIfCatalogChanged(
         snapshot: snapshot,
         clock: clock,
         entityType: 'budget',
         entityId: b.budgetPk,
-        payload: payload,
+        payload: V2ChangelogRecorder.budgetPayload(b),
       );
     }
 
     final objectives = await db.select(db.objectives).get();
     for (final o in objectives) {
-      final payload = <String, dynamic>{
-        'objective_pk': o.objectivePk,
-        'type': o.type.index,
-        'name': o.name,
-        'amount': o.amount,
-        'order': o.order,
-        'colour': o.colour,
-        'date_created': o.dateCreated.toUtc().toIso8601String(),
-        'end_date': o.endDate?.toUtc().toIso8601String(),
-        'icon_name': o.iconName,
-        'emoji_icon_name': o.emojiIconName,
-        'income': o.income,
-        'pinned': o.pinned,
-        'archived': o.archived,
-        'wallet_fk': o.walletFk,
-      };
       await _appendIfCatalogChanged(
         snapshot: snapshot,
         clock: clock,
         entityType: 'objective',
         entityId: o.objectivePk,
-        payload: payload,
+        payload: V2ChangelogRecorder.objectivePayload(o),
+      );
+    }
+
+    final titles = await db.select(db.associatedTitles).get();
+    for (final t in titles) {
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'associated_title',
+        entityId: t.associatedTitlePk,
+        payload: V2ChangelogRecorder.associatedTitlePayload(t),
+      );
+    }
+
+    final limits = await db.select(db.categoryBudgetLimits).get();
+    for (final l in limits) {
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'category_budget_limit',
+        entityId: l.categoryLimitPk,
+        payload: V2ChangelogRecorder.categoryBudgetLimitPayload(l),
       );
     }
 
@@ -225,9 +205,11 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
   }) async {
     final key = '$entityType:$entityId';
     final existing = snapshot.entities[key];
-    if (existing != null &&
-        !existing.deleted &&
-        jsonEncode(existing.data) == jsonEncode(payload)) {
+    // Never resurrect an entity that already has a delete tombstone in the snapshot.
+    if (existing != null && existing.deleted) {
+      return;
+    }
+    if (existing != null && _jsonEquals(existing.data, payload)) {
       return;
     }
     await appendLocalOp(
@@ -243,13 +225,270 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     );
   }
 
+  bool _jsonEquals(dynamic a, dynamic b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return a == b;
+    if (a is num && b is num) return a == b;
+    if (a is Map && b is Map) {
+      if (a.length != b.length) return false;
+      for (final entry in a.entries) {
+        if (!b.containsKey(entry.key)) return false;
+        if (!_jsonEquals(entry.value, b[entry.key])) return false;
+      }
+      return true;
+    }
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!_jsonEquals(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    if (a is String && b is String) {
+      if (a == b) return true;
+      // Treat ISO-8601 timestamps matching to the second as equal (Drift stores seconds).
+      if (a.contains('T') && b.contains('T')) {
+        final da = DateTime.tryParse(a);
+        final db = DateTime.tryParse(b);
+        if (da != null && db != null) {
+          return (da.toUtc().millisecondsSinceEpoch ~/ 1000) ==
+              (db.toUtc().millisecondsSinceEpoch ~/ 1000);
+        }
+      }
+      return false;
+    }
+    return a == b;
+  }
+
+  String? _resolveActiveCategoryId(
+    String? rawId,
+    Map<String, String?> deletedCategories, {
+    bool allowNull = false,
+  }) {
+    if (rawId == null || rawId.isEmpty) return allowNull ? null : 'other';
+    final visited = <String>{};
+    var current = rawId;
+    while (deletedCategories.containsKey(current)) {
+      if (!visited.add(current)) {
+        return allowNull ? null : 'other';
+      }
+      final next = deletedCategories[current];
+      if (next == null || next.isEmpty) {
+        return allowNull ? null : 'other';
+      }
+      current = next;
+    }
+    return current;
+  }
+
+  String _resolveActiveWalletId(
+    String? rawId,
+    Map<String, String?> deletedWallets,
+  ) {
+    if (rawId == null || rawId.isEmpty) return '0';
+    final visited = <String>{};
+    var current = rawId;
+    while (deletedWallets.containsKey(current)) {
+      if (!visited.add(current)) return '0';
+      final next = deletedWallets[current];
+      if (next == null || next.isEmpty) return '0';
+      current = next;
+    }
+    return current;
+  }
+
+  @override
+  Future<LedgerSnapshot> buildCleanSnapshotFromLocal(
+    HlcClock clock, {
+    LedgerSnapshot? previousRemoteSnapshot,
+  }) async {
+    final now = DateTime.now().toUtc();
+    final entities = <String, SyncEntityRecord>{};
+    String lastHlc = '';
+
+    void putUpsert(
+      String entityType,
+      String entityId,
+      Map<String, dynamic> data,
+    ) {
+      final hlc = clock.tick().serialize();
+      lastHlc = hlc;
+      final rec = SyncEntityRecord(
+        entityType: entityType,
+        entityId: entityId,
+        hlcTimestamp: hlc,
+        opId: _uuid.v4(),
+        deleted: false,
+        data: data,
+      );
+      entities[rec.compositeKey] = rec;
+    }
+
+    for (final w in await db.select(db.wallets).get()) {
+      putUpsert('wallet', w.walletPk, V2ChangelogRecorder.walletPayload(w));
+    }
+    for (final c in await db.select(db.categories).get()) {
+      putUpsert(
+          'category', c.categoryPk, V2ChangelogRecorder.categoryPayload(c));
+    }
+    for (final b in await db.select(db.budgets).get()) {
+      putUpsert('budget', b.budgetPk, V2ChangelogRecorder.budgetPayload(b));
+    }
+    for (final o in await db.select(db.objectives).get()) {
+      putUpsert(
+          'objective', o.objectivePk, V2ChangelogRecorder.objectivePayload(o));
+    }
+    for (final t in await db.select(db.associatedTitles).get()) {
+      putUpsert(
+        'associated_title',
+        t.associatedTitlePk,
+        V2ChangelogRecorder.associatedTitlePayload(t),
+      );
+    }
+    for (final l in await db.select(db.categoryBudgetLimits).get()) {
+      putUpsert(
+        'category_budget_limit',
+        l.categoryLimitPk,
+        V2ChangelogRecorder.categoryBudgetLimitPayload(l),
+      );
+    }
+    for (final tx in await db.select(db.transactions).get()) {
+      putUpsert(
+        'transaction',
+        tx.transactionPk,
+        V2ChangelogRecorder.transactionPayload(tx),
+      );
+    }
+    for (final p in await db.select(db.pendingTransactions).get()) {
+      putUpsert('pending_transaction', p.id, {
+        'id': p.id,
+        'source': p.source,
+        'raw_app_pkg': p.rawAppPkg,
+        'merchant_or_title': p.merchantOrTitle,
+        'amount_minor': p.amountMinor,
+        'direction': p.direction,
+        'paired_pending_id': p.pairedPendingId,
+        'suggested_wallet_id': p.suggestedWalletId,
+        'suggested_category_id': p.suggestedCategoryId,
+        'confidence': p.confidence,
+        'dedupe_hash': p.dedupeHash,
+        'status': p.status,
+        'occurred_at': p.occurredAt.toUtc().toIso8601String(),
+        'created_at': p.createdAt.toUtc().toIso8601String(),
+        'sanitized_snippet': p.sanitizedSnippet,
+      });
+    }
+    for (final r in await db.select(db.merchantCategoryRules).get()) {
+      putUpsert('merchant_rule', r.id, {
+        'id': r.id,
+        'normalized_merchant': r.normalizedMerchant,
+        'category_id': r.categoryId,
+        'wallet_id': r.walletId,
+        'hit_count': r.hitCount,
+        'updated_at': r.updatedAt.toUtc().toIso8601String(),
+      });
+    }
+    for (final r in await db.select(db.ignoreRules).get()) {
+      putUpsert('ignore_rule', r.id, {
+        'id': r.id,
+        'package_name': r.packageName,
+        'keyword_regex': r.keywordRegex,
+        'hit_count': r.hitCount,
+        'enabled': r.enabled,
+      });
+    }
+    for (final cfg in await db.select(db.walletStockConfigs).get()) {
+      putUpsert('wallet_stock_config', cfg.walletPk, {
+        'wallet_pk': cfg.walletPk,
+        'account_type': cfg.accountType,
+        'broker_brand_id': cfg.brokerBrandId,
+        'buy_fee_rate_pct': cfg.buyFeeRatePct,
+        'sell_fee_rate_pct': cfg.sellFeeRatePct,
+        'sell_tax_rate_pct': cfg.sellTaxRatePct,
+        'dividend_tax_rate_pct': cfg.dividendTaxRatePct,
+        'margin_interest_rate_pct': cfg.marginInterestRatePct,
+        'exclude_trades_from_spending': cfg.excludeTradesFromSpending,
+        'count_dividend_as_income': cfg.countDividendAsIncome,
+        'deleted': cfg.deleted,
+        'updated_at': cfg.updatedAt.toUtc().toIso8601String(),
+      });
+    }
+    for (final t in await db.select(db.stockTrades).get()) {
+      putUpsert('stock_trade', t.id, {
+        'id': t.id,
+        'wallet_fk': t.walletFk,
+        'symbol': t.symbol,
+        'side': t.side,
+        'quantity': t.quantity,
+        'price_vnd': t.priceVnd,
+        'gross_amount_vnd': t.grossAmountVnd,
+        'fee_vnd': t.feeVnd,
+        'tax_vnd': t.taxVnd,
+        'sync_cash': t.syncCash,
+        'linked_transaction_fk': t.linkedTransactionFk,
+        'executed_at': t.executedAt.toUtc().toIso8601String(),
+        'settle_at': t.settleAt?.toUtc().toIso8601String(),
+        'note': t.note,
+        'deleted': t.deleted,
+        'created_at': t.createdAt.toUtc().toIso8601String(),
+        'updated_at': t.updatedAt.toUtc().toIso8601String(),
+      });
+    }
+
+    // Mark entities that existed previously on remote/local but no longer exist locally
+    // as deleted tombstones with a strictly newer HLC so other devices remove stale ghosts.
+    final priorLocal = await _readPersistedBaseSnapshot();
+    final priorKeys = <String, SyncEntityRecord>{
+      ...priorLocal.entities,
+      if (previousRemoteSnapshot != null) ...previousRemoteSnapshot.entities,
+    };
+    for (final entry in priorKeys.entries) {
+      if (entities.containsKey(entry.key)) continue;
+      final hlc = clock.tick().serialize();
+      lastHlc = hlc;
+      entities[entry.key] = SyncEntityRecord(
+        entityType: entry.value.entityType,
+        entityId: entry.value.entityId,
+        hlcTimestamp: hlc,
+        opId: _uuid.v4(),
+        deleted: true,
+        data: const <String, dynamic>{},
+      );
+    }
+
+    return LedgerSnapshot(
+      version: 1,
+      compactedAt: now,
+      lastHlc: lastHlc,
+      entities: entities,
+    );
+  }
+
+  @override
+  Future<void> replaceWithCleanSnapshot(LedgerSnapshot snapshot) async {
+    final now = DateTime.now().toUtc();
+    await db.transaction(() async {
+      await (db.update(db.syncChangelog)..where((t) => t.syncedAt.isNull()))
+          .write(SyncChangelogCompanion(syncedAt: Value(now)));
+      await _writePersistedBaseSnapshot(snapshot);
+    });
+  }
+
   @override
   Future<void> applyMergedSnapshot(LedgerSnapshot snapshot) async {
     await db.transaction(() async {
-      final walletRecords = <SyncEntityRecord>[];
-      final categoryRecords = <SyncEntityRecord>[];
-      final budgetRecords = <SyncEntityRecord>[];
-      final objectiveRecords = <SyncEntityRecord>[];
+      final activeWallets = <SyncEntityRecord>[];
+      final deletedWallets = <String, String?>{};
+      final activeCategories = <SyncEntityRecord>[];
+      final deletedCategories = <String, String?>{};
+      final activeBudgets = <SyncEntityRecord>[];
+      final deletedBudgets = <String>{};
+      final activeObjectives = <SyncEntityRecord>[];
+      final deletedObjectives = <String>{};
+      final activeTitles = <SyncEntityRecord>[];
+      final deletedTitles = <String>{};
+      final activeLimits = <SyncEntityRecord>[];
+      final deletedLimits = <String>{};
       final nonDeletedTransactions = <SyncEntityRecord>[];
       final deletedTransactionIds = <String>[];
       final pendingRecords = <SyncEntityRecord>[];
@@ -261,7 +500,13 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       for (final rec in snapshot.entities.values) {
         switch (rec.entityType) {
           case 'wallet':
-            walletRecords.add(rec);
+            if (rec.deleted) {
+              final target = rec.data['merged_into']?.toString();
+              deletedWallets[rec.entityId] =
+                  (target != null && target.isNotEmpty) ? target : null;
+            } else {
+              activeWallets.add(rec);
+            }
             break;
           case 'wallet_stock_config':
             stockConfigRecords.add(rec);
@@ -270,13 +515,41 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             stockTradeRecords.add(rec);
             break;
           case 'category':
-            categoryRecords.add(rec);
+            if (rec.deleted) {
+              final target = rec.data['merged_into']?.toString();
+              deletedCategories[rec.entityId] =
+                  (target != null && target.isNotEmpty) ? target : null;
+            } else {
+              activeCategories.add(rec);
+            }
             break;
           case 'budget':
-            budgetRecords.add(rec);
+            if (rec.deleted) {
+              deletedBudgets.add(rec.entityId);
+            } else {
+              activeBudgets.add(rec);
+            }
             break;
           case 'objective':
-            objectiveRecords.add(rec);
+            if (rec.deleted) {
+              deletedObjectives.add(rec.entityId);
+            } else {
+              activeObjectives.add(rec);
+            }
+            break;
+          case 'associated_title':
+            if (rec.deleted) {
+              deletedTitles.add(rec.entityId);
+            } else {
+              activeTitles.add(rec);
+            }
+            break;
+          case 'category_budget_limit':
+            if (rec.deleted) {
+              deletedLimits.add(rec.entityId);
+            } else {
+              activeLimits.add(rec);
+            }
             break;
           case 'transaction':
             if (rec.deleted) {
@@ -297,27 +570,27 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         }
       }
 
-      // 1. Apply catalog entities first so Foreign Keys exist before transactions/budgets
-      for (final rec in walletRecords) {
+      // 1. Apply active catalog entities first so Foreign Keys exist before children.
+      for (final rec in activeWallets) {
         await _applyWalletRecord(rec);
       }
-      // Insert main categories before subcategories
-      categoryRecords.sort((a, b) {
+      // Insert main categories before subcategories.
+      activeCategories.sort((a, b) {
         final aSub = a.data['main_category_pk'] != null ? 1 : 0;
         final bSub = b.data['main_category_pk'] != null ? 1 : 0;
         return aSub.compareTo(bSub);
       });
-      for (final rec in categoryRecords) {
-        await _applyCategoryRecord(rec);
+      for (final rec in activeCategories) {
+        await _applyCategoryRecord(rec, deletedCategories);
       }
-      for (final rec in budgetRecords) {
-        await _applyBudgetRecord(rec);
+      for (final rec in activeBudgets) {
+        await _applyBudgetRecord(rec, deletedWallets);
       }
-      for (final rec in objectiveRecords) {
-        await _applyObjectiveRecord(rec);
+      for (final rec in activeObjectives) {
+        await _applyObjectiveRecord(rec, deletedWallets);
       }
 
-      // 2. Apply pending & rule records
+      // 2. Apply pending & rule records.
       for (final rec in pendingRecords) {
         await _applyPendingTransactionRecord(rec);
       }
@@ -328,27 +601,58 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         await _applyIgnoreRuleRecord(rec);
       }
 
-      // 3. Apply transaction deletions, then upserts (2-pass for pairedTransactionFk)
+      // 3. Apply transaction deletions, then upserts (2-pass for pairedTransactionFk).
       for (final txId in deletedTransactionIds) {
         await (db.delete(db.transactions)
               ..where((t) => t.transactionPk.equals(txId)))
             .go();
       }
       for (final rec in nonDeletedTransactions) {
-        await _upsertTransactionRecord(rec, linkPairedFk: false);
+        await _upsertTransactionRecord(
+          rec,
+          linkPairedFk: false,
+          deletedCategories: deletedCategories,
+          deletedWallets: deletedWallets,
+          deletedObjectives: deletedObjectives,
+        );
       }
       for (final rec in nonDeletedTransactions) {
-        final pairedFk = rec.data['paired_transaction_fk']?.toString();
-        if (pairedFk != null && pairedFk.isNotEmpty) {
-          await (db.update(db.transactions)
-                ..where((t) => t.transactionPk.equals(rec.entityId)))
-              .write(TransactionsCompanion(
-            pairedTransactionFk: Value(pairedFk),
-          ));
+        if (rec.data.containsKey('paired_transaction_fk')) {
+          final pairedFk = rec.data['paired_transaction_fk']?.toString();
+          if (pairedFk != null && pairedFk.isNotEmpty) {
+            await (db.update(db.transactions)
+                  ..where((t) => t.transactionPk.equals(rec.entityId)))
+                .write(TransactionsCompanion(
+              pairedTransactionFk: Value(pairedFk),
+            ));
+          }
         }
       }
 
-      // 4. Apply securities wallet configs & stock trade ledger
+      // 4. Apply associated titles & category budget limits.
+      for (final rec in activeTitles) {
+        await _applyAssociatedTitleRecord(rec, deletedCategories);
+      }
+      for (final titleId in deletedTitles) {
+        await (db.delete(db.associatedTitles)
+              ..where((t) => t.associatedTitlePk.equals(titleId)))
+            .go();
+      }
+      for (final rec in activeLimits) {
+        await _applyCategoryBudgetLimitRecord(
+          rec,
+          deletedCategories,
+          deletedWallets,
+          deletedBudgets,
+        );
+      }
+      for (final limitId in deletedLimits) {
+        await (db.delete(db.categoryBudgetLimits)
+              ..where((l) => l.categoryLimitPk.equals(limitId)))
+            .go();
+      }
+
+      // 5. Apply securities wallet configs & stock trade ledger.
       for (final rec in stockConfigRecords) {
         await _applyStockConfigRecord(rec);
       }
@@ -356,9 +660,196 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         await _applyStockTradeRecord(rec);
       }
 
+      // 6. Redirect any lingering local SQLite references away from tombstoned
+      // entities BEFORE deleting them, so FK constraints never block deletion
+      // and deleted categories/wallets can never resurrect on the next sync.
+      await _redirectDeletedEntityReferences(
+        deletedCategories: deletedCategories,
+        deletedWallets: deletedWallets,
+        deletedBudgets: deletedBudgets,
+        deletedObjectives: deletedObjectives,
+      );
+
+      // 7. Delete tombstoned catalog entities (subcategories before parents).
+      for (final objId in deletedObjectives) {
+        await (db.delete(db.objectives)
+              ..where((o) => o.objectivePk.equals(objId)))
+            .go();
+      }
+      for (final budgetId in deletedBudgets) {
+        await (db.delete(db.budgets)
+              ..where((b) => b.budgetPk.equals(budgetId)))
+            .go();
+      }
+      if (deletedCategories.isNotEmpty) {
+        final delCatIds = deletedCategories.keys.toList();
+        final rows = await (db.select(db.categories)
+              ..where((c) => c.categoryPk.isIn(delCatIds)))
+            .get();
+        // Delete children (mainCategoryPk != null) first.
+        rows.sort((a, b) {
+          final aSub = a.mainCategoryPk != null ? 0 : 1;
+          final bSub = b.mainCategoryPk != null ? 0 : 1;
+          return aSub.compareTo(bSub);
+        });
+        for (final row in rows) {
+          try {
+            await (db.delete(db.categories)
+                  ..where((c) => c.categoryPk.equals(row.categoryPk)))
+                .go();
+          } catch (_) {}
+        }
+      }
+      if (deletedWallets.isNotEmpty) {
+        for (final walletId in deletedWallets.keys) {
+          if (walletId == '0') continue;
+          try {
+            await (db.delete(db.wallets)
+                  ..where((w) => w.walletPk.equals(walletId)))
+                .go();
+          } catch (_) {}
+        }
+      }
+
       await _writePersistedBaseSnapshot(snapshot);
     });
     V2ChangelogRecorder.onDatabaseChangedForWidgets?.call();
+  }
+
+  Future<void> _redirectDeletedEntityReferences({
+    required Map<String, String?> deletedCategories,
+    required Map<String, String?> deletedWallets,
+    required Set<String> deletedBudgets,
+    required Set<String> deletedObjectives,
+  }) async {
+    if (deletedCategories.isNotEmpty) {
+      final delIds = deletedCategories.keys.toList();
+      final txByCat = await (db.select(db.transactions)
+            ..where((t) => t.categoryFk.isIn(delIds)))
+          .get();
+      for (final tx in txByCat) {
+        final target = _resolveActiveCategoryId(tx.categoryFk, deletedCategories)!;
+        await _ensureCategoryExists(target);
+        await (db.update(db.transactions)
+              ..where((t) => t.transactionPk.equals(tx.transactionPk)))
+            .write(TransactionsCompanion(categoryFk: Value(target)));
+      }
+      final txBySub = await (db.select(db.transactions)
+            ..where((t) => t.subCategoryFk.isIn(delIds)))
+          .get();
+      for (final tx in txBySub) {
+        final target = _resolveActiveCategoryId(
+          tx.subCategoryFk,
+          deletedCategories,
+          allowNull: true,
+        );
+        if (target != null) {
+          await _ensureCategoryExists(target);
+        }
+        await (db.update(db.transactions)
+              ..where((t) => t.transactionPk.equals(tx.transactionPk)))
+            .write(TransactionsCompanion(subCategoryFk: Value(target)));
+      }
+      final titlesByCat = await (db.select(db.associatedTitles)
+            ..where((t) => t.categoryFk.isIn(delIds)))
+          .get();
+      for (final title in titlesByCat) {
+        final target =
+            _resolveActiveCategoryId(title.categoryFk, deletedCategories)!;
+        await _ensureCategoryExists(target);
+        await (db.update(db.associatedTitles)
+              ..where((t) =>
+                  t.associatedTitlePk.equals(title.associatedTitlePk)))
+            .write(AssociatedTitlesCompanion(categoryFk: Value(target)));
+      }
+      final subCats = await (db.select(db.categories)
+            ..where((c) => c.mainCategoryPk.isIn(delIds)))
+          .get();
+      for (final sub in subCats) {
+        if (deletedCategories.containsKey(sub.categoryPk)) {
+          await (db.update(db.categories)
+                ..where((c) => c.categoryPk.equals(sub.categoryPk)))
+              .write(const CategoriesCompanion(mainCategoryPk: Value(null)));
+          continue;
+        }
+        final target = _resolveActiveCategoryId(
+          sub.mainCategoryPk,
+          deletedCategories,
+          allowNull: true,
+        );
+        if (target != null) {
+          await _ensureCategoryExists(target);
+        }
+        await (db.update(db.categories)
+              ..where((c) => c.categoryPk.equals(sub.categoryPk)))
+            .write(CategoriesCompanion(mainCategoryPk: Value(target)));
+      }
+      await (db.delete(db.categoryBudgetLimits)
+            ..where((l) => l.categoryFk.isIn(delIds)))
+          .go();
+    }
+
+    if (deletedBudgets.isNotEmpty) {
+      await (db.delete(db.categoryBudgetLimits)
+            ..where((l) => l.budgetFk.isIn(deletedBudgets)))
+          .go();
+    }
+
+    if (deletedObjectives.isNotEmpty) {
+      await (db.update(db.transactions)
+            ..where((t) => t.objectiveFk.isIn(deletedObjectives)))
+          .write(const TransactionsCompanion(objectiveFk: Value(null)));
+      await (db.update(db.transactions)
+            ..where((t) => t.objectiveLoanFk.isIn(deletedObjectives)))
+          .write(const TransactionsCompanion(objectiveLoanFk: Value(null)));
+    }
+
+    if (deletedWallets.isNotEmpty) {
+      final delWalletIds =
+          deletedWallets.keys.where((id) => id != '0').toList();
+      if (delWalletIds.isNotEmpty) {
+        final txs = await (db.select(db.transactions)
+              ..where((t) => t.walletFk.isIn(delWalletIds)))
+            .get();
+        for (final tx in txs) {
+          final target = _resolveActiveWalletId(tx.walletFk, deletedWallets);
+          await _ensureWalletExists(target);
+          await (db.update(db.transactions)
+                ..where((t) => t.transactionPk.equals(tx.transactionPk)))
+              .write(TransactionsCompanion(walletFk: Value(target)));
+        }
+        final objs = await (db.select(db.objectives)
+              ..where((o) => o.walletFk.isIn(delWalletIds)))
+            .get();
+        for (final o in objs) {
+          final target = _resolveActiveWalletId(o.walletFk, deletedWallets);
+          await _ensureWalletExists(target);
+          await (db.update(db.objectives)
+                ..where((x) => x.objectivePk.equals(o.objectivePk)))
+              .write(ObjectivesCompanion(walletFk: Value(target)));
+        }
+        final buds = await (db.select(db.budgets)
+              ..where((b) => b.walletFk.isIn(delWalletIds)))
+            .get();
+        for (final b in buds) {
+          final target = _resolveActiveWalletId(b.walletFk, deletedWallets);
+          await _ensureWalletExists(target);
+          await (db.update(db.budgets)
+                ..where((x) => x.budgetPk.equals(b.budgetPk)))
+              .write(BudgetsCompanion(walletFk: Value(target)));
+        }
+        final lims = await (db.select(db.categoryBudgetLimits)
+              ..where((l) => l.walletFk.isIn(delWalletIds)))
+            .get();
+        for (final l in lims) {
+          final target = _resolveActiveWalletId(l.walletFk, deletedWallets);
+          await _ensureWalletExists(target);
+          await (db.update(db.categoryBudgetLimits)
+                ..where((x) => x.categoryLimitPk.equals(l.categoryLimitPk)))
+              .write(CategoryBudgetLimitsCompanion(walletFk: Value(target)));
+        }
+      }
+    }
   }
 
   @override
@@ -543,20 +1034,26 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
   }
 
   Future<void> _applyWalletRecord(SyncEntityRecord rec) async {
-    if (rec.deleted) {
-      try {
-        await (db.delete(db.wallets)
-              ..where((w) => w.walletPk.equals(rec.entityId)))
-            .go();
-      } catch (_) {
-        // Keep referenced wallet intact rather than violating FK constraints.
-      }
-      return;
-    }
-    final name = rec.data['name']?.toString();
+    final data = rec.data;
+    final name = data['name']?.toString();
     if (name == null || name.isEmpty) return;
-    final currency = rec.data['currency']?.toString() ?? 'vnd';
-    final decimals = (rec.data['decimals'] as num?)?.toInt() ?? 0;
+    final currency = data['currency']?.toString() ?? 'vnd';
+    final decimals = (data['decimals'] as num?)?.toInt() ?? 0;
+    final colour = data.containsKey('colour') ? data['colour']?.toString() : null;
+    final iconName =
+        data.containsKey('icon_name') ? data['icon_name']?.toString() : null;
+    final currencyFormat = data.containsKey('currency_format')
+        ? data['currency_format']?.toString()
+        : null;
+    final order = _parseNullableInt(data['order']);
+    final dateCreated = _parseNullableUtcDate(data['date_created']);
+    final dateTimeModified = _parseNullableUtcDate(data['date_time_modified']);
+    final widgetDisplay = data.containsKey('home_page_widget_display')
+        ? (data['home_page_widget_display'] as List?)
+            ?.map((e) => _parseEnumByIndex(e, HomePageWidgetDisplay.values))
+            .whereType<HomePageWidgetDisplay>()
+            .toList()
+        : null;
 
     final existing = await (db.select(db.wallets)
           ..where((w) => w.walletPk.equals(rec.entityId)))
@@ -569,6 +1066,25 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
           name: Value(name),
           currency: Value(currency),
           decimals: Value(decimals),
+          colour: data.containsKey('colour')
+              ? Value(colour)
+              : const Value.absent(),
+          iconName: data.containsKey('icon_name')
+              ? Value(iconName)
+              : const Value.absent(),
+          currencyFormat: data.containsKey('currency_format')
+              ? Value(currencyFormat)
+              : const Value.absent(),
+          order: order != null ? Value(order) : const Value.absent(),
+          dateCreated: dateCreated != null
+              ? Value(dateCreated)
+              : const Value.absent(),
+          dateTimeModified: data.containsKey('date_time_modified')
+              ? Value(dateTimeModified)
+              : const Value.absent(),
+          homePageWidgetDisplay: data.containsKey('home_page_widget_display')
+              ? Value(widgetDisplay)
+              : const Value.absent(),
         ),
       );
       return;
@@ -577,30 +1093,50 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
           WalletsCompanion.insert(
             walletPk: Value(rec.entityId),
             name: name,
-            order: 0,
+            order: order ?? 0,
             currency: Value(currency),
             decimals: Value(decimals),
+            colour: Value(colour),
+            iconName: Value(iconName),
+            currencyFormat: Value(currencyFormat),
+            dateCreated: dateCreated != null
+                ? Value(dateCreated)
+                : const Value.absent(),
+            dateTimeModified: dateTimeModified != null
+                ? Value(dateTimeModified)
+                : const Value.absent(),
+            homePageWidgetDisplay: Value(widgetDisplay),
           ),
           mode: InsertMode.insertOrIgnore,
         );
   }
 
-  Future<void> _applyCategoryRecord(SyncEntityRecord rec) async {
-    if (rec.deleted) {
-      try {
-        await (db.delete(db.categories)
-              ..where((c) => c.categoryPk.equals(rec.entityId)))
-            .go();
-      } catch (_) {
-        // Keep referenced category intact rather than violating FK constraints.
-      }
-      return;
-    }
-    final name = rec.data['name']?.toString();
+  Future<void> _applyCategoryRecord(
+    SyncEntityRecord rec,
+    Map<String, String?> deletedCategories,
+  ) async {
+    final data = rec.data;
+    final name = data['name']?.toString();
     if (name == null || name.isEmpty) return;
-    final isIncome = rec.data['income'] == true;
-    final colour = rec.data['colour']?.toString();
-    final mainCategoryPk = rec.data['main_category_pk']?.toString();
+    final isIncome = data['income'] == true;
+    final colour = data.containsKey('colour') ? data['colour']?.toString() : null;
+    final iconName =
+        data.containsKey('icon_name') ? data['icon_name']?.toString() : null;
+    final emojiIconName = data.containsKey('emoji_icon_name')
+        ? data['emoji_icon_name']?.toString()
+        : null;
+    final order = _parseNullableInt(data['order']);
+    final dateCreated = _parseNullableUtcDate(data['date_created']);
+    final dateTimeModified = _parseNullableUtcDate(data['date_time_modified']);
+    final methodAdded = data.containsKey('method_added')
+        ? _parseEnumByIndex(data['method_added'], MethodAdded.values)
+        : null;
+    final rawMainPk = data.containsKey('main_category_pk')
+        ? data['main_category_pk']?.toString()
+        : null;
+    final mainCategoryPk = rawMainPk != null && rawMainPk.isNotEmpty
+        ? _resolveActiveCategoryId(rawMainPk, deletedCategories, allowNull: true)
+        : null;
     if (mainCategoryPk != null && mainCategoryPk.isNotEmpty) {
       await _ensureCategoryExists(mainCategoryPk);
     }
@@ -615,8 +1151,28 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         CategoriesCompanion(
           name: Value(name),
           income: Value(isIncome),
-          colour: Value(colour),
-          mainCategoryPk: Value(mainCategoryPk),
+          colour: data.containsKey('colour')
+              ? Value(colour)
+              : const Value.absent(),
+          iconName: data.containsKey('icon_name')
+              ? Value(iconName)
+              : const Value.absent(),
+          emojiIconName: data.containsKey('emoji_icon_name')
+              ? Value(emojiIconName)
+              : const Value.absent(),
+          order: order != null ? Value(order) : const Value.absent(),
+          dateCreated: dateCreated != null
+              ? Value(dateCreated)
+              : const Value.absent(),
+          dateTimeModified: data.containsKey('date_time_modified')
+              ? Value(dateTimeModified)
+              : const Value.absent(),
+          methodAdded: data.containsKey('method_added')
+              ? Value(methodAdded)
+              : const Value.absent(),
+          mainCategoryPk: data.containsKey('main_category_pk')
+              ? Value(mainCategoryPk)
+              : const Value.absent(),
         ),
       );
       return;
@@ -625,55 +1181,103 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
           CategoriesCompanion.insert(
             categoryPk: Value(rec.entityId),
             name: name,
-            order: 0,
+            order: order ?? 0,
             income: Value(isIncome),
             colour: Value(colour),
+            iconName: Value(iconName),
+            emojiIconName: Value(emojiIconName),
+            dateCreated: dateCreated != null
+                ? Value(dateCreated)
+                : const Value.absent(),
+            dateTimeModified: dateTimeModified != null
+                ? Value(dateTimeModified)
+                : const Value.absent(),
+            methodAdded: Value(methodAdded),
             mainCategoryPk: Value(mainCategoryPk),
           ),
           mode: InsertMode.insertOrIgnore,
         );
   }
 
-  Future<void> _applyBudgetRecord(SyncEntityRecord rec) async {
-    if (rec.deleted) {
-      await (db.delete(db.budgets)
-            ..where((b) => b.budgetPk.equals(rec.entityId)))
-          .go();
-      return;
-    }
-    final name = rec.data['name']?.toString();
-    final amountMinor = (rec.data['amount_minor'] as num?)?.toInt();
-    if (name == null || name.isEmpty || amountMinor == null) return;
+  Future<void> _applyBudgetRecord(
+    SyncEntityRecord rec,
+    Map<String, String?> deletedWallets,
+  ) async {
+    final data = rec.data;
+    final name = data['name']?.toString();
+    final amount = data.containsKey('amount')
+        ? (data['amount'] as num?)?.toDouble()
+        : (data['amount_minor'] as num?)?.toDouble();
+    if (name == null || name.isEmpty || amount == null) return;
 
     final startDate =
-        DateTime.tryParse((rec.data['start_date'] ?? '').toString())?.toUtc() ??
+        DateTime.tryParse((data['start_date'] ?? '').toString())?.toUtc() ??
             DateTime.now().toUtc();
     final endDate =
-        DateTime.tryParse((rec.data['end_date'] ?? '').toString())?.toUtc() ??
+        DateTime.tryParse((data['end_date'] ?? '').toString())?.toUtc() ??
             DateTime.now().toUtc();
-    final walletFks = (rec.data['wallet_fks'] as List?)
+    final walletFks = (data['wallet_fks'] as List?)
         ?.map((e) => e.toString())
         .toList();
-    final categoryFks = (rec.data['category_fks'] as List?)
+    final categoryFks = (data['category_fks'] as List?)
         ?.map((e) => e.toString())
         .toList();
-    final categoryFksExclude = (rec.data['category_fks_exclude'] as List?)
+    final categoryFksExclude = (data['category_fks_exclude'] as List?)
         ?.map((e) => e.toString())
         .toList();
-    final income = rec.data['income'] == true;
-    final archived = rec.data['archived'] == true;
-    final periodLength = (rec.data['period_length'] as num?)?.toInt() ?? 30;
+    final income = data['income'] == true;
+    final archived = data['archived'] == true;
+    final periodLength = (data['period_length'] as num?)?.toInt() ?? 30;
+    final colour = data.containsKey('colour') ? data['colour']?.toString() : null;
+    final addedTransactionsOnly = data['added_transactions_only'] is bool
+        ? data['added_transactions_only'] as bool
+        : null;
+    final reoccurrence = data.containsKey('reoccurrence')
+        ? _parseEnumByIndex(data['reoccurrence'], BudgetReoccurence.values)
+        : null;
+    final dateCreated = _parseNullableUtcDate(data['date_created']);
+    final dateTimeModified = _parseNullableUtcDate(data['date_time_modified']);
+    final pinned = data['pinned'] is bool ? data['pinned'] as bool : null;
+    final order = _parseNullableInt(data['order']);
+    final resolvedWalletFk = _resolveActiveWalletId(
+      data['wallet_fk']?.toString(),
+      deletedWallets,
+    );
+    final budgetTransactionFilters =
+        data.containsKey('budget_transaction_filters')
+            ? (data['budget_transaction_filters'] as List?)
+                ?.map((e) =>
+                    _parseEnumByIndex(e, BudgetTransactionFilters.values))
+                .whereType<BudgetTransactionFilters>()
+                .toList()
+            : null;
+    final memberTransactionFilters =
+        data.containsKey('member_transaction_filters')
+            ? (data['member_transaction_filters'] as List?)
+                ?.map((e) => e.toString())
+                .toList()
+            : null;
+    final isAbsoluteSpendingLimit = data['is_absolute_spending_limit'] is bool
+        ? data['is_absolute_spending_limit'] as bool
+        : null;
 
     final existing = await (db.select(db.budgets)
           ..where((b) => b.budgetPk.equals(rec.entityId)))
         .getSingleOrNull();
     if (existing != null) {
+      if (data.containsKey('wallet_fk') &&
+          existing.walletFk != resolvedWalletFk) {
+        await _ensureWalletExists(resolvedWalletFk);
+      }
       await (db.update(db.budgets)
             ..where((b) => b.budgetPk.equals(rec.entityId)))
           .write(
         BudgetsCompanion(
           name: Value(name),
-          amount: Value(amountMinor.toDouble()),
+          amount: Value(amount),
+          colour: data.containsKey('colour')
+              ? Value(colour)
+              : const Value.absent(),
           startDate: Value(startDate),
           endDate: Value(endDate),
           walletFks: Value(walletFks),
@@ -681,17 +1285,47 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
           categoryFksExclude: Value(categoryFksExclude),
           income: Value(income),
           archived: Value(archived),
+          addedTransactionsOnly: addedTransactionsOnly != null
+              ? Value(addedTransactionsOnly)
+              : const Value.absent(),
           periodLength: Value(periodLength),
+          reoccurrence: data.containsKey('reoccurrence')
+              ? Value(reoccurrence)
+              : const Value.absent(),
+          dateCreated: dateCreated != null
+              ? Value(dateCreated)
+              : const Value.absent(),
+          dateTimeModified: data.containsKey('date_time_modified')
+              ? Value(dateTimeModified)
+              : const Value.absent(),
+          pinned: pinned != null ? Value(pinned) : const Value.absent(),
+          order: order != null ? Value(order) : const Value.absent(),
+          walletFk: data.containsKey('wallet_fk')
+              ? Value(resolvedWalletFk)
+              : const Value.absent(),
+          budgetTransactionFilters:
+              data.containsKey('budget_transaction_filters')
+                  ? Value(budgetTransactionFilters)
+                  : const Value.absent(),
+          memberTransactionFilters:
+              data.containsKey('member_transaction_filters')
+                  ? Value(memberTransactionFilters)
+                  : const Value.absent(),
+          isAbsoluteSpendingLimit: isAbsoluteSpendingLimit != null
+              ? Value(isAbsoluteSpendingLimit)
+              : const Value.absent(),
         ),
       );
       return;
     }
 
+    await _ensureWalletExists(resolvedWalletFk);
     await db.into(db.budgets).insert(
           BudgetsCompanion.insert(
             budgetPk: Value(rec.entityId),
             name: name,
-            amount: amountMinor.toDouble(),
+            amount: amount,
+            colour: Value(colour),
             startDate: startDate,
             endDate: endDate,
             walletFks: Value(walletFks),
@@ -699,35 +1333,52 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             categoryFksExclude: Value(categoryFksExclude),
             income: Value(income),
             archived: Value(archived),
+            addedTransactionsOnly: addedTransactionsOnly != null
+                ? Value(addedTransactionsOnly)
+                : const Value.absent(),
             periodLength: periodLength,
-            order: 0,
+            reoccurrence: Value(reoccurrence),
+            dateCreated: dateCreated != null
+                ? Value(dateCreated)
+                : const Value.absent(),
+            dateTimeModified: dateTimeModified != null
+                ? Value(dateTimeModified)
+                : const Value.absent(),
+            pinned: pinned != null ? Value(pinned) : const Value.absent(),
+            order: order ?? 0,
+            walletFk: Value(resolvedWalletFk),
+            budgetTransactionFilters: Value(budgetTransactionFilters),
+            memberTransactionFilters: Value(memberTransactionFilters),
+            isAbsoluteSpendingLimit: isAbsoluteSpendingLimit != null
+                ? Value(isAbsoluteSpendingLimit)
+                : const Value.absent(),
           ),
           mode: InsertMode.insertOrIgnore,
         );
   }
 
-  Future<void> _applyObjectiveRecord(SyncEntityRecord rec) async {
-    if (rec.deleted) {
-      await (db.delete(db.objectives)
-            ..where((o) => o.objectivePk.equals(rec.entityId)))
-          .go();
-      return;
-    }
-    final name = rec.data['name']?.toString();
-    final amount = (rec.data['amount'] as num?)?.toDouble();
+  Future<void> _applyObjectiveRecord(
+    SyncEntityRecord rec,
+    Map<String, String?> deletedWallets,
+  ) async {
+    final data = rec.data;
+    final name = data['name']?.toString();
+    final amount = (data['amount'] as num?)?.toDouble();
     if (name == null || name.isEmpty || amount == null) return;
 
-    final typeIndex = (rec.data['type'] as num?)?.toInt() ?? 0;
+    final typeIndex = (data['type'] as num?)?.toInt() ?? 0;
     final safeType = ObjectiveType.values[
         typeIndex.clamp(0, ObjectiveType.values.length - 1)];
-    final walletFk = (rec.data['wallet_fk'] ?? '0').toString();
+    final walletFk =
+        _resolveActiveWalletId(data['wallet_fk']?.toString(), deletedWallets);
     await _ensureWalletExists(walletFk);
 
     final dateCreated =
-        DateTime.tryParse((rec.data['date_created'] ?? '').toString())
+        DateTime.tryParse((data['date_created'] ?? '').toString())
                 ?.toUtc() ??
             DateTime.now().toUtc();
-    final endDateStr = rec.data['end_date']?.toString();
+    final dateTimeModified = _parseNullableUtcDate(data['date_time_modified']);
+    final endDateStr = data['end_date']?.toString();
     final endDate = endDateStr != null && endDateStr.isNotEmpty
         ? DateTime.tryParse(endDateStr)?.toUtc()
         : null;
@@ -738,17 +1389,100 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             type: Value(safeType),
             name: name,
             amount: amount,
-            order: (rec.data['order'] as num?)?.toInt() ?? 0,
-            colour: Value(rec.data['colour']?.toString()),
+            order: (data['order'] as num?)?.toInt() ?? 0,
+            colour: Value(data['colour']?.toString()),
             dateCreated: Value(dateCreated),
             endDate: Value(endDate),
-            iconName: Value(rec.data['icon_name']?.toString()),
-            emojiIconName: Value(rec.data['emoji_icon_name']?.toString()),
-            income: Value(rec.data['income'] == true),
+            dateTimeModified: dateTimeModified != null
+                ? Value(dateTimeModified)
+                : const Value.absent(),
+            iconName: Value(data['icon_name']?.toString()),
+            emojiIconName: Value(data['emoji_icon_name']?.toString()),
+            income: Value(data['income'] == true),
             pinned: Value(
-                rec.data['pinned'] is bool ? rec.data['pinned'] as bool : true),
-            archived: Value(rec.data['archived'] == true),
+                data['pinned'] is bool ? data['pinned'] as bool : true),
+            archived: Value(data['archived'] == true),
             walletFk: Value(walletFk),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+  }
+
+  Future<void> _applyAssociatedTitleRecord(
+    SyncEntityRecord rec,
+    Map<String, String?> deletedCategories,
+  ) async {
+    final data = rec.data;
+    final title = data['title']?.toString();
+    if (title == null || title.isEmpty) return;
+    final rawCat = data['category_fk']?.toString();
+    final categoryFk = _resolveActiveCategoryId(rawCat, deletedCategories)!;
+    await _ensureCategoryExists(categoryFk);
+
+    final dateCreated = _parseNullableUtcDate(data['date_created']);
+    final dateTimeModified = _parseNullableUtcDate(data['date_time_modified']);
+    final order = _parseNullableInt(data['order']) ?? 0;
+    final isExactMatch = data['is_exact_match'] == true;
+
+    await db.into(db.associatedTitles).insert(
+          AssociatedTitlesCompanion.insert(
+            associatedTitlePk: Value(rec.entityId),
+            categoryFk: categoryFk,
+            title: title,
+            order: order,
+            dateCreated: dateCreated != null
+                ? Value(dateCreated)
+                : const Value.absent(),
+            dateTimeModified: dateTimeModified != null
+                ? Value(dateTimeModified)
+                : const Value.absent(),
+            isExactMatch: Value(isExactMatch),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+  }
+
+  Future<void> _applyCategoryBudgetLimitRecord(
+    SyncEntityRecord rec,
+    Map<String, String?> deletedCategories,
+    Map<String, String?> deletedWallets,
+    Set<String> deletedBudgets,
+  ) async {
+    final data = rec.data;
+    final budgetFk = data['budget_fk']?.toString();
+    final amount = (data['amount'] as num?)?.toDouble();
+    if (budgetFk == null ||
+        budgetFk.isEmpty ||
+        amount == null ||
+        deletedBudgets.contains(budgetFk)) {
+      return;
+    }
+    final budgetRow = await (db.select(db.budgets)
+          ..where((b) => b.budgetPk.equals(budgetFk)))
+        .getSingleOrNull();
+    if (budgetRow == null) return;
+
+    final rawCat = data['category_fk']?.toString();
+    if (rawCat != null && deletedCategories.containsKey(rawCat)) {
+      return;
+    }
+    final categoryFk = _resolveActiveCategoryId(rawCat, deletedCategories)!;
+    await _ensureCategoryExists(categoryFk);
+    final walletFk =
+        _resolveActiveWalletId(data['wallet_fk']?.toString(), deletedWallets);
+    await _ensureWalletExists(walletFk);
+    final dateTimeModified = _parseNullableUtcDate(data['date_time_modified']);
+
+    await db.into(db.categoryBudgetLimits).insert(
+          CategoryBudgetLimitsCompanion.insert(
+            categoryLimitPk: Value(rec.entityId),
+            categoryFk: categoryFk,
+            budgetFk: budgetFk,
+            amount: amount,
+            walletFk: Value(walletFk),
+            dateTimeModified: dateTimeModified != null
+                ? Value(dateTimeModified)
+                : const Value.absent(),
           ),
           mode: InsertMode.insertOrReplace,
         );
@@ -757,18 +1491,45 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
   Future<void> _upsertTransactionRecord(
     SyncEntityRecord rec, {
     required bool linkPairedFk,
+    required Map<String, String?> deletedCategories,
+    required Map<String, String?> deletedWallets,
+    required Set<String> deletedObjectives,
   }) async {
     final data = rec.data;
     final amountMinor = (data['amount_minor'] as num?)?.toInt() ?? 0;
     if (amountMinor <= 0 && !data.containsKey('amount')) return;
 
+    final existing = await (db.select(db.transactions)
+          ..where((t) => t.transactionPk.equals(rec.entityId)))
+        .getSingleOrNull();
+
     final direction = (data['direction'] ?? 'expense').toString();
     final isIncome = direction == 'income' || data['income'] == true;
-    final walletFk = (data['wallet_fk'] ?? data['wallet_id'] ?? '0').toString();
-    final categoryFk =
-        (data['category_fk'] ?? data['category_id'] ?? 'other').toString();
+    final rawWalletFk =
+        (data['wallet_fk'] ?? data['wallet_id'] ?? existing?.walletFk ?? '0')
+            .toString();
+    final rawCategoryFk =
+        (data['category_fk'] ?? data['category_id'] ?? existing?.categoryFk ?? 'other')
+            .toString();
+    final walletFk = _resolveActiveWalletId(rawWalletFk, deletedWallets);
+    final categoryFk = _resolveActiveCategoryId(rawCategoryFk, deletedCategories)!;
     await _ensureWalletExists(walletFk);
     await _ensureCategoryExists(categoryFk);
+
+    final String? rawSubCategoryFk = data.containsKey('sub_category_fk')
+        ? data['sub_category_fk']?.toString()
+        : existing?.subCategoryFk;
+    final String? subCategoryFk = (rawSubCategoryFk != null &&
+            rawSubCategoryFk.isNotEmpty)
+        ? _resolveActiveCategoryId(
+            rawSubCategoryFk,
+            deletedCategories,
+            allowNull: true,
+          )
+        : null;
+    if (subCategoryFk != null && subCategoryFk.isNotEmpty) {
+      await _ensureCategoryExists(subCategoryFk);
+    }
 
     final rawAmount = data.containsKey('amount')
         ? (data['amount'] as num).toDouble()
@@ -776,18 +1537,33 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     final occurredAt = DateTime.tryParse(
           (data['occurred_at'] ?? data['date_created'] ?? '').toString(),
         )?.toUtc() ??
+        existing?.dateCreated ??
         DateTime.now().toUtc();
     final modifiedAt = DateTime.tryParse(
           (data['date_time_modified'] ?? '').toString(),
         )?.toUtc() ??
+        existing?.dateTimeModified ??
         DateTime.now().toUtc();
-    final excludeList = (data['budget_fks_exclude'] as List?)
-        ?.map((e) => e.toString())
-        .toList();
+    final excludeList = data.containsKey('budget_fks_exclude')
+        ? (data['budget_fks_exclude'] as List?)
+            ?.map((e) => e.toString())
+            .toList()
+        : existing?.budgetFksExclude;
 
-    final existing = await (db.select(db.transactions)
-          ..where((t) => t.transactionPk.equals(rec.entityId)))
-        .getSingleOrNull();
+    final String? rawObjectiveFk = data.containsKey('objective_fk')
+        ? data['objective_fk']?.toString()
+        : existing?.objectiveFk;
+    final String? objectiveFk =
+        (rawObjectiveFk != null && !deletedObjectives.contains(rawObjectiveFk))
+            ? rawObjectiveFk
+            : null;
+    final String? rawObjectiveLoanFk = data.containsKey('objective_loan_fk')
+        ? data['objective_loan_fk']?.toString()
+        : existing?.objectiveLoanFk;
+    final String? objectiveLoanFk = (rawObjectiveLoanFk != null &&
+            !deletedObjectives.contains(rawObjectiveLoanFk))
+        ? rawObjectiveLoanFk
+        : null;
 
     final bool paid =
         data['paid'] is bool ? data['paid'] as bool : (existing?.paid ?? true);
@@ -827,15 +1603,18 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             transactionPk: Value(rec.entityId),
             pairedTransactionFk: linkPairedFk
                 ? Value(data['paired_transaction_fk']?.toString())
-                : const Value(null),
+                : Value(data.containsKey('paired_transaction_fk')
+                    ? null
+                    : existing?.pairedTransactionFk),
             name: (data['name'] ??
                     data['merchant_or_title'] ??
+                    existing?.name ??
                     'v2.common.transaction'.tr())
                 .toString(),
             amount: rawAmount,
-            note: (data['note'] ?? '').toString(),
+            note: (data['note'] ?? existing?.note ?? '').toString(),
             categoryFk: categoryFk,
-            subCategoryFk: Value(data['sub_category_fk']?.toString()),
+            subCategoryFk: Value(subCategoryFk),
             walletFk: Value(walletFk),
             dateCreated: Value(occurredAt),
             dateTimeModified: Value(modifiedAt),
@@ -860,8 +1639,8 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             sharedStatus: Value(existing?.sharedStatus),
             sharedDateUpdated: Value(existing?.sharedDateUpdated),
             sharedReferenceBudgetPk: Value(existing?.sharedReferenceBudgetPk),
-            objectiveFk: Value(data['objective_fk']?.toString()),
-            objectiveLoanFk: Value(data['objective_loan_fk']?.toString()),
+            objectiveFk: Value(objectiveFk),
+            objectiveLoanFk: Value(objectiveLoanFk),
             budgetFksExclude: Value(excludeList),
           ),
           mode: InsertMode.insertOrReplace,

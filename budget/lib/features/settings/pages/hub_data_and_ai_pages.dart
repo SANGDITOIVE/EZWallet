@@ -7,6 +7,7 @@ import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/multi_ai_client.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_features/settings_auto/voice_settings_section.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
@@ -142,7 +143,7 @@ class _DataSyncHubPageState extends ConsumerState<DataSyncHubPage> {
                   onPressed: () =>
                       ref.read(authControllerProvider.notifier).signIn(),
                 )
-              else
+              else ...<Widget>[
                 SettingsButton(
                   label: syncState.phase == SyncUiPhase.syncing
                       ? 'v2.auto.syncing'.tr()
@@ -154,6 +155,20 @@ class _DataSyncHubPageState extends ConsumerState<DataSyncHubPage> {
                       .read(syncControllerProvider.notifier)
                       .onPullToRefresh(),
                 ),
+                if (authState.canSync) ...<Widget>[
+                  const SizedBox(height: 10),
+                  SettingsButton(
+                    label: isVietnameseLocale(context)
+                        ? 'Đẩy lại snapshot sạch từ máy này'
+                        : 'Push clean snapshot from this device',
+                    icon: Icons.cleaning_services_outlined,
+                    role: SettingsButtonRole.secondary,
+                    onPressed: syncState.phase == SyncUiPhase.syncing
+                        ? null
+                        : () => _confirmForcePushCleanSnapshot(context),
+                  ),
+                ],
+              ],
               if (kEnableLegacyCashewSync) ...<Widget>[
                 const SizedBox(height: 12),
                 GoogleAccountLoginButton(
@@ -166,6 +181,41 @@ class _DataSyncHubPageState extends ConsumerState<DataSyncHubPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _confirmForcePushCleanSnapshot(BuildContext context) async {
+    final bool isVi = isVietnameseLocale(context);
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: Text(
+            isVi
+                ? 'Đẩy lại snapshot sạch?'
+                : 'Push clean snapshot?',
+          ),
+          content: Text(
+            isVi
+                ? 'Toàn bộ dữ liệu hiện tại trên thiết bị này sẽ trở thành bản gốc mới trên Google Drive, đồng thời dọn sạch các file changelog cũ. Các thiết bị khác sẽ tự động bỏ các mục ma khi đồng bộ lại.'
+                : 'All current data on this device will replace the baseline snapshot on Google Drive and clear old changelog files. Other devices will remove stale ghost items on their next sync.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(isVi ? 'Hủy' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(isVi ? 'Đẩy lại ngay' : 'Push now'),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    await ref
+        .read(syncControllerProvider.notifier)
+        .forcePushCleanSnapshot(isVietnamese: isVi);
   }
 
   Widget _buildBackupTab(BuildContext context) {

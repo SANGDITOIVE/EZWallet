@@ -474,6 +474,12 @@ extension StockDatabaseDao on FinanceDatabase {
       ),
       mode: InsertMode.insertOrIgnore,
     );
+    final inserted = await (select(categories)
+          ..where((c) => c.categoryPk.equals(preferredKey)))
+        .getSingleOrNull();
+    if (inserted != null) {
+      await V2ChangelogRecorder.recordCategoryUpsert(this, inserted);
+    }
     return preferredKey;
   }
 

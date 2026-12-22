@@ -212,35 +212,42 @@ class GoogleDriveRestGateway implements DriveSyncGateway {
   Future<List<DriveSyncFile>> _listJsonFilesInFolder(String folderId) async {
     final headers = await _headers();
     final q = "'$folderId' in parents and trashed = false";
-    final uri = Uri.https('www.googleapis.com', '/drive/v3/files', {
-      'q': q,
-      'fields': 'files(id,name,modifiedTime)',
-      'pageSize': '500',
-    });
-    final res = await _httpClient.get(uri, headers: headers);
-    _throwIfAuthOrHttpError(res);
-    final files = (jsonDecode(res.body)['files'] as List?) ?? const [];
     final results = <DriveSyncFile>[];
-    for (final raw in files) {
-      final id = raw['id'].toString();
-      final name = raw['name'].toString();
-      if (!name.endsWith('.json') || name.endsWith('.tmp.json')) continue;
-      final contentRes = await _httpClient.get(
-        Uri.https('www.googleapis.com', '/drive/v3/files/$id', {'alt': 'media'}),
-        headers: headers,
-      );
-      _throwIfAuthOrHttpError(contentRes);
-      results.add(
-        DriveSyncFile(
-          id: id,
-          name: name,
-          modifiedTime:
-              DateTime.tryParse((raw['modifiedTime'] ?? '').toString()) ??
-                  DateTime.now().toUtc(),
-          content: utf8.decode(contentRes.bodyBytes),
-        ),
-      );
-    }
+    String? pageToken;
+    do {
+      final params = <String, String>{
+        'q': q,
+        'fields': 'nextPageToken,files(id,name,modifiedTime)',
+        'pageSize': '500',
+        if (pageToken != null && pageToken.isNotEmpty) 'pageToken': pageToken,
+      };
+      final uri = Uri.https('www.googleapis.com', '/drive/v3/files', params);
+      final res = await _httpClient.get(uri, headers: headers);
+      _throwIfAuthOrHttpError(res);
+      final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+      final files = (decoded['files'] as List?) ?? const [];
+      for (final raw in files) {
+        final id = raw['id'].toString();
+        final name = raw['name'].toString();
+        if (!name.endsWith('.json') || name.endsWith('.tmp.json')) continue;
+        final contentRes = await _httpClient.get(
+          Uri.https('www.googleapis.com', '/drive/v3/files/$id', {'alt': 'media'}),
+          headers: headers,
+        );
+        _throwIfAuthOrHttpError(contentRes);
+        results.add(
+          DriveSyncFile(
+            id: id,
+            name: name,
+            modifiedTime:
+                DateTime.tryParse((raw['modifiedTime'] ?? '').toString()) ??
+                    DateTime.now().toUtc(),
+            content: utf8.decode(contentRes.bodyBytes),
+          ),
+        );
+      }
+      pageToken = decoded['nextPageToken']?.toString();
+    } while (pageToken != null && pageToken.isNotEmpty);
     return results;
   }
 
