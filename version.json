@@ -1,9 +1,14 @@
 {
-  "versionCode": 2473,
-  "versionName": "5.18.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.1%2B2473/ezwallet-5.18.1%2B2473.apk",
-  "sha256": "3439921051eb0c8292bd9854c3322bf727160dd75cb704784f6392a36dad18b5",
-  "changelog": "Sửa giao diện Tablet/Mobile & bản địa hóa (v5.18.1+2473): tùy chỉnh Menu bar trên Tablet; dải danh mục nhanh trượt cong mờ 2 biên (tự ưu tiên mục hay dùng + ghim trong Cài đặt) cho cả Tablet & Mobile; sửa List menu mode không tràn taskbar & Fixed rail không đè bubble; bỏ MAIN TABS bị trùng & section AUTOMATION & DATA trên Tablet; thu gọn thanh X + Trượt lưu max 420dp theo cạnh Dock trên tablet ngang; hỗ trợ nhấn giữ (hold-to-talk) nút Voice & sửa nút Stop đỏ không bấm được trên Tablet (Phone giữ nguyên 100%); đổi 'Chọn brand' -> 'Thương hiệu' / 'Brand', 'CK' -> 'Stock', dịch toàn bộ trang Thêm tài khoản & bỏ dòng mô tả thừa.",
+  "versionCode": 2474,
+  "versionName": "5.18.2",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.2%2B2474/ezwallet-5.18.2%2B2474.apk",
+  "sha256": "1f1e87fbd605db4bc8e45375810dfb1ce7d47b41b717af912aee2294acf88444",
+  "changelog": "Sửa triệt để lỗi đồng bộ làm mất hoặc hồi sinh categories, wallets, budgets, objectives, transactions:\n- Ghi đầy đủ vào sync_changelog cho tất cả thao tác batch, merge, xóa (forceDeleteBudgets, forceDeleteObjectives, subcategory con), move/shift/fixOrder.\n- Tắt cơ chế Cashew cũ tự chạm dateTimeModified của category mỗi khi tạo/sửa giao dịch (tránh ghi đè tombstone và hoàn tác chỉnh sửa danh mục).\n- Chuẩn hóa timestamp UTC theo giây nguyên khớp Drift SQLite để tránh phát op trùng lặp.\n- Đồng bộ đầy đủ trường cho wallet, category, budget (giữ số tiền thực), objective, associated_title, category_budget_limit; giữ nguyên các trường tùy chọn của giao dịch khi nhận payload cũ.\n- Lưu merged_into trong tombstone khi gộp danh mục/ví để các máy tự chuyển giao dịch còn sót sang đích mới và tuyệt đối không tạo lại danh mục/ví ma.\n- Đọc lại unsynced ops giữa chừng khi đang sync tránh ghi đè thao tác vừa sửa; thêm phân trang nextPageToken cho Google Drive.\n- Thêm nút 'Đẩy lại snapshot sạch từ máy này' trong Cài đặt → Dữ liệu & Đồng bộ.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-22T06:54:47.013011Z"
+  "publishedAt": "2026-12-22T06:54:47.013011Z",
+  "version": "5.18.2",
+  "build": 2474,
+  "tag": "v5.18.2+2474",
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.2%2B2474/ezwallet-5.18.2%2B2474.apk",
+  "url": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.2%2B2474/ezwallet-5.18.2%2B2474.apk"
 }
