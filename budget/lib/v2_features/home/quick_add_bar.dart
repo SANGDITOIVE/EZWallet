@@ -57,6 +57,157 @@ import 'package:provider/provider.dart';
 final ValueNotifier<int> voiceHoldReleaseRevision = ValueNotifier<int>(0);
 final ValueNotifier<int> voiceHoldCancelRevision = ValueNotifier<int>(0);
 
+/// Shared helper that parses a finalized voice transcript (online via AI or
+/// offline draft into Review) and routes to the matching confirmation UI.
+/// Reused by both Phone's `_QuickAddBottomOverlay` and Tablet's inline
+/// `TabletVoiceBubbleController` so both platforms stay behaviorally aligned.
+Future<void> processAndRouteVoiceTranscript({
+  required String transcript,
+  required BuildContext? Function() getParentContext,
+  required VoidCallback dismissOverlay,
+  required bool Function() isStillActive,
+  required ValueChanged<String> onStatusUpdate,
+  String? initialWalletPk,
+  VoidCallback? onScanCompleted,
+}) async {
+  final categories = await database.getAllCategories(includeSubCategories: false);
+  final wallets = await database.getAllWallets();
+  final rules = await database.select(database.merchantCategoryRules).get();
+  final secConfigs = await database.getActiveSecuritiesConfigs();
+  final securitiesWalletPks = secConfigs.map((c) => c.walletPk).toSet();
+  final fallbackWalletPk = initialWalletPk ??
+      (appStateSettings["selectedWalletPk"]?.toString()) ??
+      (wallets.isNotEmpty ? wallets.first.walletPk : null);
+
+  final online = await VoiceOfflineSyncService.hasInternetConnection();
+  if (!isStillActive()) return;
+
+  if (!online) {
+    final localParsed = await VoiceTransactionParser.parseLocal(
+      rawTranscript: transcript,
+      categories: categories,
+      wallets: wallets,
+      learnedRules: rules,
+      fallbackWalletPk: fallbackWalletPk,
+      securitiesWalletPks: securitiesWalletPks,
+    );
+    if (!isStillActive()) return;
+    if (localParsed.isStockTrade && localParsed.stockTrade != null) {
+      final parentCtx = getParentContext();
+      dismissOverlay();
+      if (parentCtx == null || !parentCtx.mounted) return;
+      await showVoiceStockTradeConfirmSheet(
+        parentCtx,
+        trade: localParsed.stockTrade!,
+        rawTranscript: localParsed.rawTranscript,
+      );
+      return;
+    }
+    onStatusUpdate('Đang lưu tạm vào Tab Duyệt...');
+    await VoiceOfflineSyncService.saveOfflineDraft(
+      db: database,
+      parsed: localParsed,
+      rawTranscriptOverride: transcript,
+    );
+    if (!isStillActive()) return;
+    dismissOverlay();
+    onScanCompleted?.call();
+    return;
+  }
+
+  onStatusUpdate('AI đang kiểm tra & điền giao dịch...');
+  final parsed = await VoiceTransactionParser.parseOnline(
+    rawTranscript: transcript,
+    categories: categories,
+    wallets: wallets,
+    learnedRules: rules,
+    fallbackWalletPk: fallbackWalletPk,
+    securitiesWalletPks: securitiesWalletPks,
+  );
+  if (!isStillActive()) return;
+
+  final parentCtx = getParentContext();
+  dismissOverlay();
+  if (parentCtx == null || !parentCtx.mounted) return;
+
+  if (parsed.isStockTrade && parsed.stockTrade != null) {
+    await showVoiceStockTradeConfirmSheet(
+      parentCtx,
+      trade: parsed.stockTrade!,
+      rawTranscript: parsed.rawTranscript,
+    );
+    return;
+  }
+
+  final VoiceLoanIntent? loanKind =
+      VoiceTransactionParser.detectLoanIntentKind(parsed.rawTranscript);
+  if (loanKind != null) {
+    await pushRoute(
+      parentCtx,
+      AddObjectivePage(
+        objectiveType: ObjectiveType.loan,
+        selectedIncome: loanKind == VoiceLoanIntent.lent,
+        routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+        initialTitle: parsed.title.trim().isNotEmpty ? parsed.title : null,
+        initialAmount:
+            parsed.amountMinor > 0 ? parsed.amountMinor.toDouble() : null,
+        initialNote: parsed.note.trim().isNotEmpty ? parsed.note : null,
+      ),
+    );
+    return;
+  }
+
+  if (parsed.isTransfer) {
+    final allWallets = Provider.of<AllWallets>(parentCtx, listen: false);
+    final fromWallet =
+        allWallets.indexedByPk[parsed.walletId ?? fallbackWalletPk] ??
+            (allWallets.list.isNotEmpty ? allWallets.list.first : null);
+    final toWallet = parsed.toWalletId != null
+        ? allWallets.indexedByPk[parsed.toWalletId]
+        : null;
+    if (fromWallet == null) return;
+    openBottomSheet(
+      parentCtx,
+      fullSnap: true,
+      TransferBalancePopup(
+        allowEditWallet: true,
+        wallet: fromWallet,
+        initialToWallet: toWallet,
+        initialAmount:
+            parsed.amountMinor > 0 ? parsed.amountMinor.toDouble() : null,
+        initialTitle: parsed.title,
+      ),
+    );
+    return;
+  }
+
+  TransactionCategory? matchedCategory;
+  if (parsed.categoryId != null) {
+    for (final c in categories) {
+      if (c.categoryPk == parsed.categoryId) {
+        matchedCategory = c;
+        break;
+      }
+    }
+  }
+  matchedCategory ??= categories.firstWhere(
+    (c) => c.income == parsed.isIncome,
+    orElse: () => categories.first,
+  );
+
+  await showCategoryFirstTransactionPopup(
+    parentCtx,
+    initialCategory: matchedCategory,
+    initialIsIncome: parsed.isIncome,
+    initialWalletPk: parsed.walletId ?? fallbackWalletPk,
+    initialAmount: parsed.amountMinor > 0 ? parsed.amountMinor : null,
+    initialTitle: parsed.title,
+    initialNotes: parsed.note,
+    initialBrandId: parsed.brandId,
+    voiceRawTranscript: parsed.rawTranscript,
+  );
+}
+
 /// Shows the horizontal quick-add bar sliding up from the bottom menu bar:
 /// - Optional horizontal category suggestion bubbles on top
 /// - Full-width horizontal rectangular cluster: [ Spend | Income | Transfer | Camera (icon only) ]
@@ -411,141 +562,22 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       return;
     }
 
-    final categories = await database.getAllCategories(includeSubCategories: false);
-    final wallets = await database.getAllWallets();
-    final rules = await database.select(database.merchantCategoryRules).get();
-    final secConfigs = await database.getActiveSecuritiesConfigs();
-    final securitiesWalletPks = secConfigs.map((c) => c.walletPk).toSet();
-    final fallbackWalletPk = widget.initialWalletPk ??
-        (appStateSettings["selectedWalletPk"]?.toString()) ??
-        (wallets.isNotEmpty ? wallets.first.walletPk : null);
-
-    final online = await VoiceOfflineSyncService.hasInternetConnection();
-    if (!mounted) return;
-
-    if (!online) {
-      final localParsed = await VoiceTransactionParser.parseLocal(
-        rawTranscript: transcript,
-        categories: categories,
-        wallets: wallets,
-        learnedRules: rules,
-        fallbackWalletPk: fallbackWalletPk,
-        securitiesWalletPks: securitiesWalletPks,
-      );
-      if (!mounted) return;
-      if (localParsed.isStockTrade && localParsed.stockTrade != null) {
-        final parentCtx = widget.parentContext;
-        Navigator.of(context).pop();
-        if (!parentCtx.mounted) return;
-        await showVoiceStockTradeConfirmSheet(
-          parentCtx,
-          trade: localParsed.stockTrade!,
-          rawTranscript: localParsed.rawTranscript,
-        );
-        return;
-      }
-      setState(() => _processingSubtitle = 'Đang lưu tạm vào Tab Duyệt...');
-      await VoiceOfflineSyncService.saveOfflineDraft(
-        db: database,
-        parsed: localParsed,
-        rawTranscriptOverride: transcript,
-      );
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      widget.onScanCompleted?.call();
-      return;
-    }
-
-    setState(() => _processingSubtitle = 'AI đang kiểm tra & điền giao dịch...');
-    final parsed = await VoiceTransactionParser.parseOnline(
-      rawTranscript: transcript,
-      categories: categories,
-      wallets: wallets,
-      learnedRules: rules,
-      fallbackWalletPk: fallbackWalletPk,
-      securitiesWalletPks: securitiesWalletPks,
-    );
-    if (!mounted) return;
-
-    final parentCtx = widget.parentContext;
-    Navigator.of(context).pop();
-    if (!parentCtx.mounted) return;
-
-    if (parsed.isStockTrade && parsed.stockTrade != null) {
-      await showVoiceStockTradeConfirmSheet(
-        parentCtx,
-        trade: parsed.stockTrade!,
-        rawTranscript: parsed.rawTranscript,
-      );
-      return;
-    }
-
-    final VoiceLoanIntent? loanKind =
-        VoiceTransactionParser.detectLoanIntentKind(parsed.rawTranscript);
-    if (loanKind != null) {
-      await pushRoute(
-        parentCtx,
-        AddObjectivePage(
-          objectiveType: ObjectiveType.loan,
-          selectedIncome: loanKind == VoiceLoanIntent.lent,
-          routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-          initialTitle: parsed.title.trim().isNotEmpty ? parsed.title : null,
-          initialAmount:
-              parsed.amountMinor > 0 ? parsed.amountMinor.toDouble() : null,
-          initialNote: parsed.note.trim().isNotEmpty ? parsed.note : null,
-        ),
-      );
-      return;
-    }
-
-    if (parsed.isTransfer) {
-      final allWallets = Provider.of<AllWallets>(parentCtx, listen: false);
-      final fromWallet =
-          allWallets.indexedByPk[parsed.walletId ?? fallbackWalletPk] ??
-              (allWallets.list.isNotEmpty ? allWallets.list.first : null);
-      final toWallet = parsed.toWalletId != null
-          ? allWallets.indexedByPk[parsed.toWalletId]
-          : null;
-      if (fromWallet == null) return;
-      openBottomSheet(
-        parentCtx,
-        fullSnap: true,
-        TransferBalancePopup(
-          allowEditWallet: true,
-          wallet: fromWallet,
-          initialToWallet: toWallet,
-          initialAmount:
-              parsed.amountMinor > 0 ? parsed.amountMinor.toDouble() : null,
-          initialTitle: parsed.title,
-        ),
-      );
-      return;
-    }
-
-    TransactionCategory? matchedCategory;
-    if (parsed.categoryId != null) {
-      for (final c in categories) {
-        if (c.categoryPk == parsed.categoryId) {
-          matchedCategory = c;
-          break;
+    await processAndRouteVoiceTranscript(
+      transcript: transcript,
+      getParentContext: () => widget.parentContext,
+      dismissOverlay: () {
+        if (mounted) {
+          Navigator.of(context).pop();
         }
-      }
-    }
-    matchedCategory ??= categories.firstWhere(
-      (c) => c.income == parsed.isIncome,
-      orElse: () => categories.first,
-    );
-
-    await showCategoryFirstTransactionPopup(
-      parentCtx,
-      initialCategory: matchedCategory,
-      initialIsIncome: parsed.isIncome,
-      initialWalletPk: parsed.walletId ?? fallbackWalletPk,
-      initialAmount: parsed.amountMinor > 0 ? parsed.amountMinor : null,
-      initialTitle: parsed.title,
-      initialNotes: parsed.note,
-      initialBrandId: parsed.brandId,
-      voiceRawTranscript: parsed.rawTranscript,
+      },
+      isStillActive: () => mounted,
+      onStatusUpdate: (subtitle) {
+        if (mounted) {
+          setState(() => _processingSubtitle = subtitle);
+        }
+      },
+      initialWalletPk: widget.initialWalletPk,
+      onScanCompleted: widget.onScanCompleted,
     );
   }
 

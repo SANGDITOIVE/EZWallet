@@ -182,6 +182,13 @@ class BubbleItemData {
     this.onHoldStart,
     this.onHoldEnd,
     this.onHoldCancel,
+    this.dismissOnTap = true,
+    this.isActive = false,
+    this.morphToStopSquare = false,
+    this.activeBgColor,
+    this.activeFgColor,
+    this.activeGlyph,
+    this.activeInlinePanelBuilder,
     this.iconScale = 1.0,
     this.customGlyph,
   });
@@ -198,6 +205,14 @@ class BubbleItemData {
   final VoidCallback? onHoldStart;
   final VoidCallback? onHoldEnd;
   final VoidCallback? onHoldCancel;
+  final bool dismissOnTap;
+  final bool isActive;
+  final bool morphToStopSquare;
+  final Color? activeBgColor;
+  final Color? activeFgColor;
+  final Widget? activeGlyph;
+  final Widget Function(BuildContext context, double maxWidth, bool labelOnLeft)?
+      activeInlinePanelBuilder;
   final double iconScale;
   final Widget? customGlyph;
 }

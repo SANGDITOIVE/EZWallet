@@ -42,6 +42,9 @@ class TabletDock extends StatefulWidget {
     this.isScrollingNotifier,
     this.isSuppressed = false,
     this.isHoldOverlayActive = false,
+    this.blockDismiss = false,
+    this.onAddMenuDismissed,
+    this.dismissMenuRevision,
     this.isVi = true,
     this.skinOverride,
     this.avoidanceRegistry,
@@ -68,6 +71,9 @@ class TabletDock extends StatefulWidget {
   final ValueNotifier<bool>? isScrollingNotifier;
   final bool isSuppressed;
   final bool isHoldOverlayActive;
+  final bool blockDismiss;
+  final VoidCallback? onAddMenuDismissed;
+  final ValueNotifier<int>? dismissMenuRevision;
   final bool isVi;
   final DockSkin? skinOverride;
   final DockAvoidanceRegistry? avoidanceRegistry;
@@ -96,7 +102,14 @@ class _TabletDockState extends State<TabletDock> {
     super.initState();
     _avoidance.addListener(_onAvoidanceChanged);
     widget.isScrollingNotifier?.addListener(_onScrollChanged);
+    widget.dismissMenuRevision?.addListener(_onExternalDismissRequested);
     _scheduleIdleDim();
+  }
+
+  void _onExternalDismissRequested() {
+    if (mounted) {
+      _closeMenu(fromUser: false);
+    }
   }
 
   @override
@@ -110,6 +123,10 @@ class _TabletDockState extends State<TabletDock> {
     if (oldWidget.isScrollingNotifier != widget.isScrollingNotifier) {
       oldWidget.isScrollingNotifier?.removeListener(_onScrollChanged);
       widget.isScrollingNotifier?.addListener(_onScrollChanged);
+    }
+    if (oldWidget.dismissMenuRevision != widget.dismissMenuRevision) {
+      oldWidget.dismissMenuRevision?.removeListener(_onExternalDismissRequested);
+      widget.dismissMenuRevision?.addListener(_onExternalDismissRequested);
     }
     if ((widget.isSuppressed && !widget.isHoldOverlayActive ||
             oldWidget.settings.mode != widget.settings.mode ||
@@ -132,6 +149,7 @@ class _TabletDockState extends State<TabletDock> {
     _idleTimer?.cancel();
     _avoidance.removeListener(_onAvoidanceChanged);
     widget.isScrollingNotifier?.removeListener(_onScrollChanged);
+    widget.dismissMenuRevision?.removeListener(_onExternalDismissRequested);
     super.dispose();
   }
 
@@ -190,9 +208,14 @@ class _TabletDockState extends State<TabletDock> {
     });
   }
 
-  void _closeMenu() {
+  void _closeMenu({bool fromUser = false}) {
     if (_openMenu == _OpenMenu.none) return;
+    if (fromUser && widget.blockDismiss) return;
+    final bool wasAdd = _openMenu == _OpenMenu.add;
     setState(() => _openMenu = _OpenMenu.none);
+    if (wasAdd) {
+      widget.onAddMenuDismissed?.call();
+    }
     _scheduleIdleDim();
   }
 
@@ -426,7 +449,8 @@ class _TabletDockState extends State<TabletDock> {
         child: CallbackShortcuts(
           bindings: _openMenu != _OpenMenu.none
               ? <ShortcutActivator, VoidCallback>{
-                  const SingleActivator(LogicalKeyboardKey.escape): _closeMenu,
+                  const SingleActivator(LogicalKeyboardKey.escape): () =>
+                      _closeMenu(fromUser: true),
                 }
               : const <ShortcutActivator, VoidCallback>{},
           child: Stack(
@@ -438,7 +462,7 @@ class _TabletDockState extends State<TabletDock> {
                     !widget.isSuppressed &&
                     !widget.isHoldOverlayActive,
                 color: skin.scrimColor,
-                onDismiss: _closeMenu,
+                onDismiss: () => _closeMenu(fromUser: true),
               ),
 
               // 2. Expanded BubbleMenu (Nav OR Add — strictly one open at a time)
@@ -507,7 +531,7 @@ class _TabletDockState extends State<TabletDock> {
                     useListFallback: accessibleNav,
                     isVi: widget.isVi,
                     suppressVisuals: widget.isHoldOverlayActive,
-                    onDismiss: _closeMenu,
+                    onDismiss: () => _closeMenu(fromUser: false),
                   );
                 }(),
 

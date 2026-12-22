@@ -15,9 +15,12 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
 import 'package:budget/v2_features/home/quick_categories_service.dart';
+import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/widgets/adaptive_nav/dock/dock_models.dart';
+import 'package:budget/widgets/adaptive_nav/dock/dock_tokens.dart';
 import 'package:budget/widgets/adaptive_nav/dock/tablet_dock.dart';
+import 'package:budget/widgets/adaptive_nav/dock/tablet_voice_controller.dart';
 import 'package:budget/widgets/adaptive_nav/floating_nav_pill.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_nav_skin.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -117,9 +120,11 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
   String _lastCallerTabId = AppDestinations.home;
   NativeWindowInsetsSnapshot? _nativeInsets;
   final ValueNotifier<bool> _isScrollingNotifier = ValueNotifier<bool>(false);
+  final TabletVoiceBubbleController _voiceController =
+      TabletVoiceBubbleController();
+  final ValueNotifier<int> _dismissMenuRevision = ValueNotifier<int>(0);
   Timer? _scrollEndTimer;
   List<TransactionCategory> _quickCategories = const <TransactionCategory>[];
-  bool _isVoiceHoldOverlayActive = false;
 
   @override
   void initState() {
@@ -130,6 +135,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshNativeInsets();
       _loadQuickCategories();
+      unawaited(_voiceController.loadDefaultLangAndPrewarm());
     });
   }
 
@@ -138,6 +144,8 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     quickCategoriesRevision.removeListener(_onQuickCategoriesChanged);
     _scrollEndTimer?.cancel();
     _isScrollingNotifier.dispose();
+    _dismissMenuRevision.dispose();
+    _voiceController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -322,45 +330,68 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
         label: isVi ? 'Giọng nói' : 'Voice',
         icon: pro != null ? LucideIcons.mic : Icons.mic_rounded,
         accentColor: const Color(0xFFDC2626),
-        onTap: () {
-          final BuildContext? ctx = navCtx();
-          if (ctx == null) return;
-          showQuickAddFromBottomBar(
-            ctx,
-            autoStartVoice: true,
-            onScanCompleted: () => showPendingReviewPopup(ctx),
+        dismissOnTap: false,
+        isActive: _voiceController.isActive,
+        morphToStopSquare: _voiceController.isRecording,
+        activeBgColor: _voiceController.isRecording
+            ? VoiceRecordingBlock.swiftMemoRed
+            : (_voiceController.isProcessing
+                ? VoiceRecordingBlock.swiftMemoRed.withOpacity(0.88)
+                : Theme.of(context).colorScheme.primary),
+        activeFgColor: Colors.white,
+        activeGlyph: _voiceController.isRecording
+            ? const Icon(
+                Icons.stop_rounded,
+                size: 28,
+                color: Colors.white,
+              )
+            : const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: Colors.white,
+                ),
+              ),
+        activeInlinePanelBuilder: (BuildContext ctx, double maxW, bool _) {
+          return TabletInlineVoicePill(
+            controller: _voiceController,
+            skin: DockSkin.of(ctx),
+            maxWidth: maxW,
+            isVi: isVi,
           );
+        },
+        onTap: () {
+          if (_voiceController.isRecording) {
+            _voiceController.requestStopAndProcess(
+              getParentContext: navCtx,
+              dismissMenu: () => _dismissMenuRevision.value++,
+              onScanCompleted: () {
+                final BuildContext? ctx = navCtx();
+                if (ctx != null) showPendingReviewPopup(ctx);
+              },
+              isVi: isVi,
+            );
+            return;
+          }
+          unawaited(_voiceController.startRecording(isVi: isVi));
         },
         onHoldStart: () {
-          final BuildContext? ctx = navCtx();
-          if (ctx == null) return;
-          if (mounted) {
-            setState(() => _isVoiceHoldOverlayActive = true);
-          }
-          unawaited(
-            showQuickAddFromBottomBar(
-              ctx,
-              autoStartVoice: true,
-              isHoldSession: true,
-              onScanCompleted: () => showPendingReviewPopup(ctx),
-            ).whenComplete(() {
-              if (mounted && _isVoiceHoldOverlayActive) {
-                setState(() => _isVoiceHoldOverlayActive = false);
-              }
-            }),
-          );
+          unawaited(_voiceController.startRecording(isVi: isVi));
         },
         onHoldEnd: () {
-          voiceHoldReleaseRevision.value++;
-          if (mounted) {
-            setState(() => _isVoiceHoldOverlayActive = false);
-          }
+          _voiceController.requestStopAndProcess(
+            getParentContext: navCtx,
+            dismissMenu: () => _dismissMenuRevision.value++,
+            onScanCompleted: () {
+              final BuildContext? ctx = navCtx();
+              if (ctx != null) showPendingReviewPopup(ctx);
+            },
+            isVi: isVi,
+          );
         },
         onHoldCancel: () {
-          voiceHoldCancelRevision.value++;
-          if (mounted) {
-            setState(() => _isVoiceHoldOverlayActive = false);
-          }
+          _voiceController.cancelIfActive();
         },
       ),
     ];
@@ -506,60 +537,78 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
                                         lockAppWaitForRestart == true ||
                                             popupOpen ||
                                             supCount > 0;
-                                    return TabletDock(
-                                      settings: dockSettings,
-                                      insets: insets.toEdgeInsets(),
-                                      navItems: items,
-                                      selectedNavId: selectedId,
-                                      currentNavIcon: currentIcon,
-                                      onSelectNav: (String id) =>
-                                          _onSelectDestination(id, pinnedIds),
-                                      addPrimaryItems:
-                                          _buildAddPrimaryItems(context, isVi),
-                                      addSecondaryItems:
-                                          _buildQuickCategoryItems(),
-                                      addBottomStripBuilder: _quickCategories
-                                              .isEmpty
-                                          ? null
-                                          : (VoidCallback dismiss) =>
-                                              CurvedFocusCategoryStrip(
-                                                categories: _quickCategories,
-                                                isDark: Theme.of(context)
-                                                        .brightness ==
-                                                    Brightness.dark,
-                                                onSelect:
-                                                    (TransactionCategory cat) {
-                                                  HapticService.instance
-                                                      .play(Haptic.select);
-                                                  dismiss();
-                                                  final BuildContext? ctx =
-                                                      navigatorKey
-                                                          .currentContext;
-                                                  if (ctx == null ||
-                                                      !ctx.mounted) {
-                                                    return;
-                                                  }
-                                                  showCategoryFirstTransactionForm(
-                                                    ctx,
-                                                    initialCategory: cat,
-                                                    initialIsIncome: cat.income,
-                                                  );
-                                                },
-                                              ),
-                                      navTooltip: navTooltip,
-                                      addTooltip: addTooltip,
-                                      navGroupLabel: navGroupLabel,
-                                      addGroupLabel: addGroupLabel,
-                                      positionLabelBuilder:
-                                          (int index, int total) => isVi
-                                              ? '$index trên $total'
-                                              : '$index of $total',
-                                      onSaveNormalizedY: _saveDockNormalizedY,
-                                      isScrollingNotifier: _isScrollingNotifier,
-                                      isSuppressed: suppressed,
-                                      isHoldOverlayActive:
-                                          _isVoiceHoldOverlayActive,
-                                      isVi: isVi,
+                                    return AnimatedBuilder(
+                                      animation: _voiceController,
+                                      builder: (BuildContext ctx, _) {
+                                        return TabletDock(
+                                          settings: dockSettings,
+                                          insets: insets.toEdgeInsets(),
+                                          navItems: items,
+                                          selectedNavId: selectedId,
+                                          currentNavIcon: currentIcon,
+                                          onSelectNav: (String id) =>
+                                              _onSelectDestination(
+                                                  id, pinnedIds),
+                                          addPrimaryItems:
+                                              _buildAddPrimaryItems(ctx, isVi),
+                                          addSecondaryItems:
+                                              _buildQuickCategoryItems(),
+                                          addBottomStripBuilder:
+                                              _quickCategories.isEmpty
+                                                  ? null
+                                                  : (VoidCallback dismiss) =>
+                                                      TabletCurvedCategoryStrip(
+                                                        categories:
+                                                            _quickCategories,
+                                                        isDark: Theme.of(ctx)
+                                                                .brightness ==
+                                                            Brightness.dark,
+                                                        onSelect:
+                                                            (TransactionCategory
+                                                                cat) {
+                                                          HapticService.instance
+                                                              .play(
+                                                                  Haptic.select);
+                                                          dismiss();
+                                                          final BuildContext?
+                                                              nCtx =
+                                                              navigatorKey
+                                                                  .currentContext;
+                                                          if (nCtx == null ||
+                                                              !nCtx.mounted) {
+                                                            return;
+                                                          }
+                                                          showCategoryFirstTransactionForm(
+                                                            nCtx,
+                                                            initialCategory:
+                                                                cat,
+                                                            initialIsIncome:
+                                                                cat.income,
+                                                          );
+                                                        },
+                                                      ),
+                                          navTooltip: navTooltip,
+                                          addTooltip: addTooltip,
+                                          navGroupLabel: navGroupLabel,
+                                          addGroupLabel: addGroupLabel,
+                                          positionLabelBuilder:
+                                              (int index, int total) => isVi
+                                                  ? '$index trên $total'
+                                                  : '$index of $total',
+                                          onSaveNormalizedY:
+                                              _saveDockNormalizedY,
+                                          isScrollingNotifier:
+                                              _isScrollingNotifier,
+                                          isSuppressed: suppressed,
+                                          blockDismiss:
+                                              _voiceController.isProcessing,
+                                          dismissMenuRevision:
+                                              _dismissMenuRevision,
+                                          onAddMenuDismissed: () =>
+                                              _voiceController.cancelIfActive(),
+                                          isVi: isVi,
+                                        );
+                                      },
                                     );
                                   },
                                 );

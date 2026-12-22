@@ -138,17 +138,23 @@ class _BubbleItemState extends State<BubbleItem> {
   @override
   Widget build(BuildContext context) {
     final bool isSelected = widget.data.isSelected;
-    final Color bg = isSelected
-        ? widget.skin.bubbleSelectedBg
-        : (_hovered
-            ? Color.alphaBlend(
-                widget.skin.hoverOverlay,
-                widget.skin.bubbleBg,
-              )
-            : widget.skin.bubbleBg);
-    final Color fg = isSelected
-        ? widget.skin.bubbleSelectedFg
-        : (widget.data.accentColor ?? widget.skin.bubbleFg);
+    final bool isMorphStop =
+        widget.data.isActive && widget.data.morphToStopSquare;
+    final Color bg = widget.data.isActive && widget.data.activeBgColor != null
+        ? widget.data.activeBgColor!
+        : (isSelected
+            ? widget.skin.bubbleSelectedBg
+            : (_hovered
+                ? Color.alphaBlend(
+                    widget.skin.hoverOverlay,
+                    widget.skin.bubbleBg,
+                  )
+                : widget.skin.bubbleBg));
+    final Color fg = widget.data.isActive && widget.data.activeFgColor != null
+        ? widget.data.activeFgColor!
+        : (isSelected
+            ? widget.skin.bubbleSelectedFg
+            : (widget.data.accentColor ?? widget.skin.bubbleFg));
     final bool shouldAnimate = ProExperienceScope.shouldAnimate(context);
 
     final Widget circle = AnimatedScale(
@@ -156,84 +162,109 @@ class _BubbleItemState extends State<BubbleItem> {
       duration:
           shouldAnimate ? const Duration(milliseconds: 120) : Duration.zero,
       curve: Curves.easeOutCubic,
-      child: Container(
+      child: AnimatedContainer(
+        duration:
+            shouldAnimate ? const Duration(milliseconds: 180) : Duration.zero,
+        curve: Curves.easeOutCubic,
         width: widget.diameter,
         height: widget.diameter,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
+          borderRadius: BorderRadius.circular(
+            isMorphStop ? 18.0 : widget.diameter / 2.0,
+          ),
           color: bg,
           border: Border.all(
             color: _focused
                 ? widget.skin.focusRingColor
-                : (isSelected
-                    ? widget.skin.bubbleSelectedBg
-                    : widget.skin.bubbleBorder),
+                : (isMorphStop
+                    ? bg
+                    : (isSelected
+                        ? widget.skin.bubbleSelectedBg
+                        : widget.skin.bubbleBorder)),
             width: _focused ? 2.5 : 1.0,
           ),
-          boxShadow: widget.skin.shadow,
+          boxShadow: isMorphStop
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: bg.withOpacity(0.42),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : widget.skin.shadow,
         ),
         child: Center(
-          child: widget.data.customGlyph ??
-              Transform.scale(
-                scale: widget.data.iconScale,
-                child: Icon(
-                  widget.data.icon,
-                  size: widget.diameter >= DockTokens.bubbleDiameter
-                      ? DockTokens.bubbleIconSize
-                      : DockTokens.subBubbleIconSize,
-                  color: fg,
-                ),
-              ),
+          child: (widget.data.isActive && widget.data.activeGlyph != null)
+              ? widget.data.activeGlyph!
+              : (widget.data.customGlyph ??
+                  Transform.scale(
+                    scale: widget.data.iconScale,
+                    child: Icon(
+                      widget.data.icon,
+                      size: widget.diameter >= DockTokens.bubbleDiameter
+                          ? DockTokens.bubbleIconSize
+                          : DockTokens.subBubbleIconSize,
+                      color: fg,
+                    ),
+                  )),
         ),
       ),
     );
 
-    final Widget chip = ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: widget.labelMaxWidth),
-      child: Container(
-        height: DockTokens.labelChipHeight,
-        padding: const EdgeInsets.symmetric(
-          horizontal: DockTokens.labelChipHorizontalPadding,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? widget.skin.bubbleSelectedBg
-              : widget.skin.chipBg,
-          borderRadius: BorderRadius.circular(DockTokens.labelChipRadius),
-          border: Border.all(
-            color: _focused
-                ? widget.skin.focusRingColor
-                : (isSelected
+    final Widget chip = (widget.data.isActive &&
+            widget.data.activeInlinePanelBuilder != null)
+        ? widget.data.activeInlinePanelBuilder!(
+            context,
+            widget.labelMaxWidth,
+            widget.labelOnLeft,
+          )
+        : ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: widget.labelMaxWidth),
+            child: Container(
+              height: DockTokens.labelChipHeight,
+              padding: const EdgeInsets.symmetric(
+                horizontal: DockTokens.labelChipHorizontalPadding,
+              ),
+              decoration: BoxDecoration(
+                color: isSelected
                     ? widget.skin.bubbleSelectedBg
-                    : widget.skin.chipBorder),
-            width: _focused ? 2.0 : 1.0,
-          ),
-          boxShadow: widget.skin.shadow.isNotEmpty
-              ? <BoxShadow>[widget.skin.shadow.first]
-              : const <BoxShadow>[],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Flexible(
-              child: Text(
-                widget.data.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.0,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                  height: 1.15,
-                  color: isSelected
-                      ? widget.skin.bubbleSelectedFg
-                      : widget.skin.chipFg,
+                    : widget.skin.chipBg,
+                borderRadius: BorderRadius.circular(DockTokens.labelChipRadius),
+                border: Border.all(
+                  color: _focused
+                      ? widget.skin.focusRingColor
+                      : (isSelected
+                          ? widget.skin.bubbleSelectedBg
+                          : widget.skin.chipBorder),
+                  width: _focused ? 2.0 : 1.0,
                 ),
+                boxShadow: widget.skin.shadow.isNotEmpty
+                    ? <BoxShadow>[widget.skin.shadow.first]
+                    : const <BoxShadow>[],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      widget.data.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.0,
+                        fontWeight:
+                            isSelected ? FontWeight.w700 : FontWeight.w600,
+                        height: 1.15,
+                        color: isSelected
+                            ? widget.skin.bubbleSelectedFg
+                            : widget.skin.chipFg,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
+          );
 
     final Widget row = widget.data.isSecondary
         ? Column(
@@ -355,7 +386,7 @@ class BubbleMenu extends StatefulWidget {
     this.secondaryItems = const <BubbleItemData>[],
     this.bottomStrip,
     this.bottomStripBuilder,
-    this.bottomStripMaxWidth = 380.0,
+    this.bottomStripMaxWidth = 460.0,
     required this.bounds,
     this.safeInsets = EdgeInsets.zero,
     required this.skin,
@@ -392,13 +423,23 @@ class _BubbleMenuState extends State<BubbleMenu>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
   final List<FocusNode> _focusNodes = <FocusNode>[];
+  Widget? _cachedBottomStrip;
 
   int get _totalCount => widget.items.length + widget.secondaryItems.length;
+
+  void _rebuildCachedBottomStrip() {
+    if (widget.bottomStripBuilder != null) {
+      _cachedBottomStrip = widget.bottomStripBuilder!(widget.onDismiss);
+    } else {
+      _cachedBottomStrip = widget.bottomStrip;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _syncFocusNodes();
+    _rebuildCachedBottomStrip();
     _ctrl = AnimationController(
       vsync: this,
       duration: _computeTotalDuration(),
@@ -442,6 +483,11 @@ class _BubbleMenuState extends State<BubbleMenu>
         _totalCount) {
       _syncFocusNodes();
       _ctrl.duration = _computeTotalDuration();
+    }
+    if (oldWidget.bottomStrip != widget.bottomStrip ||
+        oldWidget.bottomStripBuilder != widget.bottomStripBuilder ||
+        oldWidget.onDismiss != widget.onDismiss) {
+      _rebuildCachedBottomStrip();
     }
   }
 
@@ -496,9 +542,8 @@ class _BubbleMenuState extends State<BubbleMenu>
   }
 
   Widget _buildArcBubbles(BuildContext context, bool shouldAnimate) {
-    final bool hasBottomStrip =
-        widget.bottomStrip != null || widget.bottomStripBuilder != null;
-    final double bottomReserve = hasBottomStrip ? 68.0 : 0.0;
+    final bool hasBottomStrip = _cachedBottomStrip != null;
+    final double bottomReserve = hasBottomStrip ? 72.0 : 0.0;
     final EdgeInsets arcSafeInsets = EdgeInsets.fromLTRB(
       widget.safeInsets.left,
       widget.safeInsets.top,
@@ -521,6 +566,20 @@ class _BubbleMenuState extends State<BubbleMenu>
             bounds: widget.bounds,
             safeInsets: widget.safeInsets,
           );
+
+    final Rect safe = Rect.fromLTRB(
+      widget.bounds.left + widget.safeInsets.left,
+      widget.bounds.top + widget.safeInsets.top,
+      math.max(
+        widget.bounds.left + widget.safeInsets.left + 140.0,
+        widget.bounds.right - widget.safeInsets.right,
+      ),
+      math.max(
+        widget.bounds.top + widget.safeInsets.top + 80.0,
+        widget.bounds.bottom - widget.safeInsets.bottom,
+      ),
+    );
+    final bool hasActiveItem = widget.items.any((BubbleItemData it) => it.isActive);
 
     final double totalMs = math.max(1.0, _ctrl.duration!.inMilliseconds.toDouble());
     final int itemMs = DockTokens.bubbleOpenDuration.inMilliseconds;
@@ -549,37 +608,61 @@ class _BubbleMenuState extends State<BubbleMenu>
           final double curY = widget.anchor.dy + dy;
 
           final double half = p.diameter / 2.0;
-          final double estimatedChipW = p.labelMaxWidth + DockTokens.labelChipGap;
+          final bool isActiveInline =
+              data.isActive && data.activeInlinePanelBuilder != null;
+          final double availInlineW = p.labelOnLeft
+              ? (curX - half - DockTokens.labelChipGap - safe.left - 8.0)
+              : (safe.right - 8.0 - (curX + half + DockTokens.labelChipGap));
+          final double inlinePanelMaxW =
+              math.max(160.0, math.min(296.0, availInlineW));
+          final double effectiveLabelMaxW =
+              isActiveInline ? inlinePanelMaxW : p.labelMaxWidth;
+          final double estimatedChipW =
+              effectiveLabelMaxW + DockTokens.labelChipGap;
+          final double boxHeight = isActiveInline ? 76.0 : p.diameter;
           final double left = p.labelOnLeft
               ? (curX - half - estimatedChipW)
               : (curX - half);
-          final double top = curY - half;
+          final double top = curY - boxHeight / 2.0;
+          final bool dimThis = hasActiveItem && !data.isActive;
 
           children.add(
             Positioned(
+              key: ValueKey<String>('bubble_pos_${data.id}'),
               left: left,
               top: top,
               width: p.diameter + estimatedChipW,
-              height: p.diameter,
-              child: Opacity(
-                opacity: widget.suppressVisuals ? 0.0 : raw.clamp(0.0, 1.0),
-                child: Align(
-                  alignment: p.labelOnLeft
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  child: BubbleItem(
-                    data: data,
-                    skin: widget.skin,
-                    diameter: p.diameter,
-                    labelOnLeft: p.labelOnLeft,
-                    labelMaxWidth: p.labelMaxWidth,
-                    semanticPositionLabel:
-                        widget.positionLabelBuilder(i + 1, totalSemantic),
-                    focusNode: _focusNodes[i],
-                    onSelect: () {
-                      widget.onDismiss();
-                      data.onTap();
-                    },
+              height: boxHeight,
+              child: IgnorePointer(
+                ignoring: dimThis,
+                child: AnimatedOpacity(
+                  duration: shouldAnimate
+                      ? const Duration(milliseconds: 140)
+                      : Duration.zero,
+                  opacity: widget.suppressVisuals
+                      ? 0.0
+                      : (raw.clamp(0.0, 1.0) * (dimThis ? 0.14 : 1.0)),
+                  child: Align(
+                    alignment: p.labelOnLeft
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: BubbleItem(
+                      key: ValueKey<String>('bubble_item_${data.id}'),
+                      data: data,
+                      skin: widget.skin,
+                      diameter: p.diameter,
+                      labelOnLeft: p.labelOnLeft,
+                      labelMaxWidth: effectiveLabelMaxW,
+                      semanticPositionLabel:
+                          widget.positionLabelBuilder(i + 1, totalSemantic),
+                      focusNode: _focusNodes[i],
+                      onSelect: () {
+                        if (data.dismissOnTap) {
+                          widget.onDismiss();
+                        }
+                        data.onTap();
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -647,18 +730,6 @@ class _BubbleMenuState extends State<BubbleMenu>
         }
 
         if (hasBottomStrip && primaryPlacements.isNotEmpty) {
-          final Rect safe = Rect.fromLTRB(
-            widget.bounds.left + widget.safeInsets.left,
-            widget.bounds.top + widget.safeInsets.top,
-            math.max(
-              widget.bounds.left + widget.safeInsets.left + 140.0,
-              widget.bounds.right - widget.safeInsets.right,
-            ),
-            math.max(
-              widget.bounds.top + widget.safeInsets.top + 80.0,
-              widget.bounds.bottom - widget.safeInsets.bottom,
-            ),
-          );
           double minPrimaryX = double.infinity;
           double maxPrimaryX = double.negativeInfinity;
           double maxPrimaryY = double.negativeInfinity;
@@ -667,8 +738,11 @@ class _BubbleMenuState extends State<BubbleMenu>
             maxPrimaryX = math.max(maxPrimaryX, p.bubbleRect.right);
             maxPrimaryY = math.max(maxPrimaryY, p.bubbleRect.bottom);
           }
-          const double stripH = 54.0;
-          final double stripW = math.min(widget.bottomStripMaxWidth, math.max(140.0, safe.width - 16.0));
+          const double stripH = 58.0;
+          final double stripW = math.min(
+            widget.bottomStripMaxWidth,
+            math.max(140.0, safe.width - 16.0),
+          );
           final double centerX = (minPrimaryX + maxPrimaryX) / 2.0;
           final double left = (centerX - stripW / 2.0).clamp(
             safe.left + 8.0,
@@ -679,9 +753,6 @@ class _BubbleMenuState extends State<BubbleMenu>
             safe.top + 8.0,
             math.max(safe.top + 8.0, safe.bottom - stripH - 8.0),
           );
-          final Widget builtStrip = widget.bottomStripBuilder != null
-              ? widget.bottomStripBuilder!(widget.onDismiss)
-              : widget.bottomStrip!;
           children.add(
             Positioned(
               left: left,
@@ -689,10 +760,16 @@ class _BubbleMenuState extends State<BubbleMenu>
               width: stripW,
               height: stripH,
               child: IgnorePointer(
-                ignoring: widget.suppressVisuals,
-                child: Opacity(
-                  opacity: widget.suppressVisuals ? 0.0 : _ctrl.value.clamp(0.0, 1.0),
-                  child: builtStrip,
+                ignoring: widget.suppressVisuals || hasActiveItem,
+                child: AnimatedOpacity(
+                  duration: shouldAnimate
+                      ? const Duration(milliseconds: 140)
+                      : Duration.zero,
+                  opacity: widget.suppressVisuals
+                      ? 0.0
+                      : (_ctrl.value.clamp(0.0, 1.0) *
+                          (hasActiveItem ? 0.12 : 1.0)),
+                  child: _cachedBottomStrip!,
                 ),
               ),
             ),
@@ -808,64 +885,187 @@ class _BubbleMenuState extends State<BubbleMenu>
       separatorBuilder: (_, __) => const SizedBox(height: 4.0),
       itemBuilder: (BuildContext context, int i) {
         final BubbleItemData data = allItems[i];
-        final bool isSelected = data.isSelected;
-        return Semantics(
-          button: true,
-          selected: isSelected,
-          label:
+        return _AccessibleListRow(
+          key: ValueKey<String>('list_row_${data.id}'),
+          data: data,
+          skin: widget.skin,
+          focusNode: _focusNodes[i],
+          semanticLabel:
               '${data.tooltip ?? data.label}, ${widget.positionLabelBuilder(i + 1, allItems.length)}',
-          excludeSemantics: true,
-          child: InkWell(
-            focusNode: _focusNodes[i],
-            borderRadius: BorderRadius.circular(14.0),
-            onTap: () {
-              HapticService.instance.play(Haptic.select);
+          onSelect: () {
+            HapticService.instance.play(Haptic.select);
+            if (data.dismissOnTap) {
               widget.onDismiss();
-              data.onTap();
-            },
-            child: Container(
-              constraints: const BoxConstraints(
-                minHeight: DockTokens.listItemMinHeight,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? widget.skin.bubbleSelectedBg
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(14.0),
-              ),
-              child: Row(
-                children: <Widget>[
-                  data.customGlyph ??
-                      Icon(
-                        data.icon,
-                        size: 22,
-                        color: isSelected
-                            ? widget.skin.bubbleSelectedFg
-                            : (data.accentColor ?? widget.skin.bubbleFg),
-                      ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      data.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w600,
-                        color: isSelected
-                            ? widget.skin.bubbleSelectedFg
-                            : widget.skin.bubbleFg,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+            }
+            data.onTap();
+          },
         );
       },
+    );
+  }
+}
+
+class _AccessibleListRow extends StatefulWidget {
+  const _AccessibleListRow({
+    super.key,
+    required this.data,
+    required this.skin,
+    required this.focusNode,
+    required this.semanticLabel,
+    required this.onSelect,
+  });
+
+  final BubbleItemData data;
+  final DockSkin skin;
+  final FocusNode focusNode;
+  final String semanticLabel;
+  final VoidCallback onSelect;
+
+  @override
+  State<_AccessibleListRow> createState() => _AccessibleListRowState();
+}
+
+class _AccessibleListRowState extends State<_AccessibleListRow> {
+  Timer? _holdTimer;
+  int? _holdPointerId;
+  bool _holdTriggered = false;
+
+  @override
+  void dispose() {
+    _holdTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onHoldDown(PointerDownEvent event) {
+    if (widget.data.onHoldStart == null || _holdPointerId != null) return;
+    _holdPointerId = event.pointer;
+    _holdTriggered = false;
+    _holdTimer?.cancel();
+    _holdTimer = Timer(const Duration(milliseconds: 240), () {
+      if (!mounted || _holdPointerId == null) return;
+      _holdTriggered = true;
+      HapticService.instance.play(Haptic.snap);
+      widget.data.onHoldStart?.call();
+    });
+  }
+
+  void _onHoldUp(PointerUpEvent event) {
+    if (event.pointer != _holdPointerId) return;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    final bool wasHold = _holdTriggered;
+    _holdPointerId = null;
+    _holdTriggered = false;
+    if (wasHold) {
+      widget.data.onHoldEnd?.call();
+    } else {
+      widget.onSelect();
+    }
+  }
+
+  void _onHoldCancel(PointerCancelEvent event) {
+    if (event.pointer != _holdPointerId) return;
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    final bool wasHold = _holdTriggered;
+    _holdPointerId = null;
+    _holdTriggered = false;
+    if (wasHold) {
+      widget.data.onHoldCancel?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final BubbleItemData data = widget.data;
+    final bool isSelected = data.isSelected;
+    final bool isMorphStop = data.isActive && data.morphToStopSquare;
+    final Widget rowContent = Container(
+      constraints: const BoxConstraints(
+        minHeight: DockTokens.listItemMinHeight,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isSelected ? widget.skin.bubbleSelectedBg : Colors.transparent,
+        borderRadius: BorderRadius.circular(14.0),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              if (data.isActive && data.activeGlyph != null)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: data.activeBgColor ?? widget.skin.bubbleSelectedBg,
+                    borderRadius: BorderRadius.circular(isMorphStop ? 10 : 17),
+                  ),
+                  child: Center(child: data.activeGlyph!),
+                )
+              else
+                data.customGlyph ??
+                    Icon(
+                      data.icon,
+                      size: 22,
+                      color: isSelected
+                          ? widget.skin.bubbleSelectedFg
+                          : (data.accentColor ?? widget.skin.bubbleFg),
+                    ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  data.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                    color: isSelected
+                        ? widget.skin.bubbleSelectedFg
+                        : widget.skin.bubbleFg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (data.isActive && data.activeInlinePanelBuilder != null) ...<Widget>[
+            const SizedBox(height: 8),
+            data.activeInlinePanelBuilder!(
+              context,
+              DockTokens.listPanelWidth - 32.0,
+              false,
+            ),
+          ],
+        ],
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: widget.semanticLabel,
+      excludeSemantics: true,
+      child: data.onHoldStart != null
+          ? Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: _onHoldDown,
+              onPointerUp: _onHoldUp,
+              onPointerCancel: _onHoldCancel,
+              child: Focus(
+                focusNode: widget.focusNode,
+                child: rowContent,
+              ),
+            )
+          : InkWell(
+              focusNode: widget.focusNode,
+              borderRadius: BorderRadius.circular(14.0),
+              onTap: widget.onSelect,
+              child: rowContent,
+            ),
     );
   }
 }
