@@ -1,0 +1,133 @@
+name: iOS Simulator Check (Branch Push)
+
+on:
+  push:
+    branches:
+      - ci/ios-simulator-check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios_check:
+    name: Analyze, Test & Build iOS Simulator (No Signing)
+    runs-on: xcode-27
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Show macOS, Xcode & CocoaPods versions
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          pod --version || true
+
+      - name: Setup Flutter 3.19.6
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.19.6"
+          channel: "stable"
+          architecture: "arm64"
+          cache: false
+
+      - name: Verify Flutter version & doctor
+        run: |
+          flutter --version
+          ACTUAL_FLUTTER=$(flutter --version --machine | python3 -c "import sys, json; print(json.load(sys.stdin)['frameworkVersion'])")
+          echo "Detected Flutter version: $ACTUAL_FLUTTER"
+          test "$ACTUAL_FLUTTER" = "3.19.6"
+          flutter doctor -v
+
+      - name: Install dependencies (flutter pub get)
+        id: pub_get
+        working-directory: budget
+        run: flutter pub get
+
+      - name: Print resolved dependency versions
+        id: print_deps
+        if: steps.pub_get.outcome == 'success'
+        continue-on-error: true
+        working-directory: budget
+        run: |
+          python3 -c '
+          import re
+          text = open("pubspec.lock").read()
+          targets = [
+              "drift",
+              "drift_dev",
+              "sqlite3",
+              "sqlite3_flutter_libs",
+              "build_runner",
+              "google_mlkit_text_recognition",
+              "sherpa_onnx",
+              "firebase_core",
+              "firebase_auth",
+              "cloud_firestore",
+              "google_sign_in",
+              "file_picker",
+              "notification_listener_service",
+          ]
+          for pkg in targets:
+              m = re.search(rf"^  {re.escape(pkg)}:\n(?:    .*\n)*?    version: \"([^\"]+)\"", text, re.M)
+              version = m.group(1) if m else "NOT_FOUND"
+              print("{}: {}".format(pkg, version))
+          '
+
+      - name: Run flutter analyze
+        id: analyze
+        if: steps.pub_get.outcome == 'success'
+        continue-on-error: true
+        working-directory: budget
+        run: flutter analyze --no-pub
+
+      - name: Run flutter test
+        id: test
+        if: steps.pub_get.outcome == 'success'
+        continue-on-error: true
+        working-directory: budget
+        run: flutter test --no-pub
+
+      - name: Build iOS Simulator (debug, no codesign)
+        id: ios_build
+        if: steps.pub_get.outcome == 'success'
+        continue-on-error: true
+        working-directory: budget
+        run: flutter build ios --simulator --no-codesign --debug --no-pub
+
+      - name: Summarize check results
+        if: always()
+        run: |
+          echo "=== SUMMARY ==="
+          echo "pub_get:    ${{ steps.pub_get.outcome }}"
+          echo "print_deps: ${{ steps.print_deps.outcome }}"
+          echo "analyze:    ${{ steps.analyze.outcome }}"
+          echo "test:       ${{ steps.test.outcome }}"
+          echo "ios_build:  ${{ steps.ios_build.outcome }}"
+
+          {
+            echo "### iOS Simulator Check Summary"
+            echo "| Step | Outcome |"
+            echo "| --- | --- |"
+            echo "| pub_get | \`${{ steps.pub_get.outcome }}\` |"
+            echo "| print_deps | \`${{ steps.print_deps.outcome }}\` |"
+            echo "| analyze | \`${{ steps.analyze.outcome }}\` |"
+            echo "| test | \`${{ steps.test.outcome }}\` |"
+            echo "| ios_build | \`${{ steps.ios_build.outcome }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ steps.pub_get.outcome }}" != "success" ] || \
+             [ "${{ steps.analyze.outcome }}" != "success" ] || \
+             [ "${{ steps.test.outcome }}" != "success" ] || \
+             [ "${{ steps.ios_build.outcome }}" != "success" ]; then
+            echo "One or more checks failed."
+            exit 1
+          fi
