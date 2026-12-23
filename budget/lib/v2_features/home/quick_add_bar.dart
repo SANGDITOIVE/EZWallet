@@ -29,6 +29,7 @@ import 'package:budget/v2_core/voice/voice_transaction_parser.dart';
 import 'package:budget/v2_features/home/quick_categories_service.dart';
 import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
+import 'package:budget/v2_data/parsers/local_category_matcher.dart';
 import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
 import 'package:budget/v2_features/stocks/sheets/add_stock_trade_sheet.dart';
 import 'package:budget/v2_features/stocks/sheets/voice_stock_trade_confirm_sheet.dart';
@@ -1355,6 +1356,83 @@ void _openTransferSheet(BuildContext context) {
 Future<void> triggerReceiptScanFromWidget(BuildContext context) =>
     _runReceiptScan(context);
 
+Future<void> openReceiptScanResultPopup(
+  BuildContext context,
+  AiReceiptScanResult scanResult,
+) async {
+  final categories = await database.getAllCategories(includeSubCategories: false);
+  final wallets = await database.getAllWallets();
+  final rules = await database.select(database.merchantCategoryRules).get();
+  if (!context.mounted || categories.isEmpty) return;
+
+  final parsed = scanResult.parsed;
+  final isIncome = scanResult.direction == 'income';
+  final displayNote = scanResult.displayNote;
+
+  final suggestion = LocalCategoryMatcher.suggest(
+    merchantOrTitle: parsed.merchantOrTitle,
+    snippet: displayNote,
+    learnedRules: rules,
+    userWallets: wallets.isNotEmpty ? wallets : null,
+  );
+
+  TransactionCategory? matchedCategory;
+  final hint = (scanResult.suggestedCategoryHint ?? '').trim().toLowerCase();
+  if (hint.isNotEmpty) {
+    for (final c in categories) {
+      if (c.name.trim().toLowerCase() == hint) {
+        matchedCategory = c;
+        break;
+      }
+    }
+    matchedCategory ??= categories.cast<TransactionCategory?>().firstWhere(
+          (c) =>
+              c != null &&
+              c.income == isIncome &&
+              (c.name.toLowerCase().contains(hint) ||
+                  hint.contains(c.name.toLowerCase())),
+          orElse: () => null,
+        );
+  }
+  if (matchedCategory == null && suggestion?.categoryId != null) {
+    for (final c in categories) {
+      if (c.categoryPk == suggestion!.categoryId) {
+        matchedCategory = c;
+        break;
+      }
+    }
+  }
+  matchedCategory ??= categories.firstWhere(
+    (c) => c.income == isIncome,
+    orElse: () => categories.first,
+  );
+
+  final fallbackWalletPk = appStateSettings["selectedWalletPk"]?.toString() ??
+      (wallets.isNotEmpty ? wallets.first.walletPk : null);
+  final resolvedWalletPk = suggestion?.walletId ?? fallbackWalletPk;
+
+  String? matchedBrandId;
+  final brandMatches = BrandCatalogService.instance.suggestForText(
+    '${parsed.merchantOrTitle} $displayNote',
+    limit: 1,
+  );
+  if (brandMatches.isNotEmpty) {
+    matchedBrandId = brandMatches.first.id;
+  }
+
+  await showCategoryFirstTransactionPopup(
+    context,
+    initialCategory: matchedCategory,
+    initialIsIncome: isIncome,
+    initialWalletPk: resolvedWalletPk,
+    initialAmount: (parsed.amountMinor ?? 0) > 0 ? parsed.amountMinor : null,
+    initialTitle: parsed.merchantOrTitle,
+    initialNotes: displayNote,
+    initialBrandId: matchedBrandId,
+    initialDateTime: parsed.occurredAt,
+  );
+}
+
 Future<void> _runReceiptScan(
   BuildContext context, {
   VoidCallback? onScanCompleted,
@@ -1366,6 +1444,7 @@ Future<void> _runReceiptScan(
   final outcome = await OcrScannerPage.open(
     context,
     returnParsedOnly: false,
+    autoReturnOnResult: true,
     prefs: sharedPreferences,
     onOpenStockOrderPrefill: (navCtx, order) {
       showAddStockTradeSheet(navCtx, prefillOrder: order);
@@ -1377,7 +1456,7 @@ Future<void> _runReceiptScan(
     return;
   }
 
-  onScanCompleted?.call();
+  await openReceiptScanResultPopup(context, outcome.scanResult);
 }
 
 Future<TransactionCategory?> _showCategoryPickerSheet(
@@ -1947,6 +2026,7 @@ Future<void> showCategoryFirstTransactionPopup(
   String? initialNotes,
   String? initialBrandId,
   String? voiceRawTranscript,
+  DateTime? initialDateTime,
 }) async {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   await showGeneralDialog<void>(
@@ -2013,6 +2093,7 @@ Future<void> showCategoryFirstTransactionPopup(
                         initialNotes: initialNotes,
                         initialBrandId: initialBrandId,
                         voiceRawTranscript: voiceRawTranscript,
+                        initialDateTime: initialDateTime,
                       ),
                     ),
                   ),
@@ -2050,6 +2131,7 @@ class _CategoryFirstTransactionFormPage extends StatefulWidget {
   final String? initialNotes;
   final String? initialBrandId;
   final String? voiceRawTranscript;
+  final DateTime? initialDateTime;
 
   const _CategoryFirstTransactionFormPage({
     required this.initialCategory,
@@ -2061,6 +2143,7 @@ class _CategoryFirstTransactionFormPage extends StatefulWidget {
     this.initialNotes,
     this.initialBrandId,
     this.voiceRawTranscript,
+    this.initialDateTime,
   });
 
   @override
@@ -2110,6 +2193,11 @@ class _CategoryFirstTransactionFormPageState
     }
     if ((widget.initialBrandId ?? '').trim().isNotEmpty) {
       _selectedBrandId = widget.initialBrandId!.trim().toLowerCase();
+    }
+    if (widget.initialDateTime != null) {
+      final dt = widget.initialDateTime!.toLocal();
+      _selectedDate = DateTime(dt.year, dt.month, dt.day);
+      _selectedTime = TimeOfDay(hour: dt.hour, minute: dt.minute);
     }
   }
 

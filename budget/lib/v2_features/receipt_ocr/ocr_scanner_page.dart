@@ -82,6 +82,7 @@ enum _ScannerStage {
 ///    `dart:ui` image cropping for both camera captures and gallery screenshots.
 class OcrScannerPage extends ConsumerStatefulWidget {
   final bool returnParsedOnly;
+  final bool autoReturnOnResult;
   final ReceiptScanHint initialHint;
   final SharedPreferences? prefs;
   final ImageGenerationPreset preset;
@@ -93,6 +94,7 @@ class OcrScannerPage extends ConsumerStatefulWidget {
   const OcrScannerPage({
     super.key,
     this.returnParsedOnly = false,
+    this.autoReturnOnResult = false,
     this.initialHint = ReceiptScanHint.auto,
     this.prefs,
     this.preset = ImageGenerationPreset.pixelsOrganic,
@@ -104,6 +106,7 @@ class OcrScannerPage extends ConsumerStatefulWidget {
   static Future<OcrScanOutcome?> open(
     BuildContext context, {
     bool returnParsedOnly = false,
+    bool autoReturnOnResult = false,
     ReceiptScanHint initialHint = ReceiptScanHint.auto,
     SharedPreferences? prefs,
     ImageGenerationPreset preset = ImageGenerationPreset.pixelsOrganic,
@@ -118,6 +121,7 @@ class OcrScannerPage extends ConsumerStatefulWidget {
         reverseTransitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (_, __, ___) => OcrScannerPage(
           returnParsedOnly: returnParsedOnly,
+          autoReturnOnResult: autoReturnOnResult,
           initialHint: initialHint,
           prefs: prefs,
           preset: preset,
@@ -173,6 +177,8 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
 
   AiReceiptScanResult? _scanResult;
   OcrIngestionResult? _ingestionResult;
+  bool _hasScanError = false;
+  bool _autoConfirmed = false;
 
   SharedPreferences? get _prefs {
     if (widget.prefs != null) return widget.prefs;
@@ -634,6 +640,8 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       _fxPhase = ImageGenerationPhase.photo;
       _scanResult = null;
       _ingestionResult = null;
+      _hasScanError = false;
+      _autoConfirmed = false;
     });
 
     unawaited(_disposeCameraSafely());
@@ -666,7 +674,10 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       }
 
       // Matched stock orders shouldn't be silently shoved into shopping pending inbox.
+      // When autoReturnOnResult is true, skip pending insertion and return directly
+      // so the caller opens the editable confirmation popup immediately.
       final shouldUseDirectScan = widget.returnParsedOnly ||
+          widget.autoReturnOnResult ||
           _scanHint == ReceiptScanHint.stockTradeOrder ||
           db == null;
 
@@ -731,6 +742,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
               ref.read(v2LastOcrResultProvider.notifier).state = ingestion;
             } catch (_) {}
           } else {
+            _hasScanError = true;
             finalScan = _fallbackErrorScan('Không thể lưu kết quả quét.');
           }
         }
@@ -781,6 +793,7 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     } catch (_) {
       if (!mounted) return;
       setState(() {
+        _hasScanError = true;
         _scanResult = _fallbackErrorScan('Không đọc được ảnh. Vui lòng thử lại.');
         _fxPhase = ImageGenerationPhase.revealing;
       });
@@ -834,6 +847,8 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       _galleryRawBytes = null;
       _scanResult = null;
       _ingestionResult = null;
+      _hasScanError = false;
+      _autoConfirmed = false;
     });
     if (_supportsCameraPlatform) {
       await _initCamera();
@@ -1392,7 +1407,16 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
               imageBytes: _capturedBytes,
               borderRadius: BorderRadius.circular(24),
               onRevealComplete: () {
-                if (mounted && _stage != _ScannerStage.result) {
+                if (!mounted) return;
+                if (widget.autoReturnOnResult &&
+                    res != null &&
+                    !_hasScanError &&
+                    !_autoConfirmed) {
+                  _autoConfirmed = true;
+                  _confirmAndClose();
+                  return;
+                }
+                if (_stage != _ScannerStage.result) {
                   setState(() {
                     _stage = _ScannerStage.result;
                     _fxPhase = ImageGenerationPhase.done;

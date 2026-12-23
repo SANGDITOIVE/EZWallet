@@ -23,6 +23,7 @@ import '../charts/v2_accounting_engine.dart';
 import '../inbox_swipe/inbox_swipe_controller.dart';
 import '../inbox_swipe/inbox_swipe_page.dart';
 import '../../v2_core/ai/ai_receipt_scanner.dart';
+import '../home/quick_add_bar.dart';
 import '../receipt_ocr/ocr_scanner_page.dart';
 import '../stocks/sheets/add_stock_trade_sheet.dart';
 import '../receipt_ocr/share_intent_bridge.dart';
@@ -193,6 +194,7 @@ class V2ShellScreen extends ConsumerWidget {
         final outcome = await OcrScannerPage.open(
           context,
           returnParsedOnly: false,
+          autoReturnOnResult: true,
           prefs: sharedPreferences,
           onOpenStockOrderPrefill: (navCtx, order) {
             showAddStockTradeSheet(navCtx, prefillOrder: order);
@@ -202,7 +204,7 @@ class V2ShellScreen extends ConsumerWidget {
             context.mounted &&
             outcome.scanResult.documentKind !=
                 ReceiptDocumentKind.stockTradeOrder) {
-          ref.read(v2SelectedTabProvider.notifier).state = 1;
+          await openReceiptScanResultPopup(context, outcome.scanResult);
         }
         return;
       }
@@ -220,6 +222,7 @@ class V2ShellScreen extends ConsumerWidget {
       final outcome = await OcrScannerPage.open(
         context,
         returnParsedOnly: false,
+        autoReturnOnResult: true,
         prefs: sharedPreferences,
         initialGalleryPath: picked.path,
         initialGalleryBytes: pickedBytes.isNotEmpty ? pickedBytes : null,
@@ -231,7 +234,7 @@ class V2ShellScreen extends ConsumerWidget {
           context.mounted &&
           outcome.scanResult.documentKind !=
               ReceiptDocumentKind.stockTradeOrder) {
-        ref.read(v2SelectedTabProvider.notifier).state = 1;
+        await openReceiptScanResultPopup(context, outcome.scanResult);
       }
     }
 
