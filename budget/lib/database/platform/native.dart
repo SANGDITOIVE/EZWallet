@@ -15,10 +15,15 @@ Future<FinanceDatabase> constructDb(String dbName,
     // for your app.
     final dbFolder = await getApplicationDocumentsDirectory();
     final file = File(p.join(dbFolder.path, dbName + '.sqlite'));
-    // return NativeDatabase(file);
-    QueryExecutor foregroundExecutor = NativeDatabase(file);
-    QueryExecutor backgroundExecutor = NativeDatabase.createInBackground(file);
-    return MultiExecutor(read: foregroundExecutor, write: backgroundExecutor);
+    return NativeDatabase.createInBackground(
+      file,
+      setup: (rawDb) {
+        rawDb.execute('PRAGMA journal_mode = WAL;');
+        rawDb.execute('PRAGMA synchronous = NORMAL;');
+        rawDb.execute('PRAGMA cache_size = -16000;');
+        rawDb.execute('PRAGMA temp_store = MEMORY;');
+      },
+    );
   });
   return FinanceDatabase(db);
 }
@@ -29,6 +34,10 @@ Future<DBFileInfo> getCurrentDBFileInfo() async {
 
   final dbFolder = await getApplicationDocumentsDirectory();
   final dbFile = File(p.join(dbFolder.path, 'db.sqlite'));
+  // Ensure any WAL frames are flushed into db.sqlite before exporting a backup.
+  try {
+    await database.customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
+  } catch (_) {}
   //print("FILE SIZE:" + (dbFile.lengthSync() / 1e+6).toString());
   dbFileBytes = await dbFile.readAsBytes();
   mediaStream = Stream.value(List<int>.from(dbFileBytes));
@@ -39,6 +48,10 @@ Future<DBFileInfo> getCurrentDBFileInfo() async {
 Future overwriteDefaultDB(Uint8List dataStore) async {
   final dbFolder = await getApplicationDocumentsDirectory();
   final dbFile = File(p.join(dbFolder.path, 'db.sqlite'));
+  final walFile = File(p.join(dbFolder.path, 'db.sqlite-wal'));
+  final shmFile = File(p.join(dbFolder.path, 'db.sqlite-shm'));
+  if (await walFile.exists()) await walFile.delete();
+  if (await shmFile.exists()) await shmFile.delete();
   await dbFile.writeAsBytes(dataStore);
   // we need to be able to sync with others after the restore
   await sharedPreferences.setString("dateOfLastSyncedWithClient", "{}");
