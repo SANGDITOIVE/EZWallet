@@ -160,9 +160,10 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
   }
 
   Future<void> _refreshNativeInsets() async {
+    if (!mounted || !context.isTabletWindow) return;
     final NativeWindowInsetsSnapshot? snap = await AppInsetsBridge.fetch();
-    if (!mounted) return;
-    if (snap != null) {
+    if (!mounted || !context.isTabletWindow) return;
+    if (snap != null && snap != _nativeInsets) {
       setState(() {
         _nativeInsets = snap;
       });
