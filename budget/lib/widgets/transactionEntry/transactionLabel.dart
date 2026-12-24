@@ -22,7 +22,10 @@ class TransactionLabel extends StatelessWidget {
         ? TransactionTitleNameLabel(
             transaction: transaction, fontSize: fontSize)
         : TransactionCategoryNameLabel(
-            transaction: transaction, fontSize: fontSize);
+            transaction: transaction,
+            category: category,
+            fontSize: fontSize,
+          );
   }
 }
 
