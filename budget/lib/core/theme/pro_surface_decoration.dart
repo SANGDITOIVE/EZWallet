@@ -147,7 +147,8 @@ class ProAmbientHeaderBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final ProTokens t = context.pro;
     return IgnorePointer(
-      child: SizedBox(
+      child: RepaintBoundary(
+        child: SizedBox(
         width: double.infinity,
         height: height,
         child: Stack(
@@ -204,6 +205,7 @@ class ProAmbientHeaderBackdrop extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
     );
   }

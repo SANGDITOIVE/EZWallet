@@ -80,26 +80,28 @@ class NoResults extends StatelessWidget {
                   );
                   if (context.maybePro != null) {
                     return EmptyStateBreathing(
-                      child: ShaderMask(
-                        shaderCallback: (Rect bounds) =>
-                            const RadialGradient(
-                          center: Alignment.center,
-                          radius: 0.56,
-                          colors: <Color>[
-                            Colors.white,
-                            Colors.white,
-                            Colors.transparent,
-                          ],
-                          stops: <double>[0.0, 0.62, 1.0],
-                        ).createShader(bounds),
-                        blendMode: BlendMode.dstIn,
-                        child: ProAssets.image(
-                          noSearchResultsVariation
-                              ? ProAssets.of(context).emptySearch
-                              : ProAssets.of(context).emptyTx,
-                          width: 196,
-                          height: 196,
-                          cacheWidth: 480,
+                      child: RepaintBoundary(
+                        child: ShaderMask(
+                          shaderCallback: (Rect bounds) =>
+                              const RadialGradient(
+                            center: Alignment.center,
+                            radius: 0.56,
+                            colors: <Color>[
+                              Colors.white,
+                              Colors.white,
+                              Colors.transparent,
+                            ],
+                            stops: <double>[0.0, 0.62, 1.0],
+                          ).createShader(bounds),
+                          blendMode: BlendMode.dstIn,
+                          child: ProAssets.image(
+                            noSearchResultsVariation
+                                ? ProAssets.of(context).emptySearch
+                                : ProAssets.of(context).emptyTx,
+                            width: 196,
+                            height: 196,
+                            cacheWidth: 480,
+                          ),
                         ),
                       ),
                     );
