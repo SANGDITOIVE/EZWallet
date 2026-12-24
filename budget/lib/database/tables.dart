@@ -7592,28 +7592,33 @@ class FinanceDatabase extends _$FinanceDatabase {
     required SearchFilters? searchFilters,
     bool? paid = true,
   }) {
-    final query = select(transactions)
-      ..where((t) =>
-          (paid == null ? Constant(true) : t.paid.equals(paid)) &
-          onlyShowIfFollowsSearchFilters(
-            t,
-            searchFilters,
-            joinedWithSubcategoriesTable: null,
-            joinedWithCategories: false,
-            joinedWithBudgets: false,
-            joinedWithObjectives: false,
-            joinedWithObjectiveLoans: null,
-          ))
-      ..orderBy([(t) => OrderingTerm.asc(t.dateCreated)]);
+    final minDate = transactions.dateCreated.min();
+    final maxDate = transactions.dateCreated.max();
+    final query = selectOnly(transactions)
+      ..addColumns([minDate, maxDate])
+      ..where(
+          (paid == null ? Constant(true) : transactions.paid.equals(paid)) &
+              onlyShowIfFollowsSearchFilters(
+                transactions,
+                searchFilters,
+                joinedWithSubcategoriesTable: null,
+                joinedWithCategories: false,
+                joinedWithBudgets: false,
+                joinedWithObjectives: false,
+                joinedWithObjectiveLoans: null,
+              ));
 
-    return query.watch().map((rows) {
-      if (rows.isNotEmpty) {
-        return EarliestLatestDateTime(
-            earliest: rows.first.dateCreated, latest: rows.last.dateCreated);
+    return query.watchSingle().map((row) {
+      final DateTime? earliest = row.read(minDate);
+      final DateTime? latest = row.read(maxDate);
+      if (earliest != null && latest != null) {
+        return EarliestLatestDateTime(earliest: earliest, latest: latest);
       } else {
         return null;
       }
-    });
+    }).distinct(
+      (a, b) => a?.earliest == b?.earliest && a?.latest == b?.latest,
+    );
   }
 
   Stream<double?> getTotalBeforeStartDateInTimeRangeFromCategories(
