@@ -1285,6 +1285,36 @@ class FinanceDatabase extends _$FinanceDatabase {
             }
           }
         }
+
+        // Performance indexes (idempotent, no schema version change).
+        try {
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_tx_date_created ON transactions(date_created DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_tx_wallet_paid_date ON transactions(wallet_fk, paid, date_created DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_tx_type_paid_date ON transactions(type, paid, date_created DESC)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_tx_category_fk ON transactions(category_fk)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_tx_sub_category_fk ON transactions(sub_category_fk)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_tx_objective_fk ON transactions(objective_fk)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_tx_objective_loan_fk ON transactions(objective_loan_fk)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_tx_shared_budget_pk ON transactions(shared_reference_budget_pk)',
+          );
+        } catch (e) {
+          print("Index creation skipped: " + e.toString());
+        }
       },
     );
   }
