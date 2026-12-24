@@ -31,12 +31,32 @@ class HomePageHeatMap extends StatefulWidget {
 
 class _HomePageHeatMapState extends State<HomePageHeatMap> {
   int monthsToLoad = 5;
+  late Stream<List<Transaction>> _txStream = _createStream(monthsToLoad);
+  List<Transaction>? _lastTxList;
+  AllWallets? _lastWallets;
+  int _lastMonthsToLoad = 5;
+  List<Pair>? _cachedPoints;
+
+  Stream<List<Transaction>> _createStream(int months) {
+    return database.getTransactionsInTimeRangeFromCategories(
+      DateTime.now().justDay(monthOffset: -months),
+      DateTime.now().justDay(),
+      null,
+      null,
+      true,
+      null,
+      null,
+      null,
+    );
+  }
+
   @override
   void initState() {
     Future.delayed(Duration.zero, () {
-      if (getIsFullScreen(context)) {
+      if (mounted && getIsFullScreen(context)) {
         setState(() {
           monthsToLoad = 10;
+          _txStream = _createStream(monthsToLoad);
         });
       }
     });
@@ -46,6 +66,7 @@ class _HomePageHeatMapState extends State<HomePageHeatMap> {
   void loadMoreMonths(int amountToLoad) {
     setState(() {
       monthsToLoad = monthsToLoad + amountToLoad;
+      _txStream = _createStream(monthsToLoad);
     });
   }
 
@@ -53,34 +74,36 @@ class _HomePageHeatMapState extends State<HomePageHeatMap> {
   Widget build(BuildContext context) {
     return KeepAliveClientMixin(
       child: StreamBuilder<List<Transaction>>(
-        stream: database.getTransactionsInTimeRangeFromCategories(
-          DateTime.now().justDay(monthOffset: -monthsToLoad),
-          DateTime.now().justDay(),
-          null,
-          null,
-          true,
-          null,
-          null,
-          null,
-        ),
+        stream: _txStream,
         builder: (context, snapshot) {
           if (snapshot.hasData) {
-            CalculatePointsParams p = CalculatePointsParams(
-              transactions: snapshot.data ?? [],
-              customStartDate:
-                  DateTime.now().justDay(monthOffset: -monthsToLoad),
-              customEndDate: DateTime.now(),
-              totalSpentBefore: 0,
-              isIncome: null,
-              removeBalanceCorrection: true,
-              allWallets: Provider.of<AllWallets>(context, listen: false),
-              showCumulativeSpending: false,
-              appStateSettingsPassed: appStateSettings,
-              cycleThroughAllDays: true, // needed for heatmap
-            );
-            List<Pair> points = calculatePoints(p);
+            final List<Transaction> txs = snapshot.data ?? [];
+            final AllWallets allWallets =
+                Provider.of<AllWallets>(context, listen: false);
+            if (_cachedPoints == null ||
+                !identical(_lastTxList, txs) ||
+                !identical(_lastWallets, allWallets) ||
+                _lastMonthsToLoad != monthsToLoad) {
+              _lastTxList = txs;
+              _lastWallets = allWallets;
+              _lastMonthsToLoad = monthsToLoad;
+              CalculatePointsParams p = CalculatePointsParams(
+                transactions: txs,
+                customStartDate:
+                    DateTime.now().justDay(monthOffset: -monthsToLoad),
+                customEndDate: DateTime.now(),
+                totalSpentBefore: 0,
+                isIncome: null,
+                removeBalanceCorrection: true,
+                allWallets: allWallets,
+                showCumulativeSpending: false,
+                appStateSettingsPassed: appStateSettings,
+                cycleThroughAllDays: true, // needed for heatmap
+              );
+              _cachedPoints = calculatePoints(p);
+            }
             return HeatMap(
-              points: points,
+              points: _cachedPoints!,
               loadMoreMonths: loadMoreMonths,
             );
           }
