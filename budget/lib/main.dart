@@ -75,8 +75,18 @@ void main() async {
     WidgetsFlutterBinding.ensureInitialized();
     PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
     PaintingBinding.instance.imageCache.maximumSize = 120;
-    sharedPreferences = await SharedPreferences.getInstance();
-    final baseSplashConfig = await SplashConfig.load();
+
+    // Run independent cold-start I/O tasks in parallel.
+    final prefsFuture = SharedPreferences.getInstance();
+    final splashConfigFuture = SplashConfig.load();
+    final localizationFuture = EasyLocalization.ensureInitialized();
+    final dbFuture = constructDb('db');
+    final currencyFuture = loadCurrencyJSON();
+    final brandCatalogFuture = BrandCatalogService.instance.ensureLoaded();
+    final timezoneNameFuture = FlutterTimezone.getLocalTimezone();
+
+    sharedPreferences = await prefsFuture;
+    final baseSplashConfig = await splashConfigFuture;
     final startupIconPreset = AppIconPresets.forId(
       AppIconService.activeIdFromPrefs(sharedPreferences),
     );
@@ -94,19 +104,24 @@ void main() async {
         debugPrint('Firebase initialization skipped/failed safely: $e');
       }
     }
-    await EasyLocalization.ensureInitialized();
-    database = await constructDb('db');
-    notificationPayload = await initializeNotifications();
+    await localizationFuture;
+    database = await dbFuture;
     entireAppLoaded = false;
-    await loadCurrencyJSON();
-    await BrandCatalogService.instance.ensureLoaded();
-    await initializeSettings();
+    final notifFuture = initializeNotifications();
+    await Future.wait([
+      currencyFuture,
+      brandCatalogFuture,
+      initializeSettings(),
+    ]);
+    notificationPayload = await notifFuture;
     tz.initializeTimeZones();
-    final String? locationName = await FlutterTimezone.getLocalTimezone();
+    final String? locationName = await timezoneNameFuture;
     tz.setLocalLocation(tz.getLocation(locationName ?? "America/New_York"));
-    iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
-        .compareTo((b.mostLikelyCategoryName ?? b.icon)));
     setHighRefreshRate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
+          .compareTo((b.mostLikelyCategoryName ?? b.icon)));
+    });
     if (!_appReadyCompleter.isCompleted) {
       _appReadyCompleter.complete();
     }
