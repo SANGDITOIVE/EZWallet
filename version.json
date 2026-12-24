@@ -1,9 +1,9 @@
 {
-  "versionCode": 2477,
-  "versionName": "5.18.5",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.5+2477/ezwallet-5.18.5.2477.apk",
-  "sha256": "3c2d4a4cffc6a2961326d0e61668833c27d5ad4434d94cc8c72b432724c931aa",
-  "changelog": "Quét camera xong mở thẳng popup xác nhận giao dịch giống tính năng voice (chỉnh sửa đầy đủ & trượt để lưu ngay, không qua màn hình trung gian hay tab duyệt); tránh lưu trùng/lỗi đồng bộ vào tab duyệt.",
+  "versionCode": 2478,
+  "versionName": "5.18.6",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.6+2478/ezwallet-5.18.6.2478.apk",
+  "sha256": "7bd64cbc7bb8c0b192adcca0a0eaaebdddb8675f11483693e4c306a5d1767505",
+  "changelog": "Tối ưu hiệu năng toàn diện (giữ nguyên 100% giao diện & hiệu ứng): chuyển đọc SQLite sang background isolate + bật WAL + 8 index; giảm giật khi mở bàn phím QuickAdd & cuộn Home / 4.000 giao dịch (0 UI jank); tắt ticker tab ẩn, giới hạn ImageCache & vá rò rỉ bộ nhớ.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-23T07:43:08.686396Z"
+  "publishedAt": "2026-12-25T03:42:00.000000Z"
 }
