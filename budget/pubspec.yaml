@@ -158,7 +158,6 @@ flutter:
   # https://flutter.dev/assets-and-images/#from-packages
 
   assets:
-    - assets/fonts/
     - assets/categories/
     - assets/icon/
     - assets/pro_3d/
