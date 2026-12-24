@@ -278,12 +278,12 @@ class TransactionEntry extends StatelessWidget {
         context, Theme.of(context).colorScheme.primary,
         amount: 0.3);
 
-    String? walletCurrency = Provider.of<AllWallets>(context)
+    final AllWallets allWallets = Provider.of<AllWallets>(context);
+    String? walletCurrency = allWallets
         .indexedByPk[appStateSettings["selectedWalletPk"]]
         ?.currency;
-    String? transactionCurrency = Provider.of<AllWallets>(context)
-        .indexedByPk[transaction.walletFk]
-        ?.currency;
+    String? transactionCurrency =
+        allWallets.indexedByPk[transaction.walletFk]?.currency;
     // is the currency a customCurrency or does it actually exist in our table
     // and a custom exchange rate has not been set
     bool showOtherCurrency =
@@ -609,23 +609,7 @@ class TransactionEntry extends StatelessWidget {
           dateToCompare: transaction.dateCreated,
           listID: listID,
           child: ValueListenableBuilder(
-            valueListenable: enableSelectionCheckmark
-                ? globalSelectedID.select((controller) =>
-                    (controller.value[listID ?? "0"] ?? []).length)
-                : globalSelectedID.select(
-                    (controller) =>
-                        (transactionBefore != null &&
-                                controller.value[listID ?? "0"]!
-                                    .contains(transactionBefore?.transactionPk))
-                            .toString() +
-                        (controller.value[listID ?? "0"]!
-                                .contains(transaction.transactionPk))
-                            .toString() +
-                        (transactionAfter != null &&
-                                controller.value[listID ?? "0"]!
-                                    .contains(transactionAfter?.transactionPk))
-                            .toString(),
-                  ),
+            valueListenable: globalSelectedID,
             builder: (context, _, __) {
               bool? areTransactionsBeingSelected =
                   globalSelectedID.value[listID ?? "0"]?.isNotEmpty;
@@ -861,35 +845,42 @@ class FlashingContainer extends StatefulWidget {
 
 class _FlashingContainerState extends State<FlashingContainer>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<Color?> _colorTween;
+  AnimationController? _controller;
+  Animation<Color?>? _colorTween;
   int _currentLoopCount = 0; // Track the current loop count
 
-  @override
-  void initState() {
-    super.initState();
+  void _ensureController() {
+    if (_controller != null) return;
     _controller = AnimationController(
       vsync: this,
       duration: widget.flashDuration,
     );
-
     _colorTween = ColorTween(
       begin: Colors.transparent,
       end: widget.backgroundColor,
-    ).animate(_controller);
+    ).animate(_controller!);
+  }
 
+  @override
+  void initState() {
+    super.initState();
     if (widget.isAnimating) {
+      _ensureController();
       _startAnimation();
     }
   }
 
   void _startAnimation() {
+    final controller = _controller;
+    if (controller == null) return;
     if (_currentLoopCount < widget.loopCount || widget.loopCount == 0) {
-      _controller.forward().then((_) {
-        if (_controller.status == AnimationStatus.completed) {
+      controller.forward().then((_) {
+        if (!mounted) return;
+        if (controller.status == AnimationStatus.completed) {
           _currentLoopCount++;
           if (widget.loopCount == 0 || _currentLoopCount <= widget.loopCount) {
-            _controller.reverse().then((_) {
+            controller.reverse().then((_) {
+              if (!mounted) return;
               _startAnimation();
             });
           }
@@ -902,6 +893,7 @@ class _FlashingContainerState extends State<FlashingContainer>
   void didUpdateWidget(covariant FlashingContainer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isAnimating) {
+      _ensureController();
       _currentLoopCount = 0;
       _startAnimation();
     }
@@ -909,20 +901,24 @@ class _FlashingContainerState extends State<FlashingContainer>
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_colorTween == null) {
+      return widget.child;
+    }
     return AnimatedBuilder(
-      animation: _colorTween,
+      animation: _colorTween!,
       builder: (context, child) {
         return Container(
-          color: _colorTween.value ?? Colors.transparent,
-          child: widget.child,
+          color: _colorTween!.value ?? Colors.transparent,
+          child: child,
         );
       },
+      child: widget.child,
     );
   }
 }
