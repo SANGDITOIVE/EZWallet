@@ -133,6 +133,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     quickCategoriesRevision.addListener(_onQuickCategoriesChanged);
     _refreshNativeInsets();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !context.isTabletWindow) return;
       _refreshNativeInsets();
       _loadQuickCategories();
       unawaited(_voiceController.loadDefaultLangAndPrewarm());
