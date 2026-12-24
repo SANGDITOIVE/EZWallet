@@ -382,14 +382,14 @@ class GoogleDriveRestGateway implements DriveSyncGateway {
     final match = files.where((f) => f.name == _snapshotFileName).toList()
       ..sort((a, b) => b.modifiedTime.compareTo(a.modifiedTime));
     if (match.isEmpty) return null;
-    return LedgerSnapshot.fromJsonString(match.first.content);
+    return LedgerSnapshot.fromJsonStringAsync(match.first.content);
   }
 
   @override
   Future<void> writeAtomicSnapshot(LedgerSnapshot snapshot) async {
     final tree = await _ensureTree();
     final folderId = tree['snapshots']!;
-    final jsonContent = snapshot.toJsonString();
+    final jsonContent = await snapshot.toJsonStringAsync();
 
     // 1. Write temporary file first
     final tempId = await _uploadMultipartJson(

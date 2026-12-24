@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
+
 import 'hlc_clock.dart';
 
 class DeltaOp {
@@ -169,6 +171,11 @@ class LedgerSnapshot {
         },
       });
 
+  Future<String> toJsonStringAsync() => compute(_encodeLedgerSnapshot, this);
+
+  static Future<LedgerSnapshot> fromJsonStringAsync(String raw) =>
+      compute(_decodeLedgerSnapshot, raw);
+
   factory LedgerSnapshot.fromJsonString(String raw) {
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
     final rawEntities =
@@ -189,3 +196,9 @@ class LedgerSnapshot {
     );
   }
 }
+
+String _encodeLedgerSnapshot(LedgerSnapshot snapshot) =>
+    snapshot.toJsonString();
+
+LedgerSnapshot _decodeLedgerSnapshot(String raw) =>
+    LedgerSnapshot.fromJsonString(raw);
