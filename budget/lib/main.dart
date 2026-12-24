@@ -73,6 +73,8 @@ bool allowDangerousDebugFlags = kDebugMode;
 void main() async {
   captureLogs(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
+    PaintingBinding.instance.imageCache.maximumSize = 120;
     sharedPreferences = await SharedPreferences.getInstance();
     final baseSplashConfig = await SplashConfig.load();
     final startupIconPreset = AppIconPresets.forId(
