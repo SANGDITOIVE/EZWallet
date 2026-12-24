@@ -18,10 +18,23 @@ Future<FinanceDatabase> constructDb(String dbName,
     return NativeDatabase.createInBackground(
       file,
       setup: (rawDb) {
-        rawDb.execute('PRAGMA journal_mode = WAL;');
-        rawDb.execute('PRAGMA synchronous = NORMAL;');
-        rawDb.execute('PRAGMA cache_size = -16000;');
-        rawDb.execute('PRAGMA temp_store = MEMORY;');
+        rawDb.execute('PRAGMA busy_timeout = 5000;');
+        try {
+          final modeResult = rawDb.select('PRAGMA journal_mode;');
+          final currentMode = modeResult.isNotEmpty
+              ? (modeResult.first.values.first?.toString().toLowerCase() ?? '')
+              : '';
+          if (currentMode != 'wal') {
+            rawDb.execute('PRAGMA journal_mode = WAL;');
+          }
+        } catch (_) {
+          // Never abort DB open if another connection briefly holds a lock.
+        }
+        try {
+          rawDb.execute('PRAGMA synchronous = NORMAL;');
+          rawDb.execute('PRAGMA cache_size = -16000;');
+          rawDb.execute('PRAGMA temp_store = MEMORY;');
+        } catch (_) {}
       },
     );
   });
@@ -46,13 +59,18 @@ Future<DBFileInfo> getCurrentDBFileInfo() async {
 }
 
 Future overwriteDefaultDB(Uint8List dataStore) async {
+  // Close the active database & background isolate first so all SQLite handles
+  // and WAL/SHM locks are cleanly released before replacing db.sqlite.
+  try {
+    await database.close();
+  } catch (_) {}
   final dbFolder = await getApplicationDocumentsDirectory();
   final dbFile = File(p.join(dbFolder.path, 'db.sqlite'));
   final walFile = File(p.join(dbFolder.path, 'db.sqlite-wal'));
   final shmFile = File(p.join(dbFolder.path, 'db.sqlite-shm'));
   if (await walFile.exists()) await walFile.delete();
   if (await shmFile.exists()) await shmFile.delete();
-  await dbFile.writeAsBytes(dataStore);
+  await dbFile.writeAsBytes(dataStore, flush: true);
   // we need to be able to sync with others after the restore
   await sharedPreferences.setString("dateOfLastSyncedWithClient", "{}");
 }

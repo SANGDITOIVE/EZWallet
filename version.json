@@ -1,9 +1,9 @@
 {
-  "versionCode": 2478,
-  "versionName": "5.18.6",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.6+2478/ezwallet-5.18.6.2478.apk",
-  "sha256": "7bd64cbc7bb8c0b192adcca0a0eaaebdddb8675f11483693e4c306a5d1767505",
-  "changelog": "Tối ưu hiệu năng toàn diện (giữ nguyên 100% giao diện & hiệu ứng): chuyển đọc SQLite sang background isolate + bật WAL + 8 index; giảm giật khi mở bàn phím QuickAdd & cuộn Home / 4.000 giao dịch (0 UI jank); tắt ticker tab ẩn, giới hạn ImageCache & vá rò rỉ bộ nhớ.",
+  "versionCode": 2479,
+  "versionName": "5.18.7",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.7+2479/ezwallet-5.18.7.2479.apk",
+  "sha256": "259e0bd3ef663c1c5af8162d12f9ad307eb36cb8536c5f66710fc860b2e0b7f2",
+  "changelog": "Sửa lỗi khóa SQLite (database is locked) khi nhập lại file sao lưu dữ liệu cũ và mở biểu đồ/danh mục chứng khoán: đóng sạch database & isolate trước khi ghi đè file db.sqlite, thêm PRAGMA busy_timeout và bọc an toàn PRAGMA journal_mode = WAL.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T03:42:00.000000Z"
+  "publishedAt": "2026-12-25T04:03:00.000000Z"
 }
