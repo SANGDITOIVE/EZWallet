@@ -108,11 +108,9 @@ void main() async {
     database = await dbFuture;
     entireAppLoaded = false;
     final notifFuture = initializeNotifications();
-    await Future.wait([
-      currencyFuture,
-      brandCatalogFuture,
-      initializeSettings(),
-    ]);
+    await initializeSettings();
+    await currencyFuture;
+    await brandCatalogFuture;
     notificationPayload = await notifFuture;
     tz.initializeTimeZones();
     final String? locationName = await timezoneNameFuture;
