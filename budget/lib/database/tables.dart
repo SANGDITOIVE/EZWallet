@@ -7161,88 +7161,95 @@ class FinanceDatabase extends _$FinanceDatabase {
     // Only apply selectedTab when searching
     required int? selectedTab,
   }) {
-    List<Stream<TotalWithCount?>> mergedStreams = [];
-    for (TransactionWallet wallet in allWallets.list) {
-      final totalAmt = transactions.amount.sum();
-      final totalCount = transactions.transactionPk.count();
-      final $CategoriesTable subCategories = alias(categories, 'subCategories');
-      final query = selectOnly(transactions)
-        ..addColumns([totalAmt, totalCount])
-        ..join([
-          innerJoin(categories,
-              categories.categoryPk.equalsExp(transactions.categoryFk)),
-          leftOuterJoin(subCategories,
-              subCategories.categoryPk.equalsExp(transactions.subCategoryFk)),
-          leftOuterJoin(objectives,
-              objectives.objectivePk.equalsExp(transactions.objectiveLoanFk)),
-        ])
-        ..where(
-          onlyShowIfFollowsSearchFilters(
-                transactions,
-                searchFilters,
-                joinedWithSubcategoriesTable: null,
-                joinedWithCategories: false,
-                joinedWithBudgets: false,
-                joinedWithObjectives: false,
-                joinedWithObjectiveLoans: null,
-              ) &
-              (cycleSettingsExtension == null
-                  ? Constant(true)
-                  : onlyShowIfFollowCustomPeriodCycle(
-                      transactions,
-                      followCustomPeriodCycle,
-                      cycleSettingsExtension: cycleSettingsExtension,
-                      forcedDateTimeRange: forcedDateTimeRange,
-                    )) &
-              (transactions.objectiveLoanFk.isNull() |
-                  objectives.archived.equals(false)) &
-              (selectedTab == 0 && searchString != null
-                  ? transactions.objectiveLoanFk.isNull()
-                  : selectedTab == 1 && searchString != null
-                      ? transactions.objectiveLoanFk.isNotNull()
-                      : Constant(true)) &
-              (selectedTab == 0 ||
-                      selectedTab == null ||
-                      searchString == null ||
-                      searchString == ""
-                  ? (onlyShowTransactionBasedOnSearchQuery(
-                      transactions,
-                      searchString,
-                      withCategories: true,
-                      joinedWithSubcategoriesTable: subCategories,
-                      joinedWithObjectiveLoans: null,
-                    ))
-                  // Only apply this tab specific total when searching
-                  : ((objectives.name
-                      .collate(Collate.noCase)
-                      .like("%" + (searchString ?? "") + "%")))) &
-              transactions.paid.equals(true) &
-              transactions.walletFk.equals(wallet.walletPk) &
-              (isCredit == null
-                  ? transactions.type
-                          .equals(TransactionSpecialType.credit.index) |
-                      transactions.type
-                          .equals(TransactionSpecialType.debt.index) |
-                      transactions.objectiveLoanFk.isNotNull()
-                  : isCredit
-                      ? transactions.type
-                              .equals(TransactionSpecialType.credit.index) |
-                          (transactions.objectiveLoanFk.isNotNull() &
-                              objectives.income.equals(true))
-                      : transactions.type
-                              .equals(TransactionSpecialType.debt.index) |
-                          (transactions.objectiveLoanFk.isNotNull() &
-                              objectives.income.equals(false))),
-        );
-      mergedStreams.add(query.map((row) {
-        // print(row.rawData.data);
-        return TotalWithCount(
-            total: (row.read(totalAmt) ?? 0) *
-                (amountRatioToPrimaryCurrency(allWallets, wallet.currency)),
-            count: row.read(totalCount) ?? 0);
-      }).watchSingle());
+    if (allWallets.list.isEmpty) {
+      return Stream.value(TotalWithCount(total: 0, count: 0));
     }
-    return totalTotalWithCountStream(mergedStreams);
+    final walletPks = allWallets.indexedByPk.keys.toList(growable: false);
+    final totalAmt = transactions.amount.sum();
+    final totalCount = transactions.transactionPk.count();
+    final $CategoriesTable subCategories = alias(categories, 'subCategories');
+    final query = selectOnly(transactions)
+      ..addColumns([transactions.walletFk, totalAmt, totalCount])
+      ..join([
+        innerJoin(categories,
+            categories.categoryPk.equalsExp(transactions.categoryFk)),
+        leftOuterJoin(subCategories,
+            subCategories.categoryPk.equalsExp(transactions.subCategoryFk)),
+        leftOuterJoin(objectives,
+            objectives.objectivePk.equalsExp(transactions.objectiveLoanFk)),
+      ])
+      ..where(
+        onlyShowIfFollowsSearchFilters(
+              transactions,
+              searchFilters,
+              joinedWithSubcategoriesTable: null,
+              joinedWithCategories: false,
+              joinedWithBudgets: false,
+              joinedWithObjectives: false,
+              joinedWithObjectiveLoans: null,
+            ) &
+            (cycleSettingsExtension == null
+                ? Constant(true)
+                : onlyShowIfFollowCustomPeriodCycle(
+                    transactions,
+                    followCustomPeriodCycle,
+                    cycleSettingsExtension: cycleSettingsExtension,
+                    forcedDateTimeRange: forcedDateTimeRange,
+                  )) &
+            (transactions.objectiveLoanFk.isNull() |
+                objectives.archived.equals(false)) &
+            (selectedTab == 0 && searchString != null
+                ? transactions.objectiveLoanFk.isNull()
+                : selectedTab == 1 && searchString != null
+                    ? transactions.objectiveLoanFk.isNotNull()
+                    : Constant(true)) &
+            (selectedTab == 0 ||
+                    selectedTab == null ||
+                    searchString == null ||
+                    searchString == ""
+                ? (onlyShowTransactionBasedOnSearchQuery(
+                    transactions,
+                    searchString,
+                    withCategories: true,
+                    joinedWithSubcategoriesTable: subCategories,
+                    joinedWithObjectiveLoans: null,
+                  ))
+                // Only apply this tab specific total when searching
+                : ((objectives.name
+                    .collate(Collate.noCase)
+                    .like("%" + (searchString ?? "") + "%")))) &
+            transactions.paid.equals(true) &
+            transactions.walletFk.isIn(walletPks) &
+            (isCredit == null
+                ? transactions.type
+                        .equals(TransactionSpecialType.credit.index) |
+                    transactions.type
+                        .equals(TransactionSpecialType.debt.index) |
+                    transactions.objectiveLoanFk.isNotNull()
+                : isCredit
+                    ? transactions.type
+                            .equals(TransactionSpecialType.credit.index) |
+                        (transactions.objectiveLoanFk.isNotNull() &
+                            objectives.income.equals(true))
+                    : transactions.type
+                            .equals(TransactionSpecialType.debt.index) |
+                        (transactions.objectiveLoanFk.isNotNull() &
+                            objectives.income.equals(false))),
+      )
+      ..groupBy([transactions.walletFk]);
+    return query.watch().map((rows) {
+      double total = 0;
+      int count = 0;
+      for (final row in rows) {
+        final String? wPk = row.read(transactions.walletFk);
+        final TransactionWallet? wallet = allWallets.indexedByPk[wPk];
+        if (wallet == null) continue;
+        total += (row.read(totalAmt) ?? 0) *
+            amountRatioToPrimaryCurrency(allWallets, wallet.currency);
+        count += row.read(totalCount) ?? 0;
+      }
+      return TotalWithCount(total: total, count: count);
+    });
   }
 
   // Related query: watchTotalWithCountOfCreditDebt
@@ -7259,44 +7266,48 @@ class FinanceDatabase extends _$FinanceDatabase {
     // Only apply selectedTab when searching
     required int? selectedTab,
   }) {
-    List<Stream<TotalWithCount?>> mergedStreams = [];
-    for (TransactionWallet wallet in allWallets.list) {
-      // Add the total offsets of objective amounts
-      Expression<double> totalAmtObjective = objectives.amount.sum();
-      Expression<bool> objectiveIncome = objectives.income;
-      final queryTotalObjectiveAmountOffset = selectOnly(objectives)
-        ..addColumns([totalAmtObjective, objectiveIncome])
-        ..where(objectives.archived.equals(false) &
-            objectives.type.equals(ObjectiveType.loan.index) &
-            objectives.walletFk.equals(wallet.walletPk) &
-            getIsDifferenceOnlyLoanFromTable(objectives).equals(false) &
-            (selectedTab == 0 && searchString != null
-                ? Constant(false)
-                : Constant(true)) &
-            (selectedTab == 0 ||
-                    selectedTab == null ||
-                    searchString == null ||
-                    searchString == ""
-                ? Constant(true)
-                // Only apply this tab specific total when searching
-                : (objectives.name
-                    .collate(Collate.noCase)
-                    .like("%" + (searchString ?? "") + "%"))) &
-            (isCredit == null
-                ? Constant(true)
-                : isCredit
-                    ? objectives.income.equals(true)
-                    : objectives.income.equals(false)));
-      mergedStreams.add(queryTotalObjectiveAmountOffset.map((row) {
-        // print(row.rawData.data);
-        return TotalWithCount(
-            total: (row.read(totalAmtObjective) ?? 0).abs() *
-                ((row.read(objectiveIncome) ?? true) ? -1 : 1) *
-                (amountRatioToPrimaryCurrency(allWallets, wallet.currency)),
-            count: 0);
-      }).watchSingle());
+    if (allWallets.list.isEmpty) {
+      return Stream.value(TotalWithCount(total: 0, count: 0));
     }
-    return totalTotalWithCountStream(mergedStreams);
+    final walletPks = allWallets.indexedByPk.keys.toList(growable: false);
+    Expression<double> totalAmtObjective = objectives.amount.sum();
+    Expression<bool> objectiveIncome = objectives.income;
+    final queryTotalObjectiveAmountOffset = selectOnly(objectives)
+      ..addColumns([objectives.walletFk, totalAmtObjective, objectiveIncome])
+      ..where(objectives.archived.equals(false) &
+          objectives.type.equals(ObjectiveType.loan.index) &
+          objectives.walletFk.isIn(walletPks) &
+          getIsDifferenceOnlyLoanFromTable(objectives).equals(false) &
+          (selectedTab == 0 && searchString != null
+              ? Constant(false)
+              : Constant(true)) &
+          (selectedTab == 0 ||
+                  selectedTab == null ||
+                  searchString == null ||
+                  searchString == ""
+              ? Constant(true)
+              // Only apply this tab specific total when searching
+              : (objectives.name
+                  .collate(Collate.noCase)
+                  .like("%" + (searchString ?? "") + "%"))) &
+          (isCredit == null
+              ? Constant(true)
+              : isCredit
+                  ? objectives.income.equals(true)
+                  : objectives.income.equals(false)))
+      ..groupBy([objectives.walletFk, objectives.income]);
+    return queryTotalObjectiveAmountOffset.watch().map((rows) {
+      double total = 0;
+      for (final row in rows) {
+        final String? wPk = row.read(objectives.walletFk);
+        final TransactionWallet? wallet = allWallets.indexedByPk[wPk];
+        if (wallet == null) continue;
+        total += (row.read(totalAmtObjective) ?? 0).abs() *
+            ((row.read(objectiveIncome) ?? true) ? -1 : 1) *
+            amountRatioToPrimaryCurrency(allWallets, wallet.currency);
+      }
+      return TotalWithCount(total: total, count: 0);
+    });
   }
 
   Stream<List<Transaction>> watchAllCreditDebtTransactions(
