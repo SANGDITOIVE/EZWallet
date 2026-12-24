@@ -119,6 +119,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     with WidgetsBindingObserver {
   String _lastCallerTabId = AppDestinations.home;
   NativeWindowInsetsSnapshot? _nativeInsets;
+  bool _isTablet = false;
   final ValueNotifier<bool> _isScrollingNotifier = ValueNotifier<bool>(false);
   final TabletVoiceBubbleController _voiceController =
       TabletVoiceBubbleController();
@@ -131,9 +132,8 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     quickCategoriesRevision.addListener(_onQuickCategoriesChanged);
-    _refreshNativeInsets();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !context.isTabletWindow) return;
+      if (!mounted || !_isTablet) return;
       _refreshNativeInsets();
       _loadQuickCategories();
       unawaited(_voiceController.loadDefaultLangAndPrewarm());
@@ -161,9 +161,9 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
   }
 
   Future<void> _refreshNativeInsets() async {
-    if (!mounted || !context.isTabletWindow) return;
+    if (!mounted || !_isTablet) return;
     final NativeWindowInsetsSnapshot? snap = await AppInsetsBridge.fetch();
-    if (!mounted || !context.isTabletWindow) return;
+    if (!mounted || !_isTablet) return;
     if (snap != null && snap != _nativeInsets) {
       setState(() {
         _nativeInsets = snap;
@@ -426,6 +426,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
     EasyLocalization.of(context)?.locale;
 
     final bool isTablet = context.isTabletWindow;
+    _isTablet = isTablet;
     final bool hasOnboarded = appStateSettings['hasOnboarded'] == true;
     final bool showTabletNav = isTablet && hasOnboarded;
 
