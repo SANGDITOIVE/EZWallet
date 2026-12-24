@@ -170,6 +170,11 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
       StaggeredEntrance._playedKeys.add(widget.onceKey!);
     }
     await _controller.forward();
+    if (mounted && !_alreadyPlayed) {
+      setState(() {
+        _alreadyPlayed = true;
+      });
+    }
   }
 
   @override
@@ -184,18 +189,18 @@ class _StaggeredEntranceState extends State<StaggeredEntrance>
       return widget.child;
     }
 
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (BuildContext context, Widget? child) {
-        return Opacity(
-          opacity: _opacity.value,
-          child: Transform.translate(
+    return FadeTransition(
+      opacity: _opacity,
+      child: AnimatedBuilder(
+        animation: _slide,
+        builder: (BuildContext context, Widget? child) {
+          return Transform.translate(
             offset: _slide.value,
             child: child,
-          ),
-        );
-      },
-      child: widget.child,
+          );
+        },
+        child: widget.child,
+      ),
     );
   }
 }

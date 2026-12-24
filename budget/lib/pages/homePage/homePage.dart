@@ -89,7 +89,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
   }
 
   bool showElevation = false;
-  bool _isScrolled = false;
+  final ValueNotifier<bool> _isScrolledNotifier = ValueNotifier<bool>(false);
   late ScrollController _scrollController;
   late AnimationController _animationControllerHeader;
   late AnimationController _animationControllerHeader2;
@@ -107,10 +107,8 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
   _scrollListener() {
     final bool scrolled =
         _scrollController.hasClients && _scrollController.offset > 4.0;
-    if (scrolled != _isScrolled && mounted) {
-      setState(() {
-        _isScrolled = scrolled;
-      });
+    if (scrolled != _isScrolledNotifier.value) {
+      _isScrolledNotifier.value = scrolled;
     }
     double percent = _scrollController.offset / (200);
     if (percent <= 1) {
@@ -123,6 +121,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _isScrolledNotifier.dispose();
     _animationControllerHeader.dispose();
     _animationControllerHeader2.dispose();
     _scrollController.dispose();
@@ -461,81 +460,91 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     top: 0,
                     left: 0,
                     right: 0,
-                    child: AppFrostedHeaderSurface(
-                      isScrolled: _isScrolled,
-                      child: SafeArea(
-                        bottom: false,
-                        child: SizedBox(
-                          height: headerBarHeight,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              if (useSmallBanner)
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: HomePageWelcomeBannerSmall(
-                                      showUsername: showUsername,
-                                      showGreeting: showGreeting,
-                                      username:
-                                          appStateSettings["username"] ?? "",
-                                    ),
-                                  ),
-                                )
-                              else
-                                Expanded(
-                                  child: AnimatedOpacity(
-                                    duration:
-                                        const Duration(milliseconds: 180),
-                                    opacity: _isScrolled ? 1.0 : 0.0,
-                                    child: Padding(
-                                      padding:
-                                          const EdgeInsetsDirectional.only(
-                                              start: 18),
-                                      child: TextFont(
-                                        text: !showUsername
-                                            ? "home".tr()
-                                            : (appStateSettings["username"] ??
-                                                    "")
-                                                .toString(),
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w700,
-                                        textColor: tokens.textPrimary,
-                                        maxLines: 1,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _isScrolledNotifier,
+                      builder: (context, isScrolled, _) {
+                        return AppFrostedHeaderSurface(
+                          isScrolled: isScrolled,
+                          child: SafeArea(
+                            bottom: false,
+                            child: SizedBox(
+                              height: headerBarHeight,
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  if (useSmallBanner)
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: HomePageWelcomeBannerSmall(
+                                          showUsername: showUsername,
+                                          showGreeting: showGreeting,
+                                          username:
+                                              appStateSettings["username"] ??
+                                                  "",
+                                        ),
                                       ),
-                                    ),
-                                  ),
-                                ),
-                              DockAvoidanceTarget(
-                                avoidanceId: 'home_top_right_actions',
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const TopRightReviewSquareButton(),
-                                    Tooltip(
-                                      message: "edit-home".tr(),
-                                      child: IconButton(
-                                        padding:
-                                            const EdgeInsetsDirectional.all(15),
-                                        onPressed: () {
-                                          pushRoute(context, EditHomePage());
-                                        },
-                                        icon: Icon(
-                                          appStateSettings["outlinedIcons"]
-                                              ? Icons.more_vert_outlined
-                                              : Icons.more_vert_rounded,
-                                          color: tokens.textPrimary,
+                                    )
+                                  else
+                                    Expanded(
+                                      child: AnimatedOpacity(
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        opacity: isScrolled ? 1.0 : 0.0,
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                  start: 18),
+                                          child: TextFont(
+                                            text: !showUsername
+                                                ? "home".tr()
+                                                : (appStateSettings[
+                                                            "username"] ??
+                                                        "")
+                                                    .toString(),
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w700,
+                                            textColor: tokens.textPrimary,
+                                            maxLines: 1,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  DockAvoidanceTarget(
+                                    avoidanceId: 'home_top_right_actions',
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const TopRightReviewSquareButton(),
+                                        Tooltip(
+                                          message: "edit-home".tr(),
+                                          child: IconButton(
+                                            padding:
+                                                const EdgeInsetsDirectional.all(
+                                                    15),
+                                            onPressed: () {
+                                              pushRoute(
+                                                  context, EditHomePage());
+                                            },
+                                            icon: Icon(
+                                              appStateSettings["outlinedIcons"]
+                                                  ? Icons.more_vert_outlined
+                                                  : Icons.more_vert_rounded,
+                                              color: tokens.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     ),
                   ),
                 ],

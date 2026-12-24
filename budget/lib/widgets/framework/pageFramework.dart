@@ -1184,35 +1184,37 @@ List<Widget> getAppBarBackgroundColorLayers({
             centeredTitleSmall == false
         ? Builder(
             builder: (context) {
-              Widget container = Container(
-                // Fixes backdrop not fading correctly when using Impeller (iOS - Flutter v3.13)
-                width: MediaQuery.sizeOf(context).width,
-                height: MediaQuery.sizeOf(context).height - 1,
-
-                color: appBarBGColorCalculated,
-              );
+              final Size screenSize = MediaQuery.sizeOf(context);
+              Widget buildBackdrop(double alpha) {
+                final double effectiveAlpha =
+                    clampDouble(appBarBGColorCalculated.opacity * alpha, 0, 1);
+                if (effectiveAlpha <= 0) return const SizedBox.shrink();
+                return SizedBox(
+                  // Fixes backdrop not fading correctly when using Impeller (iOS - Flutter v3.13)
+                  width: screenSize.width,
+                  height: screenSize.height - 1,
+                  child: ColoredBox(
+                    color: appBarBGColorCalculated.withOpacity(effectiveAlpha),
+                  ),
+                );
+              }
               return forceBackgroundColors
-                  ? container
+                  ? buildBackdrop(1.0)
                   : animationControllerOpacity != null
                       ? AnimatedBuilder(
                           animation: animationControllerOpacity,
-                          builder: (_, child) {
-                            return Opacity(
-                              opacity: clampDouble(
+                          builder: (_, __) {
+                            return buildBackdrop(
+                              clampDouble(
                                 (animationControllerOpacity.value - 0.5) / 0.5,
                                 0,
                                 1,
                               ),
-                              child: child,
                             );
                           },
-                          child: container,
                         )
                       : percent != null
-                          ? Opacity(
-                              opacity: clampDouble(percent, 0, 1),
-                              child: container,
-                            )
+                          ? buildBackdrop(clampDouble(percent, 0, 1))
                           : SizedBox.shrink();
             },
           )

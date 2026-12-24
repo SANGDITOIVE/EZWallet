@@ -59,7 +59,7 @@ import 'package:budget/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:device_preview/device_preview.dart';
-import 'package:timezone/data/latest_all.dart' as tz;
+import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'firebase_options.dart';
@@ -73,8 +73,20 @@ bool allowDangerousDebugFlags = kDebugMode;
 void main() async {
   captureLogs(() async {
     WidgetsFlutterBinding.ensureInitialized();
-    sharedPreferences = await SharedPreferences.getInstance();
-    final baseSplashConfig = await SplashConfig.load();
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
+    PaintingBinding.instance.imageCache.maximumSize = 120;
+
+    // Run independent cold-start I/O tasks in parallel.
+    final prefsFuture = SharedPreferences.getInstance();
+    final splashConfigFuture = SplashConfig.load();
+    final localizationFuture = EasyLocalization.ensureInitialized();
+    final dbFuture = constructDb('db');
+    final currencyFuture = loadCurrencyJSON();
+    final brandCatalogFuture = BrandCatalogService.instance.ensureLoaded();
+    final timezoneNameFuture = FlutterTimezone.getLocalTimezone();
+
+    sharedPreferences = await prefsFuture;
+    final baseSplashConfig = await splashConfigFuture;
     final startupIconPreset = AppIconPresets.forId(
       AppIconService.activeIdFromPrefs(sharedPreferences),
     );
@@ -92,19 +104,22 @@ void main() async {
         debugPrint('Firebase initialization skipped/failed safely: $e');
       }
     }
-    await EasyLocalization.ensureInitialized();
-    database = await constructDb('db');
-    notificationPayload = await initializeNotifications();
+    await localizationFuture;
+    database = await dbFuture;
     entireAppLoaded = false;
-    await loadCurrencyJSON();
-    await BrandCatalogService.instance.ensureLoaded();
+    final notifFuture = initializeNotifications();
     await initializeSettings();
+    await currencyFuture;
+    await brandCatalogFuture;
+    notificationPayload = await notifFuture;
     tz.initializeTimeZones();
-    final String? locationName = await FlutterTimezone.getLocalTimezone();
+    final String? locationName = await timezoneNameFuture;
     tz.setLocalLocation(tz.getLocation(locationName ?? "America/New_York"));
-    iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
-        .compareTo((b.mostLikelyCategoryName ?? b.icon)));
     setHighRefreshRate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
+          .compareTo((b.mostLikelyCategoryName ?? b.icon)));
+    });
     if (!_appReadyCompleter.isCompleted) {
       _appReadyCompleter.complete();
     }

@@ -63,6 +63,10 @@ final v2ChartsRawStreamProvider =
       for (final c in latestCategories!) c.categoryPk: c.name,
     };
 
+    final String mainWalletLabel = 'v2.common.main_wallet_vnd'.tr();
+    final String internalTransferLabel = 'v2.shell.internal_transfer'.tr();
+    final String refundLabel = 'v2.shell.refund'.tr();
+
     final entries = latestTxs!.map((tx) {
       final isTransfer = V2AccountingEngine.classifyIsTransfer(
         pairedTransactionFk: tx.pairedTransactionFk,
@@ -84,17 +88,17 @@ final v2ChartsRawStreamProvider =
         isRefund: isRefund,
         walletId: tx.walletFk,
         walletName: walletMap[tx.walletFk]?.name ??
-            (tx.walletFk == '0' ? 'v2.common.main_wallet_vnd'.tr() : tx.walletFk),
+            (tx.walletFk == '0' ? mainWalletLabel : tx.walletFk),
         categoryId: tx.categoryFk,
         categoryName: isTransfer
-            ? 'v2.shell.internal_transfer'.tr()
+            ? internalTransferLabel
             : (isRefund
-                ? 'v2.shell.refund'.tr()
+                ? refundLabel
                 : (catMap[tx.categoryFk] ?? tx.categoryFk)),
         occurredAt: tx.dateCreated,
         note: tx.note,
       );
-    }).toList();
+    }).toList(growable: false);
 
     final budgetViews = latestBudgets!
         .map(
@@ -111,16 +115,33 @@ final v2ChartsRawStreamProvider =
             archived: b.archived,
           ),
         )
-        .toList();
+        .toList(growable: false);
 
     controller.add(
       RawChartsBundle(
         entries: entries,
-        wallets: walletMap.values.toList(),
+        wallets: walletMap.values.toList(growable: false),
         categoryNames: catMap,
         budgets: budgetViews,
       ),
     );
+  }
+
+  bool emitScheduled = false;
+  void scheduleEmit() {
+    if (latestTxs == null ||
+        latestWallets == null ||
+        latestCategories == null ||
+        latestBudgets == null ||
+        controller.isClosed ||
+        emitScheduled) {
+      return;
+    }
+    emitScheduled = true;
+    scheduleMicrotask(() {
+      emitScheduled = false;
+      emitIfReady();
+    });
   }
 
   // Also ensure categories/wallets from joined transactions are watched cleanly
@@ -130,25 +151,25 @@ final v2ChartsRawStreamProvider =
         .watch()
         .listen((rows) {
       latestTxs = rows;
-      emitIfReady();
+      scheduleEmit();
     }),
     (db.select(db.wallets)..orderBy([(w) => OrderingTerm.asc(w.order)]))
         .watch()
         .listen((rows) {
       latestWallets = rows;
-      emitIfReady();
+      scheduleEmit();
     }),
     (db.select(db.categories)..orderBy([(c) => OrderingTerm.asc(c.order)]))
         .watch()
         .listen((rows) {
       latestCategories = rows;
-      emitIfReady();
+      scheduleEmit();
     }),
     (db.select(db.budgets)..orderBy([(b) => OrderingTerm.asc(b.order)]))
         .watch()
         .listen((rows) {
       latestBudgets = rows;
-      emitIfReady();
+      scheduleEmit();
     }),
   ];
 

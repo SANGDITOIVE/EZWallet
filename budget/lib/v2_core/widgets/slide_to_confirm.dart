@@ -54,7 +54,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
   _SlidePhase _phase = _SlidePhase.idle;
   bool _armed = false;
   // Signed displacement from center: -maxOffset (left) ... 0 (center) ... +maxOffset (right)
-  double _offset = 0.0;
+  double get _offset => _offsetCtrl.value;
   double _trackWidth = 0.0;
   int _lastTickStep = 0;
   int _runId = 0;
@@ -65,11 +65,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
   @override
   void initState() {
     super.initState();
-    _offsetCtrl = AnimationController.unbounded(vsync: this)
-      ..addListener(() {
-        if (!mounted) return;
-        setState(() => _offset = _offsetCtrl.value);
-      });
+    _offsetCtrl = AnimationController.unbounded(vsync: this);
     _spinCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -252,7 +248,8 @@ class _SlideToConfirmState extends State<SlideToConfirm>
         ? widget.confirmingLabel
         : (done ? widget.doneLabel : widget.label);
 
-    return Semantics(
+    return RepaintBoundary(
+      child: Semantics(
       label: semanticLabel,
       button: true,
       enabled: !widget.disabled,
@@ -264,12 +261,6 @@ class _SlideToConfirmState extends State<SlideToConfirm>
             final double maxOffset = _maxOffset;
             final double thumbSize = _thumbSize;
             final double centerLeft = (_trackWidth - thumbSize) / 2.0;
-            final double clampedProgress =
-                maxOffset > 0 ? (_offset.abs() / maxOffset).clamp(0.0, 1.0) : 0.0;
-            final double leftChevronOpacity =
-                isGreen ? 0.0 : (1.0 - (clampedProgress * 0.7)).clamp(0.25, 1.0);
-            final double rightChevronOpacity =
-                isGreen ? 0.0 : (1.0 - (clampedProgress * 0.7)).clamp(0.25, 1.0);
 
             return AnimatedContainer(
               duration: const Duration(milliseconds: 160),
@@ -291,7 +282,20 @@ class _SlideToConfirmState extends State<SlideToConfirm>
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(widget.height),
-                child: Stack(
+                child: AnimatedBuilder(
+                  animation: _offsetCtrl,
+                  builder: (context, _) {
+                    final double offset = _offsetCtrl.value;
+                    final double clampedProgress = maxOffset > 0
+                        ? (offset.abs() / maxOffset).clamp(0.0, 1.0)
+                        : 0.0;
+                    final double leftChevronOpacity = isGreen
+                        ? 0.0
+                        : (1.0 - (clampedProgress * 0.7)).clamp(0.25, 1.0);
+                    final double rightChevronOpacity = isGreen
+                        ? 0.0
+                        : (1.0 - (clampedProgress * 0.7)).clamp(0.25, 1.0);
+                    return Stack(
                   alignment: Alignment.center,
                   children: [
                     // Left directional chevrons: <<
@@ -338,11 +342,13 @@ class _SlideToConfirmState extends State<SlideToConfirm>
 
                     // Centered draggable thumb (left OR right to confirm)
                     Positioned(
-                      left: centerLeft + _offset - 1.2,
+                      left: centerLeft - 1.2,
                       top: _inset - 1.2,
                       width: thumbSize,
                       height: thumbSize,
-                      child: GestureDetector(
+                      child: Transform.translate(
+                        offset: Offset(offset, 0),
+                        child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onHorizontalDragStart: _handleDragStart,
                         onHorizontalDragUpdate: _handleDragUpdate,
@@ -389,9 +395,9 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                                     child: Icon(
                                       _armed
                                           ? Icons.check_rounded
-                                          : (_offset < -8
+                                          : (offset < -8
                                               ? Icons.arrow_back_rounded
-                                              : (_offset > 8
+                                              : (offset > 8
                                                   ? Icons.arrow_forward_rounded
                                                   : Icons.swap_horiz_rounded)),
                                       size: 24,
@@ -431,13 +437,17 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                           ),
                         ),
                       ),
+                      ),
                     ),
                   ],
+                    );
+                  },
                 ),
               ),
             );
           },
         ),
+      ),
       ),
     );
   }

@@ -765,6 +765,13 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   late TextEditingController _noteInputController;
 
   @override
+  void dispose() {
+    _titleInputController.dispose();
+    _noteInputController.dispose();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
     if (widget.transaction != null) {
@@ -4429,8 +4436,14 @@ class _SelectTextState extends State<SelectText> {
     _focusNode = new FocusNode();
     if (widget.requestLateAutoFocus)
       Future.delayed(Duration(milliseconds: 250), () {
-        _focusNode.requestFocus();
+        if (mounted) _focusNode.requestFocus();
       });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
   }
 
   onEditingComplete() {
@@ -4525,6 +4538,14 @@ class _EnterTextButtonState extends State<EnterTextButton> {
     if (widget.defaultValue != null) {
       _textController = new TextEditingController(text: widget.defaultValue);
     }
+  }
+
+  @override
+  void dispose() {
+    if (widget.defaultValue != null) {
+      _textController.dispose();
+    }
+    super.dispose();
   }
 
   @override

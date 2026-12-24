@@ -45,14 +45,8 @@ class _FadeInState extends State<FadeIn> with SingleTickerProviderStateMixin {
     if (appStateSettings["batterySaver"]) {
       return widget.child;
     }
-    return AnimatedBuilder(
-      animation: _opacityAnimation,
-      builder: (context, child) {
-        return Opacity(
-          opacity: _opacityAnimation.value,
-          child: child,
-        );
-      },
+    return FadeTransition(
+      opacity: _opacityAnimation,
       child: widget.child,
     );
   }

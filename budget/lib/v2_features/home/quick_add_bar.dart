@@ -2036,68 +2036,79 @@ Future<void> showCategoryFirstTransactionPopup(
     barrierColor: Colors.black.withOpacity(isDark ? 0.48 : 0.28),
     transitionDuration: const Duration(milliseconds: 240),
     pageBuilder: (dialogCtx, anim, secondaryAnim) {
-      final bottomInset = MediaQuery.viewInsetsOf(dialogCtx).bottom;
-      final maxHeight = MediaQuery.sizeOf(dialogCtx).height * 0.84;
+      final Widget formCard = Builder(
+        builder: (cardCtx) {
+          final maxHeight = MediaQuery.sizeOf(cardCtx).height * 0.84;
+          return Material(
+            color: Colors.transparent,
+            child: Container(
+              constraints: BoxConstraints(
+                maxWidth: 460,
+                maxHeight: maxHeight,
+              ),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF161618)
+                    : NotionColors.pureWhite,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withOpacity(0.14)
+                      : Colors.black.withOpacity(0.08),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(isDark ? 0.55 : 0.18),
+                    blurRadius: 32,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(23),
+                child: _CategoryFirstTransactionFormPage(
+                  initialCategory: initialCategory,
+                  initialIsIncome: initialIsIncome,
+                  initialWalletPk: initialWalletPk,
+                  isPopupMode: true,
+                  initialAmount: initialAmount,
+                  initialTitle: initialTitle,
+                  initialNotes: initialNotes,
+                  initialBrandId: initialBrandId,
+                  voiceRawTranscript: voiceRawTranscript,
+                  initialDateTime: initialDateTime,
+                ),
+              ),
+            ),
+          );
+        },
+      );
       return Stack(
         children: [
           Positioned.fill(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.of(dialogCtx).pop(),
-                child: const SizedBox.expand(),
+            child: RepaintBoundary(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(dialogCtx).pop(),
+                  child: const SizedBox.expand(),
+                ),
               ),
             ),
           ),
           SafeArea(
             child: Center(
-              child: AnimatedPadding(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
-                padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
-                child: Material(
-                  color: Colors.transparent,
-                  child: Container(
-                    constraints: BoxConstraints(
-                      maxWidth: 460,
-                      maxHeight: maxHeight,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF161618)
-                          : NotionColors.pureWhite,
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.14)
-                            : Colors.black.withOpacity(0.08),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(isDark ? 0.55 : 0.18),
-                          blurRadius: 32,
-                          offset: const Offset(0, 12),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(23),
-                      child: _CategoryFirstTransactionFormPage(
-                        initialCategory: initialCategory,
-                        initialIsIncome: initialIsIncome,
-                        initialWalletPk: initialWalletPk,
-                        isPopupMode: true,
-                        initialAmount: initialAmount,
-                        initialTitle: initialTitle,
-                        initialNotes: initialNotes,
-                        initialBrandId: initialBrandId,
-                        voiceRawTranscript: voiceRawTranscript,
-                        initialDateTime: initialDateTime,
-                      ),
-                    ),
-                  ),
-                ),
+              child: Builder(
+                builder: (insetCtx) {
+                  final bottomInset = MediaQuery.viewInsetsOf(insetCtx).bottom;
+                  return AnimatedPadding(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
+                    child: formCard,
+                  );
+                },
               ),
             ),
           ),
@@ -2797,11 +2808,12 @@ class _CategoryFirstTransactionFormPageState
           // On tablet landscape: compact max 420dp aligned to the Tablet Dock side.
           SafeArea(
             top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              child: Builder(
-                builder: (context) {
-                  final bool isTablet = MediaQuery.sizeOf(context).width >= 600;
+            child: RepaintBoundary(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                child: Builder(
+                  builder: (context) {
+                    final bool isTablet = MediaQuery.sizeOf(context).width >= 600;
                   final DockSide dockSide =
                       DockSettings.fromSettings(appStateSettings).side;
                   final Widget actionRow = Row(
@@ -2883,6 +2895,7 @@ class _CategoryFirstTransactionFormPageState
                   );
                 },
               ),
+            ),
             ),
           ),
         ],

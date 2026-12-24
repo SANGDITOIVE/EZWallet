@@ -250,12 +250,14 @@ class BottomNavBarState extends State<BottomNavBar>
                   right: 0,
                   bottom: 0,
                   height: barHeight,
-                  child: CustomPaint(
-                    painter: _LiquidGlassShadowPainter(
-                      notchRadius: notchRadius,
-                      shoulderRadius: shoulderRadius,
-                      cornerRadius: barCornerRadius,
-                      isDark: isDark,
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      painter: _LiquidGlassShadowPainter(
+                        notchRadius: notchRadius,
+                        shoulderRadius: shoulderRadius,
+                        cornerRadius: barCornerRadius,
+                        isDark: isDark,
+                      ),
                     ),
                   ),
                 ),

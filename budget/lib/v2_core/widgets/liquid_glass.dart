@@ -41,11 +41,23 @@ class LiquidGlassOpticalBackdrop extends StatefulWidget {
 class _LiquidGlassOpticalBackdropState
     extends State<LiquidGlassOpticalBackdrop> {
   Offset? _globalCenter;
+  Size? _lastScreenSize;
+  bool _measurePending = false;
 
   @override
   void initState() {
     super.initState();
     _scheduleMeasure();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final Size screenSize = MediaQuery.sizeOf(context);
+    if (_lastScreenSize != screenSize) {
+      _lastScreenSize = screenSize;
+      _scheduleMeasure();
+    }
   }
 
   @override
@@ -57,8 +69,10 @@ class _LiquidGlassOpticalBackdropState
   }
 
   void _scheduleMeasure() {
-    if (!widget.enableLensMagnification) return;
+    if (!widget.enableLensMagnification || _measurePending) return;
+    _measurePending = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measurePending = false;
       if (!mounted) return;
       final RenderObject? ro = context.findRenderObject();
       if (ro is RenderBox && ro.hasSize) {
@@ -105,9 +119,6 @@ class _LiquidGlassOpticalBackdropState
 
   @override
   Widget build(BuildContext context) {
-    if (widget.enableLensMagnification) {
-      _scheduleMeasure();
-    }
     return BackdropFilter(
       filter: _buildFilter(),
       child: widget.child,
