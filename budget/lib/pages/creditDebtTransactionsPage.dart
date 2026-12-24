@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:budget/colors.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
@@ -55,8 +56,37 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
   bool isSearchOpen = false;
   FocusNode _searchFocusNode = FocusNode();
   TextEditingController _searchController = TextEditingController();
+  Timer? _searchDebounce;
   int? numberLongTerm;
   GlobalKey<PageFrameworkState> pageState = GlobalKey();
+
+  // Cached streams to avoid re-subscribing SQLite queries on every build()
+  late final Stream<List<Objective?>> _activeLoanObjectivesStream =
+      database.watchAllObjectives(
+    objectiveType: ObjectiveType.loan,
+    hideArchived: true,
+    showDifferenceLoans: null,
+  );
+  late final Stream<List<Objective?>> _anyLoanObjectivesStream =
+      database.watchAllObjectives(
+    objectiveType: ObjectiveType.loan,
+    hideArchived: false,
+    showDifferenceLoans: null,
+    limit: 1,
+  );
+
+  AllWallets? _cachedSummaryWallets;
+  int? _cachedSummaryTab;
+  String? _cachedSummarySearch;
+  Stream<TotalWithCount?>? _lentStream;
+  Stream<TotalWithCount?>? _lentOffsetStream;
+  Stream<TotalWithCount?>? _borrowedStream;
+  Stream<TotalWithCount?>? _borrowedOffsetStream;
+
+  bool? _cachedListIsCredit;
+  String? _cachedListSearch;
+  bool _hasCachedListStream = false;
+  Stream<List<TransactionWithCategory>>? _oneTimeLoanStream;
 
   void scrollToTop() {
     pageState.currentState?.scrollToTop();
@@ -69,6 +99,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
   }
 
   void onTabController() {
+    if (_tabController.indexIsChanging) return;
     updateSettings(
       "loansLastPage",
       _tabController.index == 1 ? 1 : 0,
@@ -81,11 +112,68 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _tabController.removeListener(onTabController);
     _tabController.dispose();
     _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _ensureSummaryStreams(
+    AllWallets allWallets,
+    int activeTab,
+    String? effectiveSearch,
+  ) {
+    if (_lentStream != null &&
+        identical(_cachedSummaryWallets, allWallets) &&
+        _cachedSummaryTab == activeTab &&
+        _cachedSummarySearch == effectiveSearch) {
+      return;
+    }
+    _cachedSummaryWallets = allWallets;
+    _cachedSummaryTab = activeTab;
+    _cachedSummarySearch = effectiveSearch;
+    _lentStream = database.watchTotalWithCountOfCreditDebt(
+      allWallets: allWallets,
+      isCredit: true,
+      searchString: effectiveSearch,
+      selectedTab: activeTab,
+    );
+    _lentOffsetStream = database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(
+      allWallets: allWallets,
+      isCredit: true,
+      searchString: effectiveSearch,
+      selectedTab: activeTab,
+    );
+    _borrowedStream = database.watchTotalWithCountOfCreditDebt(
+      allWallets: allWallets,
+      isCredit: false,
+      searchString: effectiveSearch,
+      selectedTab: activeTab,
+    );
+    _borrowedOffsetStream =
+        database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(
+      allWallets: allWallets,
+      isCredit: false,
+      searchString: effectiveSearch,
+      selectedTab: activeTab,
+    );
+  }
+
+  Stream<List<TransactionWithCategory>> _getOneTimeLoanStream() {
+    if (!_hasCachedListStream ||
+        _cachedListIsCredit != isCredit ||
+        _cachedListSearch != searchValue) {
+      _hasCachedListStream = true;
+      _cachedListIsCredit = isCredit;
+      _cachedListSearch = searchValue;
+      _oneTimeLoanStream = database.watchAllCreditDebtTransactionsWithCategory(
+        isCredit,
+        searchValue,
+      );
+    }
+    return _oneTimeLoanStream!;
   }
 
   void _toggleSearch() {
@@ -113,39 +201,19 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
         (searchValue == null || searchValue!.trim().isEmpty)
             ? null
             : searchValue;
+    _ensureSummaryStreams(allWallets, activeTab, effectiveSearch);
 
     return StreamBuilder<TotalWithCount?>(
-      stream: database.watchTotalWithCountOfCreditDebt(
-        allWallets: allWallets,
-        isCredit: true,
-        searchString: effectiveSearch,
-        selectedTab: activeTab,
-      ),
+      stream: _lentStream,
       builder: (context, lentSnap) {
         return StreamBuilder<TotalWithCount?>(
-          stream: database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(
-            allWallets: allWallets,
-            isCredit: true,
-            searchString: effectiveSearch,
-            selectedTab: activeTab,
-          ),
+          stream: _lentOffsetStream,
           builder: (context, lentOffsetSnap) {
             return StreamBuilder<TotalWithCount?>(
-              stream: database.watchTotalWithCountOfCreditDebt(
-                allWallets: allWallets,
-                isCredit: false,
-                searchString: effectiveSearch,
-                selectedTab: activeTab,
-              ),
+              stream: _borrowedStream,
               builder: (context, borrowedSnap) {
                 return StreamBuilder<TotalWithCount?>(
-                  stream: database
-                      .watchTotalWithCountOfCreditDebtLongTermLoansOffset(
-                    allWallets: allWallets,
-                    isCredit: false,
-                    searchString: effectiveSearch,
-                    selectedTab: activeTab,
-                  ),
+                  stream: _borrowedOffsetStream,
                   builder: (context, borrowedOffsetSnap) {
                     // For credit/lent: raw DB total is negative when owed to you
                     final double lentRaw = -((lentSnap.data?.total ?? 0) +
@@ -634,8 +702,8 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
 
   List<Widget> oneTimeLoanList(bool hasSomeLongTermLoans) {
     return [
-      StreamBuilder<List<Transaction>>(
-        stream: database.watchAllCreditDebtTransactions(isCredit, searchValue),
+      StreamBuilder<List<TransactionWithCategory>>(
+        stream: _getOneTimeLoanStream(),
         builder: (context, snapshot) {
           if (snapshot.hasData) {
             if (snapshot.data!.length <= 0) {
@@ -716,32 +784,37 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
               );
             }
 
-            return SliverImplicitlyAnimatedList<Transaction>(
+            return SliverImplicitlyAnimatedList<TransactionWithCategory>(
               spawnIsolate: false,
               items: snapshot.data!,
-              areItemsTheSame: (a, b) => a.transactionPk == b.transactionPk,
+              areItemsTheSame: (a, b) =>
+                  a.transaction.transactionPk == b.transaction.transactionPk,
               insertDuration: Duration(milliseconds: 500),
               removeDuration: Duration(milliseconds: 500),
               updateDuration: Duration(milliseconds: 500),
               itemBuilder: (BuildContext context, Animation<double> animation,
-                  Transaction item, int index) {
+                  TransactionWithCategory item, int index) {
                 return SizeFadeTransition(
                   sizeFraction: 0.7,
-                  key: ValueKey(item.transactionPk),
+                  key: ValueKey(item.transaction.transactionPk),
                   curve: Curves.easeInOut,
                   animation: animation,
                   child: TransactionEntry(
                     openPage: AddTransactionPage(
-                      transaction: item,
+                      transaction: item.transaction,
                       routesToPopAfterDelete: RoutesToPopAfterDelete.One,
                     ),
-                    transaction: item,
+                    transaction: item.transaction,
+                    category: item.category,
+                    subCategory: item.subCategory,
                     listID: "CreditDebt",
-                    key: ValueKey(item.transactionPk),
+                    key: ValueKey(item.transaction.transactionPk),
                     transactionAfter:
-                        nullIfIndexOutOfRange(snapshot.data!, index + 1),
+                        nullIfIndexOutOfRange(snapshot.data!, index + 1)
+                            ?.transaction,
                     transactionBefore:
-                        nullIfIndexOutOfRange(snapshot.data!, index - 1),
+                        nullIfIndexOutOfRange(snapshot.data!, index - 1)
+                            ?.transaction,
                   ),
                 );
               },
@@ -802,13 +875,23 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                       : Icons.search_rounded,
                   focusNode: _searchFocusNode,
                   onSubmitted: (value) {
+                    _searchDebounce?.cancel();
                     setState(() {
                       searchValue = value.trim().isEmpty ? null : value.trim();
                     });
                   },
                   onChanged: (value) {
-                    setState(() {
-                      searchValue = value.trim().isEmpty ? null : value.trim();
+                    _searchDebounce?.cancel();
+                    _searchDebounce =
+                        Timer(const Duration(milliseconds: 200), () {
+                      if (!mounted) return;
+                      final String? next =
+                          value.trim().isEmpty ? null : value.trim();
+                      if (next != searchValue) {
+                        setState(() {
+                          searchValue = next;
+                        });
+                      }
                     });
                   },
                   autoFocus: false,
@@ -834,11 +917,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
         }
       },
       child: StreamBuilder<List<Objective?>>(
-        stream: database.watchAllObjectives(
-          objectiveType: ObjectiveType.loan,
-          hideArchived: true,
-          showDifferenceLoans: null,
-        ),
+        stream: _activeLoanObjectivesStream,
         builder: (context, allLoanObjectivesSnapshot) {
           final bool hasActiveLongTermLoans =
               (allLoanObjectivesSnapshot.data?.length ?? 0) > 0;
@@ -861,12 +940,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                 ),
               ),
               StreamBuilder<List<Objective?>>(
-                stream: database.watchAllObjectives(
-                  objectiveType: ObjectiveType.loan,
-                  hideArchived: false,
-                  showDifferenceLoans: null,
-                  limit: 1,
-                ),
+                stream: _anyLoanObjectivesStream,
                 builder: (context, anyLoanSnap) {
                   if ((anyLoanSnap.data?.length ?? 0) <= 0) {
                     return SizedBox.shrink();

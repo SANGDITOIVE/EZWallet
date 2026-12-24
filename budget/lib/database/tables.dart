@@ -7330,6 +7330,44 @@ class FinanceDatabase extends _$FinanceDatabase {
     return query.map((row) => row.readTable(transactions)).watch();
   }
 
+  Stream<List<TransactionWithCategory>> watchAllCreditDebtTransactionsWithCategory(
+      bool? isCredit, String? searchString) {
+    final $CategoriesTable subCategories = alias(categories, 'subCategories');
+    final query = select(transactions).join([
+      innerJoin(
+          categories, categories.categoryPk.equalsExp(transactions.categoryFk)),
+      leftOuterJoin(subCategories,
+          subCategories.categoryPk.equalsExp(transactions.subCategoryFk)),
+    ])
+      ..orderBy([
+        OrderingTerm.desc(transactions.paid),
+        OrderingTerm.desc(transactions.dateCreated),
+      ])
+      ..where(onlyShowTransactionBasedOnSearchQuery(
+            transactions,
+            searchString,
+            withCategories: true,
+            joinedWithSubcategoriesTable: subCategories,
+            joinedWithObjectiveLoans: null,
+          ) &
+          (isCredit == null
+              ? transactions.type.equals(TransactionSpecialType.credit.index) |
+                  transactions.type.equals(TransactionSpecialType.debt.index)
+              : isCredit
+                  ? transactions.type
+                      .equals(TransactionSpecialType.credit.index)
+                  : transactions.type
+                      .equals(TransactionSpecialType.debt.index)));
+    return query.map((row) {
+      return TransactionWithCategory(
+        transaction: row.readTable(transactions),
+        category: row.readTable(categories),
+        subCategory: row.readTableOrNull(subCategories),
+        objectiveLoan: null,
+      );
+    }).watch();
+  }
+
   Stream<TotalWithCount?> watchTotalCountOfTransactionsWithSearchFilters({
     required AllWallets allWallets,
     SearchFilters? searchFilters,
