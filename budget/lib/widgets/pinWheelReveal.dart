@@ -22,7 +22,6 @@ class PinWheelReveal extends StatefulWidget {
 
 class _PinWheelRevealState extends State<PinWheelReveal>
     with SingleTickerProviderStateMixin {
-  double? _fraction = 0.0;
   late Animation<double> _animation;
   late AnimationController _controller;
   Timer? _delayTimer;
@@ -34,13 +33,7 @@ class _PinWheelRevealState extends State<PinWheelReveal>
     _controller = AnimationController(duration: widget.duration, vsync: this);
 
     _animation = Tween(begin: 0.0, end: 1.0)
-        .animate(new CurvedAnimation(parent: _controller, curve: widget.curve))
-      ..addListener(() {
-        if (!mounted) return;
-        setState(() {
-          _fraction = _animation.value;
-        });
-      });
+        .animate(CurvedAnimation(parent: _controller, curve: widget.curve));
 
     if (widget.delay == Duration.zero) {
       _controller.forward();
@@ -54,9 +47,18 @@ class _PinWheelRevealState extends State<PinWheelReveal>
 
   @override
   Widget build(BuildContext context) {
-    return ClipPath(
-      clipper: CirclePainter(fraction: _fraction!),
+    return AnimatedBuilder(
+      animation: _animation,
       child: widget.child,
+      builder: (context, child) {
+        if (_animation.value >= 1.0) {
+          return child!;
+        }
+        return ClipPath(
+          clipper: CirclePainter(fraction: _animation.value),
+          child: child,
+        );
+      },
     );
   }
 
