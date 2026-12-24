@@ -11,16 +11,28 @@ import 'package:provider/provider.dart';
 // Examples: Get the current selected wallets decimals
 // Provider.of<AllWallets>(context).indexedByPk[appStateSettings["selectedWalletPk"]]?.decimals
 
-class WatchAllWallets extends StatelessWidget {
+class WatchAllWallets extends StatefulWidget {
   const WatchAllWallets({required this.child, super.key});
   final Widget child;
 
   @override
+  State<WatchAllWallets> createState() => _WatchAllWalletsState();
+}
+
+class _WatchAllWalletsState extends State<WatchAllWallets> {
+  late FinanceDatabase _db = database;
+  late Stream<AllWallets> _stream = _db.watchAllWalletsIndexed();
+
+  @override
   Widget build(BuildContext context) {
+    if (!identical(_db, database)) {
+      _db = database;
+      _stream = _db.watchAllWalletsIndexed();
+    }
     return StreamProvider<AllWallets>.value(
       initialData: AllWallets(list: [], indexedByPk: {}),
-      value: database.watchAllWalletsIndexed(),
-      child: child,
+      value: _stream,
+      child: widget.child,
     );
   }
 }
