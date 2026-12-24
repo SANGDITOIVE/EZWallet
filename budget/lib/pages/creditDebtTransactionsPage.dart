@@ -115,6 +115,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
     _searchDebounce?.cancel();
     _tabController.removeListener(onTabController);
     _tabController.dispose();
+    _scrollController.dispose();
     _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
