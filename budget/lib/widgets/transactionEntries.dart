@@ -13,6 +13,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:budget/widgets/transactionEntry/incomeAmountArrow.dart';
 import 'package:budget/widgets/transactionEntry/transactionEntry.dart';
 import 'package:budget/widgets/viewAllTransactionsButton.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/noResults.dart';
@@ -137,6 +138,60 @@ class _TransactionEntriesState extends State<TransactionEntries> {
               : false
           : true;
 
+  FinanceDatabase? _cachedDb;
+  Stream<List<TransactionWithCategory>>? _cachedTxStream;
+
+  Stream<List<TransactionWithCategory>> _createTxStream() {
+    return database.getTransactionCategoryWithDay(
+      widget.startDay,
+      widget.endDay,
+      search: widget.search,
+      categoryFks: widget.categoryFks,
+      categoryFksExclude: widget.categoryFksExclude,
+      walletFks: widget.walletFks,
+      budgetTransactionFilters: widget.budgetTransactionFilters,
+      memberTransactionFilters: widget.memberTransactionFilters,
+      member: widget.member,
+      onlyShowTransactionsBelongingToBudgetPk:
+          widget.onlyShowTransactionsBelongingToBudgetPk,
+      searchFilters: widget.searchFilters,
+      limit: widget.limit,
+      budget: widget.budget,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _cachedDb = database;
+    _cachedTxStream = _createTxStream();
+  }
+
+  @override
+  void didUpdateWidget(covariant TransactionEntries oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(_cachedDb, database) ||
+        oldWidget.startDay != widget.startDay ||
+        oldWidget.endDay != widget.endDay ||
+        oldWidget.search != widget.search ||
+        oldWidget.limit != widget.limit ||
+        oldWidget.member != widget.member ||
+        oldWidget.onlyShowTransactionsBelongingToBudgetPk !=
+            widget.onlyShowTransactionsBelongingToBudgetPk ||
+        oldWidget.budget != widget.budget ||
+        oldWidget.searchFilters != widget.searchFilters ||
+        !listEquals(oldWidget.categoryFks, widget.categoryFks) ||
+        !listEquals(oldWidget.categoryFksExclude, widget.categoryFksExclude) ||
+        !listEquals(oldWidget.walletFks, widget.walletFks) ||
+        !listEquals(oldWidget.budgetTransactionFilters,
+            widget.budgetTransactionFilters) ||
+        !listEquals(oldWidget.memberTransactionFilters,
+            widget.memberTransactionFilters)) {
+      _cachedDb = database;
+      _cachedTxStream = _createTxStream();
+    }
+  }
+
   Widget createTransactionEntry(
     List<TransactionWithCategory> transactionListForDay,
     TransactionWithCategory item,
@@ -175,23 +230,12 @@ class _TransactionEntriesState extends State<TransactionEntries> {
   }
 
   Widget transactionEntryListBuilder(double? initialNetValue) {
+    if (!identical(_cachedDb, database) || _cachedTxStream == null) {
+      _cachedDb = database;
+      _cachedTxStream = _createTxStream();
+    }
     return StreamBuilder<List<TransactionWithCategory>>(
-      stream: database.getTransactionCategoryWithDay(
-        widget.startDay,
-        widget.endDay,
-        search: widget.search,
-        categoryFks: widget.categoryFks,
-        categoryFksExclude: widget.categoryFksExclude,
-        walletFks: widget.walletFks,
-        budgetTransactionFilters: widget.budgetTransactionFilters,
-        memberTransactionFilters: widget.memberTransactionFilters,
-        member: widget.member,
-        onlyShowTransactionsBelongingToBudgetPk:
-            widget.onlyShowTransactionsBelongingToBudgetPk,
-        searchFilters: widget.searchFilters,
-        limit: widget.limit,
-        budget: widget.budget,
-      ),
+      stream: _cachedTxStream,
       builder: (context, snapshot) {
         if (snapshot.data != null && snapshot.hasData) {
           List<TransactionWithCategory> data = snapshot.data ?? [];
@@ -210,12 +254,16 @@ class _TransactionEntriesState extends State<TransactionEntries> {
           double totalSpent = 0;
           double totalIncome = 0;
           double totalExpense = 0;
+          final AllWallets allWallets = Provider.of<AllWallets>(context);
+          final DateTime now = DateTime.now();
+          final DateTime todayJustDay = now.justDay();
+          final int nowMs = now.millisecondsSinceEpoch;
           int totalNumberTransactions = data.length;
           Set<String> futureTransactionPks = (data
               .where((transactionWithCategory) => transactionWithCategory
                   .transaction.dateCreated
                   .justDay()
-                  .isAfter(DateTime.now().justDay()))
+                  .isAfter(todayJustDay))
               .map((transactionWithCategory) =>
                   transactionWithCategory.transaction.transactionPk)
               .toSet());
@@ -291,32 +339,27 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                 transactionWithCategory.transaction.dateCreated.justDay();
             if (currentDate == null) {
               currentDate = currentTransactionDate;
-              if (currentDate.millisecondsSinceEpoch <
-                  DateTime.now().millisecondsSinceEpoch) totalPastUniqueDays++;
+              if (currentDate.millisecondsSinceEpoch < nowMs) {
+                totalPastUniqueDays++;
+              }
             }
             if (currentDate == currentTransactionDate) {
               transactionListForDay.add(transactionWithCategory);
               if (transactionWithCategory.transaction.paid) {
                 // Include balance correction when calculating the net
-                totalSpentForDayWithBalanceCorrection +=
-                    transactionWithCategory.transaction.amount *
-                        (amountRatioToPrimaryCurrencyGivenPk(
-                            Provider.of<AllWallets>(context),
-                            transactionWithCategory.transaction.walletFk));
-              }
-              if (transactionWithCategory.transaction.paid &&
-                  transactionWithCategory.transaction.categoryFk != "0") {
-                double amountForDay =
-                    transactionWithCategory.transaction.amount *
-                        (amountRatioToPrimaryCurrencyGivenPk(
-                            Provider.of<AllWallets>(context),
-                            transactionWithCategory.transaction.walletFk));
-                totalSpentForDay += amountForDay;
-                if (amountForDay < 0) {
-                  totalExpense += amountForDay;
-                }
-                if (amountForDay > 0) {
-                  totalIncome += amountForDay;
+                final double ratio = amountRatioToPrimaryCurrencyGivenPk(
+                    allWallets, transactionWithCategory.transaction.walletFk);
+                final double amountForDay =
+                    transactionWithCategory.transaction.amount * ratio;
+                totalSpentForDayWithBalanceCorrection += amountForDay;
+                if (transactionWithCategory.transaction.categoryFk != "0") {
+                  totalSpentForDay += amountForDay;
+                  if (amountForDay < 0) {
+                    totalExpense += amountForDay;
+                  }
+                  if (amountForDay > 0) {
+                    totalIncome += amountForDay;
+                  }
                 }
               }
             }
@@ -329,17 +372,14 @@ class _TransactionEntriesState extends State<TransactionEntries> {
             if (nextTransactionDate == null ||
                 nextTransactionDate != currentTransactionDate) {
               if (transactionListForDay.length > 0) {
-                int daysDifference = DateTime.now()
-                    .justDay()
-                    .difference(currentTransactionDate)
-                    .inDays;
+                int daysDifference =
+                    todayJustDay.difference(currentTransactionDate).inDays;
 
                 Widget? pastTransactionsDivider =
                     enableFutureTransactionsDivider &&
                             notYetAddedPastTransactionsDivider &&
                             currentTransactionDate
-                                    .justDay()
-                                    .isAfter(DateTime.now().justDay()) ==
+                                    .isAfter(todayJustDay) ==
                                 false
                         ? PastTransactionsDivider(
                             listID: widget.listID,
@@ -376,12 +416,12 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                             info:
                                 appStateSettings["netSpendingDayTotal"] == true
                                     ? convertToMoney(
-                                        Provider.of<AllWallets>(context),
+                                        allWallets,
                                         netSpent,
                                       )
                                     : transactionListForDay.length > 1
                                         ? convertToMoney(
-                                            Provider.of<AllWallets>(context),
+                                            allWallets,
                                             totalSpentForDay)
                                         : ""),
                       );
