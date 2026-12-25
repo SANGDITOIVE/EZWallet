@@ -942,26 +942,25 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    test('all 16 onboarding WebP posters are bundled & formHeader fallback is configured',
+    test('all 16 onboarding MP4 videos and 16 WebP posters are bundled within 8 MiB budget',
         () async {
-      // Complete 16/16 WebP poster set (V0-V7 x Dark Web3 & Light Pocket Glass).
-      const bundledPosterPaths = <String>[
-        'assets/onboarding/media/v0_welcome_dark_poster.webp',
-        'assets/onboarding/media/v0_welcome_light_poster.webp',
-        'assets/onboarding/media/v1_voice_dark_poster.webp',
-        'assets/onboarding/media/v1_voice_light_poster.webp',
-        'assets/onboarding/media/v2_notif_dark_poster.webp',
-        'assets/onboarding/media/v2_notif_light_poster.webp',
-        'assets/onboarding/media/v3_receipt_dark_poster.webp',
-        'assets/onboarding/media/v3_receipt_light_poster.webp',
-        'assets/onboarding/media/v4_wallet_dark_poster.webp',
-        'assets/onboarding/media/v4_wallet_light_poster.webp',
-        'assets/onboarding/media/v5_stock_dark_poster.webp',
-        'assets/onboarding/media/v5_stock_light_poster.webp',
-        'assets/onboarding/media/v6_plugin_dark_poster.webp',
-        'assets/onboarding/media/v6_plugin_light_poster.webp',
-        'assets/onboarding/media/v7_header_dark_poster.webp',
-        'assets/onboarding/media/v7_header_light_poster.webp',
+      const stems = <String>[
+        'v0_welcome_dark',
+        'v0_welcome_light',
+        'v1_voice_dark',
+        'v1_voice_light',
+        'v2_notif_dark',
+        'v2_notif_light',
+        'v3_receipt_dark',
+        'v3_receipt_light',
+        'v4_wallet_dark',
+        'v4_wallet_light',
+        'v5_stock_dark',
+        'v5_stock_light',
+        'v6_plugin_dark',
+        'v6_plugin_light',
+        'v7_header_dark',
+        'v7_header_light',
       ];
 
       expect(OnboardingMediaScene.formHeader.darkAssetStem, 'v7_header_dark');
@@ -975,12 +974,181 @@ void main() {
         'assets/onboarding/media/v0_welcome_light_poster.webp',
       );
 
-      for (final path in bundledPosterPaths) {
-        final data = await rootBundle.load(path);
+      int totalBytes = 0;
+      for (final stem in stems) {
+        final posterPath = 'assets/onboarding/media/${stem}_poster.webp';
+        final videoPath = 'assets/onboarding/media/$stem.mp4';
+
+        final posterData = await rootBundle.load(posterPath);
         expect(
-          data.lengthInBytes,
+          posterData.lengthInBytes,
           greaterThan(1024),
-          reason: 'Poster asset missing or unexpectedly small: $path',
+          reason: 'Poster asset missing or unexpectedly small: $posterPath',
+        );
+
+        final videoData = await rootBundle.load(videoPath);
+        expect(
+          videoData.lengthInBytes,
+          greaterThan(10000),
+          reason: 'Video asset missing or unexpectedly small: $videoPath',
+        );
+        expect(
+          videoData.lengthInBytes,
+          lessThanOrEqualTo(1024 * 1024),
+          reason: 'Video asset exceeds 1 MiB budget: $videoPath',
+        );
+
+        totalBytes += posterData.lengthInBytes + videoData.lengthInBytes;
+      }
+
+      expect(
+        totalBytes,
+        lessThanOrEqualTo(8 * 1024 * 1024),
+        reason: 'Total onboarding media exceeds 8 MiB budget: $totalBytes B',
+      );
+    });
+
+    testWidgets(
+        'OnBoardingPage uses Split-View on landscape tablets and full-bleed on portrait tablets',
+        (tester) async {
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      // Landscape tablets: Welcome + Feature slide + Form steps 2..5
+      for (final (label, tokens, size) in <(String, ProTokens, Size)>[
+        ('okxDark-1024x768', ProTokens.okxDark, const Size(1024, 768)),
+        ('pocketLight-1280x800', ProTokens.pocketLight, const Size(1280, 800)),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              brightness: tokens.brightness,
+              useMaterial3: true,
+            ).copyWith(extensions: [tokens]),
+            home: MediaQuery(
+              data: MediaQueryData(size: size),
+              child: OnBoardingPage(
+                key: ValueKey<String>('tablet-story-$label'),
+                enableVideo: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(tester.takeException(), isNull, reason: 'Welcome failed on $label');
+        expect(
+          find.byKey(const Key('onboarding_tablet_split_story')),
+          findsOneWidget,
+          reason: 'Expected Split-View story on $label',
+        );
+
+        // Advance to Feature slide 0 (V1)
+        await tester.tap(find.byType(FilledButton).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull, reason: 'Slide V1 failed on $label');
+        expect(
+          find.byKey(const Key('onboarding_tablet_split_story')),
+          findsOneWidget,
+        );
+
+        for (final step in [2, 3, 4, 5]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(
+                brightness: tokens.brightness,
+                useMaterial3: true,
+              ).copyWith(extensions: [tokens]),
+              home: MediaQuery(
+                data: MediaQueryData(size: size),
+                child: OnBoardingPage(
+                  key: ValueKey<String>('tablet-form-$label-$step'),
+                  initialStep: step,
+                  enableVideo: false,
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Form step $step failed on $label',
+          );
+          expect(
+            find.byKey(const Key('onboarding_tablet_split_form')),
+            findsOneWidget,
+            reason: 'Expected Split-View form step $step on $label',
+          );
+        }
+      }
+
+      // Portrait tablet: full-bleed story & single-column form (no Split-View)
+      for (final (label, tokens) in <(String, ProTokens)>[
+        ('okxDark-portrait-800x1280', ProTokens.okxDark),
+        ('pocketLight-portrait-800x1280', ProTokens.pocketLight),
+      ]) {
+        const size = Size(800, 1280);
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              brightness: tokens.brightness,
+              useMaterial3: true,
+            ).copyWith(extensions: [tokens]),
+            home: MediaQuery(
+              data: const MediaQueryData(size: size),
+              child: OnBoardingPage(
+                key: ValueKey<String>('portrait-story-$label'),
+                enableVideo: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(tester.takeException(), isNull, reason: 'Failed on $label');
+        expect(
+          find.byKey(const Key('onboarding_tablet_split_story')),
+          findsNothing,
+        );
+
+        await tester.tap(find.byType(FilledButton).first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull, reason: 'V1 failed on $label');
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              brightness: tokens.brightness,
+              useMaterial3: true,
+            ).copyWith(extensions: [tokens]),
+            home: MediaQuery(
+              data: const MediaQueryData(size: size),
+              child: OnBoardingPage(
+                key: ValueKey<String>('portrait-form-$label'),
+                initialStep: 2,
+                enableVideo: false,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(tester.takeException(), isNull, reason: 'Form failed on $label');
+        expect(
+          find.byKey(const Key('onboarding_tablet_split_form')),
+          findsNothing,
         );
       }
     });

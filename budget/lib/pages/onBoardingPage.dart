@@ -605,7 +605,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     final bool isLight = Theme.of(context).brightness == Brightness.light;
     final media = MediaQuery.sizeOf(context);
     final padding = MediaQuery.paddingOf(context);
-    final bool isWide = media.width >= 760;
+    final bool isLandscapeTablet =
+        media.width >= 760 && media.width > media.height * 1.05;
+    final bool isPortraitTablet = media.width >= 600 && !isLandscapeTablet;
+    final bool isWide = isLandscapeTablet || isPortraitTablet;
 
     return ColoredBox(
       color: pro.bgBase,
@@ -614,9 +617,27 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
         children: [
           // Main body: full-bleed swipeable story (Welcome + 6 Features) or Form steps
           if (_currentStep <= 1)
-            _buildFullBleedStory(context, pro, isVi, isLight, isWide, padding)
+            _buildFullBleedStory(
+              context,
+              pro,
+              isVi,
+              isLight,
+              isWide,
+              isLandscapeTablet,
+              isPortraitTablet,
+              padding,
+            )
           else
-            _buildFormStepScaffold(context, pro, isVi, isLight, isWide, padding),
+            _buildFormStepScaffold(
+              context,
+              pro,
+              isVi,
+              isLight,
+              isWide,
+              isLandscapeTablet,
+              isPortraitTablet,
+              padding,
+            ),
 
           // Single top story progress bar + optional back/close + Welcome-only flag picker
           Positioned(
@@ -630,10 +651,14 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                 children: [
                   SizedBox(height: padding.top + 8),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isLandscapeTablet ? 24 : 14,
+                    ),
                     child: Center(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 720),
+                        constraints: BoxConstraints(
+                          maxWidth: isLandscapeTablet ? 1080 : 720,
+                        ),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -712,6 +737,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     bool isVi,
     bool isLight,
     bool isWide,
+    bool isLandscapeTablet,
+    bool isPortraitTablet,
     EdgeInsets padding,
   ) {
     final totalStoryPages = 1 + _kFeatureSlides.length;
@@ -739,6 +766,9 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
             pool: _videoPool,
             isLight: isLight,
             isWide: isWide,
+            isLandscapeTablet: isLandscapeTablet,
+            isPortraitTablet: isPortraitTablet,
+            topInset: padding.top,
             bottomInset: padding.bottom,
             parallaxOffset: parallax,
             child: AnimatedSwitcher(
@@ -752,7 +782,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                 children: [
                   Text(
                     isVi ? 'Tiền bạc, gọn một chỗ.' : 'Your money, in one place.',
-                    textAlign: TextAlign.center,
+                    textAlign:
+                        isLandscapeTablet ? TextAlign.start : TextAlign.center,
                     style: TextStyle(
                       fontSize: isWide ? 36 : 30,
                       fontWeight: FontWeight.w800,
@@ -766,7 +797,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                     isVi
                         ? 'Ghi nhanh, nhìn rõ tiền đi đâu.'
                         : 'Log fast, see where it goes.',
-                    textAlign: TextAlign.center,
+                    textAlign:
+                        isLandscapeTablet ? TextAlign.start : TextAlign.center,
                     style: TextStyle(
                       fontSize: isWide ? 17 : 15.5,
                       height: 1.45,
@@ -783,7 +815,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                   ),
                   if (widget.showPreviewDemoButton) ...[
                     const SizedBox(height: 8),
-                    Center(
+                    Align(
+                      alignment: isLandscapeTablet
+                          ? Alignment.centerLeft
+                          : Alignment.center,
                       child: Semantics(
                         button: true,
                         label: isVi
@@ -811,6 +846,9 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
           pool: _videoPool,
           isLight: isLight,
           isWide: isWide,
+          isLandscapeTablet: isLandscapeTablet,
+          isPortraitTablet: isPortraitTablet,
+          topInset: padding.top,
           bottomInset: padding.bottom,
           parallaxOffset: parallax,
           child: Column(
@@ -819,7 +857,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
             children: [
               Text(
                 isVi ? slide.titleVi : slide.titleEn,
-                textAlign: TextAlign.center,
+                textAlign:
+                    isLandscapeTablet ? TextAlign.start : TextAlign.center,
                 style: TextStyle(
                   fontSize: isWide ? 32 : 27,
                   fontWeight: FontWeight.w800,
@@ -831,7 +870,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
               const SizedBox(height: 10),
               Text(
                 isVi ? slide.descVi : slide.descEn,
-                textAlign: TextAlign.center,
+                textAlign:
+                    isLandscapeTablet ? TextAlign.start : TextAlign.center,
                 style: TextStyle(
                   fontSize: isWide ? 16.5 : 15,
                   height: 1.45,
@@ -842,7 +882,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                 const SizedBox(height: 8),
                 Text(
                   note,
-                  textAlign: TextAlign.center,
+                  textAlign:
+                      isLandscapeTablet ? TextAlign.start : TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
                     color: pro.textTertiary,
@@ -856,7 +897,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
               ),
               if (widget.showPreviewDemoButton) ...[
                 const SizedBox(height: 6),
-                Center(
+                Align(
+                  alignment: isLandscapeTablet
+                      ? Alignment.centerLeft
+                      : Alignment.center,
                   child: TextButton(
                     style: TextButton.styleFrom(
                       minimumSize: const Size(48, 44),
@@ -879,9 +923,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w600,
-                          color: pro.isPocket && pro.brightness == Brightness.light
-                              ? const Color(0xFF9A1C3F)
-                              : pro.brandLimeText,
+                          color:
+                              pro.isPocket && pro.brightness == Brightness.light
+                                  ? const Color(0xFF9A1C3F)
+                                  : pro.brandLimeText,
                         ),
                       ),
                     ),
@@ -904,10 +949,14 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     bool isVi,
     bool isLight,
     bool isWide,
+    bool isLandscapeTablet,
+    bool isPortraitTablet,
     EdgeInsets padding,
   ) {
     final screenH = MediaQuery.sizeOf(context).height;
-    final headerHeight = (screenH * (isWide ? 0.28 : 0.30)).clamp(170.0, 290.0);
+    final headerHeight = isPortraitTablet
+        ? (screenH * 0.28).clamp(200.0, 320.0)
+        : (screenH * 0.30).clamp(170.0, 290.0);
 
     Widget body;
     switch (_currentStep) {
@@ -925,6 +974,50 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
         break;
     }
 
+    if (isLandscapeTablet) {
+      return Stack(
+        key: const Key('onboarding_tablet_split_form'),
+        fit: StackFit.expand,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                flex: 42,
+                child: OnboardingFormSideMedia(
+                  scene: OnboardingMediaScene.formHeader,
+                  pool: _videoPool,
+                  isLight: isLight,
+                ),
+              ),
+              Expanded(
+                flex: 58,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    28,
+                    padding.top + 76,
+                    36,
+                    padding.bottom + 28,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: body,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: OnboardingTopScrim(),
+          ),
+        ],
+      );
+    }
+
     return SingleChildScrollView(
       padding: EdgeInsets.only(bottom: padding.bottom + 28),
       child: Column(
@@ -938,7 +1031,9 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
           ),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
+              constraints: BoxConstraints(
+                maxWidth: isPortraitTablet ? 560 : 520,
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 22),
                 child: body,
@@ -1539,6 +1634,9 @@ class _FullBleedStorySlide extends StatelessWidget {
     required this.pool,
     required this.isLight,
     required this.isWide,
+    required this.isLandscapeTablet,
+    required this.isPortraitTablet,
+    required this.topInset,
     required this.bottomInset,
     required this.parallaxOffset,
     required this.child,
@@ -1548,80 +1646,130 @@ class _FullBleedStorySlide extends StatelessWidget {
   final OnboardingVideoPool pool;
   final bool isLight;
   final bool isWide;
+  final bool isLandscapeTablet;
+  final bool isPortraitTablet;
+  final double topInset;
   final double bottomInset;
   final double parallaxOffset;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final screen = MediaQuery.sizeOf(context);
-    final isLandscapeWide = isWide && screen.width > screen.height * 0.9;
     final base = context.pro.bgBase;
+
+    if (isLandscapeTablet) {
+      return ColoredBox(
+        key: const Key('onboarding_tablet_split_story'),
+        color: base,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Row(
+              children: [
+                // Left column: generous 9:16 video showcase softly feathered into bgBase.
+                Expanded(
+                  flex: 52,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: topInset + 56,
+                      bottom: bottomInset + 20,
+                      left: 24,
+                      right: 8,
+                    ),
+                    child: ShaderMask(
+                      blendMode: BlendMode.dstIn,
+                      shaderCallback: (rect) => const RadialGradient(
+                        center: Alignment.center,
+                        radius: 0.62,
+                        stops: [0.0, 0.72, 1.0],
+                        colors: [
+                          Colors.white,
+                          Colors.white,
+                          Colors.transparent,
+                        ],
+                      ).createShader(rect),
+                      child: OnboardingMediaLayer(
+                        scene: scene,
+                        pool: pool,
+                        isLight: isLight,
+                        parallaxOffset: parallaxOffset * 0.6,
+                        alignment: Alignment.center,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+                // Right column: scrollable copy + CTA so short landscape heights never overflow.
+                Expanded(
+                  flex: 48,
+                  child: SafeArea(
+                    left: false,
+                    top: false,
+                    bottom: false,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        topInset + 64,
+                        36,
+                        bottomInset + 24,
+                      ),
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 440),
+                            child: child,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: OnboardingTopScrim(),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (isLandscapeWide)
-          // On landscape tablets, use full-bleed ambient backdrop + contain
-          // artwork in the upper band so the 3D subject never blows up behind
-          // the bottom copy.
-          Positioned.fill(
-            child: ColoredBox(
-              color: base,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: (bottomInset + 210).clamp(200.0, 260.0),
-                  top: 20,
-                ),
-                child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (rect) => const RadialGradient(
-                    center: Alignment(0, -0.05),
-                    radius: 0.56,
-                    stops: [0.0, 0.72, 1.0],
-                    colors: [
-                      Colors.white,
-                      Colors.white,
-                      Colors.transparent,
-                    ],
-                  ).createShader(rect),
-                  child: OnboardingMediaLayer(
-                    scene: scene,
-                    pool: pool,
-                    isLight: isLight,
-                    parallaxOffset: parallaxOffset,
-                    alignment: Alignment.center,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
-            ),
-          )
-        else
-          OnboardingMediaLayer(
-            scene: scene,
-            pool: pool,
-            isLight: isLight,
-            parallaxOffset: parallaxOffset,
-            alignment: const Alignment(0, -0.18),
-            fit: BoxFit.cover,
-          ),
+        OnboardingMediaLayer(
+          scene: scene,
+          pool: pool,
+          isLight: isLight,
+          parallaxOffset: parallaxOffset,
+          alignment: isPortraitTablet
+              ? const Alignment(0, -0.14)
+              : const Alignment(0, -0.18),
+          fit: BoxFit.cover,
+        ),
         const Positioned(
           top: 0,
           left: 0,
           right: 0,
           child: OnboardingTopScrim(),
         ),
-        const Positioned.fill(
-          child: OnboardingBottomScrim(coverage: 0.46),
+        Positioned.fill(
+          child: OnboardingBottomScrim(
+            coverage: isPortraitTablet ? 0.44 : 0.46,
+          ),
         ),
         Positioned(
           left: 22,
           right: 22,
-          bottom: bottomInset + (isWide ? 36 : 22),
+          bottom: bottomInset + (isPortraitTablet ? 40 : 22),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
+              constraints: BoxConstraints(
+                maxWidth: isPortraitTablet ? 520 : 460,
+              ),
               child: child,
             ),
           ),

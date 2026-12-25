@@ -795,3 +795,74 @@ class OnboardingFormHeaderMedia extends StatelessWidget {
     );
   }
 }
+
+/// Shared left-panel media for landscape tablet Split-View form steps,
+/// blending smoothly into the right form column via right-edge and vertical
+/// theme-matched gradients.
+class OnboardingFormSideMedia extends StatelessWidget {
+  const OnboardingFormSideMedia({
+    super.key,
+    required this.scene,
+    required this.pool,
+    required this.isLight,
+  });
+
+  final OnboardingMediaScene scene;
+  final OnboardingVideoPool pool;
+  final bool isLight;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = context.pro.bgBase;
+    return SizedBox.expand(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          OnboardingMediaLayer(
+            scene: scene,
+            pool: pool,
+            isLight: isLight,
+            alignment: Alignment.center,
+            fit: BoxFit.cover,
+          ),
+          // Seamless right-edge blend into the form column
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  stops: const [0.0, 0.60, 0.88, 1.0],
+                  colors: [
+                    base.withOpacity(0.0),
+                    base.withOpacity(0.0),
+                    base.withOpacity(0.88),
+                    base,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Subtle top and bottom vignette into theme bgBase
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.22, 0.78, 1.0],
+                  colors: [
+                    base.withOpacity(0.55),
+                    base.withOpacity(0.0),
+                    base.withOpacity(0.0),
+                    base.withOpacity(0.75),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
