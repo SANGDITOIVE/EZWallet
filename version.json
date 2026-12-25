@@ -1,9 +1,9 @@
 {
-  "versionCode": 2488,
-  "versionName": "5.23.2",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.23.2%2B2488/ezwallet-5.23.2%2B2488.apk",
-  "sha256": "0691c6787dce038fafeb1fc84af13c63efa1b7a1e353f91ab5ace00532f8df10",
-  "changelog": "Nâng cấp hiệu ứng Vapour: hạt bụi tròn mờ viền mịn và nhỏ dần khi bay, chuyển động lượn sóng êm ái theo gió, tốc độ nhanh hơn (560ms); sửa đúng vùng bay màu khi xóa giao dịch ở tab Giao dịch (bay trực tiếp từng dòng giao dịch thay vì pop-up xác nhận).",
+  "versionCode": 2489,
+  "versionName": "5.24.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.24.0%2B2489/ezwallet-5.24.0%2B2489.apk",
+  "sha256": "6ab1610f2438784461514319998ce5d733b06a4dc4bc36cbca3cc52cda62495a",
+  "changelog": "Nâng cấp Onboarding v3 toàn màn hình theo giao diện Pro (Web3 & Pocket Glass), chọn ngôn ngữ cờ VN/UK ngay trang đầu, chế độ Demo cách ly 4 ví VND với biểu đồ Net Worth chuẩn và hướng dẫn tương tác trực tiếp T1–T6.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T10:42:00.043653Z"
+  "publishedAt": "2026-12-25T10:56:47.868594Z"
 }
