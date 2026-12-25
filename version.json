@@ -1,7 +1,7 @@
 {
   "versionCode": 2486,
   "versionName": "5.23.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.23.0+2486/ezwallet-5.23.0.2486.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.23.0%2B2486/ezwallet-5.23.0%2B2486.apk",
   "sha256": "3bca42469bd7981f4ac742ceb58f23310e84a6374dabb50c7542c640a008ef71",
   "changelog": "Thêm Shader Animation cho Voice/Scan OCR trên Pocket Glass và hiệu ứng hóa bụi Vapour khi xóa/đóng giao dịch & lệnh chứng khoán",
   "forceUpdate": false,
