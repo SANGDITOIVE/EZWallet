@@ -20,6 +20,7 @@ import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/stocks/vn_stocks_i18n.dart';
 import 'package:budget/v2_core/stocks/vn_trading_calendar.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
@@ -45,6 +46,10 @@ class _SecuritiesWalletDetailPageState
     extends ConsumerState<SecuritiesWalletDetailPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabCtrl = TabController(length: 3, vsync: this);
+  final Map<String, GlobalKey> _tradeRowKeys = <String, GlobalKey>{};
+
+  GlobalKey _keyForTrade(String id) =>
+      _tradeRowKeys.putIfAbsent(id, () => GlobalKey());
 
   @override
   void dispose() {
@@ -712,9 +717,15 @@ class _SecuritiesWalletDetailPageState
                 ? VndAmountMapper.formatVnd(t.grossAmountVnd)
                 : '${t.quantity} ${isVi ? 'cp' : 'sh'}');
 
+        final rowKey = _keyForTrade(t.id);
+
         return Dismissible(
           key: ValueKey(t.id),
           direction: DismissDirection.endToStart,
+          confirmDismiss: (_) async {
+            await triggerVapourDissolve(context, rowKey);
+            return true;
+          },
           background: Container(
             alignment: Alignment.centerRight,
             padding: const EdgeInsets.only(right: 18),
@@ -725,10 +736,13 @@ class _SecuritiesWalletDetailPageState
             child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
           ),
           onDismissed: (_) async {
+            _tradeRowKeys.remove(t.id);
             final db = ref.read(v2DatabaseProvider);
             if (db != null) await db.deleteStockTradeCascade(t.id);
           },
-          child: ListTile(
+          child: RepaintBoundary(
+            key: rowKey,
+            child: ListTile(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
               side: BorderSide(color: isDark ? Colors.white12 : Colors.black12),
@@ -779,6 +793,10 @@ class _SecuritiesWalletDetailPageState
                 ),
               );
               if (confirmed == true) {
+                if (context.mounted) {
+                  await triggerVapourDissolve(context, rowKey);
+                }
+                _tradeRowKeys.remove(t.id);
                 await hideStockTradeFromLedger(ref, t.id);
               }
             },
@@ -821,6 +839,7 @@ class _SecuritiesWalletDetailPageState
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+          ),
           ),
         );
       },

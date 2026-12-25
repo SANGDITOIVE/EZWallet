@@ -3,8 +3,11 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:budget/colors.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'pocket_glass_shader_background.dart';
 
 /// Visual presets mirroring Libraries.dev `img-fx` `ImageGeneration`.
 enum ImageGenerationPreset {
@@ -118,6 +121,9 @@ class _ImageGenerationEffectState extends State<ImageGenerationEffect>
   ui.Image? _decodedImage;
   ui.FragmentProgram? _program;
   bool _loadingImage = false;
+  bool _didInitPhase = false;
+  double _lastTimeValue = 0.0;
+  double _monotonicElapsedSeconds = 0.0;
 
   @override
   void initState() {
@@ -125,7 +131,7 @@ class _ImageGenerationEffectState extends State<ImageGenerationEffect>
     _timeController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 12),
-    )..repeat();
+    )..addListener(_onTimeTick)..repeat();
 
     _dissolveController = AnimationController(
       vsync: this,
@@ -151,7 +157,15 @@ class _ImageGenerationEffectState extends State<ImageGenerationEffect>
       }
     }));
     unawaited(_loadPhotoImage());
-    _syncPhase(initial: true);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didInitPhase) {
+      _didInitPhase = true;
+      _syncPhase(initial: true);
+    }
   }
 
   @override
@@ -254,8 +268,17 @@ class _ImageGenerationEffectState extends State<ImageGenerationEffect>
     }
   }
 
+  void _onTimeTick() {
+    final double current = _timeController.value;
+    double delta = current - _lastTimeValue;
+    if (delta < 0.0) delta += 1.0; // wrapped around repeat boundary
+    _lastTimeValue = current;
+    _monotonicElapsedSeconds += delta * 12.0;
+  }
+
   @override
   void dispose() {
+    _timeController.removeListener(_onTimeTick);
     _timeController.dispose();
     _dissolveController.dispose();
     _revealController.dispose();
@@ -276,6 +299,9 @@ class _ImageGenerationEffectState extends State<ImageGenerationEffect>
   @override
   Widget build(BuildContext context) {
     final colors = _effectivePalette(context);
+    final bool usePocketGlassShader = isPocketGlassActive();
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool reducedMotion = _reduceMotion;
 
     return ClipRRect(
       borderRadius: widget.borderRadius,
@@ -300,8 +326,31 @@ class _ImageGenerationEffectState extends State<ImageGenerationEffect>
           return Stack(
             fit: StackFit.expand,
             children: [
-              // Layer 1: Captured photo dissolved into churning pixel-mosaic shader.
-              if (showMosaic)
+              // Layer 1: Pocket Glass Shader Animation (no center text) OR
+              // default pixel-mosaic shader for other themes.
+              if (showMosaic && usePocketGlassShader) ...[
+                if (_decodedImage != null && dissolveT < 0.999)
+                  Opacity(
+                    opacity: ((1.0 - dissolveT) * (1.0 - revealT))
+                        .clamp(0.0, 1.0),
+                    child: RawImage(
+                      image: _decodedImage,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.medium,
+                    ),
+                  ),
+                Opacity(
+                  opacity: (_decodedImage != null
+                          ? dissolveT * (1.0 - revealT)
+                          : (1.0 - revealT))
+                      .clamp(0.0, 1.0),
+                  child: PocketGlassShaderBackground(
+                    isDark: isDark,
+                    elapsedSeconds: _monotonicElapsedSeconds,
+                    reducedMotion: reducedMotion,
+                  ),
+                ),
+              ] else if (showMosaic)
                 Opacity(
                   opacity: (1.0 - revealT).clamp(0.0, 1.0),
                   child: _decodedImage != null && _program != null

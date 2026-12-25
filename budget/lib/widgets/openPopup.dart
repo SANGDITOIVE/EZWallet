@@ -15,6 +15,7 @@ import 'package:drift/drift.dart' hide Column;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/widgets/textWidgets.dart';
 
 Future<T?> openPopup<T extends Object?>(
@@ -36,6 +37,7 @@ Future<T?> openPopup<T extends Object?>(
   VoidCallback? onExtra,
   VoidCallback? onExtra2,
   bool barrierDismissible = true,
+  GlobalKey? vapourBoundaryKey,
 }) {
   if ((contextPassed ?? navigatorKey.currentContext) == null)
     return Future.error("No context");
@@ -79,7 +81,9 @@ Future<T?> openPopup<T extends Object?>(
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: getWidthBottomSheet(context)),
-            child: Container(
+            child: RepaintBoundary(
+              key: vapourBoundaryKey,
+              child: Container(
               margin: EdgeInsets.only(
                 left: MediaQuery.paddingOf(context).left + 20,
                 right: MediaQuery.paddingOf(context).right + 20,
@@ -267,6 +271,7 @@ Future<T?> openPopup<T extends Object?>(
                   return content;
                 }),
               ),
+              ),
             ),
           ),
         ),
@@ -295,11 +300,13 @@ Future<DeletePopupAction?> openDeletePopup(
   String? description,
   String? extraLabel,
 }) async {
+  final GlobalKey dialogVapourKey = GlobalKey();
   dynamic result = await openPopup(
     context,
     title: title,
     subtitle: subtitle,
     description: description,
+    vapourBoundaryKey: dialogVapourKey,
     icon: appStateSettings["outlinedIcons"]
         ? Icons.delete_outlined
         : Icons.delete_rounded,
@@ -309,7 +316,10 @@ Future<DeletePopupAction?> openDeletePopup(
     onCancelLabel: "cancel".tr(),
     onSubmit: () async {
       HapticService.instance.play(Haptic.warning);
-      popRoute(context, DeletePopupAction.Delete);
+      await triggerVapourDissolve(context, dialogVapourKey);
+      if (context.mounted) {
+        popRoute(context, DeletePopupAction.Delete);
+      }
     },
     onSubmitLabel: "delete".tr(),
     onExtraLabel2: extraLabel,

@@ -13,6 +13,7 @@ import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/stocks/vn_trading_calendar.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
@@ -67,6 +68,8 @@ class AddStockTradeSheet extends ConsumerStatefulWidget {
 
 class _AddStockTradeSheetState extends ConsumerState<AddStockTradeSheet> {
   static const _uuid = Uuid();
+  final GlobalKey _sheetVapourKey = GlobalKey();
+  bool _isVaporizingClose = false;
 
   late String? _selectedWalletPk = widget.editingTrade?.walletFk ?? widget.walletPk;
   late StockTradeSide _side = widget.editingTrade != null
@@ -519,14 +522,16 @@ class _AddStockTradeSheetState extends ConsumerState<AddStockTradeSheet> {
         ? VnTradingCalendar.computeSettleAt(_executedAt)
         : null;
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.92,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    return RepaintBoundary(
+      key: _sheetVapourKey,
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
       padding: EdgeInsets.only(
         bottom: MediaQuery.viewInsetsOf(context).bottom,
       ),
@@ -555,7 +560,12 @@ class _AddStockTradeSheetState extends ConsumerState<AddStockTradeSheet> {
                   label: Text(isVi ? 'Quét ảnh' : 'Scan'),
                 ),
                 IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () async {
+                    if (_isVaporizingClose) return;
+                    _isVaporizingClose = true;
+                    await triggerVapourDissolve(context, _sheetVapourKey);
+                    if (context.mounted) Navigator.of(context).pop();
+                  },
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
@@ -1046,6 +1056,7 @@ class _AddStockTradeSheetState extends ConsumerState<AddStockTradeSheet> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -1,9 +1,9 @@
 {
-  "versionCode": 2483,
-  "versionName": "5.21.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.21.0%2B2483/ezwallet-5.21.0%2B2483.apk",
-  "sha256": "e185fc5961b313aee2d219cea7ebd0e289bbd1579da28434aeea9923a83a04f9",
-  "changelog": "Ra mắt Giai đoạn 1 Tiện ích mở rộng (Plugins chính thức có ký số ECDSA P-256), Proxy mạng HTTPS có kiểm soát (chỉ GET, chặn SSRF/redirect, giữ WebView hoàn toàn offline), cảnh báo tăng quyền khi cập nhật, cơ chế thu hồi plugin và plugin chính thức đầu tiên: Theo dõi giá Crypto (BTC/ETH/SOL... USD & VND).",
+  "versionCode": 2485,
+  "versionName": "5.23.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.23.0+2485/ezwallet-5.23.0.2485.apk",
+  "sha256": "6abd4b424d1562b0fc7bc4e7cd890ebb3e564e6347e84cb43fdfbccffff8a095",
+  "changelog": "Thêm Shader Animation cho Voice/Scan OCR trên Pocket Glass và hiệu ứng hóa bụi Vapour khi xóa/đóng giao dịch & lệnh chứng khoán",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T08:00:41.184307Z"
+  "publishedAt": "2026-12-25T10:00:20.698579Z"
 }

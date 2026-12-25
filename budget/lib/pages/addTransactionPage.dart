@@ -42,6 +42,7 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/widgets/radioItems.dart';
 import 'package:budget/widgets/selectAmount.dart';
 import 'package:budget/widgets/selectCategory.dart';
@@ -143,6 +144,7 @@ class AddTransactionPage extends StatefulWidget {
 
 class _AddTransactionPageState extends State<AddTransactionPage>
     with SingleTickerProviderStateMixin {
+  final GlobalKey _pageVapourKey = GlobalKey();
   TransactionCategory? selectedCategory;
   TransactionCategory? selectedSubCategory;
   double? selectedAmount;
@@ -3591,7 +3593,9 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         await _handleBackOrDismiss();
         return false;
       },
-      child: PageFramework(
+      child: RepaintBoundary(
+        key: _pageVapourKey,
+        child: PageFramework(
         expandedHeight: 56,
         belowAppBarPaddingWhenCenteredTitleSmall: 0,
         backgroundColor: pageBgColor,
@@ -3663,6 +3667,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   transaction: widget.transaction!,
                   category: selectedCategory,
                   routesToPopAfterDelete: widget.routesToPopAfterDelete,
+                  vapourBoundaryKey: _pageVapourKey,
                 );
               },
               icon: Icon(
@@ -3742,6 +3747,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               ),
             ),
         ],
+      ),
       ),
     );
   }
@@ -5030,6 +5036,7 @@ void deleteTransactionPopup(
   required Transaction transaction,
   required TransactionCategory? category,
   required RoutesToPopAfterDelete routesToPopAfterDelete,
+  GlobalKey? vapourBoundaryKey,
 }) async {
   String? transactionName =
       await getTransactionLabel(transaction, category: category);
@@ -5039,6 +5046,9 @@ void deleteTransactionPopup(
     subtitle: transactionName,
   );
   if (action == DeletePopupAction.Delete) {
+    if (vapourBoundaryKey != null && context.mounted) {
+      await triggerVapourDissolve(context, vapourBoundaryKey);
+    }
     await checkToDeleteCloselyRelatedBalanceCorrectionTransaction(context,
         transaction: transaction);
     if (routesToPopAfterDelete == RoutesToPopAfterDelete.All) {

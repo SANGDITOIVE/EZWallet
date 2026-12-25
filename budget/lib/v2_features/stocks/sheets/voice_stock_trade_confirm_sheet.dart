@@ -12,6 +12,7 @@ import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_core/stocks/vn_board_colors.dart';
 import 'package:budget/v2_core/voice/voice_transaction_parser.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
@@ -55,6 +56,8 @@ class _VoiceStockTradeConfirmSheet extends ConsumerStatefulWidget {
 class _VoiceStockTradeConfirmSheetState
     extends ConsumerState<_VoiceStockTradeConfirmSheet> {
   static const _uuid = Uuid();
+  final GlobalKey _sheetVapourKey = GlobalKey();
+  bool _isVaporizingClose = false;
 
   late StockTradeSide _side = widget.initialTrade.side;
   late final _symbolCtrl =
@@ -335,14 +338,16 @@ class _VoiceStockTradeConfirmSheetState
     final accent =
         isSell ? VnBoardColors.loss(brightness) : VnBoardColors.gain(brightness);
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    return RepaintBoundary(
+      key: _sheetVapourKey,
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+        ),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
@@ -363,7 +368,12 @@ class _VoiceStockTradeConfirmSheetState
                   ),
                 ),
                 IconButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () async {
+                    if (_isVaporizingClose) return;
+                    _isVaporizingClose = true;
+                    await triggerVapourDissolve(context, _sheetVapourKey);
+                    if (context.mounted) Navigator.of(context).pop(false);
+                  },
                   icon: const Icon(Icons.close_rounded),
                 ),
               ],
@@ -579,6 +589,7 @@ class _VoiceStockTradeConfirmSheetState
             ),
           ],
         ),
+      ),
       ),
     );
   }

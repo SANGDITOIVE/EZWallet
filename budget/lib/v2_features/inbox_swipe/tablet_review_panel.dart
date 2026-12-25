@@ -11,6 +11,7 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/theme/v2_theme.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/quick_edit_sheet.dart';
@@ -727,7 +728,7 @@ class _TabletEmptyReviewState extends StatelessWidget {
   }
 }
 
-class _TabletReviewCard extends StatelessWidget {
+class _TabletReviewCard extends StatefulWidget {
   const _TabletReviewCard({
     super.key,
     required this.item,
@@ -752,7 +753,24 @@ class _TabletReviewCard extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
+  State<_TabletReviewCard> createState() => _TabletReviewCardState();
+}
+
+class _TabletReviewCardState extends State<_TabletReviewCard> {
+  final GlobalKey _cardVapourKey = GlobalKey();
+  bool _dismissing = false;
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
+    final indexLabel = widget.indexLabel;
+    final walletLabel = widget.walletLabel;
+    final categoryLabel = widget.categoryLabel;
+    final isDark = widget.isDark;
+    final isVi = widget.isVi;
+    final pro = widget.pro;
+    final onApprove = widget.onApprove;
+    final onDismiss = widget.onDismiss;
     final p = item.primary;
     final bool isExpense = p.direction == 'expense';
     final bool isTransfer = item.isTransferPair;
@@ -802,12 +820,14 @@ class _TabletReviewCard extends StatelessWidget {
     final bool showSnippet = snippet.isNotEmpty &&
         snippet.toLowerCase() != p.merchantOrTitle.trim().toLowerCase();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1.0),
-      ),
+    return RepaintBoundary(
+      key: _cardVapourKey,
+      child: Container(
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderColor, width: 1.0),
+        ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
         child: Column(
@@ -911,7 +931,13 @@ class _TabletReviewCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     ReviewCardActionButtons(
-                      onDismiss: onDismiss,
+                      onDismiss: () async {
+                        if (_dismissing) return;
+                        _dismissing = true;
+                        await triggerVapourDissolve(context, _cardVapourKey);
+                        _dismissing = false;
+                        onDismiss();
+                      },
                       onApprove: onApprove,
                       height: 48,
                     ),
@@ -922,11 +948,12 @@ class _TabletReviewCard extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
 
-class _TabletReviewListRow extends StatelessWidget {
+class _TabletReviewListRow extends StatefulWidget {
   const _TabletReviewListRow({
     required this.item,
     required this.walletLabel,
@@ -946,7 +973,22 @@ class _TabletReviewListRow extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
+  State<_TabletReviewListRow> createState() => _TabletReviewListRowState();
+}
+
+class _TabletReviewListRowState extends State<_TabletReviewListRow> {
+  final GlobalKey _rowVapourKey = GlobalKey();
+  bool _dismissing = false;
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
+    final walletLabel = widget.walletLabel;
+    final categoryLabel = widget.categoryLabel;
+    final isDark = widget.isDark;
+    final pro = widget.pro;
+    final onApprove = widget.onApprove;
+    final onDismiss = widget.onDismiss;
     final p = item.primary;
     final bool isExpense = p.direction == 'expense';
     final bool isTransfer = item.isTransferPair;
@@ -969,13 +1011,15 @@ class _TabletReviewListRow extends StatelessWidget {
     final Color mutedColor = pro?.textSecondary ??
         (isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite);
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: border),
-      ),
+    return RepaintBoundary(
+      key: _rowVapourKey,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: border),
+        ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1022,11 +1066,18 @@ class _TabletReviewListRow extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           ReviewCardActionButtons(
-            onDismiss: onDismiss,
+            onDismiss: () async {
+              if (_dismissing) return;
+              _dismissing = true;
+              await triggerVapourDissolve(context, _rowVapourKey);
+              _dismissing = false;
+              onDismiss();
+            },
             onApprove: onApprove,
             height: 40,
           ),
         ],
+      ),
       ),
     );
   }

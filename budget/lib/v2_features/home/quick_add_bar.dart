@@ -20,6 +20,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_core/widgets/slide_to_confirm.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_core/voice/voice_brand_learner.dart';
 import 'package:budget/v2_core/voice/voice_model_manager.dart';
@@ -2029,6 +2030,7 @@ Future<void> showCategoryFirstTransactionPopup(
   DateTime? initialDateTime,
 }) async {
   final isDark = Theme.of(context).brightness == Brightness.dark;
+  final GlobalKey popupVapourKey = GlobalKey();
   await showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -2039,44 +2041,48 @@ Future<void> showCategoryFirstTransactionPopup(
       final Widget formCard = Builder(
         builder: (cardCtx) {
           final maxHeight = MediaQuery.sizeOf(cardCtx).height * 0.84;
-          return Material(
-            color: Colors.transparent,
-            child: Container(
-              constraints: BoxConstraints(
-                maxWidth: 460,
-                maxHeight: maxHeight,
-              ),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF161618)
-                    : NotionColors.pureWhite,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withOpacity(0.14)
-                      : Colors.black.withOpacity(0.08),
+          return RepaintBoundary(
+            key: popupVapourKey,
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                constraints: BoxConstraints(
+                  maxWidth: 460,
+                  maxHeight: maxHeight,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(isDark ? 0.55 : 0.18),
-                    blurRadius: 32,
-                    offset: const Offset(0, 12),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF161618)
+                      : NotionColors.pureWhite,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withOpacity(0.14)
+                        : Colors.black.withOpacity(0.08),
                   ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(23),
-                child: _CategoryFirstTransactionFormPage(
-                  initialCategory: initialCategory,
-                  initialIsIncome: initialIsIncome,
-                  initialWalletPk: initialWalletPk,
-                  isPopupMode: true,
-                  initialAmount: initialAmount,
-                  initialTitle: initialTitle,
-                  initialNotes: initialNotes,
-                  initialBrandId: initialBrandId,
-                  voiceRawTranscript: voiceRawTranscript,
-                  initialDateTime: initialDateTime,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(isDark ? 0.55 : 0.18),
+                      blurRadius: 32,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(23),
+                  child: _CategoryFirstTransactionFormPage(
+                    initialCategory: initialCategory,
+                    initialIsIncome: initialIsIncome,
+                    initialWalletPk: initialWalletPk,
+                    isPopupMode: true,
+                    vapourBoundaryKey: popupVapourKey,
+                    initialAmount: initialAmount,
+                    initialTitle: initialTitle,
+                    initialNotes: initialNotes,
+                    initialBrandId: initialBrandId,
+                    voiceRawTranscript: voiceRawTranscript,
+                    initialDateTime: initialDateTime,
+                  ),
                 ),
               ),
             ),
@@ -2137,6 +2143,7 @@ class _CategoryFirstTransactionFormPage extends StatefulWidget {
   final bool initialIsIncome;
   final String? initialWalletPk;
   final bool isPopupMode;
+  final GlobalKey? vapourBoundaryKey;
   final int? initialAmount;
   final String? initialTitle;
   final String? initialNotes;
@@ -2149,6 +2156,7 @@ class _CategoryFirstTransactionFormPage extends StatefulWidget {
     required this.initialIsIncome,
     this.initialWalletPk,
     this.isPopupMode = false,
+    this.vapourBoundaryKey,
     this.initialAmount,
     this.initialTitle,
     this.initialNotes,
@@ -2164,6 +2172,21 @@ class _CategoryFirstTransactionFormPage extends StatefulWidget {
 
 class _CategoryFirstTransactionFormPageState
     extends State<_CategoryFirstTransactionFormPage> {
+  final GlobalKey _fallbackVapourKey = GlobalKey();
+  bool _isVaporizingClose = false;
+
+  Future<void> _closeWithVapour(BuildContext ctx) async {
+    if (_isVaporizingClose) return;
+    _isVaporizingClose = true;
+    await triggerVapourDissolve(
+      ctx,
+      widget.vapourBoundaryKey ?? _fallbackVapourKey,
+    );
+    if (ctx.mounted) {
+      Navigator.of(ctx).pop();
+    }
+  }
+
   late TransactionCategory _selectedCategory;
   late bool _isIncome;
   bool _isPaid = true;
@@ -2423,7 +2446,7 @@ class _CategoryFirstTransactionFormPageState
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => _closeWithVapour(context),
                 ),
               ],
             ),
@@ -2836,7 +2859,7 @@ class _CategoryFirstTransactionFormPageState
                           ),
                           child: InkWell(
                             customBorder: const CircleBorder(),
-                            onTap: () => Navigator.of(context).pop(),
+                            onTap: () => _closeWithVapour(context),
                             child: Icon(
                               Icons.close_rounded,
                               size: 24,
@@ -2903,18 +2926,21 @@ class _CategoryFirstTransactionFormPageState
     if (widget.isPopupMode) {
       return formBody;
     }
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => Navigator.of(context).pop(),
+    return RepaintBoundary(
+      key: _fallbackVapourKey,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: Text(
+            _isIncome ? 'add-income'.tr() : 'add-expense'.tr(),
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
-        title: Text(
-          _isIncome ? 'add-income'.tr() : 'add-expense'.tr(),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+        body: formBody,
       ),
-      body: formBody,
     );
   }
 }

@@ -13,6 +13,7 @@ import '../../v2_core/brands/brand_widgets.dart';
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_core/widgets/slide_to_confirm.dart';
+import '../../v2_core/widgets/vapour_dissolve.dart';
 import '../../v2_data/parsers/local_category_matcher.dart';
 import 'inbox_swipe_controller.dart';
 
@@ -49,6 +50,8 @@ class QuickEditSheet extends ConsumerStatefulWidget {
 }
 
 class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
+  final GlobalKey _sheetVapourKey = GlobalKey();
+  bool _isVaporizingClose = false;
   late final TextEditingController _titleCtrl;
   late final TextEditingController _amountCtrl;
   late String _direction;
@@ -235,13 +238,15 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
           ),
         );
 
-    return Container(
-      constraints: BoxConstraints(maxHeight: maxSheetHeight),
-      decoration: BoxDecoration(
-        color: canvasBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        border: Border(top: BorderSide(color: borderColor, width: 1)),
-      ),
+    return RepaintBoundary(
+      key: _sheetVapourKey,
+      child: Container(
+        constraints: BoxConstraints(maxHeight: maxSheetHeight),
+        decoration: BoxDecoration(
+          color: canvasBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          border: Border(top: BorderSide(color: borderColor, width: 1)),
+        ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           NotionMetrics.screenPadding,
@@ -728,7 +733,12 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
-                    onTap: () => Navigator.of(context).pop(),
+                    onTap: () async {
+                      if (_isVaporizingClose) return;
+                      _isVaporizingClose = true;
+                      await triggerVapourDissolve(context, _sheetVapourKey);
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
                     child: SizedBox(
                       width: 60,
                       height: 60,
@@ -787,6 +797,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

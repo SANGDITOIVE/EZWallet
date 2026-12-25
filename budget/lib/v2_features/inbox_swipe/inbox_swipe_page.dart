@@ -10,6 +10,7 @@ import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_core/widgets/v2_shimmer_and_empty.dart';
 import '../../v2_core/widgets/distortion_wave.dart';
+import '../../v2_core/widgets/vapour_dissolve.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import '../receipt_ocr/share_intent_bridge.dart';
 import 'inbox_swipe_controller.dart';
@@ -509,7 +510,7 @@ class _NotionEmptyReviewState extends StatelessWidget {
   }
 }
 
-class _NotionCompactReviewTile extends StatelessWidget {
+class _NotionCompactReviewTile extends StatefulWidget {
   final InboxCardItem item;
   final String walletLabel;
   final String categoryLabel;
@@ -529,7 +530,23 @@ class _NotionCompactReviewTile extends StatelessWidget {
   });
 
   @override
+  State<_NotionCompactReviewTile> createState() =>
+      _NotionCompactReviewTileState();
+}
+
+class _NotionCompactReviewTileState extends State<_NotionCompactReviewTile> {
+  final GlobalKey _tileVapourKey = GlobalKey();
+  bool _dismissing = false;
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
+    final walletLabel = widget.walletLabel;
+    final categoryLabel = widget.categoryLabel;
+    final isDark = widget.isDark;
+    final onTap = widget.onTap;
+    final onDismiss = widget.onDismiss;
+    final onApprove = widget.onApprove;
     final p = item.primary;
     final isExpense = p.direction == 'expense';
     final isTransfer = item.isTransferPair;
@@ -547,7 +564,9 @@ class _NotionCompactReviewTile extends StatelessWidget {
     final isVoice =
         p.source == 'voice' || p.source == 'voice_pending_ai';
 
-    return Container(
+    return RepaintBoundary(
+      key: _tileVapourKey,
+      child: Container(
       padding: const EdgeInsets.all(NotionMetrics.cardPadding),
       decoration: NotionSurface.cardDecoration(
         context,
@@ -651,11 +670,18 @@ class _NotionCompactReviewTile extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ReviewCardActionButtons(
-            onDismiss: onDismiss,
+            onDismiss: () async {
+              if (_dismissing) return;
+              _dismissing = true;
+              await triggerVapourDissolve(context, _tileVapourKey);
+              _dismissing = false;
+              onDismiss();
+            },
             onApprove: onApprove,
             height: 42,
           ),
         ],
+      ),
       ),
     );
   }

@@ -15,7 +15,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 5.21.0+2483
+version: 5.23.0+2485
 
 environment:
   sdk: ">= 3.0.0"
@@ -113,6 +113,7 @@ dependencies:
   sherpa_onnx: ^1.13.4
   record: 5.2.0
   connectivity_plus: ^6.0.5
+  video_player: ^2.8.2
   
 # flutter pub run flutter_launcher_icons:main
 flutter_icons:
@@ -146,6 +147,7 @@ flutter:
   shaders:
     - shaders/distortion_wave.frag
     - shaders/image_generation.frag
+    - shaders/pocket_glass_shader.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -165,6 +167,7 @@ flutter:
     - assets/landing/
     - assets/images/
     - assets/onboarding/
+    - assets/onboarding/media/
     - assets/static/
     - assets/config/splash.config.json
     - assets/rules/vn_bank_rules.json

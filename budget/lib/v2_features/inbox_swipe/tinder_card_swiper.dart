@@ -6,6 +6,7 @@ import '../../v2_core/brands/brand_catalog.dart';
 import '../../v2_core/brands/brand_widgets.dart';
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
+import '../../v2_core/widgets/vapour_dissolve.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import 'inbox_swipe_controller.dart';
 
@@ -14,7 +15,7 @@ enum SwipeActionDirection { rightApprove, leftDismiss, upEdit }
 /// Clean stacked review deck with explicit rectangular Dismiss (red X) and
 /// Review & Approve (green check) buttons. Swipe gestures are intentionally
 /// disabled for deliberate, mistake-free transaction review.
-class TinderCardSwiper extends StatelessWidget {
+class TinderCardSwiper extends StatefulWidget {
   final List<InboxCardItem> items;
   final ValueChanged<InboxCardItem> onSwipeRight;
   final ValueChanged<InboxCardItem> onSwipeLeft;
@@ -34,7 +35,19 @@ class TinderCardSwiper extends StatelessWidget {
   });
 
   @override
+  State<TinderCardSwiper> createState() => _TinderCardSwiperState();
+}
+
+class _TinderCardSwiperState extends State<TinderCardSwiper> {
+  final Map<String, GlobalKey> _cardKeys = <String, GlobalKey>{};
+  String? _dismissingId;
+
+  GlobalKey _keyFor(String id) =>
+      _cardKeys.putIfAbsent(id, () => GlobalKey());
+
+  @override
   Widget build(BuildContext context) {
+    final items = widget.items;
     if (items.isEmpty) return const SizedBox.shrink();
 
     final visible = items.take(3).toList();
@@ -57,21 +70,33 @@ class TinderCardSwiper extends StatelessWidget {
               children: [
                 for (int i = visible.length - 1; i >= 0; i--)
                   if (i == 0)
-                    _PendingCardView(
-                      key: ValueKey('review_top_${visible[0].primary.id}'),
-                      item: visible[0],
-                      stackIndex: 1,
-                      stackTotal: totalCount,
-                      resolveWalletName: resolveWalletName,
-                      resolveCategoryName: resolveCategoryName,
-                      onApproveTap: () {
-                        V2Motion.mediumHaptic();
-                        onSwipeRight(visible[0]);
-                      },
-                      onDismissTap: () {
-                        V2Motion.lightHaptic();
-                        onSwipeLeft(visible[0]);
-                      },
+                    RepaintBoundary(
+                      key: _keyFor(visible[0].primary.id),
+                      child: _PendingCardView(
+                        key: ValueKey('review_top_${visible[0].primary.id}'),
+                        item: visible[0],
+                        stackIndex: 1,
+                        stackTotal: totalCount,
+                        resolveWalletName: widget.resolveWalletName,
+                        resolveCategoryName: widget.resolveCategoryName,
+                        onApproveTap: () {
+                          V2Motion.mediumHaptic();
+                          widget.onSwipeRight(visible[0]);
+                        },
+                        onDismissTap: () async {
+                          final item = visible[0];
+                          if (_dismissingId == item.primary.id) return;
+                          _dismissingId = item.primary.id;
+                          V2Motion.lightHaptic();
+                          await triggerVapourDissolve(
+                            context,
+                            _keyFor(item.primary.id),
+                          );
+                          _cardKeys.remove(item.primary.id);
+                          _dismissingId = null;
+                          widget.onSwipeLeft(item);
+                        },
+                      ),
                     )
                   else
                     IgnorePointer(
@@ -89,8 +114,8 @@ class TinderCardSwiper extends StatelessWidget {
                             item: visible[i],
                             stackIndex: i + 1,
                             stackTotal: totalCount,
-                            resolveWalletName: resolveWalletName,
-                            resolveCategoryName: resolveCategoryName,
+                            resolveWalletName: widget.resolveWalletName,
+                            resolveCategoryName: widget.resolveCategoryName,
                           ),
                         ),
                       ),
