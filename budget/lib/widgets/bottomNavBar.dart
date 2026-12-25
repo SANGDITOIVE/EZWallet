@@ -9,6 +9,7 @@ import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
@@ -460,20 +461,25 @@ class BottomNavBarState extends State<BottomNavBar>
                                     top: 0,
                                     width: rect.width,
                                     height: barHeight,
-                                    child: Semantics(
-                                      button: true,
-                                      selected: isSelected,
-                                      label: labelText,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () {
-                                          HapticService.instance.play(Haptic.select);
-                                          onItemTapped(slotIndex);
-                                        },
-                                        child: Center(
-                                          child: _NavTabBounce(
-                                            selected: isSelected,
-                                            child: itemWidget,
+                                    child: DemoTourTarget(
+                                      id: DemoTourTargetIds.navMoreTab,
+                                      enabled: navKey == 'more',
+                                      borderRadius: 16,
+                                      child: Semantics(
+                                        button: true,
+                                        selected: isSelected,
+                                        label: labelText,
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () {
+                                            HapticService.instance.play(Haptic.select);
+                                            onItemTapped(slotIndex);
+                                          },
+                                          child: Center(
+                                            child: _NavTabBounce(
+                                              selected: isSelected,
+                                              child: itemWidget,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -701,20 +707,25 @@ class BottomNavBarState extends State<BottomNavBar>
                               top: 0,
                               width: rect.width,
                               height: barHeight,
-                              child: Semantics(
-                                button: true,
-                                selected: isSelected,
-                                label: labelText,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () {
-                                    HapticService.instance.play(Haptic.select);
-                                    onItemTapped(slotIndex);
-                                  },
-                                  child: Center(
-                                    child: _NavTabBounce(
-                                      selected: isSelected,
-                                      child: itemWidget,
+                              child: DemoTourTarget(
+                                id: DemoTourTargetIds.navMoreTab,
+                                enabled: slotIndex == _activeTabKeys.length,
+                                borderRadius: 16,
+                                child: Semantics(
+                                  button: true,
+                                  selected: isSelected,
+                                  label: labelText,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      HapticService.instance.play(Haptic.select);
+                                      onItemTapped(slotIndex);
+                                    },
+                                    child: Center(
+                                      child: _NavTabBounce(
+                                        selected: isSelected,
+                                        child: itemWidget,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -747,10 +758,13 @@ class BottomNavBarState extends State<BottomNavBar>
                   top: 0,
                   width: fabDiameter,
                   height: fabDiameter,
-                  child: Semantics(
-                    button: true,
-                    label: "add-transaction".tr(),
-                    child: GestureDetector(
+                  child: DemoTourTarget(
+                    id: DemoTourTargetIds.quickAddPlus,
+                    borderRadius: fabRadius,
+                    child: Semantics(
+                      button: true,
+                      label: "add-transaction".tr(),
+                      child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTapDown: (_) => setState(() => _isPlusPressed = true),
                       onTapCancel: () => setState(() => _isPlusPressed = false),
@@ -822,6 +836,7 @@ class BottomNavBarState extends State<BottomNavBar>
                       ),
                     ),
                   ),
+                ),
                 ),
               ],
             );

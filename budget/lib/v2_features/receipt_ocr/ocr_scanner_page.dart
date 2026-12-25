@@ -13,6 +13,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import '../../struct/databaseGlobal.dart';
 import '../../v2_core/ai/ai_receipt_scanner.dart';
 import '../../v2_core/localization/v2_locale.dart';
@@ -202,7 +205,12 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       _cameraFrame = ScanFramePresets.stockOrder;
     }
     WidgetsBinding.instance.addObserver(this);
-    if (widget.initialGalleryBytes != null &&
+    if (DemoModeManager.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DemoTourController.instance
+            .notifyEvent(DemoTourEvents.receiptScannerOpened);
+      });
+    } else if (widget.initialGalleryBytes != null &&
         widget.initialGalleryBytes!.isNotEmpty) {
       unawaited(
         _enterGalleryCropStage(
@@ -218,6 +226,48 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
       _cameraError =
           'Thiết bị không hỗ trợ camera trực tiếp. Vui lòng chọn ảnh từ thư viện.';
     }
+  }
+
+  Future<void> _runDemoSampleScan(bool isVi) async {
+    HapticService.instance.play(Haptic.select);
+    setState(() {
+      _stage = _ScannerStage.processing;
+      _fxPhase = ImageGenerationPhase.generating;
+      _hasScanError = false;
+      _capturedPath = 'demo_sample_receipt.png';
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 950));
+    if (!mounted || _disposed) return;
+
+    final sampleResult = AiReceiptScanResult(
+      parsed: ParsedReceiptResult(
+        merchantOrTitle: isVi ? 'Siêu thị Xanh' : 'Green Market',
+        amountMinor: 145000,
+        occurredAt: DateTime.now(),
+        confidence: 0.96,
+        needsManualReview: false,
+        sanitizedSnippet: isVi
+            ? 'Rau củ, sữa tươi · Tổng cộng: 145.000₫ (mô phỏng)'
+            : 'Produce, fresh milk · Total: 145,000 VND (simulated)',
+      ),
+      documentKind: ReceiptDocumentKind.shoppingReceipt,
+      direction: 'expense',
+      usedAi: false,
+      suggestedCategoryHint: isVi ? 'Đi chợ' : 'Groceries',
+    );
+    HapticService.instance.play(Haptic.success);
+    setState(() {
+      _scanResult = sampleResult;
+      _fxPhase = ImageGenerationPhase.revealing;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 420));
+    if (!mounted || _disposed) return;
+    Navigator.of(context).pop(
+      OcrScanOutcome(
+        scanResult: sampleResult,
+        imagePath: 'demo_sample_receipt.png',
+      ),
+    );
   }
 
   Future<void> _loadInitialGalleryPath(String rawPath) async {
@@ -1073,7 +1123,181 @@ class _OcrScannerPageState extends ConsumerState<OcrScannerPage>
     );
   }
 
+  Widget _buildDemoSampleReceiptView(BuildContext context, bool isVi) {
+    final accent = _scannerAccent(context);
+    final onAccent = _scannerOnAccent(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 68, 24, 32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF9FAFB),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: accent.withOpacity(0.7),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          isVi ? 'Siêu thị Xanh' : 'Green Market',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFF0F172A),
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          isVi
+                              ? 'Hóa đơn mẫu (mô phỏng)'
+                              : 'Sample receipt (simulated)',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Divider(height: 1, color: Color(0xFFCBD5E1)),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              isVi ? 'Rau củ tươi' : 'Fresh produce',
+                              style: const TextStyle(
+                                color: Color(0xFF334155),
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            const Text(
+                              '95.000₫',
+                              style: TextStyle(
+                                color: Color(0xFF0F172A),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              isVi ? 'Sữa tươi tiệt trùng' : 'Fresh milk',
+                              style: const TextStyle(
+                                color: Color(0xFF334155),
+                                fontSize: 13.5,
+                              ),
+                            ),
+                            const Text(
+                              '50.000₫',
+                              style: TextStyle(
+                                color: Color(0xFF0F172A),
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Divider(height: 1, color: Color(0xFFCBD5E1)),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              isVi ? 'Tổng cộng' : 'Total',
+                              style: const TextStyle(
+                                color: Color(0xFF0F172A),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const Text(
+                              '145.000₫',
+                              style: TextStyle(
+                                color: Color(0xFF0F172A),
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  DemoTourTarget(
+                    id: DemoTourTargetIds.receiptDemoSampleBtn,
+                    borderRadius: 16,
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: onAccent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: () => _runDemoSampleScan(isVi),
+                        child: Text(
+                          isVi
+                              ? 'Dùng hóa đơn mẫu'
+                              : 'Use sample receipt',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 10,
+          left: 14,
+          child: _CircleIconBtn(
+            icon: Icons.close_rounded,
+            tooltip: isVi ? 'Đóng' : 'Close',
+            onTap: () => Navigator.of(context).pop(),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildViewfinder(BuildContext context, bool isVi) {
+    if (DemoModeManager.isActive) {
+      return _buildDemoSampleReceiptView(context, isVi);
+    }
     final ctrl = _cameraController;
     final hasLivePreview = ctrl != null && ctrl.value.isInitialized;
 

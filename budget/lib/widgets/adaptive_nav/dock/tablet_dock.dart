@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/layout/nav_tokens.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/widgets/adaptive_nav/dock/bubble_menu.dart';
 import 'package:budget/widgets/adaptive_nav/dock/dock_avoidance.dart';
 import 'package:budget/widgets/adaptive_nav/dock/dock_models.dart';
@@ -381,22 +382,26 @@ class _TabletDockState extends State<TabletDock> {
       onLongPressEnd: onDragEnd,
     );
 
-    final Widget addOrb = DockOrb(
-      key: const ValueKey<String>('dock_add_orb'),
-      icon: Icons.add_rounded,
-      tooltip: widget.addTooltip,
-      backgroundColor: skin.addOrbBg,
-      foregroundColor: skin.addOrbFg,
-      borderColor: skin.addOrbBorder,
-      focusRingColor: skin.focusRingColor,
-      shadows: skin.shadow,
-      isExpanded: _openMenu == _OpenMenu.add,
-      rotateIconWhenExpanded: true,
-      isDragging: _isDragging,
-      onPressed: () => _toggleMenu(_OpenMenu.add),
-      onLongPressStart: onDragStart,
-      onLongPressMoveUpdate: onDragUpdate,
-      onLongPressEnd: onDragEnd,
+    final Widget addOrb = DemoTourTarget(
+      id: DemoTourTargetIds.quickAddPlus,
+      borderRadius: 28,
+      child: DockOrb(
+        key: const ValueKey<String>('dock_add_orb'),
+        icon: Icons.add_rounded,
+        tooltip: widget.addTooltip,
+        backgroundColor: skin.addOrbBg,
+        foregroundColor: skin.addOrbFg,
+        borderColor: skin.addOrbBorder,
+        focusRingColor: skin.focusRingColor,
+        shadows: skin.shadow,
+        isExpanded: _openMenu == _OpenMenu.add,
+        rotateIconWhenExpanded: true,
+        isDragging: _isDragging,
+        onPressed: () => _toggleMenu(_OpenMenu.add),
+        onLongPressStart: onDragStart,
+        onLongPressMoveUpdate: onDragUpdate,
+        onLongPressEnd: onDragEnd,
+      ),
     );
 
     final Widget cluster = widget.settings.mode == DockMode.rail

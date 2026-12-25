@@ -1,4 +1,6 @@
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
@@ -170,6 +172,7 @@ class InboxSwipePage extends ConsumerWidget {
                               final item = state.items[index];
                               return _NotionCompactReviewTile(
                                 item: item,
+                                isFirstForTour: index == 0,
                                 walletLabel: state.resolveWalletLabel(
                                   item.primary.suggestedWalletId,
                                   packageName: item.primary.rawAppPkg,
@@ -222,6 +225,9 @@ class InboxSwipePage extends ConsumerWidget {
       isRefund: result.isRefund,
     );
     if (!context.mounted) return;
+    if (DemoModeManager.isActive) {
+      DemoTourController.instance.notifyEvent(DemoTourEvents.pendingApproved);
+    }
     showDistortionWaveOverlay(
       context,
       type: DistortionWaveType.horizontal,
@@ -518,6 +524,7 @@ class _NotionCompactReviewTile extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onDismiss;
   final VoidCallback onApprove;
+  final bool isFirstForTour;
 
   const _NotionCompactReviewTile({
     required this.item,
@@ -527,6 +534,7 @@ class _NotionCompactReviewTile extends StatefulWidget {
     required this.onTap,
     required this.onDismiss,
     required this.onApprove,
+    this.isFirstForTour = false,
   });
 
   @override
@@ -678,6 +686,7 @@ class _NotionCompactReviewTileState extends State<_NotionCompactReviewTile> {
               onDismiss();
             },
             onApprove: onApprove,
+            highlightApproveForTour: widget.isFirstForTour,
             height: 42,
           ),
         ],

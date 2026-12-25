@@ -6,6 +6,8 @@ import 'package:budget/core/layout/nav_tokens.dart';
 import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/aboutPage.dart';
@@ -532,42 +534,47 @@ class ExtendedUtilitiesView extends StatelessWidget {
                       const BillSplitter(),
                     ),
                   ),
-                  if (PluginHostChannel.isSupportedPlatform) ...[
+                  if (PluginHostChannel.isSupportedPlatform ||
+                      DemoModeManager.isActive) ...[
                     const SizedBox(height: 10),
-                    _SettingsSystemCard(
-                      title: isVi
-                          ? 'Tiện ích mở rộng (Plugins)'
-                          : 'Extensions (Plugins)',
-                      chips: isVi
-                          ? const ['Offline', 'Cô lập dữ liệu', 'Android']
-                          : const ['Offline', 'Sandboxed', 'Android'],
-                      isDark: isDark,
-                      textColor: cardTitleColor,
-                      leadingIcon: pro != null
-                          ? _Pro3DIconTile(
-                              icon: Icons.extension_rounded,
-                              pro: pro,
-                              size: 38,
-                            )
-                          : Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: scheme.secondaryContainer,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: scheme.outlineVariant,
+                    DemoTourTarget(
+                      id: DemoTourTargetIds.morePluginsCard,
+                      borderRadius: 16,
+                      child: _SettingsSystemCard(
+                        title: isVi
+                            ? 'Tiện ích mở rộng (Plugins)'
+                            : 'Extensions (Plugins)',
+                        chips: isVi
+                            ? const ['Offline', 'Cô lập dữ liệu', 'Android']
+                            : const ['Offline', 'Sandboxed', 'Android'],
+                        isDark: isDark,
+                        textColor: cardTitleColor,
+                        leadingIcon: pro != null
+                            ? _Pro3DIconTile(
+                                icon: Icons.extension_rounded,
+                                pro: pro,
+                                size: 38,
+                              )
+                            : Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: scheme.secondaryContainer,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: scheme.outlineVariant,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.extension_rounded,
+                                  size: 20,
+                                  color: scheme.onSecondaryContainer,
                                 ),
                               ),
-                              child: Icon(
-                                Icons.extension_rounded,
-                                size: 20,
-                                color: scheme.onSecondaryContainer,
-                              ),
-                            ),
-                      onTap: () => _openPage(
-                        context,
-                        const PluginsHubPage(),
+                        onTap: () => _openPage(
+                          context,
+                          const PluginsHubPage(),
+                        ),
                       ),
                     ),
                   ],

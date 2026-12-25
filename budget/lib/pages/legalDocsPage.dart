@@ -13,7 +13,7 @@ abstract final class EzWalletPublisherInfo {
   static const String brandLabelEn =
       "GINGER's Lab (brand of publisher SANGDITOIVE)";
   static const String contactEmail = 'lequangdai.spc@gmail.com';
-  static const String addressPhone = 'Vietnam - 84+ 865366368';
+  static const String addressPhone = 'HANOI - VIETNAM - 84+ 865366368';
   static const String policyVersion = PolicyConsentPrefs.currentPolicyVersion;
 }
 
@@ -166,7 +166,7 @@ class _LegalDocPageState extends State<LegalDocPage> {
                             ? 'Người phát hành: ${EzWalletPublisherInfo.publisherName}\n'
                                 'Thương hiệu: ${EzWalletPublisherInfo.brandLabel}\n'
                                 'Email: ${EzWalletPublisherInfo.contactEmail}\n'
-                                'Địa chỉ / SĐT: ${EzWalletPublisherInfo.addressPhone}'
+                                'Khu vực / SĐT: ${EzWalletPublisherInfo.addressPhone}'
                             : 'Publisher: ${EzWalletPublisherInfo.publisherName}\n'
                                 'Brand: ${EzWalletPublisherInfo.brandLabelEn}\n'
                                 'Email: ${EzWalletPublisherInfo.contactEmail}\n'
@@ -245,22 +245,23 @@ class _LegalSection {
 
 const List<_LegalSection> _privacySectionsVi = [
   _LegalSection(
-    '1. Nguyên tắc lưu trữ cục bộ (Local-first)',
+    '1. Nguyên tắc lưu trữ dữ liệu',
     'EZWallet được phát triển bởi ${EzWalletPublisherInfo.brandLabel}. '
-        'Toàn bộ sổ thu chi, ví tiền, ngân sách, mục tiêu tiết kiệm, danh mục cổ phiếu và ghi chú '
-        'được lưu trực tiếp trên thiết bị của bạn bằng cơ sở dữ liệu SQLite nội bộ.',
+        'Sổ chi tiêu, ví tiền, ngân sách, mục tiêu tiết kiệm, danh mục cổ phiếu và ghi chú '
+        'lưu trực tiếp trên thiết bị của bạn bằng cơ sở dữ liệu SQLite nội bộ. '
+        'Chỉ khi bạn bật đồng bộ Google Drive hoặc dùng tính năng AI thì dữ liệu tương ứng mới được gửi đi.',
   ),
   _LegalSection(
-    '2. Tín hiệu cải thiện nhận diện ẩn danh (BẬT sẵn)',
-    'Tùy chọn "Cải thiện độ chính xác nhận diện" được BẬT SẴN trong bước thiết lập ban đầu. '
+    '2. Gửi thống kê ẩn danh (BẬT sẵn)',
+    'Tùy chọn "Gửi thống kê ẩn danh" được BẬT SẴN trong bước thiết lập ban đầu. '
         'Khi được bật và máy chủ tiếp nhận (Cloudflare Worker) được cấu hình ở bản phát hành, '
-        'ứng dụng có thể gửi tối đa 5 tín hiệu ẩn danh mỗi ngày với cấu trúc:\n'
+        'EZWallet có thể gửi tối đa 5 thống kê ẩn danh mỗi ngày với cấu trúc:\n'
         '• schemaVersion, appBuild, packageName (tên gói ứng dụng gửi thông báo ngân hàng/ví)\n'
         '• direction (thu/chi), abstractTemplate (mẫu cấu trúc đã thay thế dữ liệu thật), patternHash, ephemeralBucket\n\n'
         'Dữ liệu KHÔNG BAO GIỜ rời khỏi thiết bị: số tiền, số dư, số tài khoản, tên người/đơn vị, '
         'nội dung chuyển khoản, mã OTP/CVV, tệp âm thanh, hình ảnh hóa đơn, email hoặc định danh cá nhân.\n\n'
-        'Cách tắt ngay lập tức: mở Cài đặt → Tự động hóa → tắt "Cải thiện độ chính xác nhận diện". '
-        'Khi tắt, ứng dụng ngừng gửi tín hiệu ngay lập tức.',
+        'Cách tắt ngay lập tức: mở Cài đặt → Tự động ghi nhận & Thông báo → tắt "Gửi thống kê ẩn danh". '
+        'Khi tắt, EZWallet ngừng gửi thống kê ẩn danh ngay lập tức.',
   ),
   _LegalSection(
     '3. Đồng bộ Google Drive & Sao lưu',
@@ -286,27 +287,28 @@ const List<_LegalSection> _privacySectionsVi = [
         '• Người phát hành: ${EzWalletPublisherInfo.publisherName}\n'
         '• Thương hiệu: ${EzWalletPublisherInfo.brandLabel}\n'
         '• Email: ${EzWalletPublisherInfo.contactEmail}\n'
-        '• Địa chỉ / SĐT: ${EzWalletPublisherInfo.addressPhone}',
+        '• Khu vực / SĐT: ${EzWalletPublisherInfo.addressPhone}',
   ),
 ];
 
 const List<_LegalSection> _privacySectionsEn = [
   _LegalSection(
-    '1. Local-First Storage Principle',
+    '1. Data Storage Principle',
     'EZWallet is published by ${EzWalletPublisherInfo.brandLabelEn}. '
         'Your ledger, wallets, budgets, savings goals, stock portfolio entries, and notes '
-        'are stored locally on your device using SQLite.',
+        'are stored locally on your device using SQLite. '
+        'Corresponding data is sent off-device only when you enable Google Drive sync or AI features.',
   ),
   _LegalSection(
-    '2. Anonymous Recognition Signals (Enabled by Default)',
-    'The "Improve recognition accuracy" option is ENABLED BY DEFAULT during onboarding. '
+    '2. Share Anonymous Stats (Enabled by Default)',
+    'The "Share anonymous stats" option is ENABLED BY DEFAULT during onboarding. '
         'When enabled and the Cloudflare Worker endpoint is configured for a build, EZWallet may '
-        'send at most 5 anonymous signals per day containing only:\n'
+        'send at most 5 anonymous stats per day containing only:\n'
         '• schemaVersion, appBuild, packageName (notification source package)\n'
         '• direction (income/expense), abstractTemplate (sanitized structural pattern), patternHash, ephemeralBucket\n\n'
         'NEVER sent off-device: amounts, balances, account numbers, names, transfer notes, '
         'OTP/CVV codes, audio recordings, receipt images, emails, or personal identifiers.\n\n'
-        'How to opt out immediately: go to Settings → Automation → turn off "Improve recognition accuracy". '
+        'How to opt out immediately: go to Settings → Auto-capture & Alerts → turn off "Share anonymous stats". '
         'Uploads stop immediately once disabled.',
   ),
   _LegalSection(
@@ -363,7 +365,7 @@ const List<_LegalSection> _termsSectionsVi = [
     'Người phát hành: ${EzWalletPublisherInfo.publisherName}\n'
         'Thương hiệu: ${EzWalletPublisherInfo.brandLabel}\n'
         'Email: ${EzWalletPublisherInfo.contactEmail}\n'
-        'Địa chỉ / SĐT: ${EzWalletPublisherInfo.addressPhone}',
+        'Khu vực / SĐT: ${EzWalletPublisherInfo.addressPhone}',
   ),
 ];
 

@@ -40,20 +40,20 @@ Future<void> showAutoRulePrivacyDetailsDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           isVietnamese
-              ? 'Cải thiện nhận diện tự động'
-              : 'Automatic Recognition Improvement',
+              ? 'Gửi thống kê ẩn danh'
+              : 'Share anonymous stats',
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         content: Text(
           isVietnamese
-              ? 'Khi bật tùy chọn này, EZWallet có thể gửi các tín hiệu ẩn danh nhằm cải thiện khả năng nhận diện giao dịch của ứng dụng.\n\n'
+              ? 'Khi bật tùy chọn này, EZWallet có thể gửi các thống kê ẩn danh nhằm cải thiện khả năng nhận diện giao dịch.\n\n'
                   '• Dữ liệu tài chính cá nhân (số tiền, số dư, số tài khoản, tên người, nội dung chuyển khoản và mã OTP) không bao giờ rời khỏi thiết bị của bạn.\n'
-                  '• Tín hiệu không gắn với tài khoản, email hay danh tính cá nhân.\n'
-                  '• Bạn có thể tắt tùy chọn này bất kỳ lúc nào trong Cài đặt.'
-              : 'When enabled, EZWallet may send anonymous diagnostic signals to improve transaction recognition accuracy.\n\n'
+                  '• Thống kê không gắn với tài khoản, email hay danh tính cá nhân.\n'
+                  '• Bạn có thể tắt ngay lập tức trong Cài đặt → Tự động ghi nhận & Thông báo.'
+              : 'When enabled, EZWallet may send anonymous stats to improve transaction recognition.\n\n'
                   '• Personal financial data (amounts, balances, account numbers, names, transfer notes, and OTPs) never leaves your device.\n'
-                  '• Signals are never linked to your account, email, or identity.\n'
-                  '• You can turn this off anytime in Settings.',
+                  '• Stats are never linked to your account, email, or identity.\n'
+                  '• You can turn this off anytime in Settings → Auto-capture & Alerts.',
           style: TextStyle(
             fontSize: 13.5,
             height: 1.45,

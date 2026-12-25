@@ -3,9 +3,12 @@ import 'dart:math';
 
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/database/demo_feature_tour.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
+import 'package:budget/main.dart';
+import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
@@ -44,10 +47,11 @@ Future<void> seedVietnameseDemoDatabase(
           .subtract(Duration(days: d));
 
   // ---------------------------------------------------------------------------
-  // 1. Wallets (Cash, generic Bank, Securities — all VND, decimals = 0)
+  // 1. Wallets (Cash, generic Bank, Savings, Securities — all VND, decimals = 0)
   // ---------------------------------------------------------------------------
   const cashWalletPk = 'demo-wallet-cash';
   const bankWalletPk = 'demo-wallet-bank';
+  const savingsWalletPk = 'demo-wallet-savings';
   const stockWalletPk = 'demo-wallet-stocks';
 
   final demoDisplays = Value<List<HomePageWidgetDisplay>>([
@@ -70,7 +74,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     WalletsCompanion.insert(
       walletPk: const Value(bankWalletPk),
-      name: l('Ví ngân hàng', 'Bank account'),
+      name: l('Tài khoản ngân hàng', 'Bank account'),
       colour: const Value('ff38bdf8'),
       iconName: const Value('mi:account_balance'),
       order: 1,
@@ -80,11 +84,22 @@ Future<void> seedVietnameseDemoDatabase(
       homePageWidgetDisplay: demoDisplays,
     ),
     WalletsCompanion.insert(
+      walletPk: const Value(savingsWalletPk),
+      name: l('Quỹ tiết kiệm', 'Savings fund'),
+      colour: const Value('fff59e0b'),
+      iconName: const Value('mi:savings'),
+      order: 2,
+      currency: const Value('vnd'),
+      decimals: const Value(0),
+      dateCreated: Value(daysAgo(75)),
+      homePageWidgetDisplay: demoDisplays,
+    ),
+    WalletsCompanion.insert(
       walletPk: const Value(stockWalletPk),
-      name: l('Chứng khoán', 'Stocks'),
+      name: l('Ví chứng khoán', 'Stock wallet'),
       colour: const Value('ffc4acff'),
       iconName: const Value('mi:show_chart'),
-      order: 2,
+      order: 3,
       currency: const Value('vnd'),
       decimals: const Value(0),
       dateCreated: Value(daysAgo(75)),
@@ -251,7 +266,7 @@ Future<void> seedVietnameseDemoDatabase(
           iconName: const Value('mi:shield'),
           income: const Value(true),
           pinned: const Value(true),
-          walletFk: const Value(bankWalletPk),
+          walletFk: const Value(savingsWalletPk),
           endDate: Value(today.add(const Duration(days: 150))),
           dateCreated: Value(daysAgo(60)),
         ),
@@ -265,15 +280,16 @@ Future<void> seedVietnameseDemoDatabase(
           iconName: const Value('mi:flight_takeoff'),
           income: const Value(true),
           pinned: const Value(true),
-          walletFk: const Value(bankWalletPk),
+          walletFk: const Value(savingsWalletPk),
           endDate: Value(today.add(const Duration(days: 90))),
           dateCreated: Value(daysAgo(55)),
         ),
       ]));
 
   // ---------------------------------------------------------------------------
-  // 4. Transactions (~60 items across ~2 months, relative dates, mixed sources)
+  // 4. Transactions (69 items across ~2 months, relative dates, mixed sources)
   // ---------------------------------------------------------------------------
+  const budgetMonthlyPk = 'demo-budget-monthly';
   int txIdx = 0;
   TransactionsCompanion makeTx({
     required String name,
@@ -290,11 +306,17 @@ Future<void> seedVietnameseDemoDatabase(
     int? periodLength,
     BudgetReoccurence? reoccurrence,
     String? objectiveFk,
+    String? transactionPkOverride,
+    String? pairedTransactionFk,
+    List<String>? budgetFksExclude,
   }) {
     txIdx++;
     final d = daysAgo(daysBefore, hour: hour, minute: minute);
     return TransactionsCompanion.insert(
-      transactionPk: Value('demo-tx-${txIdx.toString().padLeft(3, '0')}'),
+      transactionPk: Value(
+        transactionPkOverride ?? 'demo-tx-${txIdx.toString().padLeft(3, '0')}',
+      ),
+      pairedTransactionFk: Value(pairedTransactionFk),
       name: name,
       amount: amount,
       note: note,
@@ -310,11 +332,123 @@ Future<void> seedVietnameseDemoDatabase(
       periodLength: Value(periodLength),
       reoccurrence: Value(reoccurrence),
       objectiveFk: Value(objectiveFk),
+      budgetFksExclude: Value(budgetFksExclude),
     );
   }
 
+  /// Creates a paired inter-wallet transfer ordered so the incoming leg is
+  /// inserted BEFORE the outgoing leg (satisfies SQLite FK on
+  /// `pairedTransactionFk`). Both legs are excluded from income/expense totals
+  /// and budgets via `categoryFk: '0'` and `budgetFksExclude`.
+  final transferIncoming = <TransactionsCompanion>[];
+  final transferOutgoing = <TransactionsCompanion>[];
+  int transferPairIdx = 0;
+  void addTransferPair({
+    required String fromWalletPk,
+    required String toWalletPk,
+    required double amount,
+    required String label,
+    required String note,
+    required int daysBefore,
+    int hour = 10,
+    int minute = 0,
+    String? objectiveFk,
+  }) {
+    transferPairIdx++;
+    final idBase = 'demo-tx-trf-${transferPairIdx.toString().padLeft(2, '0')}';
+    final inPk = '$idBase-in';
+    final outPk = '$idBase-out';
+    const excludedTags = ['transfer_excluded', budgetMonthlyPk];
+
+    transferIncoming.add(
+      makeTx(
+        transactionPkOverride: inPk,
+        name: label,
+        amount: amount.abs(),
+        income: true,
+        categoryFk: catBalanceAdjust,
+        walletFk: toWalletPk,
+        daysBefore: daysBefore,
+        hour: hour,
+        minute: minute + 1,
+        note: note,
+        objectiveFk: objectiveFk,
+        budgetFksExclude: excludedTags,
+        methodAdded: MethodAdded.preview,
+      ),
+    );
+    transferOutgoing.add(
+      makeTx(
+        transactionPkOverride: outPk,
+        pairedTransactionFk: inPk,
+        name: label,
+        amount: -amount.abs(),
+        income: false,
+        categoryFk: catBalanceAdjust,
+        walletFk: fromWalletPk,
+        daysBefore: daysBefore,
+        hour: hour,
+        minute: minute,
+        note: note,
+        budgetFksExclude: excludedTags,
+        methodAdded: MethodAdded.preview,
+      ),
+    );
+  }
+
+  addTransferPair(
+    fromWalletPk: bankWalletPk,
+    toWalletPk: savingsWalletPk,
+    amount: 10000000,
+    label: l('Chuyển sang quỹ tiết kiệm', 'Transfer to savings fund'),
+    note: l(
+      'Tài khoản ngân hàng → Quỹ tiết kiệm',
+      'Bank account → Savings fund',
+    ),
+    daysBefore: 38,
+    hour: 10,
+    objectiveFk: goalTravelPk,
+  );
+  addTransferPair(
+    fromWalletPk: bankWalletPk,
+    toWalletPk: stockWalletPk,
+    amount: 6000000,
+    label: l('Chuyển vốn sang ví chứng khoán', 'Transfer to stock wallet'),
+    note: l(
+      'Tài khoản ngân hàng → Ví chứng khoán',
+      'Bank account → Stock wallet',
+    ),
+    daysBefore: 27,
+    hour: 9,
+  );
+  addTransferPair(
+    fromWalletPk: bankWalletPk,
+    toWalletPk: savingsWalletPk,
+    amount: 8000000,
+    label: l('Tích lũy quỹ dự phòng', 'Emergency fund transfer'),
+    note: l(
+      'Tài khoản ngân hàng → Quỹ tiết kiệm',
+      'Bank account → Savings fund',
+    ),
+    daysBefore: 14,
+    hour: 11,
+    objectiveFk: goalEmergencyPk,
+  );
+  addTransferPair(
+    fromWalletPk: bankWalletPk,
+    toWalletPk: cashWalletPk,
+    amount: 1500000,
+    label: l('Rút tiền mặt chi tiêu', 'Cash withdrawal transfer'),
+    note: l(
+      'Tài khoản ngân hàng → Tiền mặt',
+      'Bank account → Cash',
+    ),
+    daysBefore: 5,
+    hour: 16,
+  );
+
   final txs = <TransactionsCompanion>[
-    // Opening capital & cash balances
+    // Opening balances (realistic & distinct across all 4 wallets)
     makeTx(
       name: l('Số dư tiền mặt ban đầu', 'Opening cash balance'),
       amount: 3500000,
@@ -326,8 +460,19 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.preview,
     ),
     makeTx(
-      name: l('Nạp vốn tài khoản chứng khoán', 'Stock account deposit'),
-      amount: 85000000,
+      name: l('Số dư quỹ tiết kiệm ban đầu', 'Opening savings balance'),
+      amount: 28000000,
+      income: true,
+      categoryFk: catSalary,
+      walletFk: savingsWalletPk,
+      daysBefore: 59,
+      hour: 8,
+      objectiveFk: goalEmergencyPk,
+      methodAdded: MethodAdded.preview,
+    ),
+    makeTx(
+      name: l('Tiền mặt tài khoản chứng khoán', 'Stock account cash balance'),
+      amount: 22000000,
       income: true,
       categoryFk: catDividend,
       walletFk: stockWalletPk,
@@ -448,8 +593,7 @@ Future<void> seedVietnameseDemoDatabase(
     makeTx(name: l('Đổ xăng cuối tháng', 'End-of-month fuel'), amount: -85000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 35, hour: 8, methodAdded: MethodAdded.voice),
     makeTx(name: l('Cà phê làm việc', 'Work coffee'), amount: -65000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 34, hour: 10, methodAdded: MethodAdded.preview),
     makeTx(name: l('Mua sách kỹ năng', 'Skill book'), amount: -210000, income: false, categoryFk: catEducation, walletFk: bankWalletPk, daysBefore: 33, hour: 20, methodAdded: MethodAdded.receipt),
-    makeTx(name: l('Gửi tiết kiệm dự phòng', 'Emergency fund deposit'), amount: 15000000, income: true, categoryFk: catSalary, walletFk: bankWalletPk, daysBefore: 32, hour: 10, objectiveFk: goalEmergencyPk, methodAdded: MethodAdded.preview),
-    makeTx(name: l('Tích lũy du lịch', 'Trip savings deposit'), amount: 4000000, income: true, categoryFk: catBonus, walletFk: bankWalletPk, daysBefore: 31, hour: 11, objectiveFk: goalTravelPk, methodAdded: MethodAdded.preview),
+    makeTx(name: l('Lãi tiết kiệm hàng tháng', 'Monthly savings interest'), amount: 210000, income: true, categoryFk: catDividend, walletFk: savingsWalletPk, daysBefore: 20, hour: 9, methodAdded: MethodAdded.notification),
     makeTx(name: l('Phở sáng cuối tuần', 'Weekend pho'), amount: -60000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 30, hour: 8, methodAdded: MethodAdded.voice),
 
     // Current Month Income
@@ -487,30 +631,6 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.preview,
     ),
 
-    // Current Month Savings Goals contributions (totaling reasonable % progress)
-    makeTx(
-      name: l('Tích lũy quỹ dự phòng', 'Emergency fund top-up'),
-      amount: 15000000,
-      income: true,
-      categoryFk: catSalary,
-      walletFk: bankWalletPk,
-      daysBefore: 22,
-      hour: 11,
-      objectiveFk: goalEmergencyPk,
-      methodAdded: MethodAdded.preview,
-    ),
-    makeTx(
-      name: l('Tích lũy du lịch cuối năm', 'Year-end trip top-up'),
-      amount: 4100000,
-      income: true,
-      categoryFk: catBonus,
-      walletFk: bankWalletPk,
-      daysBefore: 14,
-      hour: 13,
-      objectiveFk: goalTravelPk,
-      methodAdded: MethodAdded.preview,
-    ),
-
     // Current Month Expenses (kept realistic & under monthly budget)
     makeTx(name: l('Tiền thuê căn hộ', 'Apartment rent'), amount: -6500000, income: false, categoryFk: catHousing, walletFk: bankWalletPk, daysBefore: 24, hour: 10, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.notification),
     makeTx(name: l('Internet cáp quang', 'Home internet'), amount: -245000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 21, hour: 14, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.notification),
@@ -541,7 +661,15 @@ Future<void> seedVietnameseDemoDatabase(
     makeTx(name: l('Khóa đọc sách điện tử', 'E-book subscription'), amount: -199000, income: false, categoryFk: catEducation, walletFk: bankWalletPk, daysBefore: 8, hour: 21, methodAdded: MethodAdded.notification),
   ];
 
+  // Insert regular transactions, then incoming transfer legs, then outgoing
+  // legs referencing incoming `transactionPk` so SQLite FK checks always pass.
   await db.batch((b) => b.insertAllOnConflictUpdate(db.transactions, txs));
+  await db.batch(
+    (b) => b.insertAllOnConflictUpdate(db.transactions, transferIncoming),
+  );
+  await db.batch(
+    (b) => b.insertAllOnConflictUpdate(db.transactions, transferOutgoing),
+  );
 
   // ---------------------------------------------------------------------------
   // 5. Realistic Budgets (remaining <= budget guaranteed!)
@@ -550,7 +678,7 @@ Future<void> seedVietnameseDemoDatabase(
   final monthEnd = DateTime(today.year, today.month + 1, 0, 23, 59, 59);
   await db.batch((b) => b.insertAllOnConflictUpdate(db.budgets, [
         BudgetsCompanion.insert(
-          budgetPk: const Value('demo-budget-monthly'),
+          budgetPk: const Value(budgetMonthlyPk),
           name: l('Chi tiêu tháng này', 'Monthly spending'),
           amount: 20000000,
           colour: const Value('ffc3ff26'),
@@ -558,6 +686,7 @@ Future<void> seedVietnameseDemoDatabase(
           endDate: monthEnd,
           periodLength: 1,
           reoccurrence: const Value(BudgetReoccurence.monthly),
+          categoryFksExclude: const Value([catBalanceAdjust]),
           pinned: const Value(true),
           order: 0,
           walletFk: const Value('0'),
@@ -805,14 +934,15 @@ Future<void> seedVietnameseDemoDatabase(
     final dateIso =
         '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     final progress = (29 - i) / 29.0;
-    final marketVal = (54500000 + progress * 2410000 + sin(i * 0.6) * 420000)
-        .round();
+    final marketVal = i == 0
+        ? 56910000
+        : (54500000 + progress * 2410000 + sin(i * 0.6) * 420000).round();
     snapshots.add(
       PortfolioDailySnapshotsCompanion.insert(
         snapshotKey: '$stockWalletPk|$dateIso',
         walletPk: stockWalletPk,
         dateIso: dateIso,
-        cashVnd: 28000000,
+        cashVnd: 28760000,
         stockMarketValueVnd: marketVal,
         costBasisVnd: 54500000,
         marginDebtVnd: 0,
@@ -934,9 +1064,274 @@ Future<void> seedVietnameseDemoDatabase(
       );
 }
 
-/// Pinned high-contrast top banner shown whenever isolated Demo Mode is active.
-/// Styled for Pro themes (Web3/OKX & Pocket Glass) and wraps cleanly to 2 rows
-/// on narrow phones.
+/// Seeds or updates the single sample bank-transfer pending alert used by
+/// Demo Mode Tour T2 (`demo.notif.sample_sender` / `demo.notif.sample_body`).
+Future<void> ensureDemoTourPendingAlert(
+  FinanceDatabase db, {
+  required bool isVietnamese,
+}) async {
+  final now = DateTime.now();
+  await db.into(db.pendingTransactions).insertOnConflictUpdate(
+        PendingTransactionsCompanion.insert(
+          id: 'demo-pending-tour-coffee',
+          source: 'notification',
+          rawAppPkg: const Value(''),
+          merchantOrTitle: isVietnamese ? 'Cà phê sáng' : 'Morning coffee',
+          amountMinor: 85000,
+          direction: 'expense',
+          suggestedWalletId: const Value('demo-wallet-bank'),
+          suggestedCategoryId: const Value('demo-cat-dining'),
+          confidence: const Value(0.96),
+          dedupeHash: 'demo-tour-hash-coffee',
+          status: const Value('pending'),
+          occurredAt: now,
+          createdAt: now,
+          sanitizedSnippet: isVietnamese
+              ? 'Biến động -85.000₫ thanh toán cà phê sáng.'
+              : 'Balance -85,000 VND for morning coffee.',
+        ),
+      );
+}
+
+/// Opens the 6-feature interactive demo checklist sheet styled exclusively
+/// with active Pro theme tokens (`Web3` / `Pocket Glass`, Light / Dark).
+Future<void> showDemoFeatureListSheet(BuildContext context) async {
+  final isVi = isVietnameseLocale(context);
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) {
+      final sheetPro = sheetContext.pro;
+      return Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            decoration: BoxDecoration(
+              color: sheetPro.bgElevated,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: sheetPro.borderSubtle),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: sheetPro.borderStrong,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    isVi ? 'Thử 6 tính năng' : 'Try 6 features',
+                    style: TextStyle(
+                      color: sheetPro.textPrimary,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    isVi
+                        ? 'Chọn một mục để tự bấm thử ngay.'
+                        : 'Pick one to try with real taps.',
+                    style: TextStyle(
+                      color: sheetPro.textSecondary,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: ValueListenableBuilder<Set<DemoFeatureTour>>(
+                        valueListenable: DemoModeManager.completedToursNotifier,
+                        builder: (context, completed, _) {
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (int i = 0;
+                                  i < DemoFeatureTour.values.length;
+                                  i++) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 0.75,
+                                    thickness: 0.75,
+                                    color: sheetPro.borderSubtle,
+                                  ),
+                                _DemoFeatureRow(
+                                  tour: DemoFeatureTour.values[i],
+                                  isVi: isVi,
+                                  completed: completed
+                                      .contains(DemoFeatureTour.values[i]),
+                                  pro: sheetPro,
+                                  onTap: () {
+                                    final tour = DemoFeatureTour.values[i];
+                                    Navigator.of(sheetContext).pop();
+                                    final nav = navigatorKey.currentState;
+                                    if (nav != null && nav.canPop()) {
+                                      nav.popUntil((route) => route.isFirst);
+                                    }
+                                    pageNavigationFrameworkKey.currentState
+                                        ?.changePage(0);
+                                    DemoModeManager.startFeatureTour(tour);
+                                  },
+                                ),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Divider(
+                    height: 0.75,
+                    thickness: 0.75,
+                    color: sheetPro.borderSubtle,
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: sheetPro.textPrimary,
+                          side: BorderSide(color: sheetPro.borderStrong),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () async {
+                          Navigator.of(sheetContext).pop();
+                          await DemoModeManager.exitDemoMode(
+                            startUsingApp: false,
+                          );
+                        },
+                        child: Text(
+                          isVi ? 'Quay lại giới thiệu' : 'Back to intro',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: sheetPro.pillSelectedBg,
+                          foregroundColor: sheetPro.pillSelectedFg,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () async {
+                          Navigator.of(sheetContext).pop();
+                          await DemoModeManager.exitDemoMode(
+                            startUsingApp: true,
+                          );
+                        },
+                        child: Text(
+                          isVi ? 'Bắt đầu dùng thật' : 'Start for real',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _DemoFeatureRow extends StatelessWidget {
+  const _DemoFeatureRow({
+    required this.tour,
+    required this.isVi,
+    required this.completed,
+    required this.pro,
+    required this.onTap,
+  });
+
+  final DemoFeatureTour tour;
+  final bool isVi;
+  final bool completed;
+  final ProTokens pro;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                completed
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 20,
+                color: completed ? pro.income : pro.textTertiary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  tour.title(isVi),
+                  style: TextStyle(
+                    color: pro.textPrimary,
+                    fontSize: 14.5,
+                    fontWeight: completed ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: pro.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pinned top banner shown whenever isolated Demo Mode is active.
+/// Styled with active Pro theme tokens (`Web3` & `Pocket Glass`, Light & Dark)
+/// and wraps cleanly on narrow phones and tablets.
 class PreviewDemoWarning extends StatelessWidget {
   const PreviewDemoWarning({super.key});
 
@@ -950,24 +1345,16 @@ class PreviewDemoWarning extends StatelessWidget {
         }
         final pro = context.pro;
         final isVi = isVietnameseLocale(context);
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        final bgColor = pro.isPocket
-            ? (isDark ? const Color(0xFF282036) : const Color(0xFF1A1622))
-            : const Color(0xFF141A08);
-        final borderColor = pro.isPocket
-            ? const Color(0xFFC4ACFF).withOpacity(0.55)
-            : const Color(0xFFC3FF26).withOpacity(0.65);
-        final badgeAccent =
-            pro.isPocket ? const Color(0xFFC4ACFF) : const Color(0xFFC3FF26);
+        final statusDotColor = pro.isPocket ? pro.accent : pro.brandLime;
 
         return Material(
-          color: bgColor,
-          elevation: 6,
+          color: pro.bgElevated,
+          elevation: 2,
           child: Container(
             width: double.infinity,
             decoration: BoxDecoration(
               border: Border(
-                bottom: BorderSide(color: borderColor, width: 1.2),
+                bottom: BorderSide(color: pro.borderStrong, width: 1.0),
               ),
             ),
             child: SafeArea(
@@ -988,7 +1375,7 @@ class PreviewDemoWarning extends StatelessWidget {
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: badgeAccent,
+                            color: statusDotColor,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -996,8 +1383,8 @@ class PreviewDemoWarning extends StatelessWidget {
                         Flexible(
                           child: Text(
                             isVi ? 'Đang xem chế độ demo' : 'Viewing demo mode',
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: pro.textPrimary,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1006,16 +1393,32 @@ class PreviewDemoWarning extends StatelessWidget {
                       ],
                     ),
                     Wrap(
-                      spacing: 8,
+                      spacing: 6,
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            side: BorderSide(
-                              color: Colors.white.withOpacity(0.45),
+                            foregroundColor: pro.textPrimary,
+                            side: BorderSide(color: pro.borderStrong),
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
                             ),
+                          ),
+                          onPressed: () => showDemoFeatureListSheet(context),
+                          child: Text(
+                            isVi ? 'Thử tính năng' : 'Try features',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: pro.textSecondary,
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -1030,15 +1433,15 @@ class PreviewDemoWarning extends StatelessWidget {
                           child: Text(
                             isVi ? 'Thoát demo' : 'Exit demo',
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: badgeAccent,
-                            foregroundColor: const Color(0xFF0A0B0D),
+                            backgroundColor: pro.pillSelectedBg,
+                            foregroundColor: pro.pillSelectedFg,
                             visualDensity: VisualDensity.compact,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
@@ -1051,9 +1454,9 @@ class PreviewDemoWarning extends StatelessWidget {
                             );
                           },
                           child: Text(
-                            isVi ? 'Bắt đầu sử dụng' : 'Start using app',
+                            isVi ? 'Bắt đầu dùng thật' : 'Start for real',
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -1077,12 +1480,33 @@ class PreviewDemoButton extends StatelessWidget {
     required this.nextNavigation,
     this.returnStep = 0,
     this.label,
+    this.asTextLink = false,
     super.key,
   });
 
   final Function nextNavigation;
   final int returnStep;
   final String? label;
+  final bool asTextLink;
+
+  void _openConfirm(BuildContext context, bool isVi) {
+    openPopup(
+      context,
+      title: isVi ? 'Xem thử chế độ demo' : 'Try demo mode',
+      description: isVi
+          ? 'Mở dữ liệu mẫu (VND ₫) tách biệt hoàn toàn với dữ liệu thật. Đồng bộ Drive, thông báo thật và gọi AI sẽ tạm khóa trong demo.'
+          : 'Open sample data (VND ₫) completely isolated from your real data. Drive sync, live notifications, and AI calls are paused in demo mode.',
+      onCancel: () {
+        popRoute(context);
+      },
+      onCancelLabel: isVi ? 'Hủy' : 'Cancel',
+      onSubmit: () {
+        popRoute(context);
+        nextNavigation(generatePreview: true, returnStep: returnStep);
+      },
+      onSubmitLabel: isVi ? 'Mở demo' : 'Open demo',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1090,6 +1514,20 @@ class PreviewDemoButton extends StatelessWidget {
     final isVi = isVietnameseLocale(context);
     final effectiveLabel =
         label ?? (isVi ? 'Xem thử demo' : 'Try the demo');
+    if (asTextLink) {
+      return TextButton(
+        style: TextButton.styleFrom(
+          foregroundColor: pro.textSecondary,
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+        ),
+        onPressed: () => _openConfirm(context, isVi),
+        child: Text(
+          effectiveLabel,
+          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+        ),
+      );
+    }
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         foregroundColor: pro.textPrimary,
@@ -1097,24 +1535,7 @@ class PreviewDemoButton extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       ),
-      onPressed: () {
-        openPopup(
-          context,
-          title: isVi ? 'Xem thử chế độ demo' : 'Try demo mode',
-          description: isVi
-              ? 'Mở dữ liệu mẫu (VND ₫) tách biệt hoàn toàn với dữ liệu thật. Đồng bộ Drive, thông báo thật và gọi AI sẽ tạm khóa trong demo.'
-              : 'Open sample data (VND ₫) completely isolated from your real data. Drive sync, live notifications, and AI calls are paused in demo mode.',
-          onCancel: () {
-            popRoute(context);
-          },
-          onCancelLabel: isVi ? 'Hủy' : 'Cancel',
-          onSubmit: () {
-            popRoute(context);
-            nextNavigation(generatePreview: true, returnStep: returnStep);
-          },
-          onSubmitLabel: isVi ? 'Mở demo' : 'Open demo',
-        );
-      },
+      onPressed: () => _openConfirm(context, isVi),
       child: Text(
         effectiveLabel,
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),

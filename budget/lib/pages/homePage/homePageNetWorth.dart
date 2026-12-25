@@ -2,6 +2,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -12,6 +13,7 @@ import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/charts/pie_chart_3d.dart';
 import 'package:budget/v2_features/stocks/pages/securities_wallet_detail_page.dart';
@@ -231,7 +233,7 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
 
               final bool isLight =
                   Theme.of(context).brightness == Brightness.light;
-              final bool isVi = context.locale.languageCode == 'vi';
+              final bool isVi = isVietnameseLocale(context);
               final Widget cardContent = Tappable(
                     borderRadius: NotionMetrics.radiusCard,
                     color: Colors.transparent,
@@ -758,30 +760,34 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                   start: NotionMetrics.screenPadding,
                   end: NotionMetrics.screenPadding,
                 ),
-                child: pro != null
-                    ? ProElevatedSurface(
-                        isHero: true,
-                        enableFocalGlow: true,
-                        borderRadius:
-                            BorderRadius.circular(NotionMetrics.radiusCard),
-                        child: cardContent,
-                      )
-                    : Container(
-                        constraints: const BoxConstraints(minHeight: 174),
-                        decoration: BoxDecoration(
+                child: DemoTourTarget(
+                  id: DemoTourTargetIds.homeNetWorthCard,
+                  borderRadius: NotionMetrics.radiusCard,
+                  child: pro != null
+                      ? ProElevatedSurface(
+                          isHero: true,
+                          enableFocalGlow: true,
                           borderRadius:
                               BorderRadius.circular(NotionMetrics.radiusCard),
-                          color: getColor(context, "lightDarkAccentHeavyLight"),
-                          border: Border.all(
-                            color: isLight
-                                ? NotionColors.hairlineBorder
-                                : Colors.white.withOpacity(0.08),
-                            width: 1,
+                          child: cardContent,
+                        )
+                      : Container(
+                          constraints: const BoxConstraints(minHeight: 174),
+                          decoration: BoxDecoration(
+                            borderRadius:
+                                BorderRadius.circular(NotionMetrics.radiusCard),
+                            color: getColor(context, "lightDarkAccentHeavyLight"),
+                            border: Border.all(
+                              color: isLight
+                                  ? NotionColors.hairlineBorder
+                                  : Colors.white.withOpacity(0.08),
+                              width: 1,
+                            ),
+                            boxShadow: boxShadowCheck(boxShadowGeneral(context)),
                           ),
-                          boxShadow: boxShadowCheck(boxShadowGeneral(context)),
+                          child: cardContent,
                         ),
-                        child: cardContent,
-                      ),
+                ),
               );
             },
           );

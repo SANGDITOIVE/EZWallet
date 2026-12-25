@@ -258,10 +258,10 @@ class _AutomationHubPageState extends ConsumerState<AutomationHubPage>
           children: <Widget>[
             SettingRow(
               title: isVietnameseLocale(context)
-                  ? 'Cải thiện độ chính xác nhận diện'
-                  : 'Improve recognition accuracy',
+                  ? 'Gửi thống kê ẩn danh'
+                  : 'Share anonymous stats',
               description: isVietnameseLocale(context)
-                  ? 'Đang bật sẵn, bạn có thể tắt bất cứ lúc nào trong Cài đặt. Khi tắt, ứng dụng ngừng gửi tín hiệu ẩn danh ngay lập tức.'
+                  ? 'Đang bật sẵn, bạn có thể tắt bất cứ lúc nào trong Cài đặt. Khi tắt, EZWallet ngừng gửi thống kê ẩn danh ngay lập tức.'
                   : 'Enabled by default; you can turn this off anytime in Settings. Turning it off stops uploads immediately.',
               icon: Icons.auto_fix_high_outlined,
               onTap: () => showAutoRulePrivacyDetailsDialog(

@@ -7,6 +7,10 @@ import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/database/demo_feature_tour.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -81,7 +85,8 @@ Future<void> processAndRouteVoiceTranscript({
       (appStateSettings["selectedWalletPk"]?.toString()) ??
       (wallets.isNotEmpty ? wallets.first.walletPk : null);
 
-  final online = await VoiceOfflineSyncService.hasInternetConnection();
+  final online =
+      DemoModeManager.isActive ? false : await VoiceOfflineSyncService.hasInternetConnection();
   if (!isStillActive()) return;
 
   if (!online) {
@@ -102,6 +107,37 @@ Future<void> processAndRouteVoiceTranscript({
         parentCtx,
         trade: localParsed.stockTrade!,
         rawTranscript: localParsed.rawTranscript,
+      );
+      return;
+    }
+    if (DemoModeManager.isActive) {
+      final parentCtx = getParentContext();
+      dismissOverlay();
+      if (parentCtx == null || !parentCtx.mounted) return;
+      TransactionCategory? matchedCat;
+      if (localParsed.categoryId != null) {
+        for (final c in categories) {
+          if (c.categoryPk == localParsed.categoryId) {
+            matchedCat = c;
+            break;
+          }
+        }
+      }
+      matchedCat ??= categories.firstWhere(
+        (c) => c.income == localParsed.isIncome,
+        orElse: () => categories.first,
+      );
+      await showCategoryFirstTransactionPopup(
+        parentCtx,
+        initialCategory: matchedCat,
+        initialIsIncome: localParsed.isIncome,
+        initialWalletPk: localParsed.walletId ?? fallbackWalletPk,
+        initialAmount:
+            localParsed.amountMinor > 0 ? localParsed.amountMinor : null,
+        initialTitle: localParsed.title,
+        initialNotes: localParsed.note,
+        initialBrandId: localParsed.brandId,
+        voiceRawTranscript: localParsed.rawTranscript,
       );
       return;
     }
@@ -300,11 +336,18 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
   String? _overlayToastDescription;
   IconData _overlayToastIcon = Icons.info_outline_rounded;
   bool _overlayToastIsError = false;
+  bool _demoVoiceSimulated = false;
 
   @override
   void initState() {
     super.initState();
     _loadDefaultLangAndPrewarm();
+    if (DemoModeManager.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DemoTourController.instance
+            .notifyEvent(DemoTourEvents.quickAddOpened);
+      });
+    }
     if (widget.isHoldSession) {
       voiceHoldReleaseRevision.addListener(_onExternalHoldRelease);
       voiceHoldCancelRevision.addListener(_onExternalHoldCancel);
@@ -467,6 +510,16 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
   }
 
   Future<void> _startRecordingImmediate() async {
+    // In Demo Mode, NEVER download voice models, NEVER request microphone
+    // permission, and NEVER call user AI API keys — show labeled simulated
+    // sample phrases so users can complete T1 safely offline.
+    if (DemoModeManager.isActive) {
+      HapticService.instance.play(Haptic.select);
+      setState(() => _demoVoiceSimulated = true);
+      DemoTourController.instance
+          .notifyEvent(DemoTourEvents.voiceSimulatedOpened);
+      return;
+    }
     final paths = await VoiceModelManager.instance.resolveModelPaths(_voiceLang);
     if (!mounted) return;
     if (paths == null) {
@@ -641,7 +694,106 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Curved focus strip with dimmed edges & smart pinned+most-used order (Mobile & Tablet)
-                    if (showCategoryStrip)
+                    if (_demoVoiceSimulated)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          isTablet ? 16 : NotionMetrics.screenPadding,
+                          0,
+                          isTablet ? 16 : NotionMetrics.screenPadding,
+                          10,
+                        ),
+                        child: Builder(
+                          builder: (ctx) {
+                            final isVi = isVietnameseLocale(ctx);
+                            final pro = ctx.maybePro;
+                            final samples = isVi
+                                ? const [
+                                    'ăn phở 50 nghìn',
+                                    'đổ xăng 80 nghìn',
+                                    'cà phê sáng 45 nghìn',
+                                  ]
+                                : const [
+                                    'pho 50k',
+                                    'gas 80k',
+                                    'morning coffee 45k',
+                                  ];
+                            return DemoTourTarget(
+                              id: DemoTourTargetIds.voiceSamplePhrase,
+                              borderRadius: 16,
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: pro?.bgElevated ??
+                                      (isDark
+                                          ? const Color(0xFF18181B)
+                                          : Colors.white),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: pro?.borderStrong ??
+                                        (isDark
+                                            ? Colors.white24
+                                            : Colors.black12),
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      isVi
+                                          ? 'Giọng nói (mô phỏng)'
+                                          : 'Voice entry (simulated)',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: pro?.textSecondary ??
+                                            (isDark
+                                                ? Colors.white70
+                                                : Colors.black54),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        for (final phrase in samples)
+                                          ActionChip(
+                                            label: Text(phrase),
+                                            onPressed: () {
+                                              HapticService.instance
+                                                  .play(Haptic.select);
+                                              unawaited(
+                                                processAndRouteVoiceTranscript(
+                                                  transcript: phrase,
+                                                  getParentContext: () =>
+                                                      widget.parentContext,
+                                                  dismissOverlay: () {
+                                                    if (mounted) {
+                                                      Navigator.of(context)
+                                                          .pop();
+                                                    }
+                                                  },
+                                                  isStillActive: () => mounted,
+                                                  onStatusUpdate: (_) {},
+                                                  initialWalletPk:
+                                                      widget.initialWalletPk,
+                                                  onScanCompleted:
+                                                      widget.onScanCompleted,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      )
+                    else if (showCategoryStrip)
                       ValueListenableBuilder<int>(
                         valueListenable: quickCategoriesRevision,
                         builder: (ctx, _, __) {
@@ -929,31 +1081,39 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                 isDark: isDark),
                                                             Expanded(
                                                               child:
-                                                                  _QuickClusterButton(
-                                                                icon: pro != null
-                                                                    ? LucideIcons
-                                                                        .arrowLeftRight
-                                                                    : Icons
-                                                                        .swap_horiz_rounded,
-                                                                label:
-                                                                    'transfer'
-                                                                        .tr(),
-                                                                accent: pro
-                                                                        ?.info ??
-                                                                    NotionColors
-                                                                        .notionBlue,
-                                                                onTap: () {
-                                                                  HapticService
-                                                                      .instance
-                                                                      .play(Haptic
-                                                                          .tap);
-                                                                  Navigator.of(
-                                                                          context)
-                                                                      .pop();
-                                                                  _openTransferSheet(
-                                                                      widget
-                                                                          .parentContext);
-                                                                },
+                                                                  DemoTourTarget(
+                                                                id: DemoTourTargetIds
+                                                                    .quickAddTransfer,
+                                                                borderRadius:
+                                                                    12,
+                                                                child:
+                                                                    _QuickClusterButton(
+                                                                  icon: pro !=
+                                                                          null
+                                                                      ? LucideIcons
+                                                                          .arrowLeftRight
+                                                                      : Icons
+                                                                          .swap_horiz_rounded,
+                                                                  label:
+                                                                      'transfer'
+                                                                          .tr(),
+                                                                  accent: pro
+                                                                          ?.info ??
+                                                                      NotionColors
+                                                                          .notionBlue,
+                                                                  onTap: () {
+                                                                    HapticService
+                                                                        .instance
+                                                                        .play(Haptic
+                                                                            .tap);
+                                                                    Navigator.of(
+                                                                            context)
+                                                                        .pop();
+                                                                    _openTransferSheet(
+                                                                        widget
+                                                                            .parentContext);
+                                                                  },
+                                                                ),
                                                               ),
                                                             ),
                                                             _ClusterDivider(
@@ -961,24 +1121,30 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                             SizedBox(
                                                               width: 54,
                                                               height: 64,
-                                                              child: InkWell(
-                                                                onTap: () {
-                                                                  HapticService
-                                                                      .instance
-                                                                      .play(Haptic
-                                                                          .tap);
-                                                                  Navigator.of(
-                                                                          context)
-                                                                      .pop();
-                                                                  _runReceiptScan(
-                                                                    widget
-                                                                        .parentContext,
-                                                                    onScanCompleted:
-                                                                        widget
-                                                                            .onScanCompleted,
-                                                                  );
-                                                                },
-                                                                child: Center(
+                                                              child:
+                                                                  DemoTourTarget(
+                                                                id: DemoTourTargetIds
+                                                                    .quickAddReceipt,
+                                                                borderRadius:
+                                                                    12,
+                                                                child: InkWell(
+                                                                  onTap: () {
+                                                                    HapticService
+                                                                        .instance
+                                                                        .play(Haptic
+                                                                            .tap);
+                                                                    Navigator.of(
+                                                                            context)
+                                                                        .pop();
+                                                                    _runReceiptScan(
+                                                                      widget
+                                                                          .parentContext,
+                                                                      onScanCompleted:
+                                                                          widget
+                                                                              .onScanCompleted,
+                                                                    );
+                                                                  },
+                                                                  child: Center(
                                                                   child:
                                                                       Container(
                                                                     width: 42,
@@ -1026,6 +1192,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                   ),
                                                                 ),
                                                               ),
+                                                              ),
                                                             ),
                                                           ],
                                                         ),
@@ -1041,7 +1208,11 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                     : 58,
                                                 height: double.infinity,
                                                 child: isRecording
-                                                    ? Material(
+                                                    ? DemoTourTarget(
+                                                        id: DemoTourTargetIds
+                                                            .voiceStopButton,
+                                                        borderRadius: 12,
+                                                        child: Material(
                                                         color: Colors.transparent,
                                                         child: InkWell(
                                                           onTap: () {
@@ -1092,8 +1263,13 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                             ),
                                                           ),
                                                         ),
+                                                      ),
                                                       )
-                                                    : Listener(
+                                                    : DemoTourTarget(
+                                                        id: DemoTourTargetIds
+                                                            .quickAddMic,
+                                                        borderRadius: 12,
+                                                        child: Listener(
                                                         behavior: HitTestBehavior
                                                             .opaque,
                                                         onPointerDown:
@@ -1144,6 +1320,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                             ),
                                                           ),
                                                         ),
+                                                      ),
                                                       ),
                                               ),
                                             ],
@@ -1339,9 +1516,21 @@ Future<void> runQuickReceiptScan(
 
 void _openTransferSheet(BuildContext context) {
   final allWallets = Provider.of<AllWallets>(context, listen: false);
-  final selectedWallet =
+  TransactionWallet? selectedWallet =
       allWallets.indexedByPk[appStateSettings["selectedWalletPk"]] ??
           (allWallets.list.isNotEmpty ? allWallets.list.first : null);
+  TransactionWallet? initialToWallet;
+  double? initialAmount;
+  String? initialTitle;
+  if (DemoModeManager.isActive &&
+      DemoModeManager.activeTourNotifier.value == DemoFeatureTour.multiWallet) {
+    final isVi = isVietnameseLocale(context);
+    selectedWallet =
+        allWallets.indexedByPk['demo-wallet-bank'] ?? selectedWallet;
+    initialToWallet = allWallets.indexedByPk['demo-wallet-savings'];
+    initialAmount = 500000;
+    initialTitle = isVi ? 'Chuyển sang tiết kiệm' : 'Transfer to savings';
+  }
   if (selectedWallet == null) return;
   openBottomSheet(
     context,
@@ -1349,6 +1538,9 @@ void _openTransferSheet(BuildContext context) {
     TransferBalancePopup(
       allowEditWallet: true,
       wallet: selectedWallet,
+      initialToWallet: initialToWallet,
+      initialAmount: initialAmount,
+      initialTitle: initialTitle,
     ),
   );
 }
@@ -2237,6 +2429,11 @@ class _CategoryFirstTransactionFormPageState
       _selectedDate = DateTime(dt.year, dt.month, dt.day);
       _selectedTime = TimeOfDay(hour: dt.hour, minute: dt.minute);
     }
+    if (DemoModeManager.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DemoTourController.instance.notifyEvent(DemoTourEvents.txFormOpened);
+      });
+    }
   }
 
   @override
@@ -2379,6 +2576,9 @@ class _CategoryFirstTransactionFormPageState
         );
       }
       if (!mounted) return;
+      if (DemoModeManager.isActive) {
+        DemoTourController.instance.notifyEvent(DemoTourEvents.txSaved);
+      }
       HapticService.instance.play(Haptic.success);
       if (context.maybePro != null) {
         await showDialog<void>(
@@ -2877,34 +3077,38 @@ class _CategoryFirstTransactionFormPageState
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: SlideToConfirm(
-                          height: 60,
-                          label: isVietnameseLocale(context)
-                              ? 'Trượt để lưu'
-                              : 'Slide to save',
-                          confirmingLabel: isVietnameseLocale(context)
-                              ? 'Đang lưu...'
-                              : 'Saving...',
-                          doneLabel: isVietnameseLocale(context)
-                              ? 'Đã lưu'
-                              : 'Saved',
-                          disabled: _saving,
-                          resetAfter: const Duration(milliseconds: 1800),
-                          onConfirm: () async {
-                            final parsedAmount =
-                                _evaluateAmount(_amountCtrl.text);
-                            if (parsedAmount == null || parsedAmount <= 0) {
-                              _amountShakeCtrl.shake();
-                              openSnackbar(
-                                SnackbarMessage(
-                                  icon: Icons.warning_amber_rounded,
-                                  title: 'please-enter-amount'.tr(),
-                                ),
-                              );
-                              throw StateError('invalid_amount');
-                            }
-                            await _saveTransaction();
-                          },
+                        child: DemoTourTarget(
+                          id: DemoTourTargetIds.txFormSave,
+                          borderRadius: 30,
+                          child: SlideToConfirm(
+                            height: 60,
+                            label: isVietnameseLocale(context)
+                                ? 'Trượt để lưu'
+                                : 'Slide to save',
+                            confirmingLabel: isVietnameseLocale(context)
+                                ? 'Đang lưu...'
+                                : 'Saving...',
+                            doneLabel: isVietnameseLocale(context)
+                                ? 'Đã lưu'
+                                : 'Saved',
+                            disabled: _saving,
+                            resetAfter: const Duration(milliseconds: 1800),
+                            onConfirm: () async {
+                              final parsedAmount =
+                                  _evaluateAmount(_amountCtrl.text);
+                              if (parsedAmount == null || parsedAmount <= 0) {
+                                _amountShakeCtrl.shake();
+                                openSnackbar(
+                                  SnackbarMessage(
+                                    icon: Icons.warning_amber_rounded,
+                                    title: 'please-enter-amount'.tr(),
+                                  ),
+                                );
+                                throw StateError('invalid_amount');
+                              }
+                              await _saveTransaction();
+                            },
+                          ),
                         ),
                       ),
                     ],

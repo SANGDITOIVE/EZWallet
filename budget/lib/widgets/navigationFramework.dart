@@ -6,6 +6,7 @@ import 'package:budget/v2_features/home/ezwallet_tabs.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
@@ -130,6 +131,11 @@ class InitialPageRouteNavigator extends StatelessWidget {
                   ? OnBoardingPage(
                       key: ValueKey("Onboarding"),
                       initialStep: DemoModeManager.consumePendingOnboardingStep(
+                        sharedPreferences,
+                        fallback: 0,
+                      ),
+                      initialFeatureIndex:
+                          DemoModeManager.consumePendingOnboardingFeatureIndex(
                         sharedPreferences,
                         fallback: 0,
                       ),
@@ -433,6 +439,9 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
       previousPage = currentPage;
       currentPage = page;
     });
+    if (DemoModeManager.isActive && page == 3) {
+      DemoTourController.instance.notifyEvent(DemoTourEvents.moreTabOpened);
+    }
     HapticService.instance.play(Haptic.select);
   }
 

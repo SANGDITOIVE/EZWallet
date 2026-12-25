@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
 
@@ -436,6 +437,7 @@ class _PendingCardView extends StatelessWidget {
                       ReviewCardActionButtons(
                         onDismiss: onDismissTap!,
                         onApprove: onApproveTap!,
+                        highlightApproveForTour: stackIndex == 1,
                         height: 52,
                       )
                     else
@@ -493,12 +495,14 @@ class ReviewCardActionButtons extends StatelessWidget {
   final VoidCallback onDismiss;
   final VoidCallback onApprove;
   final double height;
+  final bool highlightApproveForTour;
 
   const ReviewCardActionButtons({
     super.key,
     required this.onDismiss,
     required this.onApprove,
     this.height = 48,
+    this.highlightApproveForTour = false,
   });
 
   @override
@@ -531,22 +535,27 @@ class ReviewCardActionButtons extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Expanded(
-          child: SizedBox(
-            height: height,
-            child: Semantics(
-              button: true,
-              label: 'v2.inbox.approve'.tr(),
-              child: Material(
-                color: const Color(0xFF16A34A),
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
+          child: DemoTourTarget(
+            id: DemoTourTargetIds.pendingApproveBtn,
+            enabled: highlightApproveForTour,
+            borderRadius: 10,
+            child: SizedBox(
+              height: height,
+              child: Semantics(
+                button: true,
+                label: 'v2.inbox.approve'.tr(),
+                child: Material(
+                  color: const Color(0xFF16A34A),
                   borderRadius: BorderRadius.circular(10),
-                  onTap: onApprove,
-                  child: const Center(
-                    child: Icon(
-                      Icons.circle_outlined,
-                      size: 25,
-                      color: Colors.white,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: onApprove,
+                    child: const Center(
+                      child: Icon(
+                        Icons.circle_outlined,
+                        size: 25,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),

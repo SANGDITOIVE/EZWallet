@@ -232,6 +232,11 @@ class MainActivity : FlutterFragmentActivity() {
                         } else {
                             true
                         }
+                        val isPowerSave = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            pm?.isPowerSaveMode == true
+                        } else {
+                            false
+                        }
                         val postNotifications = NotificationManagerCompat
                             .from(applicationContext)
                             .areNotificationsEnabled()
@@ -239,10 +244,20 @@ class MainActivity : FlutterFragmentActivity() {
                             mapOf(
                                 "notificationListenerEnabled" to isListenerEnabled(),
                                 "ignoringBatteryOptimizations" to ignoringBattery,
+                                "isPowerSaveMode" to isPowerSave,
                                 "postNotificationsEnabled" to postNotifications,
                                 "androidSdkInt" to Build.VERSION.SDK_INT
                             )
                         )
+                    }
+                    "isPowerSaveMode" -> {
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        val isPowerSave = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                            pm?.isPowerSaveMode == true
+                        } else {
+                            false
+                        }
+                        result.success(isPowerSave)
                     }
                     "openNotificationListenerSettings" -> {
                         val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)

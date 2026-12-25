@@ -1,4 +1,7 @@
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
@@ -84,8 +87,12 @@ class WalletEntry extends StatelessWidget {
                     ? "transaction".tr().toLowerCase()
                     : "transactions".tr().toLowerCase());
 
-        return Container(
-          padding: const EdgeInsetsDirectional.only(start: 6, end: 6),
+        return DemoTourTarget(
+          id: DemoTourTargetIds.walletCardStocks,
+          enabled: walletWithDetails.wallet.walletPk == 'demo-wallet-stocks',
+          borderRadius: NotionMetrics.radiusCard,
+          child: Container(
+            padding: const EdgeInsetsDirectional.only(start: 6, end: 6),
           decoration: BoxDecoration(
             borderRadius:
                 BorderRadiusDirectional.circular(NotionMetrics.radiusCard),
@@ -204,6 +211,30 @@ class WalletEntry extends StatelessWidget {
                   ),
                 ),
                 onTap: () async {
+                  if (DemoModeManager.isActive &&
+                      walletWithDetails.wallet.walletPk ==
+                          'demo-wallet-stocks') {
+                    final stepId = DemoTourController.instance.currentStepId;
+                    if (stepId == 't4_s2') {
+                      setPrimaryWallet(walletWithDetails.wallet.walletPk,
+                          allWallets:
+                              Provider.of<AllWallets>(context, listen: false));
+                      pushRoute(
+                        context,
+                        WalletDetailsPage(wallet: walletWithDetails.wallet),
+                      );
+                      DemoTourController.instance
+                          .notifyEvent(DemoTourEvents.walletStocksSelected);
+                      return;
+                    }
+                    if (stepId == 't5_s1') {
+                      setPrimaryWallet(walletWithDetails.wallet.walletPk,
+                          allWallets:
+                              Provider.of<AllWallets>(context, listen: false));
+                      openContainer();
+                      return;
+                    }
+                  }
                   if (selected) {
                     openContainer();
                   } else {
@@ -224,6 +255,7 @@ class WalletEntry extends StatelessWidget {
               );
             },
           ),
+        ),
         );
       },
     );

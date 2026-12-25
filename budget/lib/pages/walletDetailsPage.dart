@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -1454,24 +1455,14 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                     ),
                   ];
                 },
-                body: Builder(
-                  builder: (contextPageView) {
-                    return TabBarView(
-                      controller: _tabController,
-                      children: [
-                        ScrollbarWrap(
-                          child: CustomScrollView(
-                            slivers: [
-                              SliverPinnedOverlapInjector(
-                                handle: NestedScrollView
-                                    .sliverOverlapAbsorberHandleFor(
-                                        contextPageView),
-                              ),
-                              ...currentTabPage,
-                            ],
-                          ),
-                        ),
-                        if (widget.wallet == null)
+                body: DemoTourTarget(
+                  id: DemoTourTargetIds.walletDetailsList,
+                  borderRadius: 16,
+                  child: Builder(
+                    builder: (contextPageView) {
+                      return TabBarView(
+                        controller: _tabController,
+                        children: [
                           ScrollbarWrap(
                             child: CustomScrollView(
                               slivers: [
@@ -1480,13 +1471,27 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                       .sliverOverlapAbsorberHandleFor(
                                           contextPageView),
                                 ),
-                                ...historyTabPage,
+                                ...currentTabPage,
                               ],
                             ),
                           ),
-                      ],
-                    );
-                  },
+                          if (widget.wallet == null)
+                            ScrollbarWrap(
+                              child: CustomScrollView(
+                                slivers: [
+                                  SliverPinnedOverlapInjector(
+                                    handle: NestedScrollView
+                                        .sliverOverlapAbsorberHandleFor(
+                                            contextPageView),
+                                  ),
+                                  ...historyTabPage,
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
               // Selected period dropdown switcher

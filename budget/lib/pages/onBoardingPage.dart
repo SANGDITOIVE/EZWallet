@@ -1,11 +1,14 @@
-import 'package:budget/core/theme/pro_assets.dart';
+import 'dart:async';
+
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/database/demo_feature_tour.dart';
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/legalDocsPage.dart';
+import 'package:budget/pages/onboarding/onboarding_motion_media.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
@@ -25,119 +28,121 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class _FeatureSlideSpec {
-  final String assetFileName;
-  final String titleVi;
-  final String titleEn;
-  final String subtitleVi;
-  final String subtitleEn;
-  final IconData icon;
-  final List<String> pillsVi;
-  final List<String> pillsEn;
-  final String Function(ProAssets assets) fallbackAsset;
-
   const _FeatureSlideSpec({
-    required this.assetFileName,
+    required this.scene,
     required this.titleVi,
     required this.titleEn,
-    required this.subtitleVi,
-    required this.subtitleEn,
-    required this.icon,
-    required this.pillsVi,
-    required this.pillsEn,
-    required this.fallbackAsset,
+    required this.descVi,
+    required this.descEn,
+    this.noteVi,
+    this.noteEn,
   });
+
+  final OnboardingMediaScene scene;
+  final String titleVi;
+  final String titleEn;
+  final String descVi;
+  final String descEn;
+  final String? noteVi;
+  final String? noteEn;
 }
 
-final List<_FeatureSlideSpec> _kFeatureSlides = [
+const List<_FeatureSlideSpec> _kFeatureSlides = [
   _FeatureSlideSpec(
-    assetFileName: 'feature_smart_capture.png',
-    titleVi: 'Ghi nhanh đa nguồn & Hộp thư duyệt',
-    titleEn: 'Smart Capture & Swipe Inbox',
-    subtitleVi:
-        'Nhập bằng giọng nói tiếng Việt, quét hóa đơn OCR và tự bắt thông báo ngân hàng vào Hộp thư duyệt quẹt thẻ trước khi lưu.',
-    subtitleEn:
-        'Capture via voice, receipt OCR, and bank notifications into a review inbox before posting to your ledger.',
-    icon: Icons.mic_rounded,
-    pillsVi: const ['Giọng nói', 'Quét hóa đơn', 'Thông báo'],
-    pillsEn: const ['Voice', 'Receipt OCR', 'Notifications'],
-    fallbackAsset: (a) => a.bentoCashflow,
+    scene: OnboardingMediaScene.voice,
+    titleVi: 'Nói là ghi.',
+    titleEn: 'Just say it.',
+    descVi: 'Đọc một câu, giao dịch tự vào sổ.',
+    descEn: 'Speak once, it gets logged.',
+    noteVi: 'Cần tải ~28–38 MB.',
+    noteEn: '~28–38 MB download.',
   ),
   _FeatureSlideSpec(
-    assetFileName: 'feature_multi_wallet.png',
-    titleVi: 'Quản lý đa ví linh hoạt',
-    titleEn: 'Multi-Wallet Management',
-    subtitleVi:
-        'Theo dõi đồng thời ví Tiền mặt, tài khoản Ngân hàng và danh mục Chứng khoán với biểu đồ giá ngoại tuyến.',
-    subtitleEn:
-        'Track Cash, Bank accounts, and Securities portfolios together with cached offline price charts.',
-    icon: Icons.account_balance_wallet_rounded,
-    pillsVi: const ['Tiền mặt', 'Ngân hàng', 'Chứng khoán'],
-    pillsEn: const ['Cash', 'Bank', 'Securities'],
-    fallbackAsset: (a) => a.heroNetWorth,
+    scene: OnboardingMediaScene.notifications,
+    titleVi: 'Ngân hàng báo, EZWallet ghi.',
+    titleEn: 'Bank pings, EZWallet logs.',
+    descVi: 'Thông báo chuyển khoản chờ bạn duyệt.',
+    descEn: 'Transfer alerts wait for your approval.',
+    noteVi: 'Chỉ trên Android.',
+    noteEn: 'Android only.',
   ),
   _FeatureSlideSpec(
-    assetFileName: 'feature_budget_goals.png',
-    titleVi: 'Ngân sách, Định kỳ & Mục tiêu',
-    titleEn: 'Budgets, Recurring & Goals',
-    subtitleVi:
-        'Kiểm soát chi tiêu theo danh mục, theo dõi đăng ký hàng tháng và tích lũy từng bước cho mục tiêu tiết kiệm.',
-    subtitleEn:
-        'Keep spending on track by category, monitor monthly subscriptions, and progress toward savings goals.',
-    icon: Icons.savings_rounded,
-    pillsVi: const ['Ngân sách', 'Định kỳ', 'Mục tiêu'],
-    pillsEn: const ['Budgets', 'Recurring', 'Goals'],
-    fallbackAsset: (a) => a.bannerOverview,
+    scene: OnboardingMediaScene.receipt,
+    titleVi: 'Chụp là xong.',
+    titleEn: 'Snap it.',
+    descVi: 'Chụp hóa đơn, EZWallet đọc giúp số tiền.',
+    descEn: 'Photograph a receipt to read the amount.',
+    noteVi: 'Quét AI cần key riêng.',
+    noteEn: 'AI needs your key.',
   ),
   _FeatureSlideSpec(
-    assetFileName: 'feature_analytics.png',
-    titleVi: 'Phân tích biểu đồ & Báo cáo',
-    titleEn: 'Analytics & Cashflow Reports',
-    subtitleVi:
-        'Biểu đồ thu chi, phân bổ danh mục và xu hướng tài sản ròng rõ ràng trên cả điện thoại và máy tính bảng.',
-    subtitleEn:
-        'Clear cashflow breakdowns, category shares, and net worth trends tuned for phone and tablet.',
-    icon: Icons.pie_chart_rounded,
-    pillsVi: const ['Thu chi', 'Danh mục', 'Tài sản ròng'],
-    pillsEn: const ['Cashflow', 'Categories', 'Net Worth'],
-    fallbackAsset: (a) => a.bentoDonut,
+    scene: OnboardingMediaScene.multiWallet,
+    titleVi: 'Mỗi khoản một ví.',
+    titleEn: 'A wallet for everything.',
+    descVi: 'Xem riêng từng ví, hoặc gộp lại.',
+    descEn: 'View each wallet, or all together.',
   ),
   _FeatureSlideSpec(
-    assetFileName: 'feature_plugins_sync.png',
-    titleVi: 'Tiện ích mở rộng chạy trên máy',
-    titleEn: 'Add-ons that run on device',
-    subtitleVi:
-        'Cài thêm tiện ích khi cần, chạy tách biệt và không đọc dữ liệu sổ chi tiêu của bạn.',
-    subtitleEn:
-        'Install extras only when you want them, isolated from your personal ledger.',
-    icon: Icons.shield_rounded,
-    pillsVi: const ['Tiện ích', 'Tách biệt', 'Riêng tư'],
-    pillsEn: const ['Add-ons', 'Isolated', 'Private'],
-    fallbackAsset: (a) => a.badgeEz,
+    scene: OnboardingMediaScene.stocks,
+    titleVi: 'Cổ phiếu cũng có ví.',
+    titleEn: 'Stocks get a wallet too.',
+    descVi: 'Theo dõi danh mục cạnh khoản chi.',
+    descEn: 'Track your portfolio beside daily spending.',
+  ),
+  _FeatureSlideSpec(
+    scene: OnboardingMediaScene.plugins,
+    titleVi: 'Cần gì cài nấy.',
+    titleEn: 'Add what you need.',
+    descVi: 'Thêm tiện ích khi cần, không thì thôi.',
+    descEn: 'Install extras only when you want.',
+    noteVi: 'Chỉ trên Android.',
+    noteEn: 'Android only.',
   ),
 ];
 
 class OnBoardingPage extends StatelessWidget {
   const OnBoardingPage({
-    Key? key,
+    super.key,
     this.popNavigationWhenDone = false,
     this.showPreviewDemoButton = true,
     this.initialStep = 0,
-  }) : super(key: key);
+    this.initialFeatureIndex = 0,
+    this.enableVideo = true,
+  });
 
   final bool popNavigationWhenDone;
   final bool showPreviewDemoButton;
   final int initialStep;
+  final int initialFeatureIndex;
+  final bool enableVideo;
 
   @override
   Widget build(BuildContext context) {
     final pro = context.pro;
-    return Scaffold(
-      backgroundColor: pro.bgBase,
-      resizeToAvoidBottomInset: true,
-      body: OnBoardingPageBody(
-        popNavigationWhenDone: popNavigationWhenDone,
-        showPreviewDemoButton: showPreviewDemoButton,
-        initialStep: initialStep,
+    final overlayStyle = pro.isDark
+        ? SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+          )
+        : SystemUiOverlayStyle.dark.copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+          );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        backgroundColor: pro.bgBase,
+        extendBody: true,
+        extendBodyBehindAppBar: true,
+        resizeToAvoidBottomInset: true,
+        body: OnBoardingPageBody(
+          popNavigationWhenDone: popNavigationWhenDone,
+          showPreviewDemoButton: showPreviewDemoButton,
+          initialStep: initialStep,
+          initialFeatureIndex: initialFeatureIndex,
+          enableVideo: enableVideo,
+        ),
       ),
     );
   }
@@ -145,34 +150,55 @@ class OnBoardingPage extends StatelessWidget {
 
 class OnBoardingPageBody extends StatefulWidget {
   const OnBoardingPageBody({
-    Key? key,
+    super.key,
     this.popNavigationWhenDone = false,
     this.showPreviewDemoButton = true,
     this.initialStep = 0,
-  }) : super(key: key);
+    this.initialFeatureIndex = 0,
+    this.enableVideo = true,
+  });
 
   final bool popNavigationWhenDone;
   final bool showPreviewDemoButton;
   final int initialStep;
+  final int initialFeatureIndex;
+  final bool enableVideo;
 
   @override
   State<OnBoardingPageBody> createState() => OnBoardingPageBodyState();
 }
 
-class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
+class OnBoardingPageBodyState extends State<OnBoardingPageBody>
+    with WidgetsBindingObserver {
+  /// External DemoModeManager step contract:
+  /// 0 = Welcome, 1 = Features (6 slides), 2 = Policy, 3 = Wallet,
+  /// 4 = Permissions & downloads, 5 = Done.
   static const int totalSteps = 6;
+  static const int _totalStorySegments = 11; // 1 + 6 + 4
 
   late int _currentStep = widget.initialStep.clamp(0, totalSteps - 1);
-  late final PageController _stepController =
-      PageController(initialPage: _currentStep);
-  final PageController _featureController = PageController();
-  int _featureIndex = 0;
+  late int _featureIndex =
+      widget.initialFeatureIndex.clamp(0, _kFeatureSlides.length - 1);
 
-  // Step 3: Policy & Anonymous Signals (default ON)
+  /// Unified story controller for full-bleed Welcome (0) + Feature slides (1..6).
+  late final PageController _storyController = PageController(
+    initialPage: _currentStep == 0 ? 0 : (_featureIndex + 1),
+  );
+  double _storyPage = 0.0;
+
+  late final OnboardingVideoPool _videoPool = OnboardingVideoPool(
+    maxLiveControllers: 2,
+    enableVideo: widget.enableVideo,
+  );
+  bool _powerSaveMode = false;
+  bool _lastIsLight = false;
+  bool _hasSyncedMediaOnce = false;
+
+  // Step 2: Policy & Anonymous Stats (default ON)
   bool _autoRuleImprovementEnabled =
       AutoRuleConsentPrefs.isEnabled(sharedPreferences);
 
-  // Step 4: First Wallet & Currency (default VND ₫)
+  // Step 3: First Wallet & Currency (default VND ₫)
   late final TextEditingController _walletNameController =
       TextEditingController(text: 'Tiền mặt');
   bool _walletNameTouched = false;
@@ -181,7 +207,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
   String _selectedCurrency = 'vnd';
   String _savedWalletSummaryName = '';
 
-  // Step 5: Automation / AI / Voice (default Wi-Fi-only ON)
+  // Step 4: Permissions & Downloads (default Wi-Fi-only ON)
   bool _wifiOnlyDownloads = WifiOnlyDownloadPrefs.isEnabled(sharedPreferences);
 
   late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
@@ -192,37 +218,77 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
   final FocusNode _focusNode = FocusNode();
   late FocusAttachment _focusAttachment;
 
+  int get _storySegmentIndex {
+    if (_currentStep == 0) return 0;
+    if (_currentStep == 1) return 1 + _featureIndex;
+    return 5 + _currentStep; // 2->7, 3->8, 4->9, 5->10
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _storyPage = _currentStep == 0 ? 0.0 : (_featureIndex + 1).toDouble();
+    _storyController.addListener(_onStoryScroll);
+
     _focusAttachment = _focusNode.attach(context, onKeyEvent: (node, event) {
       if (event is KeyDownEvent) {
         if (event.logicalKey == LogicalKeyboardKey.escape) {
-          if (widget.popNavigationWhenDone) {
-            popRoute(context);
-          }
+          if (widget.popNavigationWhenDone) popRoute(context);
           return KeyEventResult.handled;
         }
         if (event.logicalKey == LogicalKeyboardKey.arrowRight &&
             _currentStep < totalSteps - 1 &&
             _currentStep != 2) {
-          _goToStep(_currentStep + 1);
+          _advancePrimary();
           return KeyEventResult.handled;
         }
-        if (event.logicalKey == LogicalKeyboardKey.arrowLeft &&
-            _currentStep > 0) {
-          _goToStep(_currentStep - 1);
-          return KeyEventResult.handled;
+        if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+          if (_currentStep > 0 || _featureIndex > 0) {
+            _goBack();
+            return KeyEventResult.handled;
+          }
         }
       }
       return KeyEventResult.ignored;
     });
 
+    unawaited(_refreshPowerSaveMode());
     Future.delayed(Duration.zero, () async {
       if (!DemoModeManager.isActive) {
         await initializeDefaultDatabase();
       }
     });
+  }
+
+  void _onStoryScroll() {
+    if (!_storyController.hasClients) return;
+    final nextPage = _storyController.page;
+    if (nextPage == null || (nextPage - _storyPage).abs() < 0.002) return;
+    setState(() => _storyPage = nextPage);
+  }
+
+  Future<void> _refreshPowerSaveMode() async {
+    final enabled = await PowerSaveModeDetector.isPowerSaveMode();
+    if (!mounted) return;
+    if (enabled != _powerSaveMode) {
+      _powerSaveMode = enabled;
+      _syncMotionPolicy(context);
+      _syncActiveMedia();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _videoPool.setLifecyclePaused(false);
+      unawaited(_refreshPowerSaveMode());
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _videoPool.setLifecyclePaused(true);
+    }
   }
 
   @override
@@ -234,6 +300,44 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
         _walletNameController.text = defaultName;
       }
     }
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final themeChanged = _hasSyncedMediaOnce && isLight != _lastIsLight;
+    _lastIsLight = isLight;
+    _syncMotionPolicy(context);
+    if (!_hasSyncedMediaOnce || themeChanged) {
+      _hasSyncedMediaOnce = true;
+      _syncActiveMedia();
+    }
+  }
+
+  void _syncMotionPolicy(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _videoPool.setMotionDisabled(reduceMotion || _powerSaveMode);
+  }
+
+  void _syncActiveMedia() {
+    final isLight = _lastIsLight;
+    if (_currentStep == 0) {
+      _videoPool.focus(
+        activeAsset: OnboardingMediaScene.welcome.videoAssetPath(isLight: isLight),
+        preloadAsset: _kFeatureSlides.first.scene.videoAssetPath(isLight: isLight),
+      );
+      return;
+    }
+    if (_currentStep == 1) {
+      final currentScene = _kFeatureSlides[_featureIndex].scene;
+      final nextScene = _featureIndex + 1 < _kFeatureSlides.length
+          ? _kFeatureSlides[_featureIndex + 1].scene
+          : OnboardingMediaScene.formHeader;
+      _videoPool.focus(
+        activeAsset: currentScene.videoAssetPath(isLight: isLight),
+        preloadAsset: nextScene.videoAssetPath(isLight: isLight),
+      );
+      return;
+    }
+    _videoPool.focus(
+      activeAsset: OnboardingMediaScene.formHeader.videoAssetPath(isLight: isLight),
+    );
   }
 
   Future<void> _switchLocale(String code) async {
@@ -261,13 +365,17 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     if (!_walletNameTouched) {
       _walletNameController.text = code == 'vi' ? 'Tiền mặt' : 'Cash';
     }
+    // Intentionally do NOT call _syncActiveMedia() here so playing video keeps
+    // running smoothly without reloading when switching languages.
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    _stepController.dispose();
-    _featureController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _storyController.removeListener(_onStoryScroll);
+    _storyController.dispose();
+    _videoPool.dispose();
     _walletNameController.dispose();
     _walletBalanceController.dispose();
     _privacyTap.dispose();
@@ -276,15 +384,69 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     super.dispose();
   }
 
-  void _goToStep(int step) {
+  void _goToStep(int step, {int? featureIndex}) {
     final target = step.clamp(0, totalSteps - 1);
-    setState(() => _currentStep = target);
-    if (_stepController.hasClients) {
-      _stepController.animateToPage(
-        target,
-        duration: const Duration(milliseconds: 360),
-        curve: Curves.easeOutCubic,
-      );
+    final nextFeature = featureIndex != null
+        ? featureIndex.clamp(0, _kFeatureSlides.length - 1)
+        : _featureIndex;
+    final wasStory = _currentStep <= 1;
+    final isStory = target <= 1;
+
+    setState(() {
+      _currentStep = target;
+      _featureIndex = nextFeature;
+    });
+
+    if (isStory) {
+      final storyPage = target == 0 ? 0 : (nextFeature + 1);
+      _storyPage = storyPage.toDouble();
+      if (wasStory && _storyController.hasClients) {
+        _storyController.animateToPage(
+          storyPage,
+          duration: const Duration(milliseconds: 340),
+          curve: Curves.easeOutCubic,
+        );
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _storyController.hasClients) {
+            _storyController.jumpToPage(storyPage);
+          }
+        });
+      }
+    }
+
+    _syncActiveMedia();
+  }
+
+  void _advancePrimary() {
+    if (_currentStep == 0) {
+      _goToStep(1, featureIndex: 0);
+    } else if (_currentStep == 1) {
+      if (_featureIndex < _kFeatureSlides.length - 1) {
+        _goToStep(1, featureIndex: _featureIndex + 1);
+      } else {
+        _goToStep(2);
+      }
+    } else if (_currentStep == 2) {
+      unawaited(_acceptPolicyAndContinue());
+    } else if (_currentStep == 3) {
+      unawaited(_saveFirstWalletAndContinue());
+    } else if (_currentStep == 4) {
+      _goToStep(5);
+    }
+  }
+
+  void _goBack() {
+    if (_currentStep == 1) {
+      if (_featureIndex > 0) {
+        _goToStep(1, featureIndex: _featureIndex - 1);
+      } else {
+        _goToStep(0);
+      }
+    } else if (_currentStep == 2) {
+      _goToStep(1, featureIndex: _kFeatureSlides.length - 1);
+    } else if (_currentStep > 2) {
+      _goToStep(_currentStep - 1);
     }
   }
 
@@ -332,12 +494,12 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
           );
         }
 
-        // Optional initial balance entry
         final rawBal =
             _walletBalanceController.text.replaceAll(RegExp(r'[^0-9.]'), '');
         final parsedBal = double.tryParse(rawBal);
         if (parsedBal != null && parsedBal > 0) {
-          final txId = 'onboarding-init-balance-${DateTime.now().millisecondsSinceEpoch}';
+          final txId =
+              'onboarding-init-balance-${DateTime.now().millisecondsSinceEpoch}';
           await database.into(database.transactions).insertOnConflictUpdate(
                 TransactionsCompanion.insert(
                   transactionPk: Value(txId),
@@ -363,12 +525,17 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
   Future<void> nextNavigation({
     bool generatePreview = false,
     int? returnStep,
+    int? returnFeatureIndex,
+    DemoFeatureTour? initialTour,
   }) async {
     if (generatePreview) {
       final isVi = isVietnameseLocale(context);
+      _videoPool.pauseAll();
       openLoadingPopup(context);
       await DemoModeManager.enterDemoMode(
         returnStep: returnStep ?? _currentStep,
+        returnFeatureIndex: returnFeatureIndex ?? _featureIndex,
+        initialTour: initialTour,
         isVietnamese: isVi,
         prefs: sharedPreferences,
       );
@@ -407,10 +574,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
           slivers: [
             SliverToBoxAdapter(
               child: PopupFramework(
-                title: isVi ? 'Chọn đơn vị tiền tệ' : 'Choose currency',
+                title: isVi ? 'Chọn tiền tệ' : 'Choose currency',
                 subtitle: isVi
-                    ? 'Mặc định là VND (₫), bạn có thể đổi bất cứ lúc nào.'
-                    : 'Defaults to VND (₫). You can change it anytime.',
+                    ? 'Bạn có thể đổi lại sau trong Cài đặt.'
+                    : 'You can change this later in Settings.',
                 bottomSafeAreaExtraPadding: false,
                 child: const SizedBox.shrink(),
               ),
@@ -435,362 +602,383 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     _focusAttachment.reparent();
     final pro = context.pro;
     final bool isVi = isVietnameseLocale(context);
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
     final media = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
     final bool isWide = media.width >= 760;
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: pro.isPocket
-              ? [pro.bgBase, pro.bgGradientBottom ?? pro.bgBase]
-              : [pro.bgElevated, pro.bgBase],
-        ),
-      ),
-      child: SafeArea(
-        child: Stack(
-          children: [
-            // Subtle Pro ambient radial glow (OKX Lime or Pocket Glass Lavender)
-            Positioned(
-              top: -90,
-              right: -70,
-              child: IgnorePointer(
-                child: Container(
-                  width: 280,
-                  height: 280,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        pro.ambientGlowColor,
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (pro.isPocket)
-              Positioned(
-                bottom: -80,
-                left: -60,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 260,
-                    height: 260,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0x28FF9F94),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            Column(
-              children: [
-                // Single top progress indicator across the entire flow + flag picker on Welcome only
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 960),
-                      child: Row(
-                        children: [
-                          if (_currentStep > 0)
-                            IconButton(
-                              tooltip: isVi ? 'Quay lại' : 'Back',
-                              onPressed: () => _goToStep(_currentStep - 1),
-                              icon: Icon(
-                                Icons.arrow_back_rounded,
-                                color: pro.textPrimary,
-                              ),
-                            )
-                          else if (widget.popNavigationWhenDone)
-                            IconButton(
-                              tooltip: isVi ? 'Đóng' : 'Close',
-                              onPressed: () => popRoute(context),
-                              icon: Icon(
-                                Icons.close_rounded,
-                                color: pro.textPrimary,
-                              ),
-                            )
-                          else
-                            const SizedBox(width: 12),
-                          Expanded(
-                            child: _StepProgressBar(
-                              currentStep: _currentStep,
-                              totalSteps: totalSteps,
-                            ),
-                          ),
-                          if (_currentStep == 0)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: _LanguageFlagSelector(
-                                isVietnamese: isVi,
-                                onSelect: _switchLocale,
-                              ),
-                            )
-                          else
-                            const SizedBox(width: 12),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // Main step content (text crossfades smoothly ~200ms on language switch)
-                Expanded(
-                  child: PageView(
-                    controller: _stepController,
-                    physics: const NeverScrollableScrollPhysics(),
-                    onPageChanged: (i) => setState(() => _currentStep = i),
-                    children: [
-                      _buildStepWelcome(context, pro, isVi, isWide),
-                      _buildStepFeatures(context, pro, isVi, isWide),
-                      _buildStepPolicy(context, pro, isVi, isWide),
-                      _buildStepWallet(context, pro, isVi, isWide),
-                      _buildStepAutomation(context, pro, isVi, isWide),
-                      _buildStepDone(context, pro, isVi, isWide),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Step 1: Welcome (+ Preview Demo for ALL locales)
-  // ---------------------------------------------------------------------------
-  Widget _buildStepWelcome(
-    BuildContext context,
-    ProTokens pro,
-    bool isVi,
-    bool isWide,
-  ) {
-    final hero = _ProOnboardingVisual(
-      assetFileName: 'welcome_hero.png',
-      fallbackAsset: (a) => a.heroNetWorth,
-      icon: Icons.account_balance_wallet_rounded,
-      tag: isVi ? 'EZWallet Pro • Local-first' : 'EZWallet Pro • Local-first',
-      maxSize: isWide ? 340 : 250,
-    );
-    final body = AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
-      switchInCurve: Curves.easeOut,
-      switchOutCurve: Curves.easeIn,
-      child: Column(
-        key: ValueKey<String>(isVi ? 'welcome_vi' : 'welcome_en'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment:
-            isWide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+    return ColoredBox(
+      color: pro.bgBase,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Text(
-            isVi ? 'Chào mừng đến với EZWallet' : 'Welcome to EZWallet',
-            textAlign: isWide ? TextAlign.start : TextAlign.center,
-            style: TextStyle(
-              fontSize: isWide ? 32 : 26,
-              fontWeight: FontWeight.w800,
-              height: 1.15,
-              color: pro.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            isVi
-                ? 'Ghi nhanh chi tiêu, theo dõi nhiều ví và chứng khoán ngay trên máy bạn.'
-                : 'Log spending fast and track wallets and stocks right on your device.',
-            textAlign: isWide ? TextAlign.start : TextAlign.center,
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.5,
-              color: pro.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: isWide ? 280 : double.infinity,
-            child: _ProPrimaryButton(
-              label: isVi ? 'Bắt đầu' : 'Get started',
-              onPressed: () => _goToStep(1),
-            ),
-          ),
-          if (widget.showPreviewDemoButton) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: isWide ? 280 : double.infinity,
-              child: PreviewDemoButton(
-                nextNavigation: nextNavigation,
-                returnStep: 0,
-                label: isVi ? 'Xem thử demo' : 'Try the demo',
+          // Main body: full-bleed swipeable story (Welcome + 6 Features) or Form steps
+          if (_currentStep <= 1)
+            _buildFullBleedStory(context, pro, isVi, isLight, isWide, padding)
+          else
+            _buildFormStepScaffold(context, pro, isVi, isLight, isWide, padding),
+
+          // Single top story progress bar + optional back/close + Welcome-only flag picker
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(height: padding.top + 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Semantics(
+                              label: isVi
+                                  ? 'Bước ${_storySegmentIndex + 1} trên $_totalStorySegments'
+                                  : 'Step ${_storySegmentIndex + 1} of $_totalStorySegments',
+                              child: _StoryProgressBar(
+                                currentIndex: _storySegmentIndex,
+                                totalSegments: _totalStorySegments,
+                                isLightOverlay: _currentStep <= 1,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              height: 48,
+                              child: Row(
+                                children: [
+                                  if (_currentStep > 0)
+                                    Semantics(
+                                      button: true,
+                                      label: isVi ? 'Quay lại' : 'Back',
+                                      child: IconButton(
+                                        tooltip: isVi ? 'Quay lại' : 'Back',
+                                        onPressed: _goBack,
+                                        icon: Icon(
+                                          Icons.arrow_back_rounded,
+                                          color: pro.textPrimary,
+                                        ),
+                                      ),
+                                    )
+                                  else if (widget.popNavigationWhenDone)
+                                    Semantics(
+                                      button: true,
+                                      label: isVi ? 'Đóng' : 'Close',
+                                      child: IconButton(
+                                        tooltip: isVi ? 'Đóng' : 'Close',
+                                        onPressed: () => popRoute(context),
+                                        icon: Icon(
+                                          Icons.close_rounded,
+                                          color: pro.textPrimary,
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    const SizedBox(width: 8),
+                                  const Spacer(),
+                                  if (_currentStep == 0)
+                                    _LanguageFlagSelector(
+                                      isVietnamese: isVi,
+                                      onSelect: _switchLocale,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
-
-    return _ResponsiveOnboardingShell(
-      isWide: isWide,
-      visual: hero,
-      content: body,
-    );
   }
 
   // ---------------------------------------------------------------------------
-  // Step 2: 5 Feature Highlights matching Demo 1-to-1
+  // Full-bleed Story Deck (V0 Welcome + V1..V6 Features)
   // ---------------------------------------------------------------------------
-  Widget _buildStepFeatures(
+  Widget _buildFullBleedStory(
     BuildContext context,
     ProTokens pro,
     bool isVi,
+    bool isLight,
     bool isWide,
+    EdgeInsets padding,
   ) {
-    final content = Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 960),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+    final totalStoryPages = 1 + _kFeatureSlides.length;
+
+    return PageView.builder(
+      controller: _storyController,
+      itemCount: totalStoryPages,
+      onPageChanged: (index) {
+        setState(() {
+          if (index == 0) {
+            _currentStep = 0;
+          } else {
+            _currentStep = 1;
+            _featureIndex = index - 1;
+          }
+        });
+        _syncActiveMedia();
+      },
+      itemBuilder: (context, index) {
+        final parallax = (index - _storyPage) * 42.0;
+
+        if (index == 0) {
+          return _FullBleedStorySlide(
+            scene: OnboardingMediaScene.welcome,
+            pool: _videoPool,
+            isLight: isLight,
+            isWide: isWide,
+            bottomInset: padding.bottom,
+            parallaxOffset: parallax,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
+              child: Column(
+                key: ValueKey<String>(isVi ? 'v0_vi' : 'v0_en'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    isVi ? 'Tiền bạc, gọn một chỗ.' : 'Your money, in one place.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: isWide ? 36 : 30,
+                      fontWeight: FontWeight.w800,
+                      height: 1.12,
+                      letterSpacing: -0.5,
+                      color: pro.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    isVi
+                        ? 'Ghi nhanh, nhìn rõ tiền đi đâu.'
+                        : 'Log fast, see where it goes.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: isWide ? 17 : 15.5,
+                      height: 1.45,
+                      color: pro.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  _ProPrimaryButton(
+                    label: isVi ? 'Bắt đầu' : 'Get started',
+                    semanticsLabel: isVi
+                        ? 'Bắt đầu thiết lập EZWallet'
+                        : 'Start setting up EZWallet',
+                    onPressed: () => _goToStep(1, featureIndex: 0),
+                  ),
+                  if (widget.showPreviewDemoButton) ...[
+                    const SizedBox(height: 8),
+                    Center(
+                      child: Semantics(
+                        button: true,
+                        label: isVi
+                            ? 'Mở chế độ xem thử demo'
+                            : 'Open preview demo mode',
+                        child: PreviewDemoButton(
+                          nextNavigation: nextNavigation,
+                          returnStep: 0,
+                          label: isVi ? 'Xem thử demo' : 'Try the demo',
+                          asTextLink: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+
+        final slide = _kFeatureSlides[index - 1];
+        final note = isVi ? slide.noteVi : slide.noteEn;
+        return _FullBleedStorySlide(
+          scene: slide.scene,
+          pool: _videoPool,
+          isLight: isLight,
+          isWide: isWide,
+          bottomInset: padding.bottom,
+          parallaxOffset: parallax,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: PageView.builder(
-                  controller: _featureController,
-                  itemCount: _kFeatureSlides.length,
-                  onPageChanged: (i) => setState(() => _featureIndex = i),
-                  itemBuilder: (ctx, i) {
-                    final item = _kFeatureSlides[i];
-                    final visual = _ProOnboardingVisual(
-                      assetFileName: item.assetFileName,
-                      fallbackAsset: item.fallbackAsset,
-                      icon: item.icon,
-                      tag: '',
-                      maxSize: isWide ? 310 : 210,
-                    );
-                    final copy = Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: isWide
-                          ? CrossAxisAlignment.start
-                          : CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          isVi ? item.titleVi : item.titleEn,
-                          textAlign:
-                              isWide ? TextAlign.start : TextAlign.center,
-                          style: TextStyle(
-                            fontSize: isWide ? 26 : 22,
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
-                            color: pro.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          isVi ? item.subtitleVi : item.subtitleEn,
-                          textAlign:
-                              isWide ? TextAlign.start : TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            height: 1.5,
-                            color: pro.textSecondary,
-                          ),
-                        ),
-                        if (widget.showPreviewDemoButton) ...[
-                          const SizedBox(height: 12),
-                          TextButton(
-                            onPressed: () => nextNavigation(
-                              generatePreview: true,
-                              returnStep: 1,
-                            ),
-                            child: Text(
-                              isVi ? 'Thử ngay' : 'Try now',
-                              style: TextStyle(
-                                color: pro.brandLimeText,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    );
-                    return _ResponsiveOnboardingShell(
-                      isWide: isWide,
-                      visual: visual,
-                      content: copy,
-                      compactPadding: true,
-                    );
-                  },
+              Text(
+                isVi ? slide.titleVi : slide.titleEn,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: isWide ? 32 : 27,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
+                  letterSpacing: -0.4,
+                  color: pro.textPrimary,
                 ),
               ),
               const SizedBox(height: 10),
-              SizedBox(
-                width: isWide ? 320 : double.infinity,
-                child: _ProPrimaryButton(
-                  label: isVi ? 'Tiếp tục' : 'Continue',
-                  onPressed: () {
-                    if (_featureIndex < _kFeatureSlides.length - 1) {
-                      _featureController.nextPage(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                      );
-                    } else {
-                      _goToStep(2);
-                    }
-                  },
+              Text(
+                isVi ? slide.descVi : slide.descEn,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: isWide ? 16.5 : 15,
+                  height: 1.45,
+                  color: pro.textSecondary,
                 ),
               ),
+              if (note != null && note.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  note,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: pro.textTertiary,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 22),
+              _ProPrimaryButton(
+                label: isVi ? 'Tiếp tục' : 'Continue',
+                onPressed: _advancePrimary,
+              ),
+              if (widget.showPreviewDemoButton) ...[
+                const SizedBox(height: 6),
+                Center(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                    onPressed: () => nextNavigation(
+                      generatePreview: true,
+                      returnStep: 1,
+                      returnFeatureIndex: index - 1,
+                      initialTour: DemoFeatureTour.fromIndex(index - 1),
+                    ),
+                    child: Semantics(
+                      button: true,
+                      label: isVi
+                          ? 'Thử ngay tính năng ${slide.titleVi.replaceAll('.', '')}'
+                          : 'Try ${slide.titleEn.replaceAll('.', '')} now',
+                      excludeSemantics: true,
+                      child: Text(
+                        isVi ? 'Thử ngay' : 'Try now',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          color: pro.isPocket && pro.brightness == Brightness.light
+                              ? const Color(0xFF9A1C3F)
+                              : pro.brandLimeText,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
-    return content;
   }
 
   // ---------------------------------------------------------------------------
-  // Step 3: Policy Consent (NO checkbox) & Anonymous Signals Switch (default ON)
+  // Form Steps Shell (32–36% bleeding top motion header fading into bgBase)
   // ---------------------------------------------------------------------------
-  Widget _buildStepPolicy(
+  Widget _buildFormStepScaffold(
     BuildContext context,
     ProTokens pro,
     bool isVi,
+    bool isLight,
     bool isWide,
+    EdgeInsets padding,
   ) {
-    final visual = _ProOnboardingVisual(
-      assetFileName: 'feature_plugins_sync.png',
-      fallbackAsset: (a) => a.badgeEz,
-      icon: Icons.verified_user_rounded,
-      tag: isVi ? 'Minh bạch & Quyền riêng tư' : 'Privacy First',
-      maxSize: isWide ? 290 : 180,
-    );
+    final screenH = MediaQuery.sizeOf(context).height;
+    final headerHeight = (screenH * (isWide ? 0.28 : 0.30)).clamp(170.0, 290.0);
 
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
+    Widget body;
+    switch (_currentStep) {
+      case 2:
+        body = _buildPolicyContent(pro, isVi);
+        break;
+      case 3:
+        body = _buildWalletContent(pro, isVi);
+        break;
+      case 4:
+        body = _buildPermissionsContent(pro, isVi);
+        break;
+      default:
+        body = _buildDoneContent(pro, isVi);
+        break;
+    }
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.only(bottom: padding.bottom + 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OnboardingFormHeaderMedia(
+            scene: OnboardingMediaScene.formHeader,
+            pool: _videoPool,
+            isLight: isLight,
+            height: headerHeight,
+          ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                child: body,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPolicyContent(ProTokens pro, bool isVi) {
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          isVi ? 'Quyền riêng tư & Điều khoản' : 'Privacy & Terms',
+          isVi ? 'Dữ liệu của bạn' : 'Your data',
           style: TextStyle(
-            fontSize: isWide ? 28 : 23,
+            fontSize: 26,
             fontWeight: FontWeight.w800,
             color: pro.textPrimary,
           ),
         ),
-        const SizedBox(height: 12),
-        // Separate switch for anonymous recognition signals (default ON)
+        const SizedBox(height: 10),
+        Text(
+          isVi
+              ? 'Sổ chi tiêu lưu trên máy bạn. Chỉ khi bạn bật đồng bộ hoặc dùng AI thì dữ liệu tương ứng mới được gửi đi.'
+              : 'Your ledger stays on your device. Corresponding data is sent only when you enable sync or AI.',
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.48,
+            color: pro.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
           decoration: BoxDecoration(
             color: pro.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(pro.cardRadius > 20 ? 20 : 16),
             border: Border.all(color: pro.borderSubtle),
           ),
           child: Column(
@@ -800,57 +988,61 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                 children: [
                   Expanded(
                     child: Text(
-                      isVi
-                          ? 'Cải thiện độ chính xác nhận diện'
-                          : 'Improve recognition accuracy',
+                      isVi ? 'Gửi thống kê ẩn danh' : 'Share anonymous stats',
                       style: TextStyle(
-                        fontSize: 14.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: pro.textPrimary,
                       ),
                     ),
                   ),
-                  Switch.adaptive(
-                    value: _autoRuleImprovementEnabled,
-                    activeColor: pro.brandLimeText,
-                    onChanged: (value) async {
-                      setState(() => _autoRuleImprovementEnabled = value);
-                      await AutoRuleConsentPrefs.setEnabled(
-                        sharedPreferences,
-                        value,
-                      );
-                    },
+                  Semantics(
+                    toggled: _autoRuleImprovementEnabled,
+                    label: isVi
+                        ? 'Gửi thống kê ẩn danh, hiện ${_autoRuleImprovementEnabled ? 'đang bật' : 'đang tắt'}'
+                        : 'Share anonymous stats, currently ${_autoRuleImprovementEnabled ? 'on' : 'off'}',
+                    child: Switch.adaptive(
+                      value: _autoRuleImprovementEnabled,
+                      activeColor: pro.brandLimeText,
+                      onChanged: (value) async {
+                        setState(() => _autoRuleImprovementEnabled = value);
+                        await AutoRuleConsentPrefs.setEnabled(
+                          sharedPreferences,
+                          value,
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
               Text(
                 isVi
-                    ? 'Đang bật sẵn, bạn có thể tắt bất cứ lúc nào trong Cài đặt'
-                    : 'Enabled by default; you can turn this off anytime in Settings',
+                    ? 'Đang bật sẵn, bạn có thể tắt bất cứ lúc nào trong Cài đặt.'
+                    : 'Enabled by default; you can turn this off anytime in Settings.',
                 style: TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
                   color: pro.brandLimeText,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
                 isVi
-                    ? 'Chỉ dùng tín hiệu cấu trúc ẩn danh (không gửi số tiền, số dư, tài khoản, OTP, âm thanh hay ảnh hóa đơn).'
-                    : 'Uses anonymous structural signals only (no amounts, balances, accounts, OTPs, audio, or receipt images).',
+                    ? 'Thống kê ẩn danh bỏ số tiền, tài khoản và nội dung.'
+                    : 'Anonymous stats strip amounts, account numbers, and transfer notes.',
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.4,
                   color: pro.textSecondary,
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 28),
+                    minimumSize: const Size(0, 32),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   onPressed: () => showAutoRulePrivacyDetailsDialog(
@@ -858,12 +1050,11 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                     isVietnamese: isVi,
                   ),
                   child: Text(
-                    isVi ? 'Tìm hiểu thêm' : 'Learn more',
+                    isVi ? 'Chi tiết dữ liệu' : 'Data details',
                     style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                       color: pro.brandLimeText,
-                      decoration: TextDecoration.underline,
                     ),
                   ),
                 ),
@@ -872,102 +1063,84 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
           ),
         ),
         const SizedBox(height: 18),
-        // Prominent consent notice with clickable offline links (NO checkbox!)
-        RichText(
-          textAlign: TextAlign.center,
-          text: TextSpan(
-            style: TextStyle(
-              fontSize: 13.5,
-              height: 1.5,
-              color: pro.textSecondary,
+        Container(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Text.rich(
+            TextSpan(
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: pro.textSecondary,
+              ),
+              children: isVi
+                  ? [
+                      const TextSpan(text: 'Bằng việc tiếp tục, bạn đồng ý với '),
+                      TextSpan(
+                        text: 'Chính sách quyền riêng tư',
+                        style: TextStyle(
+                          color: pro.brandLimeText,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                        ),
+                        recognizer: _privacyTap,
+                      ),
+                      const TextSpan(text: ' và '),
+                      TextSpan(
+                        text: 'Điều khoản sử dụng',
+                        style: TextStyle(
+                          color: pro.brandLimeText,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                        ),
+                        recognizer: _termsTap,
+                      ),
+                    ]
+                  : [
+                      const TextSpan(text: 'By continuing, you agree to the '),
+                      TextSpan(
+                        text: 'Privacy Policy',
+                        style: TextStyle(
+                          color: pro.brandLimeText,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                        ),
+                        recognizer: _privacyTap,
+                      ),
+                      const TextSpan(text: ' and '),
+                      TextSpan(
+                        text: 'Terms of Use',
+                        style: TextStyle(
+                          color: pro.brandLimeText,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline,
+                        ),
+                        recognizer: _termsTap,
+                      ),
+                    ],
             ),
-            children: isVi
-                ? [
-                    const TextSpan(text: 'Bằng việc tiếp tục, bạn đồng ý với '),
-                    TextSpan(
-                      text: 'Chính sách quyền riêng tư',
-                      style: TextStyle(
-                        color: pro.brandLimeText,
-                        fontWeight: FontWeight.w700,
-                        decoration: TextDecoration.underline,
-                      ),
-                      recognizer: _privacyTap,
-                    ),
-                    const TextSpan(text: ' và '),
-                    TextSpan(
-                      text: 'Điều khoản sử dụng',
-                      style: TextStyle(
-                        color: pro.brandLimeText,
-                        fontWeight: FontWeight.w700,
-                        decoration: TextDecoration.underline,
-                      ),
-                      recognizer: _termsTap,
-                    ),
-                  ]
-                : [
-                    const TextSpan(text: 'By continuing, you agree to the '),
-                    TextSpan(
-                      text: 'Privacy Policy',
-                      style: TextStyle(
-                        color: pro.brandLimeText,
-                        fontWeight: FontWeight.w700,
-                        decoration: TextDecoration.underline,
-                      ),
-                      recognizer: _privacyTap,
-                    ),
-                    const TextSpan(text: ' and '),
-                    TextSpan(
-                      text: 'Terms of Use',
-                      style: TextStyle(
-                        color: pro.brandLimeText,
-                        fontWeight: FontWeight.w700,
-                        decoration: TextDecoration.underline,
-                      ),
-                      recognizer: _termsTap,
-                    ),
-                  ],
+            textAlign: TextAlign.center,
           ),
         ),
         const SizedBox(height: 14),
         _ProPrimaryButton(
           label: isVi ? 'Đồng ý và tiếp tục' : 'Agree and continue',
+          semanticsLabel: isVi
+              ? 'Đồng ý chính sách và tiếp tục'
+              : 'Agree to policies and continue',
           onPressed: _acceptPolicyAndContinue,
         ),
       ],
     );
-
-    return _ResponsiveOnboardingShell(
-      isWide: isWide,
-      visual: visual,
-      content: content,
-    );
   }
 
-  // ---------------------------------------------------------------------------
-  // Step 4: First Wallet & Currency (default VND ₫)
-  // ---------------------------------------------------------------------------
-  Widget _buildStepWallet(
-    BuildContext context,
-    ProTokens pro,
-    bool isVi,
-    bool isWide,
-  ) {
-    final visual = _ProOnboardingVisual(
-      assetFileName: 'feature_multi_wallet.png',
-      fallbackAsset: (a) => a.heroNetWorth,
-      icon: Icons.wallet_rounded,
-      tag: _selectedCurrency.toUpperCase(),
-      maxSize: isWide ? 280 : 170,
-    );
-
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
+  Widget _buildWalletContent(ProTokens pro, bool isVi) {
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          isVi ? 'Tạo ví đầu tiên' : 'Set up your first wallet',
+          isVi ? 'Tạo ví đầu tiên' : 'Create first wallet',
           style: TextStyle(
-            fontSize: isWide ? 28 : 23,
+            fontSize: 26,
             fontWeight: FontWeight.w800,
             color: pro.textPrimary,
           ),
@@ -975,16 +1148,16 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
         const SizedBox(height: 8),
         Text(
           isVi
-              ? 'Mặc định dùng đơn vị VND (₫). Bạn có thể thêm ví ngân hàng và chứng khoán bất cứ lúc nào.'
-              : 'Defaults to VND (₫). You can add bank and securities wallets anytime.',
-          style: TextStyle(fontSize: 14, color: pro.textSecondary, height: 1.4),
+              ? 'Mặc định tiền VND, đổi được bất cứ lúc nào.'
+              : 'Defaults to VND, changeable anytime.',
+          style: TextStyle(fontSize: 14, color: pro.textSecondary),
         ),
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: pro.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(pro.cardRadius > 20 ? 20 : 16),
             border: Border.all(color: pro.borderSubtle),
           ),
           child: Column(
@@ -1014,7 +1187,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                 decoration: InputDecoration(
                   labelText: isVi
                       ? 'Số dư ban đầu (tùy chọn)'
-                      : 'Initial balance (optional)',
+                      : 'Starting balance (optional)',
                   hintText: '0',
                   labelStyle: TextStyle(color: pro.textSecondary),
                   hintStyle: TextStyle(color: pro.textTertiary),
@@ -1042,12 +1215,9 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.currency_exchange_rounded,
-                          size: 18, color: pro.brandLimeText),
-                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          isVi ? 'Đơn vị tiền tệ' : 'Primary currency',
+                          isVi ? 'Đơn vị tiền tệ' : 'Currency',
                           style: TextStyle(
                             fontSize: 13.5,
                             color: pro.textSecondary,
@@ -1065,8 +1235,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(Icons.chevron_right_rounded,
-                          color: pro.textTertiary),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: pro.textTertiary,
+                      ),
                     ],
                   ),
                 ),
@@ -1081,39 +1253,36 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
         ),
       ],
     );
-
-    return _ResponsiveOnboardingShell(
-      isWide: isWide,
-      visual: visual,
-      content: content,
-    );
   }
 
-  // ---------------------------------------------------------------------------
-  // Step 5: Automation / AI / Voice ("Chỉ tải khi có Wi-Fi" default ON)
-  // ---------------------------------------------------------------------------
-  Widget _buildStepAutomation(
-    BuildContext context,
-    ProTokens pro,
-    bool isVi,
-    bool isWide,
-  ) {
-    final visual = _ProOnboardingVisual(
-      assetFileName: 'feature_smart_capture.png',
-      fallbackAsset: (a) => a.bentoCashflow,
-      icon: Icons.wifi_rounded,
-      tag: isVi ? 'Tự động hóa & Dữ liệu' : 'Automation & Data',
-      maxSize: isWide ? 280 : 170,
-    );
+  Widget _buildPermissionsContent(ProTokens pro, bool isVi) {
+    final rows = <({IconData icon, String title, String desc})>[
+      (
+        icon: Icons.mic_none_rounded,
+        title: isVi ? 'Micro' : 'Microphone',
+        desc: isVi ? 'Để ghi chi tiêu bằng giọng nói.' : 'To log spending by voice.',
+      ),
+      (
+        icon: Icons.photo_camera_outlined,
+        title: isVi ? 'Máy ảnh và ảnh' : 'Camera and photos',
+        desc: isVi ? 'Để chụp và đọc hóa đơn.' : 'To snap and read receipts.',
+      ),
+      (
+        icon: Icons.notifications_none_rounded,
+        title: isVi ? 'Đọc thông báo' : 'Notification access',
+        desc: isVi
+            ? 'Để bắt thông báo chuyển khoản (Android).'
+            : 'To catch transfer alerts (Android).',
+      ),
+    ];
 
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          isVi ? 'Tự động hóa, AI & Giọng nói' : 'Automation, AI & Voice',
+          isVi ? 'Khi nào EZWallet xin quyền' : 'When EZWallet asks for access',
           style: TextStyle(
-            fontSize: isWide ? 28 : 23,
+            fontSize: 25,
             fontWeight: FontWeight.w800,
             color: pro.textPrimary,
           ),
@@ -1121,21 +1290,65 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
         const SizedBox(height: 8),
         Text(
           isVi
-              ? 'Các quyền như Micro, Camera hay Đọc thông báo chỉ được hỏi khi bạn chủ động sử dụng tính năng tương ứng.'
-              : 'Sensitive permissions (Mic, Camera, Notifications) are only requested when you use them.',
-          style: TextStyle(fontSize: 14, color: pro.textSecondary, height: 1.45),
+              ? 'EZWallet chỉ hỏi đúng lúc bạn cần dùng.'
+              : 'EZWallet only asks when you use them.',
+          style: TextStyle(fontSize: 14, color: pro.textSecondary),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: pro.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(pro.cardRadius > 20 ? 20 : 16),
+            border: Border.all(color: pro.borderSubtle),
+          ),
+          child: Column(
+            children: [
+              for (int i = 0; i < rows.length; i++) ...[
+                if (i > 0) Divider(height: 16, color: pro.borderSubtle),
+                Row(
+                  children: [
+                    Icon(rows[i].icon, size: 20, color: pro.brandLimeText),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            rows[i].title,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: pro.textPrimary,
+                            ),
+                          ),
+                          Text(
+                            rows[i].desc,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: pro.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          decoration: BoxDecoration(
+            color: pro.surface,
+            borderRadius: BorderRadius.circular(pro.cardRadius > 20 ? 20 : 16),
             border: Border.all(color: pro.borderSubtle),
           ),
           child: Row(
             children: [
-              Icon(Icons.wifi_rounded, color: pro.brandLimeText, size: 22),
+              Icon(Icons.wifi_rounded, color: pro.brandLimeText, size: 20),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1144,51 +1357,41 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                     Text(
                       isVi ? 'Chỉ tải khi có Wi-Fi' : 'Download on Wi-Fi only',
                       style: TextStyle(
-                        fontSize: 14.5,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: pro.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 3),
                     Text(
                       isVi
-                          ? 'Áp dụng cho model giọng nói offline (~28–38 MB) và gói quy tắc OTA.'
-                          : 'Applies to offline voice models (~28–38 MB) and OTA rule packs.',
+                          ? 'Tránh tốn 4G khi tải gói giọng nói.'
+                          : 'Saves mobile data for voice models.',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: pro.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Switch.adaptive(
-                value: _wifiOnlyDownloads,
-                activeColor: pro.brandLimeText,
-                onChanged: (value) async {
-                  setState(() => _wifiOnlyDownloads = value);
-                  await WifiOnlyDownloadPrefs.setEnabled(
-                    value,
-                    sharedPreferences,
-                  );
-                },
+              Semantics(
+                toggled: _wifiOnlyDownloads,
+                label: isVi
+                    ? 'Chỉ tải khi có Wi-Fi, hiện ${_wifiOnlyDownloads ? 'đang bật' : 'đang tắt'}'
+                    : 'Download on Wi-Fi only, currently ${_wifiOnlyDownloads ? 'on' : 'off'}',
+                child: Switch.adaptive(
+                  value: _wifiOnlyDownloads,
+                  activeColor: pro.brandLimeText,
+                  onChanged: (value) async {
+                    setState(() => _wifiOnlyDownloads = value);
+                    await WifiOnlyDownloadPrefs.setEnabled(
+                      value,
+                      sharedPreferences,
+                    );
+                  },
+                ),
               ),
             ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: pro.surfaceHigh,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: pro.borderSubtle),
-          ),
-          child: Text(
-            isVi
-                ? 'Bạn có thể cấu hình thêm API key AI, model giọng nói và bộ lọc thông báo trong Cài đặt → Tự động hóa.'
-                : 'You can configure AI keys, voice models, and bank notification rules later in Settings → Automation.',
-            style: TextStyle(fontSize: 12.5, color: pro.textSecondary),
           ),
         ),
         const SizedBox(height: 18),
@@ -1198,31 +1401,9 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
         ),
       ],
     );
-
-    return _ResponsiveOnboardingShell(
-      isWide: isWide,
-      visual: visual,
-      content: content,
-    );
   }
 
-  // ---------------------------------------------------------------------------
-  // Step 6: Summary ("Hoàn tất") — NO Google Drive button/login in onboarding
-  // ---------------------------------------------------------------------------
-  Widget _buildStepDone(
-    BuildContext context,
-    ProTokens pro,
-    bool isVi,
-    bool isWide,
-  ) {
-    final visual = _ProOnboardingVisual(
-      assetFileName: 'feature_analytics.png',
-      fallbackAsset: (a) => a.bentoTrend,
-      icon: Icons.check_circle_outline_rounded,
-      tag: '',
-      maxSize: isWide ? 280 : 180,
-    );
-
+  Widget _buildDoneContent(ProTokens pro, bool isVi) {
     final walletLabel = _savedWalletSummaryName.isNotEmpty
         ? _savedWalletSummaryName
         : (_walletNameController.text.trim().isNotEmpty
@@ -1247,28 +1428,27 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
       ),
       (
         icon: Icons.insights_outlined,
-        title: isVi ? 'Cải thiện nhận diện ẩn danh' : 'Anonymous recognition signals',
+        title: isVi ? 'Gửi thống kê ẩn danh' : 'Share anonymous stats',
         value: _autoRuleImprovementEnabled
             ? (isVi ? 'Đang bật' : 'On')
             : (isVi ? 'Đang tắt' : 'Off'),
       ),
       (
         icon: Icons.tune_rounded,
-        title: isVi ? 'Còn thiếu (tùy chọn)' : 'Optional next steps',
+        title: isVi ? 'Làm sau trong Cài đặt' : 'Set up later',
         value: isVi
-            ? 'Quyền đọc thông báo, model giọng nói, API AI'
-            : 'Notification access, voice model, AI keys',
+            ? 'Quyền thông báo, giọng nói, AI'
+            : 'Alerts, voice model, AI keys',
       ),
     ];
 
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           isVi ? 'Hoàn tất' : 'All set',
           style: TextStyle(
-            fontSize: isWide ? 28 : 24,
+            fontSize: 26,
             fontWeight: FontWeight.w800,
             color: pro.textPrimary,
           ),
@@ -1276,27 +1456,22 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
         const SizedBox(height: 8),
         Text(
           isVi
-              ? 'Bạn có thể vào ghi chép ngay, mọi thứ đều đổi được sau.'
-              : 'You are ready to start. Everything can be adjusted later.',
-          style: TextStyle(
-            fontSize: 14.5,
-            height: 1.45,
-            color: pro.textSecondary,
-          ),
+              ? 'Mọi thứ đã sẵn sàng để bạn ghi chép.'
+              : 'Everything is ready to start logging.',
+          style: TextStyle(fontSize: 14, color: pro.textSecondary),
         ),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: pro.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(pro.cardRadius > 20 ? 20 : 16),
             border: Border.all(color: pro.borderSubtle),
           ),
           child: Column(
             children: [
               for (int i = 0; i < summaryRows.length; i++) ...[
-                if (i > 0)
-                  Divider(height: 18, color: pro.borderSubtle),
+                if (i > 0) Divider(height: 18, color: pro.borderSubtle),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1350,172 +1525,108 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
         ),
         const SizedBox(height: 18),
         _ProPrimaryButton(
-          label: isVi ? 'Vào ứng dụng' : 'Enter EZWallet',
+          label: isVi ? 'Vào ứng dụng' : 'Open EZWallet',
           onPressed: () => nextNavigation(),
         ),
       ],
     );
-
-    return _ResponsiveOnboardingShell(
-      isWide: isWide,
-      visual: visual,
-      content: content,
-    );
   }
 }
 
-class _ResponsiveOnboardingShell extends StatelessWidget {
-  const _ResponsiveOnboardingShell({
+class _FullBleedStorySlide extends StatelessWidget {
+  const _FullBleedStorySlide({
+    required this.scene,
+    required this.pool,
+    required this.isLight,
     required this.isWide,
-    required this.visual,
-    required this.content,
-    this.compactPadding = false,
+    required this.bottomInset,
+    required this.parallaxOffset,
+    required this.child,
   });
 
+  final OnboardingMediaScene scene;
+  final OnboardingVideoPool pool;
+  final bool isLight;
   final bool isWide;
-  final Widget visual;
-  final Widget content;
-  final bool compactPadding;
+  final double bottomInset;
+  final double parallaxOffset;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final pad = compactPadding
-        ? const EdgeInsets.symmetric(horizontal: 4, vertical: 8)
-        : const EdgeInsets.symmetric(horizontal: 22, vertical: 16);
+    final screen = MediaQuery.sizeOf(context);
+    final isLandscapeWide = isWide && screen.width > screen.height * 0.9;
+    final base = context.pro.bgBase;
 
-    return Center(
-      child: SingleChildScrollView(
-        padding: pad,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 920),
-          child: isWide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(flex: 5, child: Center(child: visual)),
-                    const SizedBox(width: 36),
-                    Expanded(flex: 6, child: content),
-                  ],
-                )
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    visual,
-                    const SizedBox(height: 20),
-                    content,
-                  ],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (isLandscapeWide)
+          // On landscape tablets, use full-bleed ambient backdrop + contain
+          // artwork in the upper band so the 3D subject never blows up behind
+          // the bottom copy.
+          Positioned.fill(
+            child: ColoredBox(
+              color: base,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom: (bottomInset + 210).clamp(200.0, 260.0),
+                  top: 20,
                 ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Pro-styled visual container tailored strictly for Web3/OKX & Pocket Glass.
-/// Loads `assets/onboarding/<file>` if provided; seamlessly falls back to the
-/// bundled Pro 3D WebP renders (`ProAssets`) with glass/glow framing.
-class _ProOnboardingVisual extends StatelessWidget {
-  const _ProOnboardingVisual({
-    required this.assetFileName,
-    required this.fallbackAsset,
-    required this.icon,
-    required this.tag,
-    required this.maxSize,
-  });
-
-  final String assetFileName;
-  final String Function(ProAssets assets) fallbackAsset;
-  final IconData icon;
-  final String tag;
-  final double maxSize;
-
-  @override
-  Widget build(BuildContext context) {
-    final pro = context.pro;
-    final assets = ProAssets.of(context);
-    final accent = pro.isPocket ? const Color(0xFFC4ACFF) : pro.brandLimeText;
-
-    return Container(
-      width: maxSize,
-      height: maxSize,
-      decoration: BoxDecoration(
-        gradient: pro.gradHero,
-        borderRadius: BorderRadius.circular(pro.cardRadius),
-        border: Border.all(
-          color: pro.isPocket ? pro.glassBorder : pro.borderGlow,
-          width: 1.2,
-        ),
-        boxShadow: [
-          pro.shadowAmbient,
-          pro.shadowKey,
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Soft ambient inner glow
-          Container(
-            width: maxSize * 0.72,
-            height: maxSize * 0.72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  accent.withOpacity(0.18),
-                  Colors.transparent,
-                ],
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (rect) => const RadialGradient(
+                    center: Alignment(0, -0.05),
+                    radius: 0.56,
+                    stops: [0.0, 0.72, 1.0],
+                    colors: [
+                      Colors.white,
+                      Colors.white,
+                      Colors.transparent,
+                    ],
+                  ).createShader(rect),
+                  child: OnboardingMediaLayer(
+                    scene: scene,
+                    pool: pool,
+                    isLight: isLight,
+                    parallaxOffset: parallaxOffset,
+                    alignment: Alignment.center,
+                    fit: BoxFit.contain,
+                  ),
+                ),
               ),
+            ),
+          )
+        else
+          OnboardingMediaLayer(
+            scene: scene,
+            pool: pool,
+            isLight: isLight,
+            parallaxOffset: parallaxOffset,
+            alignment: const Alignment(0, -0.18),
+            fit: BoxFit.cover,
+          ),
+        const Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: OnboardingTopScrim(),
+        ),
+        const Positioned.fill(
+          child: OnboardingBottomScrim(coverage: 0.46),
+        ),
+        Positioned(
+          left: 22,
+          right: 22,
+          bottom: bottomInset + (isWide ? 36 : 22),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: child,
             ),
           ),
-          // Primary artwork (future AI asset drop-in -> bundled Pro 3D fallback)
-          Padding(
-            padding: const EdgeInsets.all(22),
-            child: Image.asset(
-              'assets/onboarding/$assetFileName',
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => Image.asset(
-                fallbackAsset(assets),
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => Icon(
-                  icon,
-                  size: maxSize * 0.34,
-                  color: accent,
-                ),
-              ),
-            ),
-          ),
-          if (tag.isNotEmpty)
-            Positioned(
-              top: 12,
-              left: 12,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: pro.surface.withOpacity(0.82),
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: pro.borderSubtle),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 13, color: accent),
-                    const SizedBox(width: 5),
-                    Text(
-                      tag,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: pro.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -1524,32 +1635,42 @@ class _ProPrimaryButton extends StatelessWidget {
   const _ProPrimaryButton({
     required this.label,
     required this.onPressed,
+    this.semanticsLabel,
   });
 
   final String label;
   final VoidCallback onPressed;
+  final String? semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
     final pro = context.pro;
-    return FilledButton(
+    final button = FilledButton(
       style: FilledButton.styleFrom(
         backgroundColor: pro.pillSelectedBg,
         foregroundColor: pro.pillSelectedFg,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(pro.isPocket ? 99 : 14),
         ),
         padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 20),
+        minimumSize: const Size(0, 52),
         elevation: 0,
       ),
       onPressed: onPressed,
       child: Text(
         label,
         style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
+          fontSize: 15.5,
+          fontWeight: FontWeight.w700,
         ),
       ),
+    );
+    if (semanticsLabel == null) return button;
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: button,
     );
   }
 }
@@ -1618,11 +1739,15 @@ class _FlagTapButton extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: selected ? pro.brandLimeText : Colors.transparent,
+                  color: selected
+                      ? (pro.isPocket && !pro.isDark
+                          ? const Color(0xFFD77BB0)
+                          : pro.brandLimeText)
+                      : Colors.transparent,
                   width: 1.8,
                 ),
                 color: selected
-                    ? pro.surface.withOpacity(0.9)
+                    ? pro.surface.withOpacity(0.85)
                     : Colors.transparent,
               ),
               child: Opacity(
@@ -1646,29 +1771,39 @@ class _FlagTapButton extends StatelessWidget {
   }
 }
 
-class _StepProgressBar extends StatelessWidget {
-  const _StepProgressBar({
-    required this.currentStep,
-    required this.totalSteps,
+/// Single story-style progress indicator at top across the entire onboarding flow.
+class _StoryProgressBar extends StatelessWidget {
+  const _StoryProgressBar({
+    required this.currentIndex,
+    required this.totalSegments,
+    required this.isLightOverlay,
   });
 
-  final int currentStep;
-  final int totalSteps;
+  final int currentIndex;
+  final int totalSegments;
+  final bool isLightOverlay;
 
   @override
   Widget build(BuildContext context) {
     final pro = context.pro;
+    final activeColor = pro.isDark
+        ? Colors.white
+        : (pro.isPocket ? const Color(0xFFD77BB0) : pro.textPrimary);
+    final trackColor = pro.isDark
+        ? Colors.white.withOpacity(0.24)
+        : Colors.black.withOpacity(isLightOverlay ? 0.14 : 0.12);
+
     return Row(
-      children: List.generate(totalSteps, (index) {
-        final active = index <= currentStep;
+      children: List.generate(totalSegments, (index) {
+        final active = index <= currentIndex;
         return Expanded(
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 260),
-            height: 4,
-            margin: const EdgeInsets.symmetric(horizontal: 2.5),
+            duration: const Duration(milliseconds: 220),
+            height: 2.5,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(99),
-              color: active ? pro.brandLimeText : pro.borderSubtle,
+              color: active ? activeColor : trackColor,
             ),
           ),
         );

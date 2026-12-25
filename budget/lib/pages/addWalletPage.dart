@@ -1,4 +1,7 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
@@ -1756,6 +1759,9 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
       ),
     );
     savingHapticFeedback();
+    if (DemoModeManager.isActive) {
+      DemoTourController.instance.notifyEvent(DemoTourEvents.transferCompleted);
+    }
     popRoute(context, true);
   }
 
@@ -2044,12 +2050,16 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
               //   ),
               // ),
               Expanded(
-                child: Button(
-                  expandedLayout: true,
-                  label: walletTo == null
-                      ? "select-account".tr()
-                      : "transfer-amount".tr(),
-                  onTap: transferBalance,
+                child: DemoTourTarget(
+                  id: DemoTourTargetIds.transferConfirmBtn,
+                  borderRadius: 16,
+                  child: Button(
+                    expandedLayout: true,
+                    label: walletTo == null
+                        ? "select-account".tr()
+                        : "transfer-amount".tr(),
+                    onTap: transferBalance,
+                  ),
                 ),
               ),
             ],

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_style.dart';
 import '../../core/theme/category_icon_resolver.dart';
 import '../../core/theme/pro_tokens.dart';
+import '../../pages/demo/demo_tour_targets.dart';
 import '../../v2_core/brands/brand_catalog.dart';
 import '../../v2_core/brands/brand_widgets.dart';
 import '../../v2_core/theme/notion_tokens.dart';
@@ -758,43 +759,47 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: SlideToConfirm(
-                    height: 60,
-                    label: widget.approveOnSave
-                        ? (isVietnameseLocale(context)
-                            ? 'Trượt để xác nhận & lưu'
-                            : 'Slide to confirm & save')
-                        : (isVietnameseLocale(context)
-                            ? 'Trượt để lưu thay đổi'
-                            : 'Slide to save changes'),
-                    confirmingLabel: isVietnameseLocale(context)
-                        ? 'Đang lưu...'
-                        : 'Saving...',
-                    doneLabel: isVietnameseLocale(context)
-                        ? 'Đã lưu'
-                        : 'Saved',
-                    resetAfter: null,
-                    onConfirm: () async {
-                      final parsedAmount = int.tryParse(
-                            _amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
-                          ) ??
-                          widget.item.primary.amountMinor;
-                      await Future<void>.delayed(
-                          const Duration(milliseconds: 120));
-                      if (!context.mounted) return;
-                      Navigator.of(context).pop(
-                        QuickEditResult(
-                          merchantOrTitle: _titleCtrl.text.trim().isEmpty
-                              ? widget.item.primary.merchantOrTitle
-                              : _titleCtrl.text.trim(),
-                          amountMinor: parsedAmount,
-                          direction: _isRefund ? 'income' : _direction,
-                          walletId: _walletId,
-                          categoryId: _isRefund ? 'refund' : _categoryId,
-                          isRefund: _isRefund,
-                        ),
-                      );
-                    },
+                  child: DemoTourTarget(
+                    id: DemoTourTargetIds.pendingQuickEditSave,
+                    borderRadius: 30,
+                    child: SlideToConfirm(
+                      height: 60,
+                      label: widget.approveOnSave
+                          ? (isVietnameseLocale(context)
+                              ? 'Trượt để xác nhận & lưu'
+                              : 'Slide to confirm & save')
+                          : (isVietnameseLocale(context)
+                              ? 'Trượt để lưu thay đổi'
+                              : 'Slide to save changes'),
+                      confirmingLabel: isVietnameseLocale(context)
+                          ? 'Đang lưu...'
+                          : 'Saving...',
+                      doneLabel: isVietnameseLocale(context)
+                          ? 'Đã lưu'
+                          : 'Saved',
+                      resetAfter: null,
+                      onConfirm: () async {
+                        final parsedAmount = int.tryParse(
+                              _amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), ''),
+                            ) ??
+                            widget.item.primary.amountMinor;
+                        await Future<void>.delayed(
+                            const Duration(milliseconds: 120));
+                        if (!context.mounted) return;
+                        Navigator.of(context).pop(
+                          QuickEditResult(
+                            merchantOrTitle: _titleCtrl.text.trim().isEmpty
+                                ? widget.item.primary.merchantOrTitle
+                                : _titleCtrl.text.trim(),
+                            amountMinor: parsedAmount,
+                            direction: _isRefund ? 'income' : _direction,
+                            walletId: _walletId,
+                            categoryId: _isRefund ? 'refund' : _categoryId,
+                            isRefund: _isRefund,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],

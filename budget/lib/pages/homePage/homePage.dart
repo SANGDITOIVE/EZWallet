@@ -1,7 +1,7 @@
 import 'package:budget/colors.dart';
 import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
-import 'package:budget/database/generatePreviewData.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/homePage/homePageHeatmap.dart';
@@ -178,8 +178,12 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                 children: [
                   slidingSelector,
                   SizedBox(height: 8),
-                  HomeTransactions(
-                      selectedSlidingSelector: selectedSlidingSelector),
+                  DemoTourTarget(
+                    id: DemoTourTargetIds.homeTransactionsTop,
+                    borderRadius: 16,
+                    child: HomeTransactions(
+                        selectedSlidingSelector: selectedSlidingSelector),
+                  ),
                   SizedBox(height: 7),
                   Center(
                     child: ViewAllTransactionsButton(),
@@ -315,7 +319,6 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                       controller: _scrollController,
                       padding: EdgeInsets.only(top: totalHeaderHeight),
                       children: [
-                        PreviewDemoWarning(),
                         showWelcomeBanner
                             ? Padding(
                                 padding: const EdgeInsets.only(top: 16),
@@ -711,52 +714,56 @@ class HomePagePendingBanner extends ConsumerWidget {
     }
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(13, 0, 13, 13),
-      child: LiquidGlassSurface(
+      child: DemoTourTarget(
+        id: DemoTourTargetIds.pendingBanner,
         borderRadius: 15,
-        material: LiquidGlassMaterial.tinted,
-        tintColor: Theme.of(context).colorScheme.primary,
-        blurSigma: 3.2,
-        child: Tappable(
+        child: LiquidGlassSurface(
           borderRadius: 15,
-          color: Colors.transparent,
-          type: MaterialType.transparency,
-          onTap: () => showPendingReviewPopup(context, showRemindLater: true),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 16, vertical: 13),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(9),
-                  decoration: BoxDecoration(
-                    color:
-                        Theme.of(context).colorScheme.primary.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(12),
+          material: LiquidGlassMaterial.tinted,
+          tintColor: Theme.of(context).colorScheme.primary,
+          blurSigma: 3.2,
+          child: Tappable(
+            borderRadius: 15,
+            color: Colors.transparent,
+            type: MaterialType.transparency,
+            onTap: () => showPendingReviewPopup(context, showRemindLater: true),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 16, vertical: 13),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color:
+                          Theme.of(context).colorScheme.primary.withOpacity(0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.fact_check_rounded,
+                      size: 22,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.fact_check_rounded,
-                    size: 22,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: TextFont(
+                      text: "hc.pending-transactions-review".tr(
+                        namedArgs: {"count": pendingCount.toString()},
+                      ),
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.chevron_right_rounded,
                     color: Theme.of(context).colorScheme.primary,
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextFont(
-                    text: "hc.pending-transactions-review".tr(
-                      namedArgs: {"count": pendingCount.toString()},
-                    ),
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
@@ -50,6 +53,17 @@ class _SecuritiesWalletDetailPageState
 
   GlobalKey _keyForTrade(String id) =>
       _tradeRowKeys.putIfAbsent(id, () => GlobalKey());
+
+  @override
+  void initState() {
+    super.initState();
+    if (DemoModeManager.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DemoTourController.instance
+            .notifyEvent(DemoTourEvents.stocksDetailOpened);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -190,8 +204,11 @@ class _SecuritiesWalletDetailPageState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Hero Net Asset Value card
-                  Container(
-                    padding: const EdgeInsets.all(16),
+                  DemoTourTarget(
+                    id: DemoTourTargetIds.stocksPortfolioHeader,
+                    borderRadius: 20,
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1A1D24) : Colors.white,
                       borderRadius: BorderRadius.circular(20),
@@ -452,6 +469,7 @@ class _SecuritiesWalletDetailPageState
                       ],
                     ),
                   ),
+                  ),
                 ],
               ),
             ),
@@ -535,12 +553,23 @@ class _SecuritiesWalletDetailPageState
               ? (h.marketValueVnd / summary.stockMarketValueVnd) * 100
               : 0.0;
 
-          return InkWell(
-            onTap: () => pushRoute(
-              context,
-              StockTickerDetailPage(symbol: h.symbol, walletPk: widget.walletPk),
-            ),
-            borderRadius: BorderRadius.circular(16),
+          return DemoTourTarget(
+            id: DemoTourTargetIds.stocksFirstHolding,
+            enabled: idx == 0,
+            borderRadius: 16,
+            child: InkWell(
+              onTap: () {
+                if (DemoModeManager.isActive) {
+                  DemoTourController.instance
+                      .notifyEvent(DemoTourEvents.stockTickerOpened);
+                }
+                pushRoute(
+                  context,
+                  StockTickerDetailPage(
+                      symbol: h.symbol, walletPk: widget.walletPk),
+                );
+              },
+              borderRadius: BorderRadius.circular(16),
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -679,6 +708,7 @@ class _SecuritiesWalletDetailPageState
                 ],
               ),
             ),
+          ),
           );
         },
       ),

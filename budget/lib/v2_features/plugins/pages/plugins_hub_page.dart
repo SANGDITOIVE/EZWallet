@@ -1,6 +1,11 @@
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/tables.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
+import 'package:budget/pages/demo/demo_tour_targets.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
+import 'dart:convert';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
@@ -37,7 +42,15 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     super.initState();
     _manager = PluginManager(database);
     _registryService = PluginRegistryService();
-    _refresh(runReconcile: true, fetchCatalog: true);
+    if (DemoModeManager.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DemoTourController.instance
+            .notifyEvent(DemoTourEvents.pluginsHubOpened);
+      });
+      _refresh(runReconcile: false, fetchCatalog: false);
+    } else {
+      _refresh(runReconcile: true, fetchCatalog: true);
+    }
   }
 
   Future<void> _refresh({
@@ -937,6 +950,13 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   }
 
   Future<void> _openPlugin(InstalledPlugin plugin) async {
+    if (DemoModeManager.isActive &&
+        plugin.pluginId == PluginManager.kSamplePluginId) {
+      DemoTourController.instance
+          .notifyEvent(DemoTourEvents.pluginDemoPreviewed);
+      await _showDemoPluginPreviewSheet(plugin);
+      return;
+    }
     final rev = _registry?.findRevocation(plugin.pluginId, plugin.activeVersion);
     if (rev != null) {
       _showToast('Plugin đã bị thu hồi: ${rev.reason}');
@@ -948,6 +968,124 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       ),
     );
     await _refresh();
+  }
+
+  Future<void> _showDemoPluginPreviewSheet(InstalledPlugin plugin) async {
+    final t = PluginThemeBridge.fromContext(context);
+    final isVi = isVietnameseLocale(context);
+    List<Map<String, dynamic>> items = [
+      {
+        'text': isVi ? 'Kiểm tra ngân sách cuối tuần' : 'Check weekend budget',
+        'done': true,
+      },
+      {
+        'text':
+            isVi ? 'Soát lại danh mục cổ phiếu QNT/LMA' : 'Review QNT/LMA holdings',
+        'done': false,
+      },
+    ];
+    try {
+      final raw = await database.getPluginStorageValue(plugin.pluginId, 'notes');
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map && decoded['items'] is List) {
+          items = (decoded['items'] as List)
+              .whereType<Map>()
+              .map((e) => <String, dynamic>{
+                    'text': (e['text'] ?? '').toString(),
+                    'done': e['done'] == true,
+                  })
+              .toList();
+        }
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      plugin.name,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isVi
+                          ? 'Bản xem thử cục bộ (không đọc sổ tài chính)'
+                          : 'Local preview (does not read your ledger)',
+                      style: TextStyle(fontSize: 12.5, color: t.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    Divider(height: 0.75, thickness: 0.75, color: t.borderSubtle),
+                    for (int i = 0; i < items.length; i++) ...[
+                      InkWell(
+                        onTap: () {
+                          setSheetState(() {
+                            items[i]['done'] = !(items[i]['done'] == true);
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                            children: [
+                              Icon(
+                                items[i]['done'] == true
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                size: 20,
+                                color: items[i]['done'] == true
+                                    ? t.income
+                                    : t.textTertiary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  items[i]['text'].toString(),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: t.textPrimary,
+                                    decoration: items[i]['done'] == true
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (i < items.length - 1)
+                        Divider(
+                          height: 0.75,
+                          thickness: 0.75,
+                          color: t.borderSubtle,
+                        ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   String _formatBytes(int bytes) {
@@ -1356,10 +1494,14 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       statusColor = t.income;
     }
 
-    return InkWell(
-      onTap: canOpen
-          ? () => _openPlugin(plugin)
-          : () => _showPluginActionsSheet(plugin),
+    return DemoTourTarget(
+      id: DemoTourTargetIds.pluginsSampleRow,
+      enabled: plugin.pluginId == PluginManager.kSamplePluginId,
+      borderRadius: 14,
+      child: InkWell(
+        onTap: canOpen
+            ? () => _openPlugin(plugin)
+            : () => _showPluginActionsSheet(plugin),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         child: Row(
@@ -1432,6 +1574,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           ],
         ),
       ),
+    ),
     );
   }
 

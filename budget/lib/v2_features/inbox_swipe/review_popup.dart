@@ -1,5 +1,7 @@
 import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/pages/demo/demo_tour_controller.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
@@ -30,6 +32,9 @@ Future<void> showPendingReviewPopup(
   BuildContext context, {
   bool showRemindLater = true,
 }) async {
+  if (DemoModeManager.isActive) {
+    DemoTourController.instance.notifyEvent(DemoTourEvents.pendingQueueOpened);
+  }
   // Tablet (>= 600dp): edge-to-edge bottom panel (max 55%, up to 2 cards side-by-side).
   // Phone (< 600dp): original modal sheet preserved 100% identically.
   if (isTabletWindowOf(context)) {
