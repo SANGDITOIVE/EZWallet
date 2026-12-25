@@ -1,9 +1,9 @@
 {
-  "versionCode": 2483,
-  "versionName": "5.21.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.21.0%2B2483/ezwallet-5.21.0%2B2483.apk",
-  "sha256": "e185fc5961b313aee2d219cea7ebd0e289bbd1579da28434aeea9923a83a04f9",
-  "changelog": "Ra mắt Giai đoạn 1 Tiện ích mở rộng (Plugins chính thức có ký số ECDSA P-256), Proxy mạng HTTPS có kiểm soát (chỉ GET, chặn SSRF/redirect, giữ WebView hoàn toàn offline), cảnh báo tăng quyền khi cập nhật, cơ chế thu hồi plugin và plugin chính thức đầu tiên: Theo dõi giá Crypto (BTC/ETH/SOL... USD & VND).",
+  "versionCode": 2484,
+  "versionName": "5.22.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.22.0%2B2484/ezwallet-5.22.0%2B2484.apk",
+  "sha256": "554c0d2a5b3d679f9a5dd193824b22b11fbe3b5a978e4802e1230642f7d6ad3c",
+  "changelog": "Chuẩn hóa giao diện Plugin Design System v1: thêm PLUGIN_DESIGN_GUIDE.md, Host tự động bơm 2 lớp CSS Variables (--ez-*) + UI kit cơ sở đồng bộ 4 biến thể Pro (OKX Dark/Light, Pocket Glass Dark/Light) & Classic không chớp trắng. Thiết kế lại PluginsHubPage với thanh segmented pill 2 tab (Đã cài / Kho chính thức), Pro bottom sheet, và nâng cấp 2 plugin chính thức lên v1.1.0 (Theo dõi giá Crypto & Sổ tay Offline).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T08:00:41.184307Z"
+  "publishedAt": "2026-12-25T09:07:21.351773Z"
 }
