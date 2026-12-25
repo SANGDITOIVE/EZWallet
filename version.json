@@ -1,9 +1,9 @@
 {
   "versionCode": 2485,
   "versionName": "5.22.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.22.1+2485/ezwallet-5.22.1.2485.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.22.1%2B2485/ezwallet-5.22.1%2B2485.apk",
   "sha256": "63a4998f6896d7a2f64aef225d65accd992277cbee5cc53bff16bb3876486bed",
   "changelog": "Sửa lỗi net::ERR_FAILED khi mở plugin sau khi thêm Host Theme Injection (WebViewAssetLoader trả statusCode=0 khiến WebResourceResponse ném ngoại lệ và đóng stream).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T09:21:19.322565Z"
+  "publishedAt": "2026-12-25T09:22:11.182346Z"
 }
