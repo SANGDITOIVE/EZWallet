@@ -4,8 +4,6 @@ import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/theme/app_style.dart';
 import 'package:budget/core/theme/pro_style_spec.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
-import 'package:budget/v2_core/theme/app_background_themes.dart';
-import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -40,67 +38,46 @@ class LivePreviewCard extends StatelessWidget {
 
     final Brightness previewBrightness =
         isDark ? Brightness.dark : Brightness.light;
-    final ProTokens? previewPro =
-        isPro ? ProTokens.resolve(proStyle, previewBrightness) : null;
-    final ProStyleSpec? previewSpec =
-        isPro ? ProStyleSpec.forStyle(proStyle) : null;
-    final AppThemeTokens classicTokens =
-        AppBackgroundThemes.activeSpec?.tokens ?? context.appTokens;
+    final ProTokens previewPro = ProTokens.resolve(proStyle, previewBrightness);
+    final ProStyleSpec previewSpec = ProStyleSpec.forStyle(proStyle);
 
-    final Color canvasBg = previewPro?.bgBase ??
-        (isDark ? const Color(0xFF121620) : const Color(0xFFF4F6FA));
-    final Color? canvasGradBottom = previewPro?.bgGradientBottom;
-    final Color cardBg = previewPro != null
-        ? (previewSpec!.glassEnabled && !lightGlass
-            ? previewPro.glassFill
-            : previewPro.surface)
-        : classicTokens.surface;
-    final Color cardBorder = previewPro != null
-        ? (previewSpec!.glassEnabled && !lightGlass
-            ? previewPro.glassBorder
-            : previewPro.borderSubtle)
-        : classicTokens.cardBorder;
-    final Color textPrimary =
-        previewPro?.textPrimary ?? classicTokens.textPrimary;
-    final Color textSecondary =
-        previewPro?.textSecondary ?? classicTokens.textSecondary;
-    final Color accent =
-        previewPro?.accent ?? Theme.of(context).colorScheme.primary;
-    final Color incomeColor = previewPro?.income ?? classicTokens.income;
-    final Color expenseColor = previewPro?.expense ?? classicTokens.expense;
-    final double innerRadius = previewSpec?.smallCardRadius ?? 14.0;
-    final Color pillBg = previewPro != null
-        ? (previewSpec!.buttonStyle == ProButtonStyle.pillMonochrome
-            ? previewPro.pillSelectedBg
-            : previewPro.brandLime)
-        : accent;
-    final Color pillFg = previewPro != null
-        ? (previewSpec!.buttonStyle == ProButtonStyle.pillMonochrome
-            ? previewPro.pillSelectedFg
-            : (previewPro.brandLime.computeLuminance() > 0.45
-                ? const Color(0xFF0A0B0D)
-                : previewPro.textOnAccent))
-        : Theme.of(context).colorScheme.onPrimary;
+    final Color canvasBg = previewPro.bgBase;
+    final Color? canvasGradBottom = previewPro.bgGradientBottom;
+    final Color cardBg = previewSpec.glassEnabled && !lightGlass
+        ? previewPro.glassFill
+        : previewPro.surface;
+    final Color cardBorder = previewSpec.glassEnabled && !lightGlass
+        ? previewPro.glassBorder
+        : previewPro.borderSubtle;
+    final Color textPrimary = previewPro.textPrimary;
+    final Color textSecondary = previewPro.textSecondary;
+    final Color incomeColor = previewPro.income;
+    final Color expenseColor = previewPro.expense;
+    final double innerRadius = previewSpec.smallCardRadius;
+    final Color pillBg = previewSpec.buttonStyle == ProButtonStyle.pillMonochrome
+        ? previewPro.pillSelectedBg
+        : previewPro.brandLime;
+    final Color pillFg = previewSpec.buttonStyle == ProButtonStyle.pillMonochrome
+        ? previewPro.pillSelectedFg
+        : (previewPro.brandLime.computeLuminance() > 0.45
+            ? const Color(0xFF0A0B0D)
+            : previewPro.textOnAccent);
 
-    final String activeBadge = isPro
-        ? (proStyle == ProStyle.pocketGlass
-            ? 'settings_v3.status.pro_pocket'.tr()
-            : 'settings_v3.status.pro_okx'.tr())
-        : 'settings_v3.status.classic'.tr();
+    final String activeBadge = proStyle == ProStyle.pocketGlass
+        ? 'settings_v3.status.pro_pocket'.tr()
+        : 'settings_v3.status.pro_okx'.tr();
 
     return RepaintBoundary(
       child: GestureDetector(
-        onHorizontalDragEnd: isPro
-            ? (DragEndDetails details) {
-                final double v = details.primaryVelocity ?? 0;
-                if (v.abs() < 120) return;
-                final ProStyle next = proStyle == ProStyle.okx
-                    ? ProStyle.pocketGlass
-                    : ProStyle.okx;
-                HapticService.instance.play(Haptic.select);
-                onSwipeProStyle(next);
-              }
-            : null,
+        onHorizontalDragEnd: (DragEndDetails details) {
+          final double v = details.primaryVelocity ?? 0;
+          if (v.abs() < 120) return;
+          final ProStyle next = proStyle == ProStyle.okx
+              ? ProStyle.pocketGlass
+              : ProStyle.okx;
+          HapticService.instance.play(Haptic.select);
+          onSwipeProStyle(next);
+        },
         child: outer.buildCardSurface(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -223,13 +200,7 @@ class LivePreviewCard extends StatelessWidget {
                                     widthFactor: 0.68,
                                     child: Container(
                                       decoration: BoxDecoration(
-                                        gradient: previewPro?.gradProgress ??
-                                            LinearGradient(
-                                              colors: <Color>[
-                                                accent,
-                                                incomeColor,
-                                              ],
-                                            ),
+                                        gradient: previewPro.gradProgress,
                                       ),
                                     ),
                                   ),

@@ -83,13 +83,7 @@ double getHorizontalPaddingConstrained(BuildContext context,
 }
 
 Color getPopupBackgroundColor(BuildContext context) {
-  if (isProStyleActive()) {
-    return getActiveProTokens(Theme.of(context).brightness).bgElevated2;
-  }
-  return appStateSettings["materialYou"]
-      ? dynamicPastel(context, Theme.of(context).colorScheme.secondaryContainer,
-          amountDark: 0.3, amountLight: 0.6)
-      : getColor(context, "lightDarkAccent");
+  return getActiveProTokens(Theme.of(context).brightness).bgElevated2;
 }
 
 SheetController? bottomSheetControllerGlobalCustomAssigned;
@@ -147,11 +141,10 @@ Future openBottomSheet(
       double deviceAspectRatio =
           MediaQuery.sizeOf(context).height / MediaQuery.sizeOf(context).width;
       final BuildContext effectiveThemeCtx = themeContext ?? context;
-      final bool isPro = isProStyleActive();
-      final bool useProBlur = isPro && allowProBackdropBlur();
-      final ProTokens? proTokens =
-          isPro ? getActiveProTokens(Theme.of(effectiveThemeCtx).brightness) : null;
-      final double cornerRadius = proTokens?.isPocket == true
+      final bool useProBlur = allowProBackdropBlur();
+      final ProTokens proTokens =
+          getActiveProTokens(Theme.of(effectiveThemeCtx).brightness);
+      final double cornerRadius = proTokens.isPocket
           ? 28
           : (getPlatform() == PlatformOS.isIOS ? 10 : 20);
       Color bottomPaddingColor = getPopupBackgroundColor(effectiveThemeCtx);
@@ -159,7 +152,6 @@ Future openBottomSheet(
           .resolveDuration(context, const Duration(milliseconds: 300));
 
       Widget wrapProSheetSurface(BuildContext innerCtx, Widget content) {
-        if (!isPro || proTokens == null) return content;
         final BorderRadius topRadius = BorderRadius.vertical(
           top: Radius.circular(cornerRadius),
         );

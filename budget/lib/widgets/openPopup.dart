@@ -67,49 +67,12 @@ Future<T?> openPopup<T extends Object?>(
     transitionDuration: ProExperienceScope.motionOf(context)
         .resolveDuration(context, const Duration(milliseconds: 200)),
     pageBuilder: (_, __, ___) {
-      final ProTokens? pro = isProStyleActive()
-          ? getActiveProTokens(Theme.of(context).brightness)
-          : null;
+      final ProTokens pro = getActiveProTokens(Theme.of(context).brightness);
       double borderRadius = getPlatform() == PlatformOS.isIOS ? 10 : 25;
-      Color tertiaryButtonColor = pro != null
-          ? pro.surfaceHigh
-          : appStateSettings["materialYou"] == false &&
-                  Theme.of(context).brightness == Brightness.light
-              ? dynamicPastel(context, Theme.of(context).colorScheme.tertiary,
-                  amount: 0.3)
-              : appStateSettings["materialYou"]
-                  ? dynamicPastel(
-                      context, Theme.of(context).colorScheme.tertiary,
-                      amount: 0.15)
-                  : dynamicPastel(
-                      context, Theme.of(context).colorScheme.tertiaryContainer,
-                      amount: 0.15);
-      Color onTertiaryButtonColor = pro != null
-          ? pro.textPrimary
-          : appStateSettings["materialYou"] ||
-                  Theme.of(context).brightness == Brightness.light
-              ? dynamicPastel(context, Theme.of(context).colorScheme.onTertiary,
-                  amount: 0.25)
-              : Theme.of(context).colorScheme.onTertiaryContainer;
-      Color primaryButtonColor = pro != null
-          ? pro.accent
-          : appStateSettings["materialYou"] == false &&
-                  Theme.of(context).brightness == Brightness.light
-              ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-                  amount: 0.3)
-              : appStateSettings["materialYou"]
-                  ? dynamicPastel(
-                      context, Theme.of(context).colorScheme.primary,
-                      amount: 0.15)
-                  : Theme.of(context).colorScheme.secondaryContainer;
-      Color onPrimaryButtonColor = pro != null
-          ? pro.textOnAccent
-          : appStateSettings["materialYou"] ||
-                  Theme.of(context).brightness == Brightness.light
-              ? (primaryButtonColor.computeLuminance() > 0.5
-                  ? const Color(0xFF0A0B0D)
-                  : Colors.white)
-              : Theme.of(context).colorScheme.onSecondaryContainer;
+      Color tertiaryButtonColor = pro.surfaceHigh;
+      Color onTertiaryButtonColor = pro.textPrimary;
+      Color primaryButtonColor = pro.accent;
+      Color onPrimaryButtonColor = pro.textOnAccent;
       return WillPopScope(
         //Stop back button
         onWillPop: () async => barrierDismissible,
@@ -124,20 +87,10 @@ Future<T?> openPopup<T extends Object?>(
                 bottom: MediaQuery.paddingOf(context).bottom + 20,
               ),
               decoration: BoxDecoration(
-                color: pro != null
-                    ? pro.bgElevated2
-                    : appStateSettings["materialYou"]
-                        ? dynamicPastel(context,
-                            Theme.of(context).colorScheme.secondaryContainer,
-                            amount: 0.5)
-                        : getColor(context, "lightDarkAccent"),
+                color: pro.bgElevated2,
                 borderRadius: BorderRadiusDirectional.circular(borderRadius),
-                border: pro != null
-                    ? Border.all(color: pro.borderSubtle, width: 1.0)
-                    : null,
-                boxShadow: pro != null
-                    ? [pro.shadowAmbient, pro.shadowKey]
-                    : boxShadowGeneral(context),
+                border: Border.all(color: pro.borderSubtle, width: 1.0),
+                boxShadow: [pro.shadowAmbient, pro.shadowKey],
               ),
               child: SingleChildScrollView(
                 child: Builder(builder: (context) {

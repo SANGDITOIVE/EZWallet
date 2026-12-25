@@ -1,5 +1,4 @@
 // Path: lib/features/settings/pages/settings_control_center.dart
-import 'package:budget/colors.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_navigation.dart';
 import 'package:budget/core/theme/app_style.dart';
@@ -21,8 +20,6 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
-import 'package:budget/v2_core/localization/v2_locale.dart';
-import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
 import 'package:budget/v2_core/update/in_app_update_models.dart';
@@ -177,7 +174,7 @@ class _SettingsControlCenterState extends ConsumerState<SettingsControlCenter>
         ref.read(inAppUpdateControllerProvider);
     final bool isLocked = appStateSettings['requireAuth'] == true;
     return SettingVisibilityContext(
-      isPro: isProStyleActive(),
+      isPro: true,
       isWeb: kIsWeb,
       isIOS: getPlatform() == PlatformOS.isIOS,
       isAndroid: getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid,
@@ -326,30 +323,21 @@ class _SettingsControlCenterState extends ConsumerState<SettingsControlCenter>
   }
 
   String _liveStatusForHub(BuildContext context, SettingHub hub) {
-    final bool isVi = isVietnameseLocale(context);
     switch (hub) {
       case SettingHub.appearance:
-        final bool isPro = isProStyleActive();
-        if (isPro) {
-          final ProStyle proStyle =
-              ProStyle.parse(appStateSettings[ProSettingKeys.proStyle]);
-          final AppBrightness b =
-              AppBrightness.parse(appStateSettings[ProSettingKeys.appBrightness]);
-          final String styleName = proStyle == ProStyle.pocketGlass
-              ? 'settings_v3.status.pro_pocket'.tr()
-              : 'settings_v3.status.pro_okx'.tr();
-          final String brightName = switch (b) {
-            AppBrightness.light => 'settings_v3.status.light'.tr(),
-            AppBrightness.dark => 'settings_v3.status.dark'.tr(),
-            AppBrightness.system => 'settings_v3.status.system'.tr(),
-          };
-          return '$styleName · $brightName';
-        }
-        final spec = AppBackgroundThemes.activeSpec;
-        if (spec != null) {
-          return '${'settings_v3.status.classic'.tr()} · ${spec.displayName(isVi: isVi)}';
-        }
-        return 'settings_v3.status.classic'.tr();
+        final ProStyle proStyle =
+            ProStyle.parse(appStateSettings[ProSettingKeys.proStyle]);
+        final AppBrightness b =
+            AppBrightness.parse(appStateSettings[ProSettingKeys.appBrightness]);
+        final String styleName = proStyle == ProStyle.pocketGlass
+            ? 'settings_v3.status.pro_pocket'.tr()
+            : 'settings_v3.status.pro_okx'.tr();
+        final String brightName = switch (b) {
+          AppBrightness.light => 'settings_v3.status.light'.tr(),
+          AppBrightness.dark => 'settings_v3.status.dark'.tr(),
+          AppBrightness.system => 'settings_v3.status.system'.tr(),
+        };
+        return '$styleName · $brightName';
 
       case SettingHub.automation:
         if (kIsWeb) return 'v2.auto.web_pwa_badge'.tr();
@@ -452,7 +440,49 @@ class _SettingsControlCenterState extends ConsumerState<SettingsControlCenter>
         ref.watch(inAppUpdateControllerProvider);
     final bool isCheckingUpdate = updateState.phase == UpdatePhase.checking;
 
+    final bool showClassicRemovedNotice =
+        appStateSettings[ProSettingKeys.classicRemovedNoticePending] == true &&
+            appStateSettings[ProSettingKeys.classicRemovedNoticeDismissed] !=
+                true;
+
     final List<Widget> blocks = <Widget>[
+      if (showClassicRemovedNotice) ...<Widget>[
+        t.buildCardSurface(
+          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'settings_v3.classic_removed_notice'.tr(),
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.35,
+                    color: t.textPrimary,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  updateSettings(
+                    ProSettingKeys.classicRemovedNoticePending,
+                    false,
+                    updateGlobalState: false,
+                  );
+                  updateSettings(
+                    ProSettingKeys.classicRemovedNoticeDismissed,
+                    true,
+                    updateGlobalState: false,
+                  );
+                  if (mounted) setState(() {});
+                },
+                child: Text('settings_v3.classic_removed_dismiss'.tr()),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       SettingsSearchField(
         controller: _searchController,
         onChanged: (String val) => setState(() => _query = val),

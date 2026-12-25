@@ -2,11 +2,9 @@ import 'package:budget/colors.dart';
 import 'package:budget/features/settings/pages/settings_control_center.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
-import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_features/home/ezwallet_tabs.dart';
 import 'package:budget/v2_features/more/extended_utilities_page.dart';
 import 'package:budget/v2_features/settings_auto/android_permissions_page.dart';
-import 'package:budget/v2_features/settings_auto/appearance_gallery_block.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
@@ -463,13 +461,6 @@ class _ThemeSettingsDropdownState extends State<ThemeSettingsDropdown> {
           appStateSettings["forceFullDarkBackground"] == true ? "dark" : "black"
       ],
       onChanged: (value) async {
-        if (!isProStyleActive() && AppBackgroundThemes.hasActiveBackground) {
-          await updateSettings(
-            AppBackgroundThemes.settingKey,
-            'none',
-            updateGlobalState: false,
-          );
-        }
         if (value == "black") {
           await updateSettings("forceFullDarkBackground", true,
               updateGlobalState: false);

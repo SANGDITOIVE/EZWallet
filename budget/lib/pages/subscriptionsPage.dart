@@ -241,17 +241,16 @@ class SubscriptionsPageState extends State<SubscriptionsPage> {
         dragDownToDismiss: true,
         title: "subscriptions".tr(),
         actions: [
-          if (isProStyleActive())
-            IconButton(
-              tooltip: isVi ? 'Chế độ thẻ treo' : 'String-cut view',
-              icon: const Icon(Icons.content_cut_rounded),
-              onPressed: () {
-                setState(() {
-                  _forceListView = false;
-                  _demoStringCutMode = false;
-                });
-              },
-            ),
+          IconButton(
+            tooltip: isVi ? 'Chế độ thẻ treo' : 'String-cut view',
+            icon: const Icon(Icons.content_cut_rounded),
+            onPressed: () {
+              setState(() {
+                _forceListView = false;
+                _demoStringCutMode = false;
+              });
+            },
+          ),
           CustomPopupMenuButton(
             showButtons: enableDoubleColumn(context),
             keepOutFirst: true,

@@ -32,37 +32,6 @@ class AppBackground extends StatelessWidget {
   }
 }
 
-/// Compact preview of [AppBackground] for Settings gallery cards.
-class AppBackgroundPreview extends StatelessWidget {
-  final AppThemeTokens tokens;
-  final BorderRadius borderRadius;
-  final Widget? child;
-
-  const AppBackgroundPreview({
-    super.key,
-    required this.tokens,
-    this.borderRadius = const BorderRadius.all(Radius.circular(14)),
-    this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          AppBackground(
-            tokensOverride: tokens,
-            includeGrain: false,
-          ),
-          if (child != null) child!,
-        ],
-      ),
-    );
-  }
-}
-
 class _AppBackgroundPainter extends CustomPainter {
   final AppThemeTokens tokens;
 

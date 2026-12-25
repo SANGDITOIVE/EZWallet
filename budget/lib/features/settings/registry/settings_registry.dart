@@ -237,26 +237,15 @@ abstract final class SettingsRegistry {
   static final List<SettingDescriptor> all = <SettingDescriptor>[
     // ── 1. APPEARANCE & FEEL (Giao diện & Cảm giác) ─────────────────────────
     SettingDescriptor(
-      id: 'appearance.app_style',
-      titleKey: 'settings_v3.appearance.app_style',
-      descriptionKey: 'settings_v3.appearance.pro_sub',
-      hub: SettingHub.appearance,
-      tabIndex: 0,
-      storageKeys: const <String>['appStyle'],
-      keywords: const <String>[
-        'theme', 'style', 'classic', 'pro', 'giao dien', 'chu de', 'dien mao',
-      ],
-    ),
-    SettingDescriptor(
       id: 'appearance.pro_style',
       titleKey: 'settings_v3.appearance.pro_style',
       descriptionKey: 'settings_v3.appearance.pocket_sub',
       hub: SettingHub.appearance,
       tabIndex: 0,
       storageKeys: const <String>['proStyle'],
-      visibility: (ctx) => ctx.isPro,
       keywords: const <String>[
-        'okx', 'pocket glass', 'pro style', 'phong cach', 'kinh mo', 'lime',
+        'web3', 'okx', 'pocket glass', 'pro style', 'phong cach', 'kinh mo',
+        'lime', 'theme', 'style', 'giao dien',
       ],
     ),
     SettingDescriptor(
@@ -264,11 +253,7 @@ abstract final class SettingsRegistry {
       titleKey: 'settings_v3.appearance.brightness',
       hub: SettingHub.appearance,
       tabIndex: 0,
-      storageKeys: const <String>[
-        'appBrightness',
-        'theme',
-        'forceFullDarkBackground',
-      ],
+      storageKeys: const <String>['appBrightness'],
       keywords: const <String>[
         'dark', 'light', 'system', 'black', 'amoled', 'do sang', 'che do toi',
         'sang', 'toi', 'theme mode',
@@ -281,25 +266,8 @@ abstract final class SettingsRegistry {
       hub: SettingHub.appearance,
       tabIndex: 0,
       storageKeys: const <String>['proLightGlass'],
-      visibility: (ctx) => ctx.isPro,
       keywords: const <String>[
         'light glass', 'blur', 'kinh nhe', 'mo nen', 'hieu nang', 'pin',
-      ],
-    ),
-    SettingDescriptor(
-      id: 'appearance.classic_bg',
-      titleKey: 'settings_v3.appearance.classic_bg',
-      hub: SettingHub.appearance,
-      tabIndex: 0,
-      storageKeys: const <String>[
-        'appBackgroundTheme',
-        'accentColor',
-        'accentSystemColor',
-      ],
-      visibility: (ctx) => !ctx.isPro,
-      keywords: const <String>[
-        'background', 'wallpaper', 'solid color', 'accent', 'mau sac', 'hinh nen',
-        'chu de nen', 'mau tinh', 'aurora',
       ],
     ),
     const SettingDescriptor(
@@ -312,16 +280,6 @@ abstract final class SettingsRegistry {
         'icon', 'app icon', 'logo', 'intro', 'splash', 'video',
         'bieu tuong', 'obsidian', 'lime', 'pastel', 'neon', 'classic',
       ],
-    ),
-    SettingDescriptor(
-      id: 'appearance.classic_material_you',
-      titleKey: 'material-you',
-      descriptionKey: 'material-you-description',
-      hub: SettingHub.appearance,
-      tabIndex: 0,
-      storageKeys: const <String>['materialYou'],
-      visibility: (ctx) => !ctx.isPro && !ctx.isIOS,
-      keywords: const <String>['material you', 'dynamic color', 'android'],
     ),
     SettingDescriptor(
       id: 'feel.motion_enabled',

@@ -875,20 +875,8 @@ getTotalSubscriptions(AllWallets allWallets, SelectedSubscriptionsType type,
 
 List<BoxShadow> boxShadowGeneral(context) {
   if (appStateSettings["disableShadows"] == true) return [];
-  if (isProStyleActive()) {
-    final ProTokens t = getActiveProTokens(Theme.of(context).brightness);
-    return [t.shadowAmbient, t.shadowKey];
-  }
-  // Notion Style Reference: content cards in light mode use 1px hairline borders, never shadows.
-  if (Theme.of(context).brightness == Brightness.light) return [];
-  return [
-    BoxShadow(
-      color: getColor(context, "shadowColorLight").withAlpha(30),
-      blurRadius: 20,
-      offset: Offset(0, 0),
-      spreadRadius: 8,
-    ),
-  ];
+  final ProTokens t = getActiveProTokens(Theme.of(context).brightness);
+  return [t.shadowAmbient, t.shadowKey];
 }
 
 List<BoxShadow> boxShadowSharp(context) {

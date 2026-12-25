@@ -40,8 +40,7 @@ void main() {
 
   setUp(() {
     backup = Map<String, dynamic>.from(appStateSettings);
-    appStateSettings['appStyle'] = 'classic';
-    appStateSettings['appBackgroundTheme'] = 'none';
+    appStateSettings['appStyle'] = 'pro';
     appStateSettings['batterySaver'] = false;
     appStateSettings['disableShadows'] = false;
     appStateSettings['materialYou'] = false;
@@ -58,37 +57,20 @@ void main() {
   });
 
   group('Phase 5: Pro blur & shadow gating', () {
-    test('allowProBackdropBlur only true in Pro mode with batterySaver off', () {
-      appStateSettings['appStyle'] = 'classic';
+    test('allowProBackdropBlur respects batterySaver and proLightGlass', () {
       appStateSettings['batterySaver'] = false;
-      expect(allowProBackdropBlur(), isFalse);
-
-      appStateSettings['appStyle'] = 'pro';
-      appStateSettings['batterySaver'] = false;
+      appStateSettings['proLightGlass'] = false;
       expect(allowProBackdropBlur(), isTrue);
 
       appStateSettings['batterySaver'] = true;
       expect(allowProBackdropBlur(), isFalse);
     });
 
-    testWidgets('boxShadowGeneral returns 2 layers in Pro Light & Dark, empty in Classic Light',
+    testWidgets('boxShadowGeneral returns 2 Pro layers in Light & Dark',
         (tester) async {
-      late List<BoxShadow> classicLightShadows;
       late List<BoxShadow> proLightShadows;
       late List<BoxShadow> proDarkShadows;
 
-      appStateSettings['appStyle'] = 'classic';
-      await tester.pumpWidget(_wrapWithStyle(
-        isPro: false,
-        brightness: Brightness.light,
-        child: Builder(builder: (ctx) {
-          classicLightShadows = boxShadowGeneral(ctx);
-          return const SizedBox();
-        }),
-      ));
-      expect(classicLightShadows, isEmpty);
-
-      appStateSettings['appStyle'] = 'pro';
       await tester.pumpWidget(_wrapWithStyle(
         isPro: true,
         brightness: Brightness.light,
@@ -111,24 +93,15 @@ void main() {
     });
   });
 
-  group('Phase 5-6: Core components Pro vs Classic behavior', () {
-    testWidgets('PlatformSwitch renders ProSwitch in Pro mode and native Switch in Classic',
+  group('Phase 5-6: Core components Pro behavior', () {
+    testWidgets('PlatformSwitch renders ProSwitch in Pro mode',
         (tester) async {
-      appStateSettings['appStyle'] = 'pro';
       await tester.pumpWidget(_wrapWithStyle(
         isPro: true,
         brightness: Brightness.dark,
         child: PlatformSwitch(value: true, onTap: () {}),
       ));
       expect(find.byType(ProSwitch), findsOneWidget);
-
-      appStateSettings['appStyle'] = 'classic';
-      await tester.pumpWidget(_wrapWithStyle(
-        isPro: false,
-        brightness: Brightness.dark,
-        child: PlatformSwitch(value: true, onTap: () {}),
-      ));
-      expect(find.byType(ProSwitch), findsNothing);
     });
 
     testWidgets('PopupFramework uses transparent background inside ProBlurSheetMarker',
@@ -185,9 +158,8 @@ void main() {
       }
     });
 
-    testWidgets('NoResults wraps empty state in EmptyStateBreathing only in Pro mode',
+    testWidgets('NoResults wraps empty state in EmptyStateBreathing in Pro mode',
         (tester) async {
-      appStateSettings['appStyle'] = 'pro';
       await tester.pumpWidget(_wrapWithStyle(
         isPro: true,
         brightness: Brightness.dark,
@@ -195,15 +167,6 @@ void main() {
         child: const NoResults(message: 'Empty'),
       ));
       expect(find.byType(EmptyStateBreathing), findsOneWidget);
-
-      appStateSettings['appStyle'] = 'classic';
-      await tester.pumpWidget(_wrapWithStyle(
-        isPro: false,
-        brightness: Brightness.dark,
-        motionEnabled: false,
-        child: const NoResults(message: 'Empty'),
-      ));
-      expect(find.byType(EmptyStateBreathing), findsNothing);
     });
   });
 }
