@@ -5044,10 +5044,16 @@ void deleteTransactionPopup(
     context,
     title: "delete-transaction-question".tr(),
     subtitle: transactionName,
+    enableVapour: false,
   );
   if (action == DeletePopupAction.Delete) {
     if (vapourBoundaryKey != null && context.mounted) {
       await triggerVapourDissolve(context, vapourBoundaryKey);
+    } else if (context.mounted) {
+      await triggerVapourDissolveForTransactions(
+        context,
+        [transaction.transactionPk],
+      );
     }
     await checkToDeleteCloselyRelatedBalanceCorrectionTransaction(context,
         transaction: transaction);
@@ -5137,8 +5143,12 @@ Future deleteTransactionsPopup(
         (transactionPks.length == 1
             ? "transaction".tr().toLowerCase()
             : "transactions".tr().toLowerCase()),
+    enableVapour: false,
   );
   if (action == DeletePopupAction.Delete) {
+    if (context.mounted) {
+      await triggerVapourDissolveForTransactions(context, transactionPks);
+    }
     if (routesToPopAfterDelete == RoutesToPopAfterDelete.All) {
       popAllRoutes(context);
     } else if (routesToPopAfterDelete == RoutesToPopAfterDelete.One) {

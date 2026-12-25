@@ -54,9 +54,167 @@ double calculateVaporizeSpread(double refSize) {
       (refSize - p1.size) * (p2.spread - p1.spread) / (p2.size - p1.size);
 }
 
-/// Flat typed-array particle simulation mirroring `VaporizeTextCycle`'s exact
-/// physics (`spread`, `density`, `left-to-right` sweep, damping, random drift,
-/// and quick-fade vs persistent particles) with zero per-frame allocations.
+/// Registry mapping `transactionPk` to mounted on-screen `GlobalKey`s of
+/// `RepaintBoundary` wrappers around each `TransactionEntry`, so deleting from
+/// a confirmation popup can vaporize the actual transaction row(s) instead of
+/// the popup itself.
+class TransactionVapourRegistry {
+  TransactionVapourRegistry._();
+
+  static final Map<String, Set<GlobalKey>> _entries = {};
+
+  static void register(String transactionPk, GlobalKey key) {
+    if (transactionPk.isEmpty) return;
+    _entries.putIfAbsent(transactionPk, () => <GlobalKey>{}).add(key);
+  }
+
+  static void unregister(String transactionPk, GlobalKey key) {
+    final Set<GlobalKey>? keys = _entries[transactionPk];
+    if (keys == null) return;
+    keys.remove(key);
+    if (keys.isEmpty) {
+      _entries.remove(transactionPk);
+    }
+  }
+
+  static GlobalKey? activeKeyFor(String transactionPk, {Size? screenSize}) {
+    final Set<GlobalKey>? keys = _entries[transactionPk];
+    if (keys == null || keys.isEmpty) return null;
+
+    final Rect? viewport = screenSize == null
+        ? null
+        : Rect.fromLTWH(0.0, 0.0, screenSize.width, screenSize.height);
+
+    for (final GlobalKey key in keys) {
+      final RenderObject? ro = key.currentContext?.findRenderObject();
+      if (ro is! RenderRepaintBoundary || !ro.attached) continue;
+      final Size size = ro.size;
+      if (size.isEmpty || size.width < 2 || size.height < 2) continue;
+      if (viewport != null) {
+        final Offset origin = ro.localToGlobal(Offset.zero);
+        final Rect rect = origin & size;
+        if (!viewport.overlaps(rect)) continue;
+      }
+      return key;
+    }
+    return null;
+  }
+
+  static List<GlobalKey> activeKeysFor(
+    Iterable<String> transactionPks, {
+    Size? screenSize,
+    int maxCount = 12,
+  }) {
+    final List<GlobalKey> result = <GlobalKey>[];
+    final Set<GlobalKey> seen = <GlobalKey>{};
+    for (final String pk in transactionPks) {
+      if (result.length >= maxCount) break;
+      final GlobalKey? key = activeKeyFor(pk, screenSize: screenSize);
+      if (key != null && seen.add(key)) {
+        result.add(key);
+      }
+    }
+    return result;
+  }
+}
+
+/// Triggers Vapour dissolve on up to `12` currently visible `TransactionEntry`
+/// rows matching [transactionPks]. Never throws or blocks deletion.
+Future<void> triggerVapourDissolveForTransactions(
+  BuildContext context,
+  Iterable<String> transactionPks, {
+  Duration duration = const Duration(milliseconds: 560),
+}) async {
+  try {
+    if (!context.mounted) return;
+    final Size? screenSize = MediaQuery.maybeOf(context)?.size;
+    final List<GlobalKey> keys = TransactionVapourRegistry.activeKeysFor(
+      transactionPks,
+      screenSize: screenSize,
+    );
+    if (keys.isEmpty) return;
+    await Future.wait(
+      keys.map(
+        (GlobalKey k) => triggerVapourDissolve(context, k, duration: duration),
+      ),
+    );
+  } catch (e) {
+    if (kDebugMode) {
+      debugPrint('[VapourDissolve] Transaction dissolve skipped: $e');
+    }
+  }
+}
+
+const int _kDustSpriteSize = 32;
+
+class _SoftDustSpriteCache {
+  _SoftDustSpriteCache._();
+
+  static ui.Image? _cachedDustSprite;
+  static Future<ui.Image?>? _inFlight;
+
+  static Future<ui.Image?> _ensureDustSprite() {
+    if (_cachedDustSprite != null) {
+      return Future<ui.Image?>.value(_cachedDustSprite);
+    }
+    return _inFlight ??= _generate();
+  }
+
+  static Future<ui.Image?> _generate() async {
+    try {
+      const int size = _kDustSpriteSize;
+      const double half = size / 2.0;
+      final Uint8List bytes = Uint8List(size * size * 4);
+
+      for (int py = 0; py < size; py++) {
+        final double dy = (py + 0.5 - half) / half;
+        for (int px = 0; px < size; px++) {
+          final double dx = (px + 0.5 - half) / half;
+          final double dist = math.sqrt(dx * dx + dy * dy);
+          int aByte = 0;
+          if (dist < 1.0) {
+            final double t = 1.0 - dist;
+            final double smooth = t * t * (3.0 - 2.0 * t);
+            final double alpha = math.pow(smooth, 1.35).toDouble();
+            aByte = (alpha * 255.0).round().clamp(0, 255);
+          }
+          final int i = (py * size + px) * 4;
+          // Premultiplied white RGBA so BlendMode.modulate preserves clean
+          // feathered edges without dark halos.
+          bytes[i] = aByte;
+          bytes[i + 1] = aByte;
+          bytes[i + 2] = aByte;
+          bytes[i + 3] = aByte;
+        }
+      }
+
+      final Completer<ui.Image> completer = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+        bytes,
+        size,
+        size,
+        ui.PixelFormat.rgba8888,
+        (ui.Image img) {
+          if (!completer.isCompleted) completer.complete(img);
+        },
+      );
+      final ui.Image image =
+          await completer.future.timeout(const Duration(milliseconds: 150));
+      _cachedDustSprite = image;
+      return image;
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('[VapourDissolve] Dust sprite generation skipped: $e');
+      }
+      _inFlight = null;
+      return null;
+    }
+  }
+}
+
+/// Flat typed-array particle simulation producing fine, shrinking airborne dust
+/// with smooth sinusoidal curl, directional breeze, gentle upward lift, and
+/// feathered circular motes (zero per-frame allocations).
 @visibleForTesting
 class VapourParticleSimulation {
   final int count;
@@ -69,6 +227,10 @@ class VapourParticleSimulation {
   final Float32List speed;
   final Float32List opacity;
   final Float32List originalAlpha;
+  final Float32List radius;
+  final Float32List baseRadius;
+  final Float32List phase;
+  final Float32List driftBias;
   final Uint8List shouldFadeQuickly;
   final Uint8List r;
   final Uint8List g;
@@ -86,6 +248,7 @@ class VapourParticleSimulation {
   late final double _transformedDensity;
   late final double _multipliedSpread;
   double progressPercent = 0.0;
+  double _elapsed = 0.0;
 
   final math.Random _rng;
 
@@ -104,7 +267,7 @@ class VapourParticleSimulation {
     required this.cellSize,
     this.spread = 5.0,
     this.density = 5.0,
-    this.vaporizeDurationSeconds = 0.85,
+    this.vaporizeDurationSeconds = 0.56,
     this.leftToRight = true,
     double refSize = 50.0,
     math.Random? random,
@@ -113,11 +276,25 @@ class VapourParticleSimulation {
         velocityY = Float32List(count),
         speed = Float32List(count),
         opacity = Float32List.fromList(originalAlpha),
+        radius = Float32List(count),
+        baseRadius = Float32List(count),
+        phase = Float32List(count),
+        driftBias = Float32List(count),
         shouldFadeQuickly = Uint8List(count),
         _rng = random ?? math.Random() {
     _transformedDensity =
         transformVapourValue(density, 0.0, 10.0, 0.3, 1.0, clamp: true);
     _multipliedSpread = calculateVaporizeSpread(refSize) * spread;
+
+    final double untouchedRadius = math.max(cellSize * 0.62, 1.35);
+    final double cappedBase = math.min(cellSize * 0.44, 2.3);
+    for (int i = 0; i < count; i++) {
+      radius[i] = untouchedRadius;
+      baseRadius[i] =
+          (cappedBase * (0.65 + _rng.nextDouble() * 0.55)).clamp(0.75, 2.5);
+      phase[i] = _rng.nextDouble() * math.pi * 2.0;
+      driftBias[i] = 0.65 + _rng.nextDouble() * 0.80;
+    }
   }
 
   /// Advances the wave and every active particle by [deltaTime] seconds.
@@ -126,19 +303,25 @@ class VapourParticleSimulation {
     final double dt = deltaTime.clamp(0.0, 0.05);
     if (dt <= 0.0) return false;
 
-    progressPercent += dt * 100.0 / math.max(vaporizeDurationSeconds, 0.05);
+    _elapsed += dt;
+    final double safeDuration = math.max(vaporizeDurationSeconds, 0.05);
+    progressPercent += dt * 100.0 / safeDuration;
     final double clampedProgress = progressPercent.clamp(0.0, 100.0);
+    final double dirSign = leftToRight ? 1.0 : -1.0;
     final double vaporizeX = leftToRight
         ? left + width * clampedProgress / 100.0
         : right - width * clampedProgress / 100.0;
 
-    const double baseFadeRate = 0.25;
+    const double baseFadeRate = 0.42;
     // Scales fade rate proportionally to original 2.0s reference duration.
-    final double durationBasedFadeRate =
-        baseFadeRate * (2.0 / math.max(vaporizeDurationSeconds, 0.05));
-    final double randomSpread = _multipliedSpread * 3.0;
-    final double maxVelocity = _multipliedSpread * 2.0;
-    final double dampingDenom = math.max(1.0, 100.0 * _multipliedSpread);
+    final double durationBasedFadeRate = baseFadeRate * (2.0 / safeDuration);
+    final double quickFadeRate = 2.6 / safeDuration;
+    final double maxVelocity = _multipliedSpread * 2.8;
+    final double damp = math.pow(0.94, dt * 60.0).toDouble();
+    final double curlAmp = _multipliedSpread * 0.55;
+    final double breezeAmp = dirSign * _multipliedSpread * 0.42;
+    final double liftAmp = -_multipliedSpread * 0.52;
+    final double baseTime = _elapsed * 3.8;
 
     bool allVaporized = true;
 
@@ -152,28 +335,43 @@ class VapourParticleSimulation {
       }
 
       if (speed[i] == 0.0) {
+        // Tiny organic break-up jitter on detachment.
+        x[i] += (_rng.nextDouble() - 0.5) * cellSize * 0.65;
+        y[i] += (_rng.nextDouble() - 0.5) * cellSize * 0.65;
+
         final double angle = _rng.nextDouble() * math.pi * 2.0;
-        final double spd = (_rng.nextDouble() + 0.5) * _multipliedSpread;
-        speed[i] = spd;
-        velocityX[i] = math.cos(angle) * spd;
-        velocityY[i] = math.sin(angle) * spd;
+        final double bias = driftBias[i];
+        final double spd =
+            (0.45 + _rng.nextDouble() * 0.75) * _multipliedSpread * bias;
+        speed[i] = spd > 0.0001 ? spd : 0.0001;
+        velocityX[i] =
+            math.cos(angle) * spd * 0.75 + dirSign * _multipliedSpread * 0.45;
+        velocityY[i] = math.sin(angle) * spd * 0.65 -
+            (0.4 + _rng.nextDouble() * 0.6) * _multipliedSpread * 0.45;
         shouldFadeQuickly[i] = _rng.nextDouble() > _transformedDensity ? 1 : 0;
+        radius[i] = baseRadius[i];
       }
 
+      final double bias = driftBias[i];
+      final double t = baseTime + phase[i];
+      final double curlX = math.sin(t + y[i] * 0.032) * curlAmp;
+      final double curlY = math.cos(t * 0.85 + x[i] * 0.028) * curlAmp;
+      final double breezeX = breezeAmp * bias;
+      final double liftY = liftAmp * bias;
+
       if (shouldFadeQuickly[i] == 1) {
-        final double nextOp = opacity[i] - dt * (2.0 / math.max(vaporizeDurationSeconds, 0.05));
+        final double vx = (velocityX[i] + curlX * 0.6 + breezeX * 0.5) * damp;
+        final double vy = (velocityY[i] + curlY * 0.6 + liftY * 0.5) * damp;
+        velocityX[i] = vx;
+        velocityY[i] = vy;
+        x[i] += vx * dt * 16.0;
+        y[i] += vy * dt * 12.0;
+
+        final double nextOp = opacity[i] - dt * quickFadeRate;
         opacity[i] = nextOp > 0.0 ? nextOp : 0.0;
       } else {
-        final double dx = ox - x[i];
-        final double dy = originalY[i] - y[i];
-        final double dist = math.sqrt(dx * dx + dy * dy);
-        final double damping = math.max(0.95, 1.0 - dist / dampingDenom);
-
-        final double spreadX = (_rng.nextDouble() - 0.5) * randomSpread;
-        final double spreadY = (_rng.nextDouble() - 0.5) * randomSpread;
-
-        double vx = (velocityX[i] + spreadX + dx * 0.002) * damping;
-        double vy = (velocityY[i] + spreadY + dy * 0.002) * damping;
+        double vx = (velocityX[i] + curlX + breezeX) * damp;
+        double vy = (velocityY[i] + curlY + liftY) * damp;
 
         final double curVel = math.sqrt(vx * vx + vy * vy);
         if (curVel > maxVelocity && curVel > 0.0001) {
@@ -185,12 +383,17 @@ class VapourParticleSimulation {
         velocityX[i] = vx;
         velocityY[i] = vy;
 
-        x[i] += vx * dt * 20.0;
-        y[i] += vy * dt * 10.0;
+        x[i] += vx * dt * 24.0;
+        y[i] += vy * dt * 18.0;
 
         final double nextOp = opacity[i] - dt * durationBasedFadeRate;
         opacity[i] = nextOp > 0.0 ? nextOp : 0.0;
       }
+
+      final double initA = originalAlpha[i] > 0.01 ? originalAlpha[i] : 0.01;
+      final double lifeRatio = (opacity[i] / initA).clamp(0.0, 1.0);
+      radius[i] =
+          0.35 + (baseRadius[i] - 0.35) * math.pow(lifeRatio, 0.72).toDouble();
 
       if (opacity[i] > 0.01) {
         allVaporized = false;
@@ -205,15 +408,15 @@ class VapourParticleSimulation {
 }
 
 /// Captures the widget rendered inside [boundaryKey] onto a non-blocking
-/// full-screen `OverlayEntry` and dissolves it into vapour particles from
-/// left to right using `VaporizeTextCycle`'s physics.
+/// full-screen `OverlayEntry` and dissolves it into fine, shrinking airborne
+/// dust particles from left to right.
 ///
 /// Returns right after mounting the overlay so the caller can immediately close
 /// the sheet or delete the row without blocking user interaction.
 Future<void> triggerVapourDissolve(
   BuildContext context,
   GlobalKey boundaryKey, {
-  Duration duration = const Duration(milliseconds: 850),
+  Duration duration = const Duration(milliseconds: 560),
   double spread = 5.0,
   double density = 5.0,
   bool leftToRight = true,
@@ -253,6 +456,9 @@ Future<void> triggerVapourDissolve(
 
     final Offset globalOffset = ro.localToGlobal(Offset.zero);
 
+    final Future<ui.Image?> spriteFuture =
+        _SoftDustSpriteCache._ensureDustSprite();
+
     snapshot = await ro
         .toImage(pixelRatio: 1.0)
         .timeout(const Duration(milliseconds: 350));
@@ -260,6 +466,8 @@ Future<void> triggerVapourDissolve(
         .toByteData(format: ui.ImageByteFormat.rawRgba)
         .timeout(const Duration(milliseconds: 350));
     if (byteData == null) return;
+
+    final ui.Image? dustSprite = await spriteFuture;
 
     final VapourParticleSimulation? sim = _buildSimulationFromRgba(
       rgba: byteData.buffer.asUint8List(),
@@ -288,6 +496,7 @@ Future<void> triggerVapourDissolve(
       builder: (_) => IgnorePointer(
         child: _VapourDissolveOverlay(
           simulation: sim,
+          dustSprite: dustSprite,
           onDone: removeEntry,
         ),
       ),
@@ -315,7 +524,7 @@ VapourParticleSimulation? _buildSimulationFromRgba({
 }) {
   if (imgWidth <= 0 || imgHeight <= 0) return null;
 
-  const int maxParticles = 6500;
+  const int maxParticles = 8500;
   final int totalPixels = imgWidth * imgHeight;
   int step = math.max(1, math.sqrt(totalPixels / maxParticles).ceil());
 
@@ -399,10 +608,12 @@ VapourParticleSimulation? _buildSimulationFromRgba({
 
 class _VapourDissolveOverlay extends StatefulWidget {
   final VapourParticleSimulation simulation;
+  final ui.Image? dustSprite;
   final VoidCallback onDone;
 
   const _VapourDissolveOverlay({
     required this.simulation,
+    required this.dustSprite,
     required this.onDone,
   });
 
@@ -413,6 +624,9 @@ class _VapourDissolveOverlay extends StatefulWidget {
 class _VapourDissolveOverlayState extends State<_VapourDissolveOverlay>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker;
+  late final Float32List _rstTransforms;
+  late final Float32List _rects;
+  late final Int32List _colors;
   Duration? _lastElapsed;
   int _frame = 0;
   Timer? _safetyTimer;
@@ -421,8 +635,21 @@ class _VapourDissolveOverlayState extends State<_VapourDissolveOverlay>
   @override
   void initState() {
     super.initState();
+    final int n = widget.simulation.count;
+    _rstTransforms = Float32List(n * 4);
+    _rects = Float32List(n * 4);
+    _colors = Int32List(n);
+    const double spriteDim = _kDustSpriteSize * 1.0;
+    for (int i = 0; i < n; i++) {
+      final int j = i * 4;
+      _rects[j] = 0.0;
+      _rects[j + 1] = 0.0;
+      _rects[j + 2] = spriteDim;
+      _rects[j + 3] = spriteDim;
+    }
+
     _ticker = createTicker(_onTick)..start();
-    _safetyTimer = Timer(const Duration(milliseconds: 2500), _finish);
+    _safetyTimer = Timer(const Duration(milliseconds: 1600), _finish);
   }
 
   void _onTick(Duration elapsed) {
@@ -461,6 +688,10 @@ class _VapourDissolveOverlayState extends State<_VapourDissolveOverlay>
         size: Size.infinite,
         painter: _VapourParticlePainter(
           simulation: widget.simulation,
+          dustSprite: widget.dustSprite,
+          rstTransforms: _rstTransforms,
+          rects: _rects,
+          colors: _colors,
           frame: _frame,
         ),
       ),
@@ -470,14 +701,27 @@ class _VapourDissolveOverlayState extends State<_VapourDissolveOverlay>
 
 class _VapourParticlePainter extends CustomPainter {
   final VapourParticleSimulation simulation;
+  final ui.Image? dustSprite;
+  final Float32List rstTransforms;
+  final Float32List rects;
+  final Int32List colors;
   final int frame;
 
   _VapourParticlePainter({
     required this.simulation,
+    required this.dustSprite,
+    required this.rstTransforms,
+    required this.rects,
+    required this.colors,
     required this.frame,
   });
 
-  final Paint _paint = Paint()..style = PaintingStyle.fill;
+  final Paint _atlasPaint = Paint()
+    ..filterQuality = FilterQuality.low
+    ..isAntiAlias = true;
+  final Paint _paint = Paint()
+    ..style = PaintingStyle.fill
+    ..isAntiAlias = true;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -485,17 +729,54 @@ class _VapourParticlePainter extends CustomPainter {
     final Float32List xs = simulation.x;
     final Float32List ys = simulation.y;
     final Float32List ops = simulation.opacity;
+    final Float32List radii = simulation.radius;
     final Uint8List rs = simulation.r;
     final Uint8List gs = simulation.g;
     final Uint8List bs = simulation.b;
-    final double cell = simulation.cellSize;
+
+    final ui.Image? sprite = dustSprite;
+    if (sprite != null) {
+      const double invSpriteSize = 1.0 / _kDustSpriteSize;
+      int active = 0;
+      for (int i = 0; i < n; i++) {
+        final double op = ops[i];
+        if (op <= 0.01) continue;
+        final double rad = radii[i];
+        if (rad <= 0.05) continue;
+
+        final int alpha = (op * 255.0).round().clamp(0, 255);
+        final int j = active * 4;
+        final double scale = (rad * 2.0) * invSpriteSize;
+        rstTransforms[j] = scale;
+        rstTransforms[j + 1] = 0.0;
+        rstTransforms[j + 2] = xs[i] - rad;
+        rstTransforms[j + 3] = ys[i] - rad;
+        colors[active] = (alpha << 24) | (rs[i] << 16) | (gs[i] << 8) | bs[i];
+        active++;
+      }
+
+      if (active > 0) {
+        canvas.drawRawAtlas(
+          sprite,
+          Float32List.sublistView(rstTransforms, 0, active * 4),
+          Float32List.sublistView(rects, 0, active * 4),
+          Int32List.sublistView(colors, 0, active),
+          BlendMode.modulate,
+          null,
+          _atlasPaint,
+        );
+      }
+      return;
+    }
 
     for (int i = 0; i < n; i++) {
       final double op = ops[i];
       if (op <= 0.01) continue;
+      final double rad = radii[i];
+      if (rad <= 0.05) continue;
       final int alpha = (op * 255.0).round().clamp(0, 255);
       _paint.color = Color.fromARGB(alpha, rs[i], gs[i], bs[i]);
-      canvas.drawRect(Rect.fromLTWH(xs[i], ys[i], cell, cell), _paint);
+      canvas.drawCircle(Offset(xs[i], ys[i]), rad, _paint);
     }
   }
 

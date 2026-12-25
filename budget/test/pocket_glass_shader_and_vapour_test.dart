@@ -163,6 +163,91 @@ void main() {
       expect(sim.opacity[0], lessThanOrEqualTo(0.01));
       expect(sim.opacity[1], lessThanOrEqualTo(0.01));
     });
+
+    test('particle radius shrinks toward fine dust specks as opacity fades', () {
+      final sim = VapourParticleSimulation(
+        count: 2,
+        x: Float32List.fromList([10, 90]),
+        y: Float32List.fromList([20, 20]),
+        originalX: Float32List.fromList([10, 90]),
+        originalY: Float32List.fromList([20, 20]),
+        r: Uint8List.fromList([255, 255]),
+        g: Uint8List.fromList([255, 255]),
+        b: Uint8List.fromList([255, 255]),
+        originalAlpha: Float32List.fromList([1.0, 1.0]),
+        left: 0,
+        right: 100,
+        cellSize: 4.0,
+        spread: 5.0,
+        density: 10.0,
+        vaporizeDurationSeconds: 0.56,
+        leftToRight: true,
+        refSize: 50.0,
+        random: math.Random(7),
+      );
+
+      final double initialRadius0 = sim.radius[0];
+      final double initialRadius1 = sim.radius[1];
+      expect(initialRadius0, greaterThan(1.3));
+
+      // After 0.3s, left particle has detached, faded partially, and shrunk;
+      // right particle is still untouched at initial radius.
+      for (int i = 0; i < 18; i++) {
+        sim.step(1 / 60);
+      }
+      expect(sim.radius[0], lessThan(initialRadius0));
+      expect(sim.radius[0], lessThan(sim.baseRadius[0]));
+      expect(sim.radius[1], equals(initialRadius1));
+
+      // Advance until complete: radii shrink to fine dust floor (~0.35px).
+      for (int i = 0; i < 120; i++) {
+        if (sim.step(1 / 60)) break;
+      }
+      expect(sim.radius[0], closeTo(0.35, 0.05));
+      expect(sim.radius[1], closeTo(0.35, 0.05));
+    });
+
+    testWidgets(
+      'TransactionVapourRegistry registers, returns active keys, and unregisters cleanly',
+      (WidgetTester tester) async {
+        final keyA = GlobalKey();
+        final keyB = GlobalKey();
+        const pk = 'test_tx_registry_pk';
+
+        TransactionVapourRegistry.register(pk, keyA);
+        TransactionVapourRegistry.register(pk, keyB);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  RepaintBoundary(
+                    key: keyA,
+                    child: const SizedBox(width: 200, height: 50),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        expect(TransactionVapourRegistry.activeKeyFor(pk), equals(keyA));
+        expect(
+          TransactionVapourRegistry.activeKeysFor(
+            [pk, 'missing_pk'],
+            screenSize: const Size(400, 800),
+          ),
+          equals([keyA]),
+        );
+
+        TransactionVapourRegistry.unregister(pk, keyA);
+        expect(TransactionVapourRegistry.activeKeyFor(pk), isNull);
+
+        TransactionVapourRegistry.unregister(pk, keyB);
+        expect(TransactionVapourRegistry.activeKeysFor([pk]), isEmpty);
+      },
+    );
   });
 
   group('triggerVapourDissolve widget integration', () {

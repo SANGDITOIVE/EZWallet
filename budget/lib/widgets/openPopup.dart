@@ -299,6 +299,7 @@ Future<DeletePopupAction?> openDeletePopup(
   String? subtitle,
   String? description,
   String? extraLabel,
+  bool enableVapour = true,
 }) async {
   final GlobalKey dialogVapourKey = GlobalKey();
   dynamic result = await openPopup(
@@ -306,7 +307,7 @@ Future<DeletePopupAction?> openDeletePopup(
     title: title,
     subtitle: subtitle,
     description: description,
-    vapourBoundaryKey: dialogVapourKey,
+    vapourBoundaryKey: enableVapour ? dialogVapourKey : null,
     icon: appStateSettings["outlinedIcons"]
         ? Icons.delete_outlined
         : Icons.delete_rounded,
@@ -316,7 +317,9 @@ Future<DeletePopupAction?> openDeletePopup(
     onCancelLabel: "cancel".tr(),
     onSubmit: () async {
       HapticService.instance.play(Haptic.warning);
-      await triggerVapourDissolve(context, dialogVapourKey);
+      if (enableVapour) {
+        await triggerVapourDissolve(context, dialogVapourKey);
+      }
       if (context.mounted) {
         popRoute(context, DeletePopupAction.Delete);
       }

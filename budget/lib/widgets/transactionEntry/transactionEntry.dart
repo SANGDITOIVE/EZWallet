@@ -4,6 +4,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/listenableSelector.dart';
@@ -748,6 +749,10 @@ class TransactionEntry extends StatelessWidget {
                       openPage: openPage,
                     ),
                   );
+                  final Widget vapourWrappedEntry = _TransactionVapourBoundary(
+                    transactionPk: transaction.transactionPk,
+                    child: transactionEntryWidget,
+                  );
                   // Only render the visibility detector when we know this transaction entry
                   // needs to be animated. VisibilityDetector is expensive!
                   // As soon as it's rendered and the animation is triggered
@@ -755,7 +760,7 @@ class TransactionEntry extends StatelessWidget {
                   if (checkVisibilityForAnimation) {
                     return VisibilityDetector(
                       key: ValueKey(transaction.transactionPk),
-                      child: transactionEntryWidget,
+                      child: vapourWrappedEntry,
                       onVisibilityChanged: (VisibilityInfo visibilityInfo) {
                         final double visiblePercentage =
                             visibilityInfo.visibleFraction * 100;
@@ -765,7 +770,7 @@ class TransactionEntry extends StatelessWidget {
                       },
                     );
                   }
-                  return transactionEntryWidget;
+                  return vapourWrappedEntry;
                 },
               );
             },
@@ -1005,6 +1010,55 @@ class TransactionSelectionCheck extends StatelessWidget {
               ),
             )
           : Container(width: 7 + 8),
+    );
+  }
+}
+
+class _TransactionVapourBoundary extends StatefulWidget {
+  final String transactionPk;
+  final Widget child;
+
+  const _TransactionVapourBoundary({
+    required this.transactionPk,
+    required this.child,
+  });
+
+  @override
+  State<_TransactionVapourBoundary> createState() =>
+      _TransactionVapourBoundaryState();
+}
+
+class _TransactionVapourBoundaryState
+    extends State<_TransactionVapourBoundary> {
+  final GlobalKey _boundaryKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    TransactionVapourRegistry.register(widget.transactionPk, _boundaryKey);
+  }
+
+  @override
+  void didUpdateWidget(covariant _TransactionVapourBoundary oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.transactionPk != widget.transactionPk) {
+      TransactionVapourRegistry.unregister(
+          oldWidget.transactionPk, _boundaryKey);
+      TransactionVapourRegistry.register(widget.transactionPk, _boundaryKey);
+    }
+  }
+
+  @override
+  void dispose() {
+    TransactionVapourRegistry.unregister(widget.transactionPk, _boundaryKey);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      key: _boundaryKey,
+      child: widget.child,
     );
   }
 }
