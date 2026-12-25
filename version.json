@@ -1,9 +1,9 @@
 {
-  "versionCode": 2491,
-  "versionName": "5.25.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.0%2B2491/ezwallet-5.25.0%2B2491.apk",
-  "sha256": "fe866cd9cebe92e6371acd56f30cc39c3cfbb212c80d0201e52f0f34a67c5fea",
-  "changelog": "Tích hợp đầy đủ 16 video nền chuyển động Onboarding v3 (Dark Web3 & Light Pocket Glass, đã xóa logo Gemini, lặp Boomerang mượt ~6s, không âm thanh, tổng dung lượng media 3.49 MiB) và tối ưu bố cục Split-View 2 cột cho Tablet ngang.",
+  "versionCode": 2492,
+  "versionName": "5.25.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.1%2B2492/ezwallet-5.25.1%2B2492.apk",
+  "sha256": "35766529c70504d43a01666ead8b5cba13fb8905f5a28815bab11e1a6994f962",
+  "changelog": "Sửa lỗi màn hình đen không vào được app trên Tablet & nâng cấp chất lượng video Onboarding v3:\n- Chống màn hình đen khi khởi động lạnh trên tablet/ROM lạ: bọc an toàn toàn bộ bước khởi tạo trước runApp() (timezone legacy/non-IANA như Asia/Saigon hoặc GMT+07:00, thông báo, cài đặt, SplashConfig, tiền tệ, brand catalog có timeout); ngừng nuốt lỗi im lặng trong captureLogs và thay ErrorWidget tàng hình bằng thông báo lỗi gọn.\n- Phòng lỗi async trên AdaptiveNavShell tablet (_loadQuickCategories, prewarm giọng nói, guard items.isEmpty).\n- Nâng bitrate video gấp ~4-6x (CRF 22-23, H.264 High, cas=0.35, WebP q92, FilterQuality.high), tổng 32 file 7.87 MiB (≤ 8 MiB).\n- Thay Boomerang có B-frame bằng vòng lặp tiến crossfade 0.75s (~3.25s, zero B-frame -bf 0 -g 24) để lặp liền mạch không khựng.\n- Sửa lỗi lệch scale (khóa poster/video frame 0 trùng 1:1, bỏ scale 1.08 nhảy đột ngột).\n- Hết giật cục khi vuốt (bỏ setState theo từng pixel kéo, bật allowImplicitScrolling, hoãn dispose/init ExoPlayer tới khi dừng trượt, bỏ ShaderMask saveLayer trên tablet).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T13:43:03.795851Z"
+  "publishedAt": "2026-12-25T14:14:54.656461Z"
 }
