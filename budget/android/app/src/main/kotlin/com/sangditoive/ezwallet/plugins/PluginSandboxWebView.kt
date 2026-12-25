@@ -163,10 +163,16 @@ class PluginSandboxWebView(
                       }
                     } catch (_) {}
                   }
-                  if (window.$BRIDGE_OBJECT_NAME && window.$BRIDGE_OBJECT_NAME.onmessage !== undefined) {
-                    window.$BRIDGE_OBJECT_NAME.onmessage = function(ev) {
-                      onNativeReply(ev && ev.data);
-                    };
+                  if (window.$BRIDGE_OBJECT_NAME) {
+                    if (typeof window.$BRIDGE_OBJECT_NAME.addEventListener === 'function') {
+                      window.$BRIDGE_OBJECT_NAME.addEventListener('message', function(ev) {
+                        onNativeReply(ev && ev.data);
+                      });
+                    } else {
+                      window.$BRIDGE_OBJECT_NAME.onmessage = function(ev) {
+                        onNativeReply(ev && ev.data);
+                      };
+                    }
                   }
                   var api = {
                     pluginId: "$pluginId",
@@ -210,6 +216,8 @@ class PluginSandboxWebView(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val container = FrameLayout(context)
     private val channel = MethodChannel(messenger, "com.sangditoive.ezwallet/plugin_bridge_$viewId")
+    private val initialParams: Map<String, Any?> = creationParams
+    private var started = false
     private var webView: WebView? = null
     private var lastReplyProxy: JavaScriptReplyProxy? = null
     private var disposed = false
@@ -217,6 +225,17 @@ class PluginSandboxWebView(
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "start" -> {
+                    if (!started && !disposed) {
+                        started = true
+                        mainHandler.post {
+                            if (!disposed) {
+                                initializeSandbox(initialParams)
+                            }
+                        }
+                    }
+                    result.success(true)
+                }
                 "replyToPlugin" -> {
                     val payload = call.argument<String>("payload") ?: "{}"
                     val proxy = lastReplyProxy
@@ -236,8 +255,6 @@ class PluginSandboxWebView(
                 else -> result.notImplemented()
             }
         }
-
-        initializeSandbox(creationParams)
     }
 
     @SuppressLint("SetJavaScriptEnabled")

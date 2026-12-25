@@ -146,6 +146,8 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
       }
       return null;
     });
+
+    unawaited(channel.invokeMethod<bool>('start'));
   }
 
   Future<void> _reloadPlugin() async {

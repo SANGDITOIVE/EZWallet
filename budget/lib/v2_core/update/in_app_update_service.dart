@@ -122,24 +122,40 @@ class InAppUpdateService {
     final client = _clientFactory();
     try {
       final uri = Uri.parse(normalized);
-      var response = await client.get(
-        uri,
-        headers: const {
-          'Accept': 'application/vnd.github+json, application/json',
-          'Cache-Control': 'no-cache',
-        },
-      ).timeout(_manifestTimeout);
-
-      // Fallback to raw version.json on the repo's main branch if GitHub REST API
-      // hits unauthenticated rate limiting (403/429) on shared mobile/VPN IPs.
-      if ((response.statusCode == 403 || response.statusCode == 429) &&
-          uri.host.toLowerCase() == 'api.github.com') {
+      Uri? fallbackUri;
+      if (uri.host.toLowerCase() == 'api.github.com') {
         final match = RegExp(r'^/repos/([^/]+)/([^/]+)/releases/latest/?$')
             .firstMatch(uri.path);
         if (match != null) {
-          final fallbackUri = Uri.parse(
+          fallbackUri = Uri.parse(
             'https://raw.githubusercontent.com/${match.group(1)}/${match.group(2)}/main/version.json',
           );
+        }
+      }
+
+      http.Response? response;
+      TimeoutException? primaryTimeout;
+      try {
+        response = await client.get(
+          uri,
+          headers: const {
+            'Accept': 'application/vnd.github+json, application/json',
+            'Cache-Control': 'no-cache',
+          },
+        ).timeout(_manifestTimeout);
+      } on TimeoutException catch (e) {
+        primaryTimeout = e;
+      }
+
+      // Fallback to raw version.json on the repo's main branch if GitHub REST API
+      // hits unauthenticated rate limiting (403/429), server errors (5xx), or timeouts.
+      final shouldFallback = fallbackUri != null &&
+          (response == null ||
+              response.statusCode == 403 ||
+              response.statusCode == 429 ||
+              response.statusCode >= 500);
+      if (shouldFallback) {
+        try {
           final fallbackResp = await client.get(
             fallbackUri,
             headers: const {
@@ -150,7 +166,13 @@ class InAppUpdateService {
           if (fallbackResp.statusCode >= 200 && fallbackResp.statusCode < 300) {
             response = fallbackResp;
           }
+        } on TimeoutException {
+          if (response == null) rethrow;
         }
+      }
+
+      if (response == null) {
+        throw primaryTimeout ?? TimeoutException('Update check timed out');
       }
 
       if (response.statusCode == 404) {
