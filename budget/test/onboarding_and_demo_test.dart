@@ -942,12 +942,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    test('11 generated onboarding WebP posters are bundled & formHeader fallback is configured',
+    test('all 16 onboarding WebP posters are bundled & formHeader fallback is configured',
         () async {
-      // Currently bundled (11/16). The remaining 5 quota-blocked posters
-      // (v5_stock_light, v6_plugin_dark, v6_plugin_light, v7_header_dark,
-      // v7_header_light) gracefully fall back to ProAssets / v0_welcome posters
-      // until generated after quota reset or supplied externally.
+      // Complete 16/16 WebP poster set (V0-V7 x Dark Web3 & Light Pocket Glass).
       const bundledPosterPaths = <String>[
         'assets/onboarding/media/v0_welcome_dark_poster.webp',
         'assets/onboarding/media/v0_welcome_light_poster.webp',
@@ -960,6 +957,11 @@ void main() {
         'assets/onboarding/media/v4_wallet_dark_poster.webp',
         'assets/onboarding/media/v4_wallet_light_poster.webp',
         'assets/onboarding/media/v5_stock_dark_poster.webp',
+        'assets/onboarding/media/v5_stock_light_poster.webp',
+        'assets/onboarding/media/v6_plugin_dark_poster.webp',
+        'assets/onboarding/media/v6_plugin_light_poster.webp',
+        'assets/onboarding/media/v7_header_dark_poster.webp',
+        'assets/onboarding/media/v7_header_light_poster.webp',
       ];
 
       expect(OnboardingMediaScene.formHeader.darkAssetStem, 'v7_header_dark');
