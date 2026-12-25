@@ -499,8 +499,14 @@ class PluginSandboxWebView(
         bootstrapJs: String?,
         themeCss: String?
     ): WebResourceResponse {
+        val statusCode = if (original.statusCode in 100..599) original.statusCode else 200
+        val reasonPhrase = original.reasonPhrase?.takeIf { it.isNotBlank() } ?: "OK"
+        val mimeType = original.mimeType ?: "text/html"
+        val encoding = original.encoding ?: "utf-8"
+        var rawBytes: ByteArray? = null
         return try {
-            val html = original.data.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+            rawBytes = original.data.use { it.readBytes() }
+            val html = String(rawBytes, StandardCharsets.UTF_8)
             val sb = StringBuilder()
             if (!themeCss.isNullOrBlank()) {
                 val safeCss = themeCss.replace(Regex("</style", RegexOption.IGNORE_CASE), "<\\\\/style")
@@ -514,7 +520,16 @@ class PluginSandboxWebView(
                 sb.append("</script>")
             }
             val injection = sb.toString()
-            if (injection.isEmpty()) return original
+            if (injection.isEmpty()) {
+                return WebResourceResponse(
+                    mimeType,
+                    encoding,
+                    statusCode,
+                    reasonPhrase,
+                    original.responseHeaders,
+                    ByteArrayInputStream(rawBytes)
+                )
+            }
 
             val headOpenRegex = Regex("<head(\\s[^>]*)?>", RegexOption.IGNORE_CASE)
             val match = headOpenRegex.find(html)
@@ -525,15 +540,26 @@ class PluginSandboxWebView(
                 injection + html
             }
             WebResourceResponse(
-                original.mimeType ?: "text/html",
-                original.encoding ?: "utf-8",
-                original.statusCode,
-                original.reasonPhrase ?: "OK",
+                mimeType,
+                encoding,
+                statusCode,
+                reasonPhrase,
                 original.responseHeaders,
                 ByteArrayInputStream(injected.toByteArray(StandardCharsets.UTF_8))
             )
         } catch (_: Throwable) {
-            original
+            if (rawBytes != null) {
+                WebResourceResponse(
+                    mimeType,
+                    encoding,
+                    statusCode,
+                    reasonPhrase,
+                    original.responseHeaders,
+                    ByteArrayInputStream(rawBytes)
+                )
+            } else {
+                original
+            }
         }
     }
 

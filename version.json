@@ -1,9 +1,9 @@
 {
-  "versionCode": 2484,
-  "versionName": "5.22.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.22.0%2B2484/ezwallet-5.22.0%2B2484.apk",
-  "sha256": "554c0d2a5b3d679f9a5dd193824b22b11fbe3b5a978e4802e1230642f7d6ad3c",
-  "changelog": "Chuẩn hóa giao diện Plugin Design System v1: thêm PLUGIN_DESIGN_GUIDE.md, Host tự động bơm 2 lớp CSS Variables (--ez-*) + UI kit cơ sở đồng bộ 4 biến thể Pro (OKX Dark/Light, Pocket Glass Dark/Light) & Classic không chớp trắng. Thiết kế lại PluginsHubPage với thanh segmented pill 2 tab (Đã cài / Kho chính thức), Pro bottom sheet, và nâng cấp 2 plugin chính thức lên v1.1.0 (Theo dõi giá Crypto & Sổ tay Offline).",
+  "versionCode": 2485,
+  "versionName": "5.22.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.22.1+2485/ezwallet-5.22.1.2485.apk",
+  "sha256": "63a4998f6896d7a2f64aef225d65accd992277cbee5cc53bff16bb3876486bed",
+  "changelog": "Sửa lỗi net::ERR_FAILED khi mở plugin sau khi thêm Host Theme Injection (WebViewAssetLoader trả statusCode=0 khiến WebResourceResponse ném ngoại lệ và đóng stream).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T09:07:21.351773Z"
+  "publishedAt": "2026-12-25T09:21:19.322565Z"
 }
