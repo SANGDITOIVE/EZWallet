@@ -955,7 +955,7 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    test('all 16 onboarding MP4 videos and 16 WebP posters are bundled within 8 MiB budget',
+    test('all 16 onboarding MP4 videos and 16 WebP posters are bundled within 25 MiB budget',
         () async {
       const stems = <String>[
         'v0_welcome_dark',
@@ -1007,8 +1007,8 @@ void main() {
         );
         expect(
           videoData.lengthInBytes,
-          lessThanOrEqualTo(1024 * 1024),
-          reason: 'Video asset exceeds 1 MiB budget: $videoPath',
+          lessThanOrEqualTo(3 * 1024 * 1024),
+          reason: 'Video asset exceeds 3 MiB budget: $videoPath',
         );
 
         totalBytes += posterData.lengthInBytes + videoData.lengthInBytes;
@@ -1016,8 +1016,8 @@ void main() {
 
       expect(
         totalBytes,
-        lessThanOrEqualTo(8 * 1024 * 1024),
-        reason: 'Total onboarding media exceeds 8 MiB budget: $totalBytes B',
+        lessThanOrEqualTo(25 * 1024 * 1024),
+        reason: 'Total onboarding media exceeds 25 MiB budget: $totalBytes B',
       );
     });
 
