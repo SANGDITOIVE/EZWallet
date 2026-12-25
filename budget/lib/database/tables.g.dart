@@ -11819,6 +11819,911 @@ class PortfolioDailySnapshotsCompanion
   }
 }
 
+class $InstalledPluginsTable extends InstalledPlugins
+    with TableInfo<$InstalledPluginsTable, InstalledPlugin> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $InstalledPluginsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pluginIdMeta =
+      const VerificationMeta('pluginId');
+  @override
+  late final GeneratedColumn<String> pluginId = GeneratedColumn<String>(
+      'plugin_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _activeVersionMeta =
+      const VerificationMeta('activeVersion');
+  @override
+  late final GeneratedColumn<String> activeVersion = GeneratedColumn<String>(
+      'active_version', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _previousVersionMeta =
+      const VerificationMeta('previousVersion');
+  @override
+  late final GeneratedColumn<String> previousVersion = GeneratedColumn<String>(
+      'previous_version', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _pendingVersionMeta =
+      const VerificationMeta('pendingVersion');
+  @override
+  late final GeneratedColumn<String> pendingVersion = GeneratedColumn<String>(
+      'pending_version', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _installStateMeta =
+      const VerificationMeta('installState');
+  @override
+  late final GeneratedColumn<String> installState = GeneratedColumn<String>(
+      'install_state', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('active'));
+  static const VerificationMeta _activeVerifiedMeta =
+      const VerificationMeta('activeVerified');
+  @override
+  late final GeneratedColumn<bool> activeVerified = GeneratedColumn<bool>(
+      'active_verified', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("active_verified" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _enabledMeta =
+      const VerificationMeta('enabled');
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+      'enabled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("enabled" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  static const VerificationMeta _manifestJsonMeta =
+      const VerificationMeta('manifestJson');
+  @override
+  late final GeneratedColumn<String> manifestJson = GeneratedColumn<String>(
+      'manifest_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _packageSha256Meta =
+      const VerificationMeta('packageSha256');
+  @override
+  late final GeneratedColumn<String> packageSha256 = GeneratedColumn<String>(
+      'package_sha256', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _installedAtMeta =
+      const VerificationMeta('installedAt');
+  @override
+  late final GeneratedColumn<DateTime> installedAt = GeneratedColumn<DateTime>(
+      'installed_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns => [
+        pluginId,
+        name,
+        activeVersion,
+        previousVersion,
+        pendingVersion,
+        installState,
+        activeVerified,
+        enabled,
+        manifestJson,
+        packageSha256,
+        installedAt,
+        updatedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'installed_plugins';
+  @override
+  VerificationContext validateIntegrity(Insertable<InstalledPlugin> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('plugin_id')) {
+      context.handle(_pluginIdMeta,
+          pluginId.isAcceptableOrUnknown(data['plugin_id']!, _pluginIdMeta));
+    } else if (isInserting) {
+      context.missing(_pluginIdMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('active_version')) {
+      context.handle(
+          _activeVersionMeta,
+          activeVersion.isAcceptableOrUnknown(
+              data['active_version']!, _activeVersionMeta));
+    } else if (isInserting) {
+      context.missing(_activeVersionMeta);
+    }
+    if (data.containsKey('previous_version')) {
+      context.handle(
+          _previousVersionMeta,
+          previousVersion.isAcceptableOrUnknown(
+              data['previous_version']!, _previousVersionMeta));
+    }
+    if (data.containsKey('pending_version')) {
+      context.handle(
+          _pendingVersionMeta,
+          pendingVersion.isAcceptableOrUnknown(
+              data['pending_version']!, _pendingVersionMeta));
+    }
+    if (data.containsKey('install_state')) {
+      context.handle(
+          _installStateMeta,
+          installState.isAcceptableOrUnknown(
+              data['install_state']!, _installStateMeta));
+    }
+    if (data.containsKey('active_verified')) {
+      context.handle(
+          _activeVerifiedMeta,
+          activeVerified.isAcceptableOrUnknown(
+              data['active_verified']!, _activeVerifiedMeta));
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(_enabledMeta,
+          enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
+    }
+    if (data.containsKey('manifest_json')) {
+      context.handle(
+          _manifestJsonMeta,
+          manifestJson.isAcceptableOrUnknown(
+              data['manifest_json']!, _manifestJsonMeta));
+    } else if (isInserting) {
+      context.missing(_manifestJsonMeta);
+    }
+    if (data.containsKey('package_sha256')) {
+      context.handle(
+          _packageSha256Meta,
+          packageSha256.isAcceptableOrUnknown(
+              data['package_sha256']!, _packageSha256Meta));
+    } else if (isInserting) {
+      context.missing(_packageSha256Meta);
+    }
+    if (data.containsKey('installed_at')) {
+      context.handle(
+          _installedAtMeta,
+          installedAt.isAcceptableOrUnknown(
+              data['installed_at']!, _installedAtMeta));
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {pluginId};
+  @override
+  InstalledPlugin map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InstalledPlugin(
+      pluginId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}plugin_id'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+      activeVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}active_version'])!,
+      previousVersion: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}previous_version']),
+      pendingVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}pending_version']),
+      installState: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}install_state'])!,
+      activeVerified: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}active_verified'])!,
+      enabled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
+      manifestJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}manifest_json'])!,
+      packageSha256: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}package_sha256'])!,
+      installedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}installed_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $InstalledPluginsTable createAlias(String alias) {
+    return $InstalledPluginsTable(attachedDatabase, alias);
+  }
+}
+
+class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
+  final String pluginId;
+  final String name;
+  final String activeVersion;
+  final String? previousVersion;
+  final String? pendingVersion;
+
+  /// One of: installing, updating, active, missing_files, disabled.
+  final String installState;
+
+  /// True only after `activeVersion` has launched and signaled `bridge.ready`.
+  final bool activeVerified;
+  final bool enabled;
+  final String manifestJson;
+  final String packageSha256;
+  final DateTime installedAt;
+  final DateTime updatedAt;
+  const InstalledPlugin(
+      {required this.pluginId,
+      required this.name,
+      required this.activeVersion,
+      this.previousVersion,
+      this.pendingVersion,
+      required this.installState,
+      required this.activeVerified,
+      required this.enabled,
+      required this.manifestJson,
+      required this.packageSha256,
+      required this.installedAt,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['plugin_id'] = Variable<String>(pluginId);
+    map['name'] = Variable<String>(name);
+    map['active_version'] = Variable<String>(activeVersion);
+    if (!nullToAbsent || previousVersion != null) {
+      map['previous_version'] = Variable<String>(previousVersion);
+    }
+    if (!nullToAbsent || pendingVersion != null) {
+      map['pending_version'] = Variable<String>(pendingVersion);
+    }
+    map['install_state'] = Variable<String>(installState);
+    map['active_verified'] = Variable<bool>(activeVerified);
+    map['enabled'] = Variable<bool>(enabled);
+    map['manifest_json'] = Variable<String>(manifestJson);
+    map['package_sha256'] = Variable<String>(packageSha256);
+    map['installed_at'] = Variable<DateTime>(installedAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  InstalledPluginsCompanion toCompanion(bool nullToAbsent) {
+    return InstalledPluginsCompanion(
+      pluginId: Value(pluginId),
+      name: Value(name),
+      activeVersion: Value(activeVersion),
+      previousVersion: previousVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(previousVersion),
+      pendingVersion: pendingVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingVersion),
+      installState: Value(installState),
+      activeVerified: Value(activeVerified),
+      enabled: Value(enabled),
+      manifestJson: Value(manifestJson),
+      packageSha256: Value(packageSha256),
+      installedAt: Value(installedAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory InstalledPlugin.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InstalledPlugin(
+      pluginId: serializer.fromJson<String>(json['pluginId']),
+      name: serializer.fromJson<String>(json['name']),
+      activeVersion: serializer.fromJson<String>(json['activeVersion']),
+      previousVersion: serializer.fromJson<String?>(json['previousVersion']),
+      pendingVersion: serializer.fromJson<String?>(json['pendingVersion']),
+      installState: serializer.fromJson<String>(json['installState']),
+      activeVerified: serializer.fromJson<bool>(json['activeVerified']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      manifestJson: serializer.fromJson<String>(json['manifestJson']),
+      packageSha256: serializer.fromJson<String>(json['packageSha256']),
+      installedAt: serializer.fromJson<DateTime>(json['installedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'pluginId': serializer.toJson<String>(pluginId),
+      'name': serializer.toJson<String>(name),
+      'activeVersion': serializer.toJson<String>(activeVersion),
+      'previousVersion': serializer.toJson<String?>(previousVersion),
+      'pendingVersion': serializer.toJson<String?>(pendingVersion),
+      'installState': serializer.toJson<String>(installState),
+      'activeVerified': serializer.toJson<bool>(activeVerified),
+      'enabled': serializer.toJson<bool>(enabled),
+      'manifestJson': serializer.toJson<String>(manifestJson),
+      'packageSha256': serializer.toJson<String>(packageSha256),
+      'installedAt': serializer.toJson<DateTime>(installedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  InstalledPlugin copyWith(
+          {String? pluginId,
+          String? name,
+          String? activeVersion,
+          Value<String?> previousVersion = const Value.absent(),
+          Value<String?> pendingVersion = const Value.absent(),
+          String? installState,
+          bool? activeVerified,
+          bool? enabled,
+          String? manifestJson,
+          String? packageSha256,
+          DateTime? installedAt,
+          DateTime? updatedAt}) =>
+      InstalledPlugin(
+        pluginId: pluginId ?? this.pluginId,
+        name: name ?? this.name,
+        activeVersion: activeVersion ?? this.activeVersion,
+        previousVersion: previousVersion.present
+            ? previousVersion.value
+            : this.previousVersion,
+        pendingVersion:
+            pendingVersion.present ? pendingVersion.value : this.pendingVersion,
+        installState: installState ?? this.installState,
+        activeVerified: activeVerified ?? this.activeVerified,
+        enabled: enabled ?? this.enabled,
+        manifestJson: manifestJson ?? this.manifestJson,
+        packageSha256: packageSha256 ?? this.packageSha256,
+        installedAt: installedAt ?? this.installedAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('InstalledPlugin(')
+          ..write('pluginId: $pluginId, ')
+          ..write('name: $name, ')
+          ..write('activeVersion: $activeVersion, ')
+          ..write('previousVersion: $previousVersion, ')
+          ..write('pendingVersion: $pendingVersion, ')
+          ..write('installState: $installState, ')
+          ..write('activeVerified: $activeVerified, ')
+          ..write('enabled: $enabled, ')
+          ..write('manifestJson: $manifestJson, ')
+          ..write('packageSha256: $packageSha256, ')
+          ..write('installedAt: $installedAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      pluginId,
+      name,
+      activeVersion,
+      previousVersion,
+      pendingVersion,
+      installState,
+      activeVerified,
+      enabled,
+      manifestJson,
+      packageSha256,
+      installedAt,
+      updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InstalledPlugin &&
+          other.pluginId == this.pluginId &&
+          other.name == this.name &&
+          other.activeVersion == this.activeVersion &&
+          other.previousVersion == this.previousVersion &&
+          other.pendingVersion == this.pendingVersion &&
+          other.installState == this.installState &&
+          other.activeVerified == this.activeVerified &&
+          other.enabled == this.enabled &&
+          other.manifestJson == this.manifestJson &&
+          other.packageSha256 == this.packageSha256 &&
+          other.installedAt == this.installedAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
+  final Value<String> pluginId;
+  final Value<String> name;
+  final Value<String> activeVersion;
+  final Value<String?> previousVersion;
+  final Value<String?> pendingVersion;
+  final Value<String> installState;
+  final Value<bool> activeVerified;
+  final Value<bool> enabled;
+  final Value<String> manifestJson;
+  final Value<String> packageSha256;
+  final Value<DateTime> installedAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const InstalledPluginsCompanion({
+    this.pluginId = const Value.absent(),
+    this.name = const Value.absent(),
+    this.activeVersion = const Value.absent(),
+    this.previousVersion = const Value.absent(),
+    this.pendingVersion = const Value.absent(),
+    this.installState = const Value.absent(),
+    this.activeVerified = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.manifestJson = const Value.absent(),
+    this.packageSha256 = const Value.absent(),
+    this.installedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InstalledPluginsCompanion.insert({
+    required String pluginId,
+    required String name,
+    required String activeVersion,
+    this.previousVersion = const Value.absent(),
+    this.pendingVersion = const Value.absent(),
+    this.installState = const Value.absent(),
+    this.activeVerified = const Value.absent(),
+    this.enabled = const Value.absent(),
+    required String manifestJson,
+    required String packageSha256,
+    this.installedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : pluginId = Value(pluginId),
+        name = Value(name),
+        activeVersion = Value(activeVersion),
+        manifestJson = Value(manifestJson),
+        packageSha256 = Value(packageSha256);
+  static Insertable<InstalledPlugin> custom({
+    Expression<String>? pluginId,
+    Expression<String>? name,
+    Expression<String>? activeVersion,
+    Expression<String>? previousVersion,
+    Expression<String>? pendingVersion,
+    Expression<String>? installState,
+    Expression<bool>? activeVerified,
+    Expression<bool>? enabled,
+    Expression<String>? manifestJson,
+    Expression<String>? packageSha256,
+    Expression<DateTime>? installedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (pluginId != null) 'plugin_id': pluginId,
+      if (name != null) 'name': name,
+      if (activeVersion != null) 'active_version': activeVersion,
+      if (previousVersion != null) 'previous_version': previousVersion,
+      if (pendingVersion != null) 'pending_version': pendingVersion,
+      if (installState != null) 'install_state': installState,
+      if (activeVerified != null) 'active_verified': activeVerified,
+      if (enabled != null) 'enabled': enabled,
+      if (manifestJson != null) 'manifest_json': manifestJson,
+      if (packageSha256 != null) 'package_sha256': packageSha256,
+      if (installedAt != null) 'installed_at': installedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InstalledPluginsCompanion copyWith(
+      {Value<String>? pluginId,
+      Value<String>? name,
+      Value<String>? activeVersion,
+      Value<String?>? previousVersion,
+      Value<String?>? pendingVersion,
+      Value<String>? installState,
+      Value<bool>? activeVerified,
+      Value<bool>? enabled,
+      Value<String>? manifestJson,
+      Value<String>? packageSha256,
+      Value<DateTime>? installedAt,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return InstalledPluginsCompanion(
+      pluginId: pluginId ?? this.pluginId,
+      name: name ?? this.name,
+      activeVersion: activeVersion ?? this.activeVersion,
+      previousVersion: previousVersion ?? this.previousVersion,
+      pendingVersion: pendingVersion ?? this.pendingVersion,
+      installState: installState ?? this.installState,
+      activeVerified: activeVerified ?? this.activeVerified,
+      enabled: enabled ?? this.enabled,
+      manifestJson: manifestJson ?? this.manifestJson,
+      packageSha256: packageSha256 ?? this.packageSha256,
+      installedAt: installedAt ?? this.installedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (pluginId.present) {
+      map['plugin_id'] = Variable<String>(pluginId.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (activeVersion.present) {
+      map['active_version'] = Variable<String>(activeVersion.value);
+    }
+    if (previousVersion.present) {
+      map['previous_version'] = Variable<String>(previousVersion.value);
+    }
+    if (pendingVersion.present) {
+      map['pending_version'] = Variable<String>(pendingVersion.value);
+    }
+    if (installState.present) {
+      map['install_state'] = Variable<String>(installState.value);
+    }
+    if (activeVerified.present) {
+      map['active_verified'] = Variable<bool>(activeVerified.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (manifestJson.present) {
+      map['manifest_json'] = Variable<String>(manifestJson.value);
+    }
+    if (packageSha256.present) {
+      map['package_sha256'] = Variable<String>(packageSha256.value);
+    }
+    if (installedAt.present) {
+      map['installed_at'] = Variable<DateTime>(installedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InstalledPluginsCompanion(')
+          ..write('pluginId: $pluginId, ')
+          ..write('name: $name, ')
+          ..write('activeVersion: $activeVersion, ')
+          ..write('previousVersion: $previousVersion, ')
+          ..write('pendingVersion: $pendingVersion, ')
+          ..write('installState: $installState, ')
+          ..write('activeVerified: $activeVerified, ')
+          ..write('enabled: $enabled, ')
+          ..write('manifestJson: $manifestJson, ')
+          ..write('packageSha256: $packageSha256, ')
+          ..write('installedAt: $installedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PluginStorageEntriesTable extends PluginStorageEntries
+    with TableInfo<$PluginStorageEntriesTable, PluginStorageEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PluginStorageEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pluginIdMeta =
+      const VerificationMeta('pluginId');
+  @override
+  late final GeneratedColumn<String> pluginId = GeneratedColumn<String>(
+      'plugin_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _storageKeyMeta =
+      const VerificationMeta('storageKey');
+  @override
+  late final GeneratedColumn<String> storageKey = GeneratedColumn<String>(
+      'storage_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _valueJsonMeta =
+      const VerificationMeta('valueJson');
+  @override
+  late final GeneratedColumn<String> valueJson = GeneratedColumn<String>(
+      'value_json', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _byteSizeMeta =
+      const VerificationMeta('byteSize');
+  @override
+  late final GeneratedColumn<int> byteSize = GeneratedColumn<int>(
+      'byte_size', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [pluginId, storageKey, valueJson, byteSize, updatedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'plugin_storage_entries';
+  @override
+  VerificationContext validateIntegrity(Insertable<PluginStorageEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('plugin_id')) {
+      context.handle(_pluginIdMeta,
+          pluginId.isAcceptableOrUnknown(data['plugin_id']!, _pluginIdMeta));
+    } else if (isInserting) {
+      context.missing(_pluginIdMeta);
+    }
+    if (data.containsKey('storage_key')) {
+      context.handle(
+          _storageKeyMeta,
+          storageKey.isAcceptableOrUnknown(
+              data['storage_key']!, _storageKeyMeta));
+    } else if (isInserting) {
+      context.missing(_storageKeyMeta);
+    }
+    if (data.containsKey('value_json')) {
+      context.handle(_valueJsonMeta,
+          valueJson.isAcceptableOrUnknown(data['value_json']!, _valueJsonMeta));
+    } else if (isInserting) {
+      context.missing(_valueJsonMeta);
+    }
+    if (data.containsKey('byte_size')) {
+      context.handle(_byteSizeMeta,
+          byteSize.isAcceptableOrUnknown(data['byte_size']!, _byteSizeMeta));
+    } else if (isInserting) {
+      context.missing(_byteSizeMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {pluginId, storageKey};
+  @override
+  PluginStorageEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PluginStorageEntry(
+      pluginId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}plugin_id'])!,
+      storageKey: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}storage_key'])!,
+      valueJson: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}value_json'])!,
+      byteSize: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}byte_size'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
+    );
+  }
+
+  @override
+  $PluginStorageEntriesTable createAlias(String alias) {
+    return $PluginStorageEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class PluginStorageEntry extends DataClass
+    implements Insertable<PluginStorageEntry> {
+  final String pluginId;
+  final String storageKey;
+  final String valueJson;
+  final int byteSize;
+  final DateTime updatedAt;
+  const PluginStorageEntry(
+      {required this.pluginId,
+      required this.storageKey,
+      required this.valueJson,
+      required this.byteSize,
+      required this.updatedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['plugin_id'] = Variable<String>(pluginId);
+    map['storage_key'] = Variable<String>(storageKey);
+    map['value_json'] = Variable<String>(valueJson);
+    map['byte_size'] = Variable<int>(byteSize);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PluginStorageEntriesCompanion toCompanion(bool nullToAbsent) {
+    return PluginStorageEntriesCompanion(
+      pluginId: Value(pluginId),
+      storageKey: Value(storageKey),
+      valueJson: Value(valueJson),
+      byteSize: Value(byteSize),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PluginStorageEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PluginStorageEntry(
+      pluginId: serializer.fromJson<String>(json['pluginId']),
+      storageKey: serializer.fromJson<String>(json['storageKey']),
+      valueJson: serializer.fromJson<String>(json['valueJson']),
+      byteSize: serializer.fromJson<int>(json['byteSize']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'pluginId': serializer.toJson<String>(pluginId),
+      'storageKey': serializer.toJson<String>(storageKey),
+      'valueJson': serializer.toJson<String>(valueJson),
+      'byteSize': serializer.toJson<int>(byteSize),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PluginStorageEntry copyWith(
+          {String? pluginId,
+          String? storageKey,
+          String? valueJson,
+          int? byteSize,
+          DateTime? updatedAt}) =>
+      PluginStorageEntry(
+        pluginId: pluginId ?? this.pluginId,
+        storageKey: storageKey ?? this.storageKey,
+        valueJson: valueJson ?? this.valueJson,
+        byteSize: byteSize ?? this.byteSize,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('PluginStorageEntry(')
+          ..write('pluginId: $pluginId, ')
+          ..write('storageKey: $storageKey, ')
+          ..write('valueJson: $valueJson, ')
+          ..write('byteSize: $byteSize, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(pluginId, storageKey, valueJson, byteSize, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PluginStorageEntry &&
+          other.pluginId == this.pluginId &&
+          other.storageKey == this.storageKey &&
+          other.valueJson == this.valueJson &&
+          other.byteSize == this.byteSize &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PluginStorageEntriesCompanion
+    extends UpdateCompanion<PluginStorageEntry> {
+  final Value<String> pluginId;
+  final Value<String> storageKey;
+  final Value<String> valueJson;
+  final Value<int> byteSize;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PluginStorageEntriesCompanion({
+    this.pluginId = const Value.absent(),
+    this.storageKey = const Value.absent(),
+    this.valueJson = const Value.absent(),
+    this.byteSize = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PluginStorageEntriesCompanion.insert({
+    required String pluginId,
+    required String storageKey,
+    required String valueJson,
+    required int byteSize,
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : pluginId = Value(pluginId),
+        storageKey = Value(storageKey),
+        valueJson = Value(valueJson),
+        byteSize = Value(byteSize);
+  static Insertable<PluginStorageEntry> custom({
+    Expression<String>? pluginId,
+    Expression<String>? storageKey,
+    Expression<String>? valueJson,
+    Expression<int>? byteSize,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (pluginId != null) 'plugin_id': pluginId,
+      if (storageKey != null) 'storage_key': storageKey,
+      if (valueJson != null) 'value_json': valueJson,
+      if (byteSize != null) 'byte_size': byteSize,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PluginStorageEntriesCompanion copyWith(
+      {Value<String>? pluginId,
+      Value<String>? storageKey,
+      Value<String>? valueJson,
+      Value<int>? byteSize,
+      Value<DateTime>? updatedAt,
+      Value<int>? rowid}) {
+    return PluginStorageEntriesCompanion(
+      pluginId: pluginId ?? this.pluginId,
+      storageKey: storageKey ?? this.storageKey,
+      valueJson: valueJson ?? this.valueJson,
+      byteSize: byteSize ?? this.byteSize,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (pluginId.present) {
+      map['plugin_id'] = Variable<String>(pluginId.value);
+    }
+    if (storageKey.present) {
+      map['storage_key'] = Variable<String>(storageKey.value);
+    }
+    if (valueJson.present) {
+      map['value_json'] = Variable<String>(valueJson.value);
+    }
+    if (byteSize.present) {
+      map['byte_size'] = Variable<int>(byteSize.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PluginStorageEntriesCompanion(')
+          ..write('pluginId: $pluginId, ')
+          ..write('storageKey: $storageKey, ')
+          ..write('valueJson: $valueJson, ')
+          ..write('byteSize: $byteSize, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   _$FinanceDatabaseManager get managers => _$FinanceDatabaseManager(this);
@@ -11852,6 +12757,10 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
       $StockOhlcvCacheTable(this);
   late final $PortfolioDailySnapshotsTable portfolioDailySnapshots =
       $PortfolioDailySnapshotsTable(this);
+  late final $InstalledPluginsTable installedPlugins =
+      $InstalledPluginsTable(this);
+  late final $PluginStorageEntriesTable pluginStorageEntries =
+      $PluginStorageEntriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -11876,7 +12785,9 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         stockSymbolsCache,
         stockQuotesCache,
         stockOhlcvCache,
-        portfolioDailySnapshots
+        portfolioDailySnapshots,
+        installedPlugins,
+        pluginStorageEntries
       ];
 }
 
@@ -17242,6 +18153,408 @@ class $$PortfolioDailySnapshotsTableOrderingComposer
           ColumnOrderings(column, joinBuilders: joinBuilders));
 }
 
+typedef $$InstalledPluginsTableInsertCompanionBuilder
+    = InstalledPluginsCompanion Function({
+  required String pluginId,
+  required String name,
+  required String activeVersion,
+  Value<String?> previousVersion,
+  Value<String?> pendingVersion,
+  Value<String> installState,
+  Value<bool> activeVerified,
+  Value<bool> enabled,
+  required String manifestJson,
+  required String packageSha256,
+  Value<DateTime> installedAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+typedef $$InstalledPluginsTableUpdateCompanionBuilder
+    = InstalledPluginsCompanion Function({
+  Value<String> pluginId,
+  Value<String> name,
+  Value<String> activeVersion,
+  Value<String?> previousVersion,
+  Value<String?> pendingVersion,
+  Value<String> installState,
+  Value<bool> activeVerified,
+  Value<bool> enabled,
+  Value<String> manifestJson,
+  Value<String> packageSha256,
+  Value<DateTime> installedAt,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$InstalledPluginsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $InstalledPluginsTable,
+    InstalledPlugin,
+    $$InstalledPluginsTableFilterComposer,
+    $$InstalledPluginsTableOrderingComposer,
+    $$InstalledPluginsTableProcessedTableManager,
+    $$InstalledPluginsTableInsertCompanionBuilder,
+    $$InstalledPluginsTableUpdateCompanionBuilder> {
+  $$InstalledPluginsTableTableManager(
+      _$FinanceDatabase db, $InstalledPluginsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer:
+              $$InstalledPluginsTableFilterComposer(ComposerState(db, table)),
+          orderingComposer:
+              $$InstalledPluginsTableOrderingComposer(ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$InstalledPluginsTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> pluginId = const Value.absent(),
+            Value<String> name = const Value.absent(),
+            Value<String> activeVersion = const Value.absent(),
+            Value<String?> previousVersion = const Value.absent(),
+            Value<String?> pendingVersion = const Value.absent(),
+            Value<String> installState = const Value.absent(),
+            Value<bool> activeVerified = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            Value<String> manifestJson = const Value.absent(),
+            Value<String> packageSha256 = const Value.absent(),
+            Value<DateTime> installedAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              InstalledPluginsCompanion(
+            pluginId: pluginId,
+            name: name,
+            activeVersion: activeVersion,
+            previousVersion: previousVersion,
+            pendingVersion: pendingVersion,
+            installState: installState,
+            activeVerified: activeVerified,
+            enabled: enabled,
+            manifestJson: manifestJson,
+            packageSha256: packageSha256,
+            installedAt: installedAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String pluginId,
+            required String name,
+            required String activeVersion,
+            Value<String?> previousVersion = const Value.absent(),
+            Value<String?> pendingVersion = const Value.absent(),
+            Value<String> installState = const Value.absent(),
+            Value<bool> activeVerified = const Value.absent(),
+            Value<bool> enabled = const Value.absent(),
+            required String manifestJson,
+            required String packageSha256,
+            Value<DateTime> installedAt = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              InstalledPluginsCompanion.insert(
+            pluginId: pluginId,
+            name: name,
+            activeVersion: activeVersion,
+            previousVersion: previousVersion,
+            pendingVersion: pendingVersion,
+            installState: installState,
+            activeVerified: activeVerified,
+            enabled: enabled,
+            manifestJson: manifestJson,
+            packageSha256: packageSha256,
+            installedAt: installedAt,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$InstalledPluginsTableProcessedTableManager
+    extends ProcessedTableManager<
+        _$FinanceDatabase,
+        $InstalledPluginsTable,
+        InstalledPlugin,
+        $$InstalledPluginsTableFilterComposer,
+        $$InstalledPluginsTableOrderingComposer,
+        $$InstalledPluginsTableProcessedTableManager,
+        $$InstalledPluginsTableInsertCompanionBuilder,
+        $$InstalledPluginsTableUpdateCompanionBuilder> {
+  $$InstalledPluginsTableProcessedTableManager(super.$state);
+}
+
+class $$InstalledPluginsTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $InstalledPluginsTable> {
+  $$InstalledPluginsTableFilterComposer(super.$state);
+  ColumnFilters<String> get pluginId => $state.composableBuilder(
+      column: $state.table.pluginId,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get name => $state.composableBuilder(
+      column: $state.table.name,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get activeVersion => $state.composableBuilder(
+      column: $state.table.activeVersion,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get previousVersion => $state.composableBuilder(
+      column: $state.table.previousVersion,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get pendingVersion => $state.composableBuilder(
+      column: $state.table.pendingVersion,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get installState => $state.composableBuilder(
+      column: $state.table.installState,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get activeVerified => $state.composableBuilder(
+      column: $state.table.activeVerified,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get enabled => $state.composableBuilder(
+      column: $state.table.enabled,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get manifestJson => $state.composableBuilder(
+      column: $state.table.manifestJson,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get packageSha256 => $state.composableBuilder(
+      column: $state.table.packageSha256,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get installedAt => $state.composableBuilder(
+      column: $state.table.installedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$InstalledPluginsTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $InstalledPluginsTable> {
+  $$InstalledPluginsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get pluginId => $state.composableBuilder(
+      column: $state.table.pluginId,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get name => $state.composableBuilder(
+      column: $state.table.name,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get activeVersion => $state.composableBuilder(
+      column: $state.table.activeVersion,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get previousVersion => $state.composableBuilder(
+      column: $state.table.previousVersion,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get pendingVersion => $state.composableBuilder(
+      column: $state.table.pendingVersion,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get installState => $state.composableBuilder(
+      column: $state.table.installState,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get activeVerified => $state.composableBuilder(
+      column: $state.table.activeVerified,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get enabled => $state.composableBuilder(
+      column: $state.table.enabled,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get manifestJson => $state.composableBuilder(
+      column: $state.table.manifestJson,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get packageSha256 => $state.composableBuilder(
+      column: $state.table.packageSha256,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get installedAt => $state.composableBuilder(
+      column: $state.table.installedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
+typedef $$PluginStorageEntriesTableInsertCompanionBuilder
+    = PluginStorageEntriesCompanion Function({
+  required String pluginId,
+  required String storageKey,
+  required String valueJson,
+  required int byteSize,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+typedef $$PluginStorageEntriesTableUpdateCompanionBuilder
+    = PluginStorageEntriesCompanion Function({
+  Value<String> pluginId,
+  Value<String> storageKey,
+  Value<String> valueJson,
+  Value<int> byteSize,
+  Value<DateTime> updatedAt,
+  Value<int> rowid,
+});
+
+class $$PluginStorageEntriesTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $PluginStorageEntriesTable,
+    PluginStorageEntry,
+    $$PluginStorageEntriesTableFilterComposer,
+    $$PluginStorageEntriesTableOrderingComposer,
+    $$PluginStorageEntriesTableProcessedTableManager,
+    $$PluginStorageEntriesTableInsertCompanionBuilder,
+    $$PluginStorageEntriesTableUpdateCompanionBuilder> {
+  $$PluginStorageEntriesTableTableManager(
+      _$FinanceDatabase db, $PluginStorageEntriesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer: $$PluginStorageEntriesTableFilterComposer(
+              ComposerState(db, table)),
+          orderingComposer: $$PluginStorageEntriesTableOrderingComposer(
+              ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$PluginStorageEntriesTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> pluginId = const Value.absent(),
+            Value<String> storageKey = const Value.absent(),
+            Value<String> valueJson = const Value.absent(),
+            Value<int> byteSize = const Value.absent(),
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PluginStorageEntriesCompanion(
+            pluginId: pluginId,
+            storageKey: storageKey,
+            valueJson: valueJson,
+            byteSize: byteSize,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String pluginId,
+            required String storageKey,
+            required String valueJson,
+            required int byteSize,
+            Value<DateTime> updatedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PluginStorageEntriesCompanion.insert(
+            pluginId: pluginId,
+            storageKey: storageKey,
+            valueJson: valueJson,
+            byteSize: byteSize,
+            updatedAt: updatedAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$PluginStorageEntriesTableProcessedTableManager
+    extends ProcessedTableManager<
+        _$FinanceDatabase,
+        $PluginStorageEntriesTable,
+        PluginStorageEntry,
+        $$PluginStorageEntriesTableFilterComposer,
+        $$PluginStorageEntriesTableOrderingComposer,
+        $$PluginStorageEntriesTableProcessedTableManager,
+        $$PluginStorageEntriesTableInsertCompanionBuilder,
+        $$PluginStorageEntriesTableUpdateCompanionBuilder> {
+  $$PluginStorageEntriesTableProcessedTableManager(super.$state);
+}
+
+class $$PluginStorageEntriesTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $PluginStorageEntriesTable> {
+  $$PluginStorageEntriesTableFilterComposer(super.$state);
+  ColumnFilters<String> get pluginId => $state.composableBuilder(
+      column: $state.table.pluginId,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get storageKey => $state.composableBuilder(
+      column: $state.table.storageKey,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get valueJson => $state.composableBuilder(
+      column: $state.table.valueJson,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<int> get byteSize => $state.composableBuilder(
+      column: $state.table.byteSize,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$PluginStorageEntriesTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $PluginStorageEntriesTable> {
+  $$PluginStorageEntriesTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get pluginId => $state.composableBuilder(
+      column: $state.table.pluginId,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get storageKey => $state.composableBuilder(
+      column: $state.table.storageKey,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get valueJson => $state.composableBuilder(
+      column: $state.table.valueJson,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<int> get byteSize => $state.composableBuilder(
+      column: $state.table.byteSize,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get updatedAt => $state.composableBuilder(
+      column: $state.table.updatedAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
 class _$FinanceDatabaseManager {
   final _$FinanceDatabase _db;
   _$FinanceDatabaseManager(this._db);
@@ -17286,4 +18599,8 @@ class _$FinanceDatabaseManager {
   $$PortfolioDailySnapshotsTableTableManager get portfolioDailySnapshots =>
       $$PortfolioDailySnapshotsTableTableManager(
           _db, _db.portfolioDailySnapshots);
+  $$InstalledPluginsTableTableManager get installedPlugins =>
+      $$InstalledPluginsTableTableManager(_db, _db.installedPlugins);
+  $$PluginStorageEntriesTableTableManager get pluginStorageEntries =>
+      $$PluginStorageEntriesTableTableManager(_db, _db.pluginStorageEntries);
 }

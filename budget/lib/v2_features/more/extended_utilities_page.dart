@@ -21,6 +21,8 @@ import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
+import 'package:budget/v2_features/plugins/pages/plugins_hub_entry.dart';
+import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/v2_features/widgets/widget_localization.dart';
 import 'package:budget/v2_features/widgets/widgets_gallery_page.dart';
@@ -530,6 +532,45 @@ class ExtendedUtilitiesView extends StatelessWidget {
                       const BillSplitter(),
                     ),
                   ),
+                  if (PluginHostChannel.isSupportedPlatform) ...[
+                    const SizedBox(height: 10),
+                    _SettingsSystemCard(
+                      title: isVi
+                          ? 'Tiện ích mở rộng (Plugins)'
+                          : 'Extensions (Plugins)',
+                      chips: isVi
+                          ? const ['Offline', 'Cô lập dữ liệu', 'Android']
+                          : const ['Offline', 'Sandboxed', 'Android'],
+                      isDark: isDark,
+                      textColor: cardTitleColor,
+                      leadingIcon: pro != null
+                          ? _Pro3DIconTile(
+                              icon: Icons.extension_rounded,
+                              pro: pro,
+                              size: 38,
+                            )
+                          : Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: scheme.secondaryContainer,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: scheme.outlineVariant,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.extension_rounded,
+                                size: 20,
+                                color: scheme.onSecondaryContainer,
+                              ),
+                            ),
+                      onTap: () => _openPage(
+                        context,
+                        const PluginsHubPage(),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 22),
 
                   // Section 3: CÀI ĐẶT & HỆ THỐNG

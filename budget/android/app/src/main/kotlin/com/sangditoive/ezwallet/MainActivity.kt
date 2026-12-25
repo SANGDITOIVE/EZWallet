@@ -14,6 +14,10 @@ import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.sangditoive.ezwallet.plugins.PluginPaths
+import com.sangditoive.ezwallet.plugins.PluginSandboxWebView
+import com.sangditoive.ezwallet.plugins.PluginSandboxWebViewFactory
+import com.sangditoive.ezwallet.plugins.PluginWebViewSupport
 import com.sangditoive.ezwallet.widgets.*
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -28,6 +32,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL_HAPTICS = "com.sangditoive.ezwallet/haptics"
         private const val CHANNEL_APP_ICON = "com.sangditoive.ezwallet/v2_app_icon"
         private const val CHANNEL_WINDOW_INSETS = "com.sangditoive.ezwallet/window_insets"
+        private const val CHANNEL_PLUGIN_HOST = "com.sangditoive.ezwallet/plugin_host"
     }
 
     private var nativeQueueChannel: MethodChannel? = null
@@ -417,6 +422,27 @@ class MainActivity : FlutterFragmentActivity() {
                             cfg
                         )
                         result.success(ok)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        flutterEngine
+            .platformViewsController
+            .registry
+            .registerViewFactory(
+                PluginSandboxWebView.VIEW_TYPE,
+                PluginSandboxWebViewFactory(flutterEngine.dartExecutor.binaryMessenger)
+            )
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_PLUGIN_HOST)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getPluginsRootDir" -> {
+                        result.success(PluginPaths.getPluginsRootDir(applicationContext).canonicalPath)
+                    }
+                    "checkWebViewSupport" -> {
+                        result.success(PluginWebViewSupport.checkSupport(applicationContext))
                     }
                     else -> result.notImplemented()
                 }

@@ -1,0 +1,84 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+class PluginWebViewSupportInfo {
+  final bool canOpenSandbox;
+  final bool webMessageListenerSupported;
+  final bool documentStartScriptSupported;
+  final bool serviceWorkerBasicUsageSupported;
+  final int androidSdkInt;
+  final String webViewPackageName;
+  final String webViewVersionName;
+
+  const PluginWebViewSupportInfo({
+    required this.canOpenSandbox,
+    required this.webMessageListenerSupported,
+    required this.documentStartScriptSupported,
+    required this.serviceWorkerBasicUsageSupported,
+    required this.androidSdkInt,
+    required this.webViewPackageName,
+    required this.webViewVersionName,
+  });
+
+  factory PluginWebViewSupportInfo.fromMap(Map<Object?, Object?> map) {
+    return PluginWebViewSupportInfo(
+      canOpenSandbox: map['canOpenSandbox'] == true,
+      webMessageListenerSupported: map['webMessageListenerSupported'] == true,
+      documentStartScriptSupported: map['documentStartScriptSupported'] == true,
+      serviceWorkerBasicUsageSupported:
+          map['serviceWorkerBasicUsageSupported'] == true,
+      androidSdkInt: (map['androidSdkInt'] as num?)?.toInt() ?? 0,
+      webViewPackageName: (map['webViewPackageName'] as String?) ?? 'unknown',
+      webViewVersionName: (map['webViewVersionName'] as String?) ?? 'unknown',
+    );
+  }
+}
+
+/// Thin Android host bridge for querying the canonical plugins root directory
+/// and runtime System WebView capabilities (single source of truth in Kotlin).
+class PluginHostChannel {
+  static const MethodChannel _channel =
+      MethodChannel('com.sangditoive.ezwallet/plugin_host');
+
+  static bool get isSupportedPlatform =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<String> getPluginsRootDir() async {
+    if (!isSupportedPlatform) {
+      throw UnsupportedError('Plugins are only supported on Android.');
+    }
+    final String? dir = await _channel.invokeMethod<String>('getPluginsRootDir');
+    if (dir == null || dir.isEmpty) {
+      throw StateError('Host returned empty plugins root directory.');
+    }
+    return dir;
+  }
+
+  static Future<PluginWebViewSupportInfo> checkWebViewSupport() async {
+    if (!isSupportedPlatform) {
+      return const PluginWebViewSupportInfo(
+        canOpenSandbox: false,
+        webMessageListenerSupported: false,
+        documentStartScriptSupported: false,
+        serviceWorkerBasicUsageSupported: false,
+        androidSdkInt: 0,
+        webViewPackageName: 'unsupported',
+        webViewVersionName: 'unsupported',
+      );
+    }
+    final Map<Object?, Object?>? raw = await _channel
+        .invokeMethod<Map<Object?, Object?>>('checkWebViewSupport');
+    if (raw == null) {
+      return const PluginWebViewSupportInfo(
+        canOpenSandbox: false,
+        webMessageListenerSupported: false,
+        documentStartScriptSupported: false,
+        serviceWorkerBasicUsageSupported: false,
+        androidSdkInt: 0,
+        webViewPackageName: 'unknown',
+        webViewVersionName: 'unknown',
+      );
+    }
+    return PluginWebViewSupportInfo.fromMap(raw);
+  }
+}

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sổ tay Offline</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --text: #17202a;
+      --muted: #5d6b7a;
+      --border: #dfe5ec;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --chip-bg: #eef2ff;
+      --chip-text: #1d4ed8;
+    }
+    body.dark {
+      --bg: #11151c;
+      --surface: #1b222c;
+      --text: #edf2f7;
+      --muted: #9aa7b8;
+      --border: #2c3645;
+      --accent: #60a5fa;
+      --danger: #f87171;
+      --chip-bg: #1e2d4a;
+      --chip-text: #93c5fd;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      color: var(--chip-text);
+      white-space: nowrap;
+    }
+    .subtitle {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      white-space: nowrap;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--danger);
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    .item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .item:last-child { border-bottom: none; }
+    .item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+    .item-text {
+      flex: 1;
+      font-size: 14px;
+      word-break: break-word;
+    }
+    .item-text.done {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 18px 8px;
+    }
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <h1>Sổ tay Offline</h1>
+      <span class="badge">Offline · Dữ liệu riêng</span>
+    </div>
+    <p class="subtitle">
+      Plugin mẫu phi tài chính. Dữ liệu chỉ lưu cục bộ trong vùng riêng của plugin, không có kết nối mạng và không đọc sổ EZWallet.
+    </p>
+    <div class="row">
+      <input id="noteInput" type="text" maxlength="160" placeholder="Thêm ghi chú hoặc việc cần làm..." />
+      <button id="addBtn" class="btn-primary" type="button">Thêm</button>
+    </div>
+    <div id="status" class="status">Đang kết nối vùng cô lập...</div>
+  </div>
+
+  <div class="card">
+    <div id="list"></div>
+  </div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = 'notes_v1';
+      var notes = [];
+      var listEl = document.getElementById('list');
+      var inputEl = document.getElementById('noteInput');
+      var addBtn = document.getElementById('addBtn');
+      var statusEl = document.getElementById('status');
+
+      function setStatus(msg) {
+        statusEl.textContent = msg;
+      }
+
+      function render() {
+        listEl.innerHTML = '';
+        if (!notes.length) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'Chưa có ghi chú nào. Hãy thêm mục đầu tiên ở trên.';
+          listEl.appendChild(empty);
+          return;
+        }
+        notes.forEach(function (item, idx) {
+          var row = document.createElement('div');
+          row.className = 'item';
+
+          var cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = !!item.done;
+          cb.addEventListener('change', function () {
+            notes[idx].done = cb.checked;
+            saveNotes();
+            render();
+          });
+
+          var text = document.createElement('span');
+          text.className = 'item-text' + (item.done ? ' done' : '');
+          text.textContent = item.text;
+
+          var del = document.createElement('button');
+          del.className = 'btn-ghost';
+          del.type = 'button';
+          del.textContent = 'Xóa';
+          del.addEventListener('click', function () {
+            notes.splice(idx, 1);
+            if (notes.length === 0) {
+              clearNotes();
+            } else {
+              saveNotes();
+            }
+            render();
+          });
+
+          row.appendChild(cb);
+          row.appendChild(text);
+          row.appendChild(del);
+          listEl.appendChild(row);
+        });
+      }
+
+      function saveNotes() {
+        return window.ezwallet.invoke('storage.set', { key: STORAGE_KEY, value: notes })
+          .then(function () {
+            setStatus('Đã lưu ' + notes.length + ' ghi chú cục bộ.');
+          })
+          .catch(function (err) {
+            setStatus('Lỗi lưu dữ liệu: ' + (err && err.message ? err.message : err));
+          });
+      }
+
+      function clearNotes() {
+        return window.ezwallet.invoke('storage.remove', { key: STORAGE_KEY })
+          .then(function () {
+            setStatus('Đã xóa hết ghi chú.');
+          })
+          .catch(function (err) {
+            setStatus('Lỗi xóa dữ liệu: ' + (err && err.message ? err.message : err));
+          });
+      }
+
+      function addNote() {
+        var text = (inputEl.value || '').trim();
+        if (!text) return;
+        notes.unshift({ id: String(Date.now()), text: text, done: false });
+        inputEl.value = '';
+        render();
+        saveNotes();
+      }
+
+      addBtn.addEventListener('click', addNote);
+      inputEl.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') addNote();
+      });
+
+      function boot() {
+        if (!window.ezwallet) {
+          setStatus('Không tìm thấy cầu nối an toàn EZWallet.');
+          return;
+        }
+        window.ezwallet.signalReady()
+          .then(function () {
+            return window.ezwallet.invoke('context.get', {});
+          })
+          .then(function (ctx) {
+            if (ctx && ctx.isDark) {
+              document.body.classList.add('dark');
+            }
+            return window.ezwallet.invoke('storage.keys', {});
+          })
+          .then(function () {
+            return window.ezwallet.invoke('storage.get', { key: STORAGE_KEY });
+          })
+          .then(function (res) {
+            if (res && Array.isArray(res.value)) {
+              notes = res.value;
+            }
+            render();
+            setStatus('Sẵn sàng (Offline · ' + notes.length + ' ghi chú).');
+          })
+          .catch(function (err) {
+            render();
+            setStatus('Lỗi khởi tạo: ' + (err && err.message ? err.message : err));
+          });
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

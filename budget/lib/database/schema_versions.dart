@@ -6371,6 +6371,656 @@ i1.GeneratedColumn<int> _column_183(String aliasedName) =>
 i1.GeneratedColumn<int> _column_184(String aliasedName) =>
     i1.GeneratedColumn<int>('margin_debt_vnd', aliasedName, false,
         type: i1.DriftSqlType.int);
+
+final class Schema49 extends i0.VersionedSchema {
+  Schema49({required super.database}) : super(version: 49);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    wallets,
+    categories,
+    objectives,
+    transactions,
+    budgets,
+    categoryBudgetLimits,
+    associatedTitles,
+    appSettings,
+    scannerTemplates,
+    deleteLogs,
+    pendingTransactions,
+    merchantCategoryRules,
+    ignoreRules,
+    syncChangelog,
+    walletStockConfigs,
+    stockTrades,
+    stockSymbolsCache,
+    stockQuotesCache,
+    stockOhlcvCache,
+    portfolioDailySnapshots,
+    installedPlugins,
+    pluginStorageEntries,
+  ];
+  late final Shape33 wallets = Shape33(
+      source: i0.VersionedTable(
+        entityName: 'wallets',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(wallet_pk)',
+        ],
+        columns: [
+          _column_67,
+          _column_1,
+          _column_2,
+          _column_3,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_7,
+          _column_94,
+          _column_8,
+          _column_87,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape25 categories = Shape25(
+      source: i0.VersionedTable(
+        entityName: 'categories',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_pk)',
+        ],
+        columns: [
+          _column_68,
+          _column_1,
+          _column_2,
+          _column_3,
+          _column_82,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_10,
+          _column_11,
+          _column_88,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape34 objectives = Shape34(
+      source: i0.VersionedTable(
+        entityName: 'objectives',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(objective_pk)',
+        ],
+        columns: [
+          _column_83,
+          _column_95,
+          _column_1,
+          _column_13,
+          _column_6,
+          _column_2,
+          _column_4,
+          _column_91,
+          _column_5,
+          _column_3,
+          _column_82,
+          _column_10,
+          _column_84,
+          _column_96,
+          _column_92,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape35 transactions = Shape35(
+      source: i0.VersionedTable(
+        entityName: 'transactions',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(transaction_pk)',
+        ],
+        columns: [
+          _column_69,
+          _column_97,
+          _column_1,
+          _column_13,
+          _column_14,
+          _column_70,
+          _column_89,
+          _column_92,
+          _column_4,
+          _column_5,
+          _column_81,
+          _column_10,
+          _column_18,
+          _column_19,
+          _column_91,
+          _column_20,
+          _column_21,
+          _column_22,
+          _column_23,
+          _column_24,
+          _column_11,
+          _column_25,
+          _column_26,
+          _column_27,
+          _column_28,
+          _column_29,
+          _column_30,
+          _column_72,
+          _column_85,
+          _column_98,
+          _column_90,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape36 budgets = Shape36(
+      source: i0.VersionedTable(
+        entityName: 'budgets',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(budget_pk)',
+        ],
+        columns: [
+          _column_73,
+          _column_1,
+          _column_13,
+          _column_2,
+          _column_33,
+          _column_34,
+          _column_93,
+          _column_35,
+          _column_86,
+          _column_10,
+          _column_96,
+          _column_37,
+          _column_38,
+          _column_19,
+          _column_4,
+          _column_5,
+          _column_39,
+          _column_6,
+          _column_92,
+          _column_40,
+          _column_41,
+          _column_27,
+          _column_42,
+          _column_30,
+          _column_43,
+          _column_44,
+          _column_66,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape32 categoryBudgetLimits = Shape32(
+      source: i0.VersionedTable(
+        entityName: 'category_budget_limits',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(category_limit_pk)',
+        ],
+        columns: [
+          _column_74,
+          _column_70,
+          _column_75,
+          _column_13,
+          _column_5,
+          _column_92,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape16 associatedTitles = Shape16(
+      source: i0.VersionedTable(
+        entityName: 'associated_titles',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(associated_title_pk)',
+        ],
+        columns: [
+          _column_76,
+          _column_70,
+          _column_48,
+          _column_4,
+          _column_5,
+          _column_6,
+          _column_49,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape6 appSettings = Shape6(
+      source: i0.VersionedTable(
+        entityName: 'app_settings',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [],
+        columns: [
+          _column_50,
+          _column_51,
+          _column_52,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape17 scannerTemplates = Shape17(
+      source: i0.VersionedTable(
+        entityName: 'scanner_templates',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(scanner_template_pk)',
+        ],
+        columns: [
+          _column_77,
+          _column_4,
+          _column_5,
+          _column_54,
+          _column_55,
+          _column_56,
+          _column_57,
+          _column_58,
+          _column_59,
+          _column_78,
+          _column_92,
+          _column_61,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape18 deleteLogs = Shape18(
+      source: i0.VersionedTable(
+        entityName: 'delete_logs',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(delete_log_pk)',
+        ],
+        columns: [
+          _column_79,
+          _column_80,
+          _column_63,
+          _column_65,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape37 pendingTransactions = Shape37(
+      source: i0.VersionedTable(
+        entityName: 'pending_transactions',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_100,
+          _column_101,
+          _column_102,
+          _column_103,
+          _column_104,
+          _column_105,
+          _column_106,
+          _column_107,
+          _column_108,
+          _column_109,
+          _column_110,
+          _column_111,
+          _column_112,
+          _column_113,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape38 merchantCategoryRules = Shape38(
+      source: i0.VersionedTable(
+        entityName: 'merchant_category_rules',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_114,
+          _column_115,
+          _column_116,
+          _column_117,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape39 ignoreRules = Shape39(
+      source: i0.VersionedTable(
+        entityName: 'ignore_rules',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_119,
+          _column_120,
+          _column_117,
+          _column_121,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape40 syncChangelog = Shape40(
+      source: i0.VersionedTable(
+        entityName: 'sync_changelog',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(op_id)',
+        ],
+        columns: [
+          _column_122,
+          _column_123,
+          _column_124,
+          _column_125,
+          _column_126,
+          _column_127,
+          _column_128,
+          _column_129,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape41 walletStockConfigs = Shape41(
+      source: i0.VersionedTable(
+        entityName: 'wallet_stock_configs',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(wallet_pk)',
+        ],
+        columns: [
+          _column_67,
+          _column_130,
+          _column_131,
+          _column_132,
+          _column_133,
+          _column_134,
+          _column_135,
+          _column_136,
+          _column_137,
+          _column_138,
+          _column_139,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape42 stockTrades = Shape42(
+      source: i0.VersionedTable(
+        entityName: 'stock_trades',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(id)',
+        ],
+        columns: [
+          _column_99,
+          _column_140,
+          _column_141,
+          _column_142,
+          _column_143,
+          _column_144,
+          _column_145,
+          _column_146,
+          _column_147,
+          _column_148,
+          _column_149,
+          _column_150,
+          _column_151,
+          _column_152,
+          _column_139,
+          _column_112,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape43 stockSymbolsCache = Shape43(
+      source: i0.VersionedTable(
+        entityName: 'stock_symbols_cache',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(symbol)',
+        ],
+        columns: [
+          _column_141,
+          _column_153,
+          _column_154,
+          _column_155,
+          _column_156,
+          _column_157,
+          _column_158,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape44 stockQuotesCache = Shape44(
+      source: i0.VersionedTable(
+        entityName: 'stock_quotes_cache',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(symbol)',
+        ],
+        columns: [
+          _column_141,
+          _column_159,
+          _column_160,
+          _column_161,
+          _column_162,
+          _column_163,
+          _column_164,
+          _column_165,
+          _column_166,
+          _column_167,
+          _column_168,
+          _column_169,
+          _column_170,
+          _column_171,
+          _column_172,
+          _column_173,
+          _column_100,
+          _column_174,
+          _column_175,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape45 stockOhlcvCache = Shape45(
+      source: i0.VersionedTable(
+        entityName: 'stock_ohlcv_cache',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(cache_key)',
+        ],
+        columns: [
+          _column_176,
+          _column_141,
+          _column_177,
+          _column_178,
+          _column_100,
+          _column_175,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape46 portfolioDailySnapshots = Shape46(
+      source: i0.VersionedTable(
+        entityName: 'portfolio_daily_snapshots',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(snapshot_key)',
+        ],
+        columns: [
+          _column_179,
+          _column_67,
+          _column_180,
+          _column_181,
+          _column_182,
+          _column_183,
+          _column_184,
+          _column_118,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape47 installedPlugins = Shape47(
+      source: i0.VersionedTable(
+        entityName: 'installed_plugins',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(plugin_id)',
+        ],
+        columns: [
+          _column_185,
+          _column_186,
+          _column_187,
+          _column_188,
+          _column_189,
+          _column_190,
+          _column_191,
+          _column_121,
+          _column_192,
+          _column_193,
+          _column_194,
+          _column_195,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+  late final Shape48 pluginStorageEntries = Shape48(
+      source: i0.VersionedTable(
+        entityName: 'plugin_storage_entries',
+        withoutRowId: false,
+        isStrict: false,
+        tableConstraints: [
+          'PRIMARY KEY(plugin_id, storage_key)',
+        ],
+        columns: [
+          _column_185,
+          _column_196,
+          _column_197,
+          _column_198,
+          _column_195,
+        ],
+        attachedDatabase: database,
+      ),
+      alias: null);
+}
+
+class Shape47 extends i0.VersionedTable {
+  Shape47({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get pluginId =>
+      columnsByName['plugin_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get activeVersion =>
+      columnsByName['active_version']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get previousVersion =>
+      columnsByName['previous_version']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get pendingVersion =>
+      columnsByName['pending_version']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get installState =>
+      columnsByName['install_state']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<bool> get activeVerified =>
+      columnsByName['active_verified']! as i1.GeneratedColumn<bool>;
+  i1.GeneratedColumn<bool> get enabled =>
+      columnsByName['enabled']! as i1.GeneratedColumn<bool>;
+  i1.GeneratedColumn<String> get manifestJson =>
+      columnsByName['manifest_json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get packageSha256 =>
+      columnsByName['package_sha256']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<DateTime> get installedAt =>
+      columnsByName['installed_at']! as i1.GeneratedColumn<DateTime>;
+  i1.GeneratedColumn<DateTime> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_185(String aliasedName) =>
+    i1.GeneratedColumn<String>('plugin_id', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_186(String aliasedName) =>
+    i1.GeneratedColumn<String>('name', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_187(String aliasedName) =>
+    i1.GeneratedColumn<String>('active_version', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_188(String aliasedName) =>
+    i1.GeneratedColumn<String>('previous_version', aliasedName, true,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_189(String aliasedName) =>
+    i1.GeneratedColumn<String>('pending_version', aliasedName, true,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_190(String aliasedName) =>
+    i1.GeneratedColumn<String>('install_state', aliasedName, false,
+        type: i1.DriftSqlType.string, defaultValue: const Constant('active'));
+i1.GeneratedColumn<bool> _column_191(String aliasedName) =>
+    i1.GeneratedColumn<bool>('active_verified', aliasedName, false,
+        type: i1.DriftSqlType.bool,
+        defaultConstraints: i1.GeneratedColumn.constraintIsAlways(
+            'CHECK ("active_verified" IN (0, 1))'),
+        defaultValue: const Constant(false));
+i1.GeneratedColumn<String> _column_192(String aliasedName) =>
+    i1.GeneratedColumn<String>('manifest_json', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_193(String aliasedName) =>
+    i1.GeneratedColumn<String>('package_sha256', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<DateTime> _column_194(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('installed_at', aliasedName, false,
+        type: i1.DriftSqlType.dateTime, defaultValue: currentDateAndTime);
+i1.GeneratedColumn<DateTime> _column_195(String aliasedName) =>
+    i1.GeneratedColumn<DateTime>('updated_at', aliasedName, false,
+        type: i1.DriftSqlType.dateTime, defaultValue: currentDateAndTime);
+
+class Shape48 extends i0.VersionedTable {
+  Shape48({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get pluginId =>
+      columnsByName['plugin_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get storageKey =>
+      columnsByName['storage_key']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get valueJson =>
+      columnsByName['value_json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get byteSize =>
+      columnsByName['byte_size']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<DateTime> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<DateTime>;
+}
+
+i1.GeneratedColumn<String> _column_196(String aliasedName) =>
+    i1.GeneratedColumn<String>('storage_key', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<String> _column_197(String aliasedName) =>
+    i1.GeneratedColumn<String>('value_json', aliasedName, false,
+        type: i1.DriftSqlType.string);
+i1.GeneratedColumn<int> _column_198(String aliasedName) =>
+    i1.GeneratedColumn<int>('byte_size', aliasedName, false,
+        type: i1.DriftSqlType.int);
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema34 schema) from33To34,
   required Future<void> Function(i1.Migrator m, Schema35 schema) from34To35,
@@ -6387,6 +7037,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema46 schema) from45To46,
   required Future<void> Function(i1.Migrator m, Schema47 schema) from46To47,
   required Future<void> Function(i1.Migrator m, Schema48 schema) from47To48,
+  required Future<void> Function(i1.Migrator m, Schema49 schema) from48To49,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -6465,6 +7116,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from47To48(migrator, schema);
         return 48;
+      case 48:
+        final schema = Schema49(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from48To49(migrator, schema);
+        return 49;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -6487,6 +7143,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema46 schema) from45To46,
   required Future<void> Function(i1.Migrator m, Schema47 schema) from46To47,
   required Future<void> Function(i1.Migrator m, Schema48 schema) from47To48,
+  required Future<void> Function(i1.Migrator m, Schema49 schema) from48To49,
 }) =>
     i0.VersionedSchema.stepByStepHelper(
         step: migrationSteps(
@@ -6505,4 +7162,5 @@ i1.OnUpgrade stepByStep({
       from45To46: from45To46,
       from46To47: from46To47,
       from47To48: from47To48,
+      from48To49: from48To49,
     ));

@@ -1,9 +1,9 @@
 {
-  "versionCode": 2479,
-  "versionName": "5.18.7",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.18.7+2479/ezwallet-5.18.7.2479.apk",
-  "sha256": "259e0bd3ef663c1c5af8162d12f9ad307eb36cb8536c5f66710fc860b2e0b7f2",
-  "changelog": "Sửa lỗi khóa SQLite (database is locked) khi nhập lại file sao lưu dữ liệu cũ và mở biểu đồ/danh mục chứng khoán: đóng sạch database & isolate trước khi ghi đè file db.sqlite, thêm PRAGMA busy_timeout và bọc an toàn PRAGMA journal_mode = WAL.",
+  "versionCode": 2480,
+  "versionName": "5.19.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.19.0+2480/ezwallet-5.19.0.2480.apk",
+  "sha256": "9082be512bd38deeaf710cf7191fb59e1ec7d051da2d6f52435f3afe4ccb51e0",
+  "changelog": "Ra mắt nền tảng Plugin Offline (Giai đoạn 0, Android): sandbox WebView cô lập theo từng plugin, nâng cấp CSDL v49, quản lý cài/gỡ/phục hồi (rollback & kiểm tra checksum) và plugin mẫu Sổ tay Offline.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T04:03:00.000000Z"
+  "publishedAt": "2026-12-25T07:16:32.000000Z"
 }
