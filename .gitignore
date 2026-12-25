@@ -8,3 +8,4 @@ mcp_server/dist/
 **/.groq*.json
 **/oauth_defines.json
 **/.ezwallet-mcp.json
+**/*plugin-signing-private*

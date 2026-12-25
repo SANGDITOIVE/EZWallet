@@ -1,0 +1,17 @@
+{
+  "id": "crypto-price-tracker",
+  "name": "Theo dõi giá Crypto",
+  "version": "1.0.0",
+  "description": "Xem giá crypto công khai (USD/VND), biến động 24h và danh sách theo dõi cá nhân. Không đọc hay tạo giao dịch trong sổ EZWallet.",
+  "entry": "index.html",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "network.public"
+  ],
+  "networkDomains": [
+    "api.binance.com",
+    "api.coingecko.com"
+  ],
+  "author": "EZWallet Official"
+}

@@ -2,10 +2,11 @@ import 'dart:convert';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
+import 'package:budget/v2_features/plugins/services/plugin_network_proxy.dart';
 
 const int kMaxPluginBridgePayloadBytes = 128 * 1024; // 128 KB UTF-8
 
-/// Host-bound JS bridge handler for Phase 0 sandboxed plugins.
+/// Host-bound JS bridge handler for Phase 0 & Phase 1 sandboxed plugins.
 /// `pluginId` is ALWAYS injected by the native/host layer, never trusted from JS.
 class PluginJsBridge {
   final String pluginId;
@@ -14,6 +15,7 @@ class PluginJsBridge {
   final FinanceDatabase db;
   final Map<String, dynamic> Function() themeContextProvider;
   final Future<void> Function()? onReady;
+  final PluginNetworkProxy? networkProxy;
 
   PluginJsBridge({
     required this.pluginId,
@@ -22,6 +24,7 @@ class PluginJsBridge {
     required this.db,
     required this.themeContextProvider,
     this.onReady,
+    this.networkProxy,
   }) : permissions = Set.unmodifiable(permissions);
 
   Future<String> handleRawMessage(String rawPayload) async {
@@ -143,13 +146,34 @@ class PluginJsBridge {
           final keys = await db.listPluginStorageKeys(pluginId);
           return _okReply(id, {'keys': keys});
 
+        case 'http.get':
+          if (!permissions.contains('network.public') || networkProxy == null) {
+            return _errorReply(
+              id,
+              'PERMISSION_DENIED',
+              'Plugin không có quyền truy cập mạng công khai (network.public).',
+            );
+          }
+          final url = params['url'];
+          if (url is! String) {
+            return _errorReply(
+              id,
+              'INVALID_PARAMS',
+              'http.get requires string url.',
+            );
+          }
+          final response = await networkProxy!.get(url);
+          return _okReply(id, response);
+
         default:
           return _errorReply(
             id,
             'PERMISSION_DENIED',
-            'Method "$method" is not permitted in Phase 0 sandbox.',
+            'Method "$method" is not permitted in this plugin sandbox.',
           );
       }
+    } on PluginNetworkException catch (e) {
+      return _errorReply(id, e.code, e.message);
     } on PluginQuotaException catch (e) {
       return _errorReply(id, e.code, e.message);
     } catch (e) {

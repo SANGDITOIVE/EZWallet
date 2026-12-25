@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.sangditoive.ezwallet.plugins.PluginPaths
 import com.sangditoive.ezwallet.plugins.PluginSandboxWebView
 import com.sangditoive.ezwallet.plugins.PluginSandboxWebViewFactory
+import com.sangditoive.ezwallet.plugins.PluginSignatureVerifier
 import com.sangditoive.ezwallet.plugins.PluginWebViewSupport
 import com.sangditoive.ezwallet.widgets.*
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -443,6 +444,18 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "checkWebViewSupport" -> {
                         result.success(PluginWebViewSupport.checkSupport(applicationContext))
+                    }
+                    "verifyEcdsaP256" -> {
+                        val publicKeySpkiBase64 = call.argument<String>("publicKeySpkiBase64") ?: ""
+                        val payloadBytes = call.argument<ByteArray>("payloadBytes") ?: ByteArray(0)
+                        val signatureDerBase64 = call.argument<String>("signatureDerBase64") ?: ""
+                        result.success(
+                            PluginSignatureVerifier.verifyEcdsaP256(
+                                publicKeySpkiBase64 = publicKeySpkiBase64,
+                                payloadBytes = payloadBytes,
+                                signatureDerBase64 = signatureDerBase64
+                            )
+                        )
                     }
                     else -> result.notImplemented()
                 }

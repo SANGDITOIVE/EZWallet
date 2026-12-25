@@ -10,16 +10,38 @@ class PluginValidationException implements Exception {
   String toString() => 'PluginValidationException($code): $message';
 }
 
-/// Strictly validated manifest for Phase 0 offline non-financial plugins.
+/// Strictly validated manifest for Phase 0 & Phase 1 non-financial plugins.
 /// Rules mirror `PluginPaths.kt` on Android.
 class PluginManifest {
-  static final RegExp pluginIdPattern = RegExp(r'^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$');
+  static final RegExp pluginIdPattern =
+      RegExp(r'^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$');
   static final RegExp semverPattern = RegExp(r'^[0-9]+\.[0-9]+\.[0-9]+$');
+  static final RegExp fqdnPattern = RegExp(
+    r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$',
+  );
+  static final RegExp ipv4Pattern = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$');
+
+  static const int maxNetworkDomains = 5;
 
   static const Set<String> phase0AllowedPermissions = {
     'storage.own',
     'theme.read',
   };
+
+  static const Set<String> phase1AllowedPermissions = {
+    'storage.own',
+    'theme.read',
+    'network.public',
+  };
+
+  static const List<String> _blockedDomainSuffixes = [
+    '.local',
+    '.internal',
+    '.lan',
+    '.home',
+    '.arpa',
+    '.localhost',
+  ];
 
   final String id;
   final String name;
@@ -40,6 +62,9 @@ class PluginManifest {
     required this.networkDomains,
     required this.author,
   });
+
+  bool get hasNetworkAccess =>
+      permissions.contains('network.public') && networkDomains.isNotEmpty;
 
   factory PluginManifest.fromJsonString(String rawJson) {
     final Object? decoded;
@@ -116,10 +141,10 @@ class PluginManifest {
           );
         }
         final trimmed = p.trim();
-        if (!phase0AllowedPermissions.contains(trimmed)) {
+        if (!phase1AllowedPermissions.contains(trimmed)) {
           throw PluginValidationException(
             'UNSUPPORTED_PERMISSION',
-            'Quyền "$trimmed" không được hỗ trợ trong Giai đoạn 0 (chỉ cho phép storage.own, theme.read).',
+            'Quyền "$trimmed" không được hỗ trợ (chỉ cho phép storage.own, theme.read, network.public).',
           );
         }
         if (!permissions.contains(trimmed)) {
@@ -144,16 +169,33 @@ class PluginManifest {
             'Mỗi phần tử trong networkDomains phải là chuỗi.',
           );
         }
-        final trimmed = d.trim();
-        if (trimmed.isNotEmpty) {
-          networkDomains.add(trimmed);
+        final normalized = d.trim().toLowerCase();
+        if (normalized.isEmpty) continue;
+        validatePublicDomain(normalized);
+        if (!networkDomains.contains(normalized)) {
+          networkDomains.add(normalized);
         }
       }
     }
-    if (networkDomains.isNotEmpty) {
+
+    if (networkDomains.length > maxNetworkDomains) {
+      throw PluginValidationException(
+        'TOO_MANY_NETWORK_DOMAINS',
+        'Số lượng tên miền tối đa là $maxNetworkDomains (nhận được ${networkDomains.length}).',
+      );
+    }
+
+    final hasNetworkPerm = permissions.contains('network.public');
+    if (networkDomains.isNotEmpty && !hasNetworkPerm) {
       throw const PluginValidationException(
-        'NETWORK_NOT_ALLOWED_IN_PHASE0',
-        'Plugin Giai đoạn 0 phải hoàn toàn offline (networkDomains phải rỗng).',
+        'NETWORK_PERMISSION_REQUIRED',
+        'Plugin khai báo networkDomains phải kèm quyền "network.public".',
+      );
+    }
+    if (hasNetworkPerm && networkDomains.isEmpty) {
+      throw const PluginValidationException(
+        'EMPTY_NETWORK_DOMAINS',
+        'Plugin xin quyền "network.public" phải khai báo ít nhất 1 tên miền trong networkDomains.',
       );
     }
 
@@ -167,6 +209,43 @@ class PluginManifest {
       networkDomains: List.unmodifiable(networkDomains),
       author: author,
     );
+  }
+
+  /// Validates that [domain] is a concrete public FQDN (no scheme, path, port,
+  /// wildcard, IP literal, localhost, or private/internal suffixes).
+  static String validatePublicDomain(String rawDomain) {
+    final domain = rawDomain.trim().toLowerCase();
+    if (domain.isEmpty ||
+        domain.length > 253 ||
+        domain.contains('*') ||
+        domain.contains('/') ||
+        domain.contains(':') ||
+        domain.contains(' ') ||
+        domain == 'localhost' ||
+        ipv4Pattern.hasMatch(domain) ||
+        !fqdnPattern.hasMatch(domain)) {
+      throw PluginValidationException(
+        'INVALID_NETWORK_DOMAIN',
+        'Tên miền "$rawDomain" không hợp lệ (chỉ chấp nhận tên miền công khai cụ thể).',
+      );
+    }
+    for (final suffix in _blockedDomainSuffixes) {
+      if (domain.endsWith(suffix)) {
+        throw PluginValidationException(
+          'INVALID_NETWORK_DOMAIN',
+          'Không cho phép tên miền nội bộ/cục bộ: "$rawDomain".',
+        );
+      }
+    }
+    // Reject all-numeric TLD (e.g. malformed IPv4 like 999.999.999.999).
+    final lastLabel = domain.split('.').last;
+    if (RegExp(r'^\d+$').hasMatch(lastLabel)) {
+      throw PluginValidationException(
+        'INVALID_NETWORK_DOMAIN',
+        'Tên miền không được là địa chỉ IP: "$rawDomain".',
+      );
+    }
+    return domain;
   }
 
   static String normalizeEntryPath(String rawPath) {

@@ -81,4 +81,30 @@ class PluginHostChannel {
     }
     return PluginWebViewSupportInfo.fromMap(raw);
   }
+
+  /// Verifies a DER-encoded ECDSA P-256 (SHA256withECDSA) signature via
+  /// Android JCA. Always fails closed (returns `false`) on unsupported platforms
+  /// or errors.
+  static Future<bool> verifyEcdsaP256({
+    required String publicKeySpkiBase64,
+    required Uint8List payloadBytes,
+    required String signatureDerBase64,
+  }) async {
+    if (!isSupportedPlatform) {
+      return false;
+    }
+    try {
+      final bool? verified = await _channel.invokeMethod<bool>(
+        'verifyEcdsaP256',
+        <String, dynamic>{
+          'publicKeySpkiBase64': publicKeySpkiBase64,
+          'payloadBytes': payloadBytes,
+          'signatureDerBase64': signatureDerBase64,
+        },
+      );
+      return verified == true;
+    } catch (_) {
+      return false;
+    }
+  }
 }

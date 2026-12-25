@@ -8,6 +8,7 @@ import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
 import 'package:budget/v2_features/plugins/services/plugin_js_bridge.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
+import 'package:budget/v2_features/plugins/services/plugin_network_proxy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -85,11 +86,16 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
         MethodChannel('com.sangditoive.ezwallet/plugin_bridge_$viewId');
     _bridgeChannel = channel;
 
+    final PluginNetworkProxy? networkProxy = _manifest.hasNetworkAccess
+        ? PluginNetworkProxy(allowedDomains: _manifest.networkDomains)
+        : null;
+
     final bridge = PluginJsBridge(
       pluginId: _plugin.pluginId,
       version: _plugin.activeVersion,
       permissions: _manifest.permissions,
       db: database,
+      networkProxy: networkProxy,
       themeContextProvider: () {
         final brightness = Theme.of(context).brightness;
         return {
@@ -178,7 +184,7 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'Plugin Giai đoạn 0 hiện chỉ hỗ trợ trên Android.',
+              'Hệ thống Plugin hiện chỉ hỗ trợ trên Android.',
               textAlign: TextAlign.center,
             ),
           ),
@@ -197,7 +203,9 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
               overflow: TextOverflow.ellipsis,
             ),
             Text(
-              'v${_plugin.activeVersion} · Offline',
+              _manifest.hasNetworkAccess
+                  ? 'v${_plugin.activeVersion} · Trực tuyến (${_manifest.networkDomains.length} tên miền)'
+                  : 'v${_plugin.activeVersion} · Offline',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: scheme.onSurface.withOpacity(0.65),
                   ),

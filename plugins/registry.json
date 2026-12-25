@@ -1,0 +1,50 @@
+{
+  "payload": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-12-25T07:44:27Z",
+    "revokedPlugins": [],
+    "plugins": [
+      {
+        "id": "crypto-price-tracker",
+        "name": "Theo dõi giá Crypto",
+        "version": "1.0.0",
+        "description": "Xem giá crypto công khai (USD/VND), biến động 24h và danh sách theo dõi cá nhân. Không đọc hay tạo giao dịch trong sổ EZWallet.",
+        "author": "EZWallet Official",
+        "reviewedAt": "2026-12-25",
+        "permissions": [
+          "network.public",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [
+          "api.binance.com",
+          "api.coingecko.com"
+        ],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/crypto-price-tracker-1.0.0.ezplugin",
+        "archiveSha256": "2cff199f5a9e6f756a0a87da3836d995940394ddb2c9e402cd26b0d69fb23d9d",
+        "packageSha256": "19409a725cf82395e5bfc83387eafd057a33bd60e804af871c7b230a4090761c",
+        "sizeBytes": 7212,
+        "signature": "MEUCIAarhPu6v9MqMK01JLu34xftpI51sTASq1nqD9Dt4P+UAiEAq8MDDtwTR9RA0VECOEFXbEc2y9VBnjFam8yYdLBmAfA="
+      },
+      {
+        "id": "offline-sandbox-demo",
+        "name": "Sổ tay Offline (Plugin Mẫu)",
+        "version": "1.0.0",
+        "description": "Ghi chú & danh sách việc cần làm cá nhân chạy hoàn toàn offline trong vùng cô lập riêng, không đọc sổ tài chính.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-25",
+        "permissions": [
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/offline-sandbox-demo-1.0.0.ezplugin",
+        "archiveSha256": "9f3db9dddb0614f24f0f447632291ba18e6b0258795bc92f0f29c37d4386a9bd",
+        "packageSha256": "e168fcb00b37261d8c6aae6a303531d3c4719cdcd9a1a54b50b43d5fd75db44d",
+        "sizeBytes": 3031,
+        "signature": "MEQCIDs2m6emWHAD3HLWpdrOLc0/ogPZ+5GK9+3GIF+1v01RAiAIqZu9zodhqHNVVV2FfAvz2oG/rBsV/HhPJFK5JnxxhQ=="
+      }
+    ]
+  },
+  "signature": "MEUCIFPFoe9JECLWSSMKZWlZDFMiVR5/aIWmo4uYLtbUFq8nAiEAskvY+ozlW2Etdx18g6Piwif/WFj2gMr1iP9gsfIRAnY="
+}

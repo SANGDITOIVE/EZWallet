@@ -135,7 +135,27 @@ void main() {
       );
     });
 
-    test('rejects unsupported permissions and non-empty networkDomains in Phase 0', () {
+    test('accepts Phase 1 crypto_price_tracker plugin package', () {
+      final zipFile =
+          File('../plugins/packages/crypto-price-tracker-1.0.0.ezplugin');
+      expect(zipFile.existsSync(), isTrue);
+      final bytes = zipFile.readAsBytesSync();
+      final pkg = PluginPackageValidator.validateZipBytes(bytes);
+
+      expect(pkg.manifest.id, 'crypto-price-tracker');
+      expect(pkg.manifest.version, '1.0.0');
+      expect(pkg.manifest.hasNetworkAccess, isTrue);
+      expect(
+        pkg.manifest.permissions,
+        containsAll(['storage.own', 'theme.read', 'network.public']),
+      );
+      expect(
+        pkg.manifest.networkDomains,
+        containsAll(['api.binance.com', 'api.coingecko.com']),
+      );
+    });
+
+    test('validates Phase 1 network permissions and domain allowlist rules', () {
       final badPerm = _buildZip(_validFiles(permissions: ['transactions.read']));
       expect(
         () => PluginPackageValidator.validateZipBytes(badPerm),
@@ -145,12 +165,71 @@ void main() {
         ),
       );
 
-      final badNet = _buildZip(_validFiles(networkDomains: ['example.com']));
+      final missingNetPerm =
+          _buildZip(_validFiles(networkDomains: ['api.binance.com']));
       expect(
-        () => PluginPackageValidator.validateZipBytes(badNet),
+        () => PluginPackageValidator.validateZipBytes(missingNetPerm),
         throwsA(
           isA<PluginValidationException>()
-              .having((e) => e.code, 'code', 'NETWORK_NOT_ALLOWED_IN_PHASE0'),
+              .having((e) => e.code, 'code', 'NETWORK_PERMISSION_REQUIRED'),
+        ),
+      );
+
+      final emptyNetDomains = _buildZip(
+        _validFiles(permissions: ['storage.own', 'network.public']),
+      );
+      expect(
+        () => PluginPackageValidator.validateZipBytes(emptyNetDomains),
+        throwsA(
+          isA<PluginValidationException>()
+              .having((e) => e.code, 'code', 'EMPTY_NETWORK_DOMAINS'),
+        ),
+      );
+
+      for (final badDomain in [
+        'localhost',
+        '127.0.0.1',
+        '192.168.1.1',
+        '*.binance.com',
+        'router.local',
+        'internal.lan',
+        'https://api.binance.com',
+        'api.binance.com:8443',
+      ]) {
+        final bad = _buildZip(
+          _validFiles(
+            permissions: ['storage.own', 'network.public'],
+            networkDomains: [badDomain],
+          ),
+        );
+        expect(
+          () => PluginPackageValidator.validateZipBytes(bad),
+          throwsA(
+            isA<PluginValidationException>()
+                .having((e) => e.code, 'code', 'INVALID_NETWORK_DOMAIN'),
+          ),
+          reason: 'Should reject domain: $badDomain',
+        );
+      }
+
+      final tooMany = _buildZip(
+        _validFiles(
+          permissions: ['storage.own', 'network.public'],
+          networkDomains: [
+            'a.example.com',
+            'b.example.com',
+            'c.example.com',
+            'd.example.com',
+            'e.example.com',
+            'f.example.com',
+          ],
+        ),
+      );
+      expect(
+        () => PluginPackageValidator.validateZipBytes(tooMany),
+        throwsA(
+          isA<PluginValidationException>()
+              .having((e) => e.code, 'code', 'TOO_MANY_NETWORK_DOMAINS'),
         ),
       );
     });

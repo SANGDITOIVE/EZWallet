@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_features/plugins/services/plugin_js_bridge.dart';
+import 'package:budget/v2_features/plugins/services/plugin_network_proxy.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/open.dart';
@@ -92,7 +93,7 @@ void main() {
     expect((ctxNoTheme['result'] as Map).containsKey('isDark'), isFalse);
   });
 
-  test('denies financial and network methods in Phase 0', () async {
+  test('denies financial methods and unpermitted http.get', () async {
     final bridge = PluginJsBridge(
       pluginId: 'demo-a',
       version: '1.0.0',
@@ -106,11 +107,36 @@ void main() {
       'transactions.create',
       'wallets.read',
       'http.fetch',
+      'http.get',
     ]) {
       final res = await callBridge(bridge, 'x', method);
       expect(res['ok'], isFalse);
       expect((res['error'] as Map)['code'], 'PERMISSION_DENIED');
     }
+  });
+
+  test('routes http.get through PluginNetworkProxy when network.public granted', () async {
+    final proxy = PluginNetworkProxy(
+      allowedDomains: const ['api.binance.com'],
+      dnsLookup: (_) async => [InternetAddress('8.8.8.8')],
+    );
+    final bridge = PluginJsBridge(
+      pluginId: 'crypto-price-tracker',
+      version: '1.0.0',
+      permissions: const ['storage.own', 'theme.read', 'network.public'],
+      db: db,
+      themeContextProvider: () => const {},
+      networkProxy: proxy,
+    );
+
+    final blocked = await callBridge(
+      bridge,
+      'n1',
+      'http.get',
+      {'url': 'https://evil.example.com/data'},
+    );
+    expect(blocked['ok'], isFalse);
+    expect((blocked['error'] as Map)['code'], 'DOMAIN_NOT_ALLOWED');
   });
 
   test('enforces 128 KB bridge payload cap', () async {
