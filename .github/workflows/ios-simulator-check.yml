@@ -82,6 +82,20 @@ jobs:
               print("{}: {}".format(pkg, version))
           '
 
+      - name: Regenerate Drift code (ephemeral, not committed)
+        id: regen_drift
+        if: steps.pub_get.outcome == 'success'
+        continue-on-error: true
+        working-directory: budget
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          echo "=== EPHEMERAL GIT STATUS ==="
+          git status -s
+          echo "=== EPHEMERAL DIFF STAT ==="
+          git diff --stat -- lib/database/
+          echo "=== EPHEMERAL TABLES.G.DART DIFF (first 60 lines) ==="
+          git diff -- lib/database/tables.g.dart | head -n 60 || true
+
       - name: Run flutter analyze
         id: analyze
         if: steps.pub_get.outcome == 'success'
@@ -96,6 +110,21 @@ jobs:
         working-directory: budget
         run: flutter test --no-pub
 
+      - name: Targeted CocoaPods update (RecaptchaEnterprise, ephemeral)
+        id: pod_update
+        if: steps.pub_get.outcome == 'success'
+        continue-on-error: true
+        working-directory: budget
+        run: |
+          flutter build ios --config-only --simulator --no-codesign --debug --no-pub || true
+          cd ios
+          pod update RecaptchaEnterprise --repo-update
+          cd ..
+          echo "=== PODFILE.LOCK DIFF STAT ==="
+          git diff --stat -- ios/Podfile.lock
+          echo "=== PODFILE.LOCK DIFF (first 120 lines) ==="
+          git diff -- ios/Podfile.lock | head -n 120 || true
+
       - name: Build iOS Simulator (debug, no codesign)
         id: ios_build
         if: steps.pub_get.outcome == 'success'
@@ -107,11 +136,13 @@ jobs:
         if: always()
         run: |
           echo "=== SUMMARY ==="
-          echo "pub_get:    ${{ steps.pub_get.outcome }}"
-          echo "print_deps: ${{ steps.print_deps.outcome }}"
-          echo "analyze:    ${{ steps.analyze.outcome }}"
-          echo "test:       ${{ steps.test.outcome }}"
-          echo "ios_build:  ${{ steps.ios_build.outcome }}"
+          echo "pub_get:     ${{ steps.pub_get.outcome }}"
+          echo "print_deps:  ${{ steps.print_deps.outcome }}"
+          echo "regen_drift: ${{ steps.regen_drift.outcome }}"
+          echo "analyze:     ${{ steps.analyze.outcome }}"
+          echo "test:        ${{ steps.test.outcome }}"
+          echo "pod_update:  ${{ steps.pod_update.outcome }}"
+          echo "ios_build:   ${{ steps.ios_build.outcome }}"
 
           {
             echo "### iOS Simulator Check Summary"
@@ -119,14 +150,18 @@ jobs:
             echo "| --- | --- |"
             echo "| pub_get | \`${{ steps.pub_get.outcome }}\` |"
             echo "| print_deps | \`${{ steps.print_deps.outcome }}\` |"
+            echo "| regen_drift | \`${{ steps.regen_drift.outcome }}\` |"
             echo "| analyze | \`${{ steps.analyze.outcome }}\` |"
             echo "| test | \`${{ steps.test.outcome }}\` |"
+            echo "| pod_update | \`${{ steps.pod_update.outcome }}\` |"
             echo "| ios_build | \`${{ steps.ios_build.outcome }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "${{ steps.pub_get.outcome }}" != "success" ] || \
+             [ "${{ steps.regen_drift.outcome }}" != "success" ] || \
              [ "${{ steps.analyze.outcome }}" != "success" ] || \
              [ "${{ steps.test.outcome }}" != "success" ] || \
+             [ "${{ steps.pod_update.outcome }}" != "success" ] || \
              [ "${{ steps.ios_build.outcome }}" != "success" ]; then
             echo "One or more checks failed."
             exit 1
