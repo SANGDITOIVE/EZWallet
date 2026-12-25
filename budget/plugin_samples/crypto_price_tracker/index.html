@@ -5,358 +5,298 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <title>Theo dõi giá Crypto</title>
   <style>
-    :root {
-      --bg: #f6f8fb;
-      --card: #ffffff;
-      --text: #111827;
-      --muted: #6b7280;
-      --border: #e5e7eb;
-      --accent: #2563eb;
-      --accent-soft: #eff6ff;
-      --up: #059669;
-      --up-bg: #ecfdf5;
-      --down: #dc2626;
-      --down-bg: #fef2f2;
-      --chip: #f3f4f6;
-      --warn: #b45309;
-      --warn-bg: #fffbeb;
-    }
-    body.dark {
-      --bg: #0f1419;
-      --card: #182028;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --border: #283341;
-      --accent: #60a5fa;
-      --accent-soft: #172536;
-      --up: #34d399;
-      --up-bg: #0c2a22;
-      --down: #f87171;
-      --down-bg: #2f1414;
-      --chip: #222d3a;
-      --warn: #fbbf24;
-      --warn-bg: #2b210b;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 14px 14px 28px;
-      line-height: 1.4;
-    }
-    .header {
+    .hero-top {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
+      gap: 12px;
     }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+    .hero-label {
       font-size: 12px;
       font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      border: 1px solid var(--border);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ez-text-3);
     }
-    .status-pill.err {
-      background: var(--warn-bg);
-      color: var(--warn);
-    }
-    .toolbar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .seg {
-      display: inline-flex;
-      background: var(--chip);
-      border-radius: 10px;
-      padding: 2px;
-      border: 1px solid var(--border);
-    }
-    .seg button {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      font-size: 12px;
+    .hero-count {
+      margin-top: 4px;
+      font-size: 28px;
       font-weight: 700;
-      padding: 6px 10px;
-      border-radius: 8px;
-      cursor: pointer;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--ez-text);
     }
-    .seg button.active {
-      background: var(--card);
-      color: var(--text);
-      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
-    }
-    .btn {
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 7px 11px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-    .btn:disabled { opacity: 0.55; }
-    .meta-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 12px;
-    }
-    .list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 13px 14px;
-    }
-    .card-top {
+    .hero-meta {
+      margin-top: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      font-size: 12px;
+      color: var(--ez-text-3);
+    }
+    .hero-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ez-text-2);
+      font-weight: 500;
+    }
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .coin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 14px;
+      border-bottom: 0.75px solid var(--ez-border);
+      cursor: pointer;
+    }
+    .coin-row:last-child {
+      border-bottom: 0;
+    }
+    .coin-row:active {
+      background: var(--ez-surface-pressed);
     }
     .coin-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       min-width: 0;
+      flex: 1;
     }
-    .badge-symbol {
-      width: 38px;
-      height: 38px;
+    .ticker-badge {
+      width: 40px;
+      height: 40px;
       border-radius: 12px;
-      background: var(--chip);
+      background: var(--ez-bg-elevated);
+      border: 1px solid var(--ez-border);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 800;
-      font-size: 12px;
-      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--ez-text);
       flex-shrink: 0;
     }
-    .coin-name { font-weight: 700; font-size: 15px; }
-    .coin-sub { font-size: 12px; color: var(--muted); }
-    .price-right { text-align: right; flex-shrink: 0; }
-    .price { font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums; }
-    .chg {
-      display: inline-block;
-      margin-top: 3px;
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-variant-numeric: tabular-nums;
+    .coin-info {
+      min-width: 0;
+      flex: 1;
     }
-    .chg.up { color: var(--up); background: var(--up-bg); }
-    .chg.down { color: var(--down); background: var(--down-bg); }
-    .card-bottom {
-      margin-top: 9px;
-      padding-top: 8px;
-      border-top: 1px dashed var(--border);
+    .coin-name-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .coin-sym {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ez-text);
+      letter-spacing: -0.01em;
+    }
+    .coin-name {
+      font-size: 12.5px;
+      color: var(--ez-text-3);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .coin-sub {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--ez-text-3);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .coin-note {
+      margin-top: 3px;
+      font-size: 12px;
+      color: var(--ez-text-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .coin-right {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    .coin-price {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ez-text);
+      letter-spacing: -0.01em;
+    }
+    .list-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-    .note-btn {
-      border: 0;
-      background: transparent;
-      color: var(--accent);
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 2px 4px;
-      cursor: pointer;
-    }
-    .note-text {
-      color: var(--text);
-      font-weight: 500;
-    }
-    .remove-btn {
-      border: 0;
-      background: transparent;
-      color: var(--down);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 6px;
-      cursor: pointer;
-    }
-    .add-bar {
-      margin-top: 14px;
-      display: flex;
-      gap: 8px;
-    }
-    .drawer {
-      margin-top: 10px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      display: none;
-    }
-    .drawer.open { display: block; }
-    .search-input {
-      width: 100%;
-      padding: 9px 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 13px;
-      margin-bottom: 10px;
+      padding: 0 2px;
     }
     .coin-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 8px;
+      max-height: 52vh;
+      overflow-y: auto;
+      margin-top: 10px;
     }
     .pick-btn {
-      text-align: left;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 12.5px;
-      cursor: pointer;
       display: flex;
+      align-items: center;
       justify-content: space-between;
-      align-items: center;
-    }
-    .pick-btn.selected {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 700;
-    }
-    .error-box {
-      display: none;
-      margin-bottom: 12px;
-      background: var(--warn-bg);
-      color: var(--warn);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 12.5px;
-    }
-    .error-box.show { display: block; }
-    .empty {
-      text-align: center;
-      color: var(--muted);
-      padding: 24px 12px;
-      background: var(--card);
-      border: 1px dashed var(--border);
-      border-radius: 14px;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: var(--ez-radius-sm);
+      border: 1px solid var(--ez-border);
+      background: var(--ez-bg-elevated);
+      color: var(--ez-text);
       font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
     }
-    .footer {
-      margin-top: 18px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      font-size: 11.5px;
-      color: var(--muted);
-      text-align: center;
+    .pick-btn.is-selected {
+      background: var(--ez-pill-bg);
+      border-color: transparent;
+      color: var(--ez-pill-fg);
     }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.45);
-      display: none;
+    .pick-sub {
+      font-size: 11px;
+      font-weight: 500;
+      opacity: 0.72;
+      display: block;
+      text-align: left;
+    }
+    .modal-head {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 20px;
-      z-index: 20;
+      justify-content: space-between;
+      margin-bottom: 12px;
     }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 360px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ez-text);
     }
-    .modal h3 { margin: 0 0 8px; font-size: 15px; }
     .modal-actions {
       display: flex;
-      justify-content: flex-end;
       gap: 8px;
-      margin-top: 12px;
+      margin-top: 14px;
+    }
+    .modal-actions .ez-btn {
+      flex: 1;
+      height: 44px;
+      border-radius: 999px;
+    }
+    .spin {
+      animation: ez-spin 0.9s linear infinite;
+    }
+    @keyframes ez-spin {
+      to { transform: rotate(360deg); }
+    }
+    .hide {
+      display: none !important;
+    }
+    .foot-note {
+      text-align: center;
+      font-size: 11.5px;
+      color: var(--ez-text-3);
+      padding: 2px 8px 4px;
     }
   </style>
 </head>
 <body>
-  <div class="header">
-    <span id="statusPill" class="status-pill">Đang kết nối...</span>
-    <div class="toolbar">
-      <div class="seg" role="group" aria-label="Đơn vị tiền tệ">
-        <button id="btnUsd" class="active" type="button">USD</button>
-        <button id="btnVnd" type="button">VND</button>
+  <main class="ez-page">
+    <section class="ez-hero">
+      <div class="hero-top">
+        <div>
+          <div class="hero-label">Danh sách theo dõi</div>
+          <div id="heroCount" class="hero-count ez-num">5 coin</div>
+        </div>
+        <div class="hero-actions">
+          <div class="ez-segmented" role="group" aria-label="Đơn vị tiền tệ">
+            <button id="btnUsd" class="ez-seg-btn is-active" type="button">USD</button>
+            <button id="btnVnd" class="ez-seg-btn" type="button">VND</button>
+          </div>
+          <button id="btnRefresh" class="ez-btn-icon" type="button" aria-label="Làm mới giá">
+            <svg id="refreshIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+              <polyline points="21 3 21 9 15 9"/>
+            </svg>
+          </button>
+        </div>
       </div>
-      <button id="btnRefresh" class="btn" type="button">Làm mới</button>
+      <div class="hero-meta">
+        <span class="hero-status">
+          <span id="statusDot" class="ez-dot"></span>
+          <span id="statusText">Đang tải giá...</span>
+        </span>
+        <span id="updatedLabel" class="ez-num">--:--:--</span>
+      </div>
+    </section>
+
+    <div id="errorBox" class="ez-notice is-warn hide"></div>
+
+    <div class="list-head">
+      <h2 class="ez-section-title">Thị trường</h2>
+      <button id="btnOpenPicker" class="ez-btn-ghost" type="button" style="font-size:13px;font-weight:600;">Quản lý</button>
+    </div>
+
+    <section id="coinList" class="ez-list"></section>
+
+    <button id="btnAddBottom" class="ez-btn ez-btn-primary" type="button" style="width:100%;height:46px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <line x1="12" y1="5" x2="12" y2="19"/>
+        <line x1="5" y1="12" x2="19" y2="12"/>
+      </svg>
+      Thêm hoặc bớt coin
+    </button>
+
+    <div class="foot-note">
+      Giá công khai từ Binance &amp; CoinGecko · Không đọc hay tạo giao dịch trong sổ EZWallet.
+    </div>
+  </main>
+
+  <div id="pickerModal" class="ez-modal-backdrop">
+    <div class="ez-modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Chọn coin theo dõi</h3>
+        <button id="btnClosePicker" class="ez-btn-ghost" type="button">Xong</button>
+      </div>
+      <input id="coinSearch" class="ez-input" type="text" placeholder="Tìm theo mã hoặc tên (VD: BTC, SOL...)">
+      <div id="coinGrid" class="coin-grid"></div>
     </div>
   </div>
 
-  <div class="meta-row">
-    <span id="sourceLabel">Nguồn: chưa tải</span>
-    <span id="updatedLabel">--:--:--</span>
-  </div>
-
-  <div id="errorBox" class="error-box"></div>
-  <div id="coinList" class="list"></div>
-
-  <div class="add-bar">
-    <button id="btnToggleDrawer" class="btn btn-primary" type="button" style="flex:1;">+ Thêm / bớt coin theo dõi</button>
-  </div>
-
-  <div id="drawer" class="drawer">
-    <input id="coinSearch" class="search-input" type="text" placeholder="Tìm coin (VD: BTC, SOL, SUI...)">
-    <div id="coinGrid" class="coin-grid"></div>
-  </div>
-
-  <div class="footer">
-    Chỉ đọc giá công khai qua <b>api.binance.com</b> &amp; <b>api.coingecko.com</b>.<br>
-    Không kết nối, không đọc và không tạo giao dịch trong sổ thu chi EZWallet.
-  </div>
-
-  <div id="noteModal" class="modal-backdrop">
-    <div class="modal">
-      <h3 id="noteModalTitle">Ghi chú giá mục tiêu</h3>
-      <input id="noteInput" class="search-input" type="text" maxlength="80" placeholder="VD: Mua nếu về 90,000 USD">
+  <div id="detailModal" class="ez-modal-backdrop">
+    <div class="ez-modal">
+      <div class="modal-head">
+        <h3 id="detailTitle" class="modal-title">BTC · Bitcoin</h3>
+        <button id="btnRemoveCoin" class="ez-btn-danger" type="button">Bỏ theo dõi</button>
+      </div>
+      <div id="detailRange" class="ez-subtle ez-num" style="font-size:12.5px;margin-bottom:10px;"></div>
+      <input id="noteInput" class="ez-input" type="text" maxlength="80" placeholder="Ghi chú mục tiêu (VD: Mua quanh 90,000 USD)">
       <div class="modal-actions">
-        <button id="btnCancelNote" class="btn" type="button">Hủy</button>
-        <button id="btnSaveNote" class="btn btn-primary" type="button">Lưu</button>
+        <button id="btnCancelNote" class="ez-btn" type="button">Đóng</button>
+        <button id="btnSaveNote" class="ez-btn ez-btn-primary" type="button">Lưu ghi chú</button>
       </div>
     </div>
   </div>
 
   <script>
-    (function() {
+    (function () {
       var STORAGE_KEY_WATCHLIST = 'watchlist_v1';
       var STORAGE_KEY_CURRENCY = 'currency_v1';
       var STORAGE_KEY_NOTES = 'notes_v1';
@@ -391,25 +331,28 @@
         notes: {},
         prices: {},
         usdToVnd: 25400,
-        source: 'chưa tải',
+        source: 'Chưa tải',
         updatedAt: '--:--:--',
         loading: false,
         editingSymbol: null
       };
 
-      var statusPill = document.getElementById('statusPill');
-      var sourceLabel = document.getElementById('sourceLabel');
+      var heroCount = document.getElementById('heroCount');
+      var statusDot = document.getElementById('statusDot');
+      var statusText = document.getElementById('statusText');
       var updatedLabel = document.getElementById('updatedLabel');
       var errorBox = document.getElementById('errorBox');
       var coinList = document.getElementById('coinList');
-      var drawer = document.getElementById('drawer');
-      var coinSearch = document.getElementById('coinSearch');
-      var coinGrid = document.getElementById('coinGrid');
       var btnUsd = document.getElementById('btnUsd');
       var btnVnd = document.getElementById('btnVnd');
       var btnRefresh = document.getElementById('btnRefresh');
-      var noteModal = document.getElementById('noteModal');
-      var noteModalTitle = document.getElementById('noteModalTitle');
+      var refreshIcon = document.getElementById('refreshIcon');
+      var pickerModal = document.getElementById('pickerModal');
+      var coinSearch = document.getElementById('coinSearch');
+      var coinGrid = document.getElementById('coinGrid');
+      var detailModal = document.getElementById('detailModal');
+      var detailTitle = document.getElementById('detailTitle');
+      var detailRange = document.getElementById('detailRange');
       var noteInput = document.getElementById('noteInput');
 
       function findCoin(symbol) {
@@ -419,19 +362,19 @@
         return null;
       }
 
-      function setStatus(text, isErr) {
-        statusPill.textContent = text;
-        statusPill.className = isErr ? 'status-pill err' : 'status-pill';
+      function setStatus(text, tone) {
+        statusText.textContent = text;
+        statusDot.className = 'ez-dot' + (tone === 'online' ? ' is-online' : tone === 'warn' ? ' is-warn' : '');
       }
 
       function showError(msg) {
         if (!msg) {
-          errorBox.className = 'error-box';
+          errorBox.className = 'ez-notice is-warn hide';
           errorBox.textContent = '';
           return;
         }
         errorBox.textContent = msg;
-        errorBox.className = 'error-box show';
+        errorBox.className = 'ez-notice is-warn';
       }
 
       function formatUsd(val) {
@@ -465,110 +408,102 @@
       }
 
       function renderCoins() {
-        btnUsd.className = state.currency === 'USD' ? 'active' : '';
-        btnVnd.className = state.currency === 'VND' ? 'active' : '';
-        sourceLabel.textContent = 'Nguồn: ' + state.source;
+        heroCount.textContent = state.watchlist.length + ' coin';
+        btnUsd.className = 'ez-seg-btn' + (state.currency === 'USD' ? ' is-active' : '');
+        btnVnd.className = 'ez-seg-btn' + (state.currency === 'VND' ? ' is-active' : '');
         updatedLabel.textContent = state.updatedAt;
 
         coinList.innerHTML = '';
         if (state.watchlist.length === 0) {
           var empty = document.createElement('div');
-          empty.className = 'empty';
-          empty.textContent = 'Chưa có coin nào trong danh sách theo dõi. Nhấn "+ Thêm / bớt coin theo dõi" bên dưới.';
+          empty.className = 'ez-empty';
+          empty.style.border = '0';
+          empty.textContent = 'Chưa có coin nào trong danh sách theo dõi.';
           coinList.appendChild(empty);
           return;
         }
 
-        state.watchlist.forEach(function(sym) {
+        state.watchlist.forEach(function (sym) {
           var meta = findCoin(sym);
           if (!meta) return;
           var p = state.prices[sym] || {};
 
-          var card = document.createElement('div');
-          card.className = 'card';
-
-          var top = document.createElement('div');
-          top.className = 'card-top';
+          var row = document.createElement('div');
+          row.className = 'coin-row';
+          row.addEventListener('click', function () {
+            openDetailModal(sym);
+          });
 
           var left = document.createElement('div');
           left.className = 'coin-left';
 
           var badge = document.createElement('div');
-          badge.className = 'badge-symbol';
+          badge.className = 'ticker-badge';
           badge.textContent = sym;
 
-          var titleWrap = document.createElement('div');
-          var nameEl = document.createElement('div');
+          var info = document.createElement('div');
+          info.className = 'coin-info';
+
+          var nameRow = document.createElement('div');
+          nameRow.className = 'coin-name-row';
+          var symEl = document.createElement('span');
+          symEl.className = 'coin-sym';
+          symEl.textContent = sym;
+          var nameEl = document.createElement('span');
           nameEl.className = 'coin-name';
           nameEl.textContent = meta.name;
-          var subEl = document.createElement('div');
-          subEl.className = 'coin-sub';
-          if (p.high != null && p.low != null) {
-            subEl.textContent = '24h: ' + formatPrice(p.low) + ' – ' + formatPrice(p.high);
+          nameRow.appendChild(symEl);
+          nameRow.appendChild(nameEl);
+          info.appendChild(nameRow);
+
+          var noteText = state.notes[sym] || '';
+          if (noteText) {
+            var noteEl = document.createElement('div');
+            noteEl.className = 'coin-note';
+            noteEl.textContent = 'Mục tiêu: ' + noteText;
+            info.appendChild(noteEl);
           } else {
-            subEl.textContent = sym + ' / ' + state.currency;
+            var subEl = document.createElement('div');
+            subEl.className = 'coin-sub ez-num';
+            if (p.high != null && p.low != null) {
+              subEl.textContent = '24h: ' + formatPrice(p.low) + ' – ' + formatPrice(p.high);
+            } else {
+              subEl.textContent = sym + ' / ' + state.currency;
+            }
+            info.appendChild(subEl);
           }
-          titleWrap.appendChild(nameEl);
-          titleWrap.appendChild(subEl);
+
           left.appendChild(badge);
-          left.appendChild(titleWrap);
+          left.appendChild(info);
 
           var right = document.createElement('div');
-          right.className = 'price-right';
+          right.className = 'coin-right';
+
           var priceEl = document.createElement('div');
-          priceEl.className = 'price';
+          priceEl.className = 'coin-price ez-num';
           priceEl.textContent = formatPrice(p.priceUsd);
-          var chgEl = document.createElement('span');
+
           var chgVal = p.change24h;
-          chgEl.className = 'chg ' + ((chgVal != null && chgVal < 0) ? 'down' : 'up');
+          var chgEl = document.createElement('span');
+          var badgeClass = chgVal == null
+            ? 'ez-badge ez-badge-muted ez-num'
+            : (chgVal < 0 ? 'ez-badge ez-badge-down ez-num' : 'ez-badge ez-badge-up ez-num');
+          chgEl.className = badgeClass;
           chgEl.textContent = formatPercent(chgVal);
+
           right.appendChild(priceEl);
           right.appendChild(chgEl);
 
-          top.appendChild(left);
-          top.appendChild(right);
-
-          var bottom = document.createElement('div');
-          bottom.className = 'card-bottom';
-
-          var noteWrap = document.createElement('div');
-          var noteText = state.notes[sym] || '';
-          if (noteText) {
-            var spanNote = document.createElement('span');
-            spanNote.className = 'note-text';
-            spanNote.textContent = 'Mục tiêu: ' + noteText + ' ';
-            noteWrap.appendChild(spanNote);
-          }
-          var noteBtn = document.createElement('button');
-          noteBtn.className = 'note-btn';
-          noteBtn.type = 'button';
-          noteBtn.textContent = noteText ? 'Sửa ghi chú' : '+ Ghi chú mục tiêu';
-          noteBtn.addEventListener('click', function() {
-            openNoteModal(sym);
-          });
-          noteWrap.appendChild(noteBtn);
-
-          var rmBtn = document.createElement('button');
-          rmBtn.className = 'remove-btn';
-          rmBtn.type = 'button';
-          rmBtn.textContent = 'Bỏ theo dõi';
-          rmBtn.addEventListener('click', function() {
-            toggleCoin(sym);
-          });
-
-          bottom.appendChild(noteWrap);
-          bottom.appendChild(rmBtn);
-
-          card.appendChild(top);
-          card.appendChild(bottom);
-          coinList.appendChild(card);
+          row.appendChild(left);
+          row.appendChild(right);
+          coinList.appendChild(row);
         });
       }
 
-      function renderDrawer() {
+      function renderPicker() {
         var q = (coinSearch.value || '').trim().toLowerCase();
         coinGrid.innerHTML = '';
-        CATALOG.forEach(function(item) {
+        CATALOG.forEach(function (item) {
           if (q &&
               item.symbol.toLowerCase().indexOf(q) === -1 &&
               item.name.toLowerCase().indexOf(q) === -1) {
@@ -577,14 +512,25 @@
           var selected = state.watchlist.indexOf(item.symbol) !== -1;
           var btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'pick-btn' + (selected ? ' selected' : '');
-          var label = document.createElement('span');
-          label.textContent = item.symbol + ' · ' + item.name;
+          btn.className = 'pick-btn' + (selected ? ' is-selected' : '');
+
+          var textWrap = document.createElement('div');
+          var s = document.createElement('span');
+          s.textContent = item.symbol;
+          var sub = document.createElement('span');
+          sub.className = 'pick-sub';
+          sub.textContent = item.name;
+          textWrap.appendChild(s);
+          textWrap.appendChild(sub);
+
           var mark = document.createElement('span');
-          mark.textContent = selected ? '✓' : '+';
-          btn.appendChild(label);
+          mark.innerHTML = selected
+            ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+            : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+
+          btn.appendChild(textWrap);
           btn.appendChild(mark);
-          btn.addEventListener('click', function() {
+          btn.addEventListener('click', function () {
             toggleCoin(item.symbol);
           });
           coinGrid.appendChild(btn);
@@ -592,7 +538,7 @@
       }
 
       function saveStorage(key, value) {
-        return window.ezwallet.invoke('storage.set', { key: key, value: value }).catch(function() {});
+        return window.ezwallet.invoke('storage.set', { key: key, value: value }).catch(function () {});
       }
 
       function toggleCoin(sym) {
@@ -602,23 +548,30 @@
         } else {
           state.watchlist.push(sym);
         }
-        renderDrawer();
+        renderPicker();
         renderCoins();
         saveStorage(STORAGE_KEY_WATCHLIST, state.watchlist);
         if (idx < 0) fetchPrices();
       }
 
-      function openNoteModal(sym) {
+      function openDetailModal(sym) {
+        var meta = findCoin(sym);
+        var p = state.prices[sym] || {};
         state.editingSymbol = sym;
-        noteModalTitle.textContent = 'Ghi chú mục tiêu · ' + sym;
+        detailTitle.textContent = sym + (meta ? ' · ' + meta.name : '');
+        if (p.high != null && p.low != null) {
+          detailRange.textContent = 'Biên độ 24h: ' + formatPrice(p.low) + ' – ' + formatPrice(p.high);
+        } else {
+          detailRange.textContent = 'Giá hiện tại: ' + formatPrice(p.priceUsd);
+        }
         noteInput.value = state.notes[sym] || '';
-        noteModal.className = 'modal-backdrop open';
+        detailModal.className = 'ez-modal-backdrop is-open';
         noteInput.focus();
       }
 
-      function closeNoteModal() {
+      function closeDetailModal() {
         state.editingSymbol = null;
-        noteModal.className = 'modal-backdrop';
+        detailModal.className = 'ez-modal-backdrop';
       }
 
       async function hostGetJson(url) {
@@ -642,7 +595,7 @@
 
       async function fetchFromBinance() {
         var binanceSymbols = [];
-        state.watchlist.forEach(function(sym) {
+        state.watchlist.forEach(function (sym) {
           var m = findCoin(sym);
           if (m && m.binance) binanceSymbols.push(m.binance);
         });
@@ -655,7 +608,7 @@
           var url = 'https://api.binance.com/api/v3/ticker/24hr?symbols=' + encoded;
           var list = await hostGetJson(url);
           if (!Array.isArray(list)) throw new Error('Invalid Binance response');
-          list.forEach(function(item) {
+          list.forEach(function (item) {
             var pair = item.symbol || '';
             for (var i = 0; i < CATALOG.length; i++) {
               if (CATALOG[i].binance === pair) {
@@ -676,7 +629,7 @@
 
       async function fetchFromCoinGecko() {
         var ids = [];
-        state.watchlist.forEach(function(sym) {
+        state.watchlist.forEach(function (sym) {
           var m = findCoin(sym);
           if (m && m.cg) ids.push(m.cg);
         });
@@ -686,7 +639,7 @@
           '&vs_currencies=usd,vnd&include_24hr_change=true';
         var data = await hostGetJson(url);
         var nextPrices = {};
-        state.watchlist.forEach(function(sym) {
+        state.watchlist.forEach(function (sym) {
           var m = findCoin(sym);
           if (!m || !data[m.cg]) return;
           var row = data[m.cg];
@@ -707,53 +660,68 @@
       async function fetchPrices() {
         if (state.loading) return;
         if (state.watchlist.length === 0) {
-          setStatus('Sẵn sàng', false);
+          setStatus('Sẵn sàng', '');
           renderCoins();
           return;
         }
         state.loading = true;
         btnRefresh.disabled = true;
-        setStatus('Đang tải giá...', false);
+        refreshIcon.classList.add('spin');
+        setStatus('Đang tải giá...', '');
         showError('');
         try {
           await fetchFromBinance();
           await fetchVndRate();
           state.updatedAt = timeNowStr();
-          setStatus('Trực tuyến · ' + state.watchlist.length + ' coin', false);
+          setStatus('Nguồn: ' + state.source, 'online');
         } catch (err1) {
           try {
             await fetchFromCoinGecko();
             state.updatedAt = timeNowStr();
-            setStatus('Trực tuyến (Dự phòng)', false);
+            setStatus('Nguồn: ' + state.source, 'online');
           } catch (err2) {
-            setStatus('Không tải được giá', true);
-            showError('Không lấy được giá mới từ Binance hoặc CoinGecko. Kiểm tra kết nối mạng rồi nhấn Làm mới.');
+            setStatus('Ngoại tuyến', 'warn');
+            showError('Không lấy được giá mới từ Binance hoặc CoinGecko. Kiểm tra mạng rồi nhấn làm mới.');
           }
         } finally {
           state.loading = false;
           btnRefresh.disabled = false;
+          refreshIcon.classList.remove('spin');
           renderCoins();
         }
       }
 
-      btnUsd.addEventListener('click', function() {
+      btnUsd.addEventListener('click', function () {
         state.currency = 'USD';
         renderCoins();
         saveStorage(STORAGE_KEY_CURRENCY, 'USD');
       });
-      btnVnd.addEventListener('click', function() {
+      btnVnd.addEventListener('click', function () {
         state.currency = 'VND';
         renderCoins();
         saveStorage(STORAGE_KEY_CURRENCY, 'VND');
       });
       btnRefresh.addEventListener('click', fetchPrices);
-      document.getElementById('btnToggleDrawer').addEventListener('click', function() {
-        drawer.className = drawer.className === 'drawer open' ? 'drawer' : 'drawer open';
-        renderDrawer();
+
+      function openPicker() {
+        renderPicker();
+        pickerModal.className = 'ez-modal-backdrop is-open';
+      }
+      document.getElementById('btnOpenPicker').addEventListener('click', openPicker);
+      document.getElementById('btnAddBottom').addEventListener('click', openPicker);
+      document.getElementById('btnClosePicker').addEventListener('click', function () {
+        pickerModal.className = 'ez-modal-backdrop';
       });
-      coinSearch.addEventListener('input', renderDrawer);
-      document.getElementById('btnCancelNote').addEventListener('click', closeNoteModal);
-      document.getElementById('btnSaveNote').addEventListener('click', function() {
+      pickerModal.addEventListener('click', function (ev) {
+        if (ev.target === pickerModal) pickerModal.className = 'ez-modal-backdrop';
+      });
+      coinSearch.addEventListener('input', renderPicker);
+
+      document.getElementById('btnCancelNote').addEventListener('click', closeDetailModal);
+      detailModal.addEventListener('click', function (ev) {
+        if (ev.target === detailModal) closeDetailModal();
+      });
+      document.getElementById('btnSaveNote').addEventListener('click', function () {
         if (!state.editingSymbol) return;
         var val = (noteInput.value || '').trim();
         if (val) {
@@ -761,21 +729,23 @@
         } else {
           delete state.notes[state.editingSymbol];
         }
-        closeNoteModal();
+        closeDetailModal();
         renderCoins();
         saveStorage(STORAGE_KEY_NOTES, state.notes);
+      });
+      document.getElementById('btnRemoveCoin').addEventListener('click', function () {
+        if (!state.editingSymbol) return;
+        var sym = state.editingSymbol;
+        closeDetailModal();
+        toggleCoin(sym);
       });
 
       async function boot() {
         try {
           await window.ezwallet.signalReady();
-          var ctx = await window.ezwallet.invoke('context.get', {});
-          if (ctx && ctx.isDark) {
-            document.body.className = 'dark';
-          }
           var savedList = await window.ezwallet.invoke('storage.get', { key: STORAGE_KEY_WATCHLIST });
           if (savedList && Array.isArray(savedList.value)) {
-            state.watchlist = savedList.value.filter(function(s) { return !!findCoin(s); });
+            state.watchlist = savedList.value.filter(function (s) { return !!findCoin(s); });
           }
           var savedCur = await window.ezwallet.invoke('storage.get', { key: STORAGE_KEY_CURRENCY });
           if (savedCur && (savedCur.value === 'USD' || savedCur.value === 'VND')) {
@@ -785,11 +755,10 @@
           if (savedNotes && savedNotes.value && typeof savedNotes.value === 'object') {
             state.notes = savedNotes.value;
           }
-          renderDrawer();
           renderCoins();
           await fetchPrices();
         } catch (err) {
-          setStatus('Lỗi kết nối vùng cô lập', true);
+          setStatus('Lỗi kết nối', 'warn');
           showError(String(err));
         }
       }

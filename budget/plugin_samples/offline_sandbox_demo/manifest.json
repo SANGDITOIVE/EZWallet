@@ -1,8 +1,8 @@
 {
   "id": "offline-sandbox-demo",
-  "name": "Sổ tay Offline (Plugin Mẫu)",
-  "version": "1.0.0",
-  "description": "Ghi chú & danh sách việc cần làm cá nhân chạy hoàn toàn offline trong vùng cô lập riêng, không đọc sổ tài chính.",
+  "name": "Sổ tay Offline",
+  "version": "1.1.0",
+  "description": "Ghi chú và danh sách việc cần làm cá nhân lưu cục bộ hoàn toàn offline, không đọc sổ tài chính.",
   "entry": "index.html",
   "permissions": ["storage.own", "theme.read"],
   "networkDomains": [],

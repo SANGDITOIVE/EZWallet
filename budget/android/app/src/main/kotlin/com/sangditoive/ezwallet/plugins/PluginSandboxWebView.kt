@@ -263,6 +263,12 @@ class PluginSandboxWebView(
         val version = (params["version"] as? String)?.trim() ?: ""
         val entryPathRaw = (params["entryPath"] as? String)?.trim() ?: "index.html"
         val simulateMissingBridge = (params["simulateMissingWebMessageListener"] as? Boolean) ?: false
+        val bgColorArgb = (params["bgColorArgb"] as? Number)?.toInt()
+        val themeCss = (params["themeCss"] as? String)?.takeIf { it.isNotBlank() }
+
+        if (bgColorArgb != null) {
+            container.setBackgroundColor(bgColorArgb)
+        }
 
         // 1. Runtime capability check (Fail-Closed: never downgrade to addJavascriptInterface).
         val webMessageSupported =
@@ -306,6 +312,9 @@ class PluginSandboxWebView(
         // 3. Create & harden WebView.
         val wv = WebView(context)
         webView = wv
+        if (bgColorArgb != null) {
+            wv.setBackgroundColor(bgColorArgb)
+        }
         container.addView(
             wv,
             FrameLayout.LayoutParams(
@@ -438,8 +447,14 @@ class PluginSandboxWebView(
                 assetResponse.responseHeaders = headers
 
                 val mime = assetResponse.mimeType ?: ""
-                if (!docStartSupported && mime.startsWith("text/html", ignoreCase = true)) {
-                    return injectBootstrapIntoHtmlResponse(assetResponse, bootstrapJs)
+                if (mime.startsWith("text/html", ignoreCase = true) &&
+                    (!docStartSupported || themeCss != null)
+                ) {
+                    return injectIntoHtmlResponse(
+                        original = assetResponse,
+                        bootstrapJs = if (!docStartSupported) bootstrapJs else null,
+                        themeCss = themeCss
+                    )
                 }
                 return assetResponse
             }
@@ -479,30 +494,72 @@ class PluginSandboxWebView(
         wv.loadUrl("$expectedOrigin/$normalizedEntryPath")
     }
 
-    private fun injectBootstrapIntoHtmlResponse(
+    private fun injectIntoHtmlResponse(
         original: WebResourceResponse,
-        bootstrapJs: String
+        bootstrapJs: String?,
+        themeCss: String?
     ): WebResourceResponse {
+        val statusCode = if (original.statusCode in 100..599) original.statusCode else 200
+        val reasonPhrase = original.reasonPhrase?.takeIf { it.isNotBlank() } ?: "OK"
+        val mimeType = original.mimeType ?: "text/html"
+        val encoding = original.encoding ?: "utf-8"
+        var rawBytes: ByteArray? = null
         return try {
-            val html = original.data.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
-            val scriptTag = "<script>$bootstrapJs</script>"
-            val headIdx = html.indexOf("<head>", ignoreCase = true)
-            val injected = if (headIdx >= 0) {
-                val insertAt = headIdx + "<head>".length
-                html.substring(0, insertAt) + scriptTag + html.substring(insertAt)
+            rawBytes = original.data.use { it.readBytes() }
+            val html = String(rawBytes, StandardCharsets.UTF_8)
+            val sb = StringBuilder()
+            if (!themeCss.isNullOrBlank()) {
+                val safeCss = themeCss.replace(Regex("</style", RegexOption.IGNORE_CASE), "<\\\\/style")
+                sb.append("<style id=\"ezwallet-host-theme\">")
+                sb.append(safeCss)
+                sb.append("</style>")
+            }
+            if (!bootstrapJs.isNullOrBlank()) {
+                sb.append("<script>")
+                sb.append(bootstrapJs)
+                sb.append("</script>")
+            }
+            val injection = sb.toString()
+            if (injection.isEmpty()) {
+                return WebResourceResponse(
+                    mimeType,
+                    encoding,
+                    statusCode,
+                    reasonPhrase,
+                    original.responseHeaders,
+                    ByteArrayInputStream(rawBytes)
+                )
+            }
+
+            val headOpenRegex = Regex("<head(\\s[^>]*)?>", RegexOption.IGNORE_CASE)
+            val match = headOpenRegex.find(html)
+            val injected = if (match != null) {
+                val insertAt = match.range.last + 1
+                html.substring(0, insertAt) + injection + html.substring(insertAt)
             } else {
-                scriptTag + html
+                injection + html
             }
             WebResourceResponse(
-                original.mimeType ?: "text/html",
-                original.encoding ?: "utf-8",
-                original.statusCode,
-                original.reasonPhrase ?: "OK",
+                mimeType,
+                encoding,
+                statusCode,
+                reasonPhrase,
                 original.responseHeaders,
                 ByteArrayInputStream(injected.toByteArray(StandardCharsets.UTF_8))
             )
         } catch (_: Throwable) {
-            original
+            if (rawBytes != null) {
+                WebResourceResponse(
+                    mimeType,
+                    encoding,
+                    statusCode,
+                    reasonPhrase,
+                    original.responseHeaders,
+                    ByteArrayInputStream(rawBytes)
+                )
+            } else {
+                original
+            }
         }
     }
 

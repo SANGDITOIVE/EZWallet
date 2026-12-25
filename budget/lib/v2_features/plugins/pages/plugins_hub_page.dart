@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/pro_surface_decoration.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
@@ -5,7 +7,9 @@ import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/pages/plugin_webview_page.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_registry_service.dart';
+import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class PluginsHubPage extends StatefulWidget {
   const PluginsHubPage({super.key});
@@ -18,6 +22,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   late final PluginManager _manager;
   late final PluginRegistryService _registryService;
 
+  int _activeTab = 0; // 0 = Đã cài, 1 = Kho chính thức
   bool _loading = true;
   bool _loadingCatalog = false;
   bool _busy = false;
@@ -68,7 +73,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           catalogError = e.message;
         } catch (_) {
           catalogError =
-              'Không thể tải danh mục plugin chính thức lúc này (đang ngoại tuyến). Các plugin đã cài vẫn dùng bình thường.';
+              'Không thể tải kho plugin lúc này (đang ngoại tuyến). Các plugin đã cài vẫn dùng bình thường.';
         }
       }
 
@@ -118,29 +123,17 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         allowReinstallMissing: allowReinstallMissing,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Đã cài "${installed.name}" v${installed.activeVersion}.',
-          ),
-        ),
-      );
+      _showToast('Đã cài "${installed.name}" v${installed.activeVersion}.');
       await _refresh();
     } on PluginInstallException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      _showToast(e.message);
     } on PluginValidationException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      _showToast(e.message);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Lỗi cài plugin mẫu: $e')),
-      );
+      _showToast('Lỗi cài plugin mẫu: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -165,7 +158,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
             ) >
             0;
 
-    final confirmed = await _showConsentDialog(
+    final confirmed = await _showConsentSheet(
       entry: entry,
       isUpdate: isUpdate,
       existingVersion: existing?.activeVersion,
@@ -182,192 +175,541 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
             existing != null && existing.installState == 'missing_files',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isUpdate
-                ? 'Đã cập nhật "${installed.name}" lên v${installed.activeVersion}.'
-                : 'Đã cài "${installed.name}" v${installed.activeVersion}.',
-          ),
-        ),
+      _showToast(
+        isUpdate
+            ? 'Đã cập nhật "${installed.name}" lên v${installed.activeVersion}.'
+            : 'Đã cài "${installed.name}" v${installed.activeVersion}.',
       );
       await _refresh();
     } on PluginRegistryException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Xác minh thất bại: ${e.message}')),
-      );
+      _showToast('Xác minh thất bại: ${e.message}');
     } on PluginInstallException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      _showToast(e.message);
     } on PluginValidationException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      _showToast(e.message);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Lỗi tải plugin: $e')),
-      );
+      _showToast('Lỗi tải plugin: $e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<bool?> _showConsentDialog({
+  void _showToast(String message) {
+    final t = PluginThemeBridge.fromContext(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message, style: TextStyle(color: t.textPrimary)),
+        backgroundColor: t.bgElevated2,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: t.borderSubtle),
+        ),
+      ),
+    );
+  }
+
+  Future<bool?> _showConsentSheet({
     required OfficialPluginEntry entry,
     required bool isUpdate,
     String? existingVersion,
     required PermissionEscalationDiff escalation,
   }) {
-    final scheme = Theme.of(context).colorScheme;
-    return showDialog<bool>(
+    final t = PluginThemeBridge.fromContext(context);
+    return showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) {
-        return AlertDialog(
-          title: Text(
-            isUpdate ? 'Cập nhật "${entry.name}"?' : 'Cài đặt "${entry.name}"?',
-          ),
-          content: SingleChildScrollView(
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.verified_rounded,
-                      size: 18,
-                      color: scheme.primary,
+                    _pluginIconTile(
+                      t,
+                      entry.hasNetworkAccess
+                          ? Icons.show_chart_rounded
+                          : Icons.checklist_rounded,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        'Chính thức · EZWallet · Đã xác minh chữ ký',
-                        style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.name,
+                            style: TextStyle(
+                              fontSize: 17,
                               fontWeight: FontWeight.w700,
-                              color: scheme.primary,
+                              color: t.textPrimary,
                             ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            isUpdate
+                                ? 'Cập nhật v$existingVersion → v${entry.version}'
+                                : 'Chính thức · v${entry.version} · ${_formatBytes(entry.sizeBytes)}',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  isUpdate
-                      ? 'Phiên bản: v$existingVersion → v${entry.version}'
-                      : 'Phiên bản: v${entry.version}',
-                  style: Theme.of(ctx).textTheme.bodySmall,
-                ),
-                if (entry.reviewedAt.isNotEmpty)
-                  Text(
-                    'Ngày kiểm duyệt: ${entry.reviewedAt}',
-                    style: Theme.of(ctx).textTheme.bodySmall,
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: t.incomeSoft,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                const SizedBox(height: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.verified_outlined,
+                        size: 18,
+                        color: t.income,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          entry.reviewedAt.isNotEmpty
+                              ? 'Đã xác minh chữ ký chính thức · Duyệt ngày ${entry.reviewedAt}'
+                              : 'Đã xác minh chữ ký chính thức EZWallet',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: t.income,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 if (escalation.hasEscalation) ...[
+                  const SizedBox(height: 12),
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: scheme.errorContainer.withOpacity(0.55),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: scheme.error.withOpacity(0.5)),
+                      color: t.warningSoft,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Cảnh báo: Bản cập nhật xin thêm quyền mới',
-                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: scheme.error,
-                              ),
+                          'Bản cập nhật yêu cầu thêm quyền mới',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: t.warning,
+                          ),
                         ),
-                        if (escalation.addedPermissions.isNotEmpty)
+                        if (escalation.addedPermissions.isNotEmpty) ...[
+                          const SizedBox(height: 4),
                           Text(
                             'Quyền mới: ${escalation.addedPermissions.map(_permissionLabel).join(', ')}',
-                            style: Theme.of(ctx).textTheme.bodySmall,
+                            style: TextStyle(fontSize: 12.5, color: t.warning),
                           ),
-                        if (escalation.addedDomains.isNotEmpty)
+                        ],
+                        if (escalation.addedDomains.isNotEmpty) ...[
+                          const SizedBox(height: 2),
                           Text(
                             'Tên miền mới: ${escalation.addedDomains.join(', ')}',
-                            style: Theme.of(ctx).textTheme.bodySmall,
+                            style: TextStyle(fontSize: 12.5, color: t.warning),
                           ),
+                        ],
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
                 ],
+                const SizedBox(height: 16),
                 Text(
-                  'Quyền sử dụng',
-                  style: Theme.of(ctx)
-                      .textTheme
-                      .labelLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  'QUYỀN TRUY CẬP',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                    color: t.textTertiary,
+                  ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 8),
                 ...entry.permissions.map(
                   (p) => Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Text(
-                      '• ${_permissionLabel(p)}',
-                      style: Theme.of(ctx).textTheme.bodySmall,
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: t.textTertiary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _permissionLabel(p),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: t.textSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
                 if (entry.networkDomains.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
-                    'Tên miền mạng được phép',
-                    style: Theme.of(ctx)
-                        .textTheme
-                        .labelLarge
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  ...entry.networkDomains.map(
-                    (d) => Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        '• $d',
-                        style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
+                    'TÊN MIỀN MẠNG ĐƯỢC PHÉP',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.5,
+                      color: t.textTertiary,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    'Tên miền được phép sẽ nhận yêu cầu từ plugin. Plugin không có quyền đọc hay tạo giao dịch trong sổ EZWallet.',
-                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface.withOpacity(0.7),
-                        ),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Hoàn toàn offline — không truy cập mạng và không đọc hay tạo giao dịch trong sổ EZWallet.',
-                    style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface.withOpacity(0.7),
-                        ),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: entry.networkDomains
+                        .map(
+                          (d) => Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: t.bgElevated,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: t.borderSubtle),
+                            ),
+                            child: Text(
+                              d,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: t.textPrimary,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
                   ),
                 ],
+                const SizedBox(height: 12),
+                Text(
+                  entry.networkDomains.isNotEmpty
+                      ? 'Plugin không thể đọc hay tạo giao dịch trong sổ thu chi EZWallet.'
+                      : 'Hoàn toàn offline — không truy cập mạng và không đọc hay tạo giao dịch trong sổ EZWallet.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: t.textTertiary,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: t.textPrimary,
+                            side: BorderSide(color: t.borderStrong),
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text(
+                            'Hủy',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: t.pillBg,
+                            foregroundColor: t.pillFg,
+                            elevation: 0,
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(true),
+                          child: Text(
+                            isUpdate ? 'Cập nhật' : 'Cài đặt',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Hủy'),
+        );
+      },
+    );
+  }
+
+  Future<void> _showPluginActionsSheet(InstalledPlugin plugin) async {
+    final t = PluginThemeBridge.fromContext(context);
+    final isMissing = plugin.installState == 'missing_files';
+    final rev = _registry?.findRevocation(plugin.pluginId, plugin.activeVersion);
+    final isRevoked = rev != null;
+    final canOpen = !isMissing && !isRevoked && plugin.enabled;
+    final catalogEntry = _findCatalogEntry(plugin.pluginId);
+    final hasUpdate = catalogEntry != null &&
+        PluginRegistryService.compareSemver(
+              catalogEntry.version,
+              plugin.activeVersion,
+            ) >
+            0 &&
+        _registry?.findRevocation(catalogEntry.id, catalogEntry.version) ==
+            null;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 10),
+                  child: Text(
+                    plugin.name,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                ),
+                if (canOpen)
+                  _sheetActionTile(
+                    t,
+                    icon: Icons.open_in_new_rounded,
+                    label: 'Mở plugin',
+                    onTap: () => Navigator.of(ctx).pop('open'),
+                  ),
+                if (hasUpdate)
+                  _sheetActionTile(
+                    t,
+                    icon: Icons.system_update_rounded,
+                    label: 'Cập nhật lên v${catalogEntry.version}',
+                    color: t.income,
+                    onTap: () => Navigator.of(ctx).pop('update'),
+                  ),
+                if (isMissing &&
+                    !isRevoked &&
+                    plugin.pluginId == PluginManager.kSamplePluginId)
+                  _sheetActionTile(
+                    t,
+                    icon: Icons.download_rounded,
+                    label: 'Cài lại đúng phiên bản',
+                    onTap: () => Navigator.of(ctx).pop('reinstall'),
+                  ),
+                if (!isMissing && !isRevoked)
+                  _sheetActionTile(
+                    t,
+                    icon: plugin.enabled
+                        ? Icons.pause_circle_outline_rounded
+                        : Icons.play_circle_outline_rounded,
+                    label: plugin.enabled ? 'Tạm tắt plugin' : 'Bật lại plugin',
+                    onTap: () => Navigator.of(ctx).pop('toggle'),
+                  ),
+                _sheetActionTile(
+                  t,
+                  icon: Icons.info_outline_rounded,
+                  label: 'Thông tin & Quyền',
+                  onTap: () => Navigator.of(ctx).pop('info'),
+                ),
+                Divider(color: t.borderSubtle, height: 12),
+                _sheetActionTile(
+                  t,
+                  icon: Icons.delete_outline_rounded,
+                  label: 'Gỡ bỏ',
+                  color: t.expense,
+                  onTap: () => Navigator.of(ctx).pop('uninstall'),
+                ),
+              ],
             ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(isUpdate ? 'Xác nhận cập nhật' : 'Xác nhận cài đặt'),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'open':
+        await _openPlugin(plugin);
+        break;
+      case 'update':
+        if (catalogEntry != null) {
+          await _installFromCatalog(catalogEntry, existing: plugin);
+        }
+        break;
+      case 'reinstall':
+        await _installSample(allowReinstallMissing: true);
+        break;
+      case 'toggle':
+        await _toggleEnabled(plugin, !plugin.enabled);
+        break;
+      case 'info':
+        await _showInstalledInfoSheet(plugin);
+        break;
+      case 'uninstall':
+        await _confirmUninstall(plugin);
+        break;
+    }
+  }
+
+  Widget _sheetActionTile(
+    PluginThemeSnapshot t, {
+    required IconData icon,
+    required String label,
+    Color? color,
+    required VoidCallback onTap,
+  }) {
+    final effective = color ?? t.textPrimary;
+    return ListTile(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      leading: Icon(icon, size: 21, color: effective),
+      title: Text(
+        label,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: effective,
+        ),
+      ),
+      onTap: onTap,
+    );
+  }
+
+  Future<void> _showInstalledInfoSheet(InstalledPlugin plugin) async {
+    final t = PluginThemeBridge.fromContext(context);
+    PluginManifest? manifest;
+    try {
+      manifest = PluginManifest.fromJsonString(plugin.manifestJson);
+    } catch (_) {}
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  plugin.name,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: t.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${manifest?.author ?? 'EZWallet'} · v${plugin.activeVersion}',
+                  style: TextStyle(fontSize: 13, color: t.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                if (manifest != null && manifest.description.isNotEmpty) ...[
+                  Text(
+                    manifest.description,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: t.textSecondary,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                Text(
+                  'QUYỀN ĐÃ CẤP',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                    color: t.textTertiary,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                if (manifest != null)
+                  ...manifest.permissions.map(
+                    (p) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        '• ${_permissionLabel(p)}',
+                        style: TextStyle(fontSize: 13, color: t.textSecondary),
+                      ),
+                    ),
+                  ),
+                if (manifest != null && manifest.networkDomains.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Tên miền: ${manifest.networkDomains.join(', ')}',
+                    style: TextStyle(fontSize: 12.5, color: t.textSecondary),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  'ID: ${plugin.pluginId}',
+                  style: TextStyle(fontSize: 11.5, color: t.textTertiary),
+                ),
+              ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -378,7 +720,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       case 'storage.own':
         return 'Lưu dữ liệu riêng trong vùng cô lập của plugin';
       case 'theme.read':
-        return 'Đọc chế độ sáng/tối của ứng dụng';
+        return 'Đồng bộ giao diện sáng/tối và màu Pro của ứng dụng';
       case 'network.public':
         return 'Gọi dữ liệu công khai qua cổng kiểm soát tên miền của app';
       default:
@@ -389,9 +731,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   Future<void> _toggleEnabled(InstalledPlugin plugin, bool enabled) async {
     final rev = _registry?.findRevocation(plugin.pluginId, plugin.activeVersion);
     if (enabled && rev != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Không thể bật plugin đã bị thu hồi: ${rev.reason}')),
-      );
+      _showToast('Không thể bật plugin đã bị thu hồi: ${rev.reason}');
       return;
     }
     await database.setPluginEnabled(plugin.pluginId, enabled);
@@ -399,47 +739,100 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   }
 
   Future<void> _confirmUninstall(InstalledPlugin plugin) async {
+    final t = PluginThemeBridge.fromContext(context);
     bool deleteData = false;
-    final bool? confirmed = await showDialog<bool>(
+    final bool? confirmed = await showModalBottomSheet<bool>(
       context: context,
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return AlertDialog(
-              title: Text('Gỡ "${plugin.name}"?'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Ứng dụng sẽ xóa gói cài đặt của plugin này khỏi thiết bị.',
-                  ),
-                  const SizedBox(height: 12),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: deleteData,
-                    onChanged: (v) =>
-                        setDialogState(() => deleteData = v ?? false),
-                    title: const Text(
-                      'Xóa toàn bộ dữ liệu đã lưu của plugin này',
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Gỡ "${plugin.name}"?',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
                     ),
-                    subtitle: const Text(
-                      'Nếu bỏ chọn, dữ liệu vẫn được giữ trong mục "Dữ liệu plugin đã gỡ".',
+                    const SizedBox(height: 6),
+                    Text(
+                      'Gói cài đặt của plugin sẽ bị xóa khỏi thiết bị.',
+                      style: TextStyle(fontSize: 13.5, color: t.textSecondary),
                     ),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: t.expense,
+                      value: deleteData,
+                      onChanged: (v) =>
+                          setSheetState(() => deleteData = v ?? false),
+                      title: Text(
+                        'Xóa toàn bộ dữ liệu đã lưu',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Nếu bỏ chọn, bạn vẫn có thể phục hồi khi cài lại.',
+                        style: TextStyle(fontSize: 12.5, color: t.textTertiary),
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 46,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: t.textPrimary,
+                                side: BorderSide(color: t.borderStrong),
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('Hủy'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SizedBox(
+                            height: 46,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: t.expense,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              child: const Text(
+                                'Gỡ bỏ',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Hủy'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('Gỡ bỏ'),
-                ),
-              ],
             );
           },
         );
@@ -451,14 +844,10 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     try {
       await _manager.uninstall(plugin.pluginId, deleteData: deleteData);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            deleteData
-                ? 'Đã gỡ plugin và xóa toàn bộ dữ liệu riêng.'
-                : 'Đã gỡ plugin (dữ liệu riêng được giữ lại).',
-          ),
-        ),
+      _showToast(
+        deleteData
+            ? 'Đã gỡ plugin và xóa toàn bộ dữ liệu riêng.'
+            : 'Đã gỡ plugin (dữ liệu riêng được giữ lại).',
       );
       await _refresh();
     } finally {
@@ -469,42 +858,88 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   Future<void> _confirmDeleteOrphanData(
     OrphanedPluginStorageSummary summary,
   ) async {
-    final bool? confirmed = await showDialog<bool>(
+    final t = PluginThemeBridge.fromContext(context);
+    final bool? confirmed = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Xóa dữ liệu plugin đã gỡ?'),
-        content: Text(
-          'Xóa vĩnh viễn ${summary.entryCount} mục (${_formatBytes(summary.totalBytes)}) của plugin "${summary.pluginId}"?',
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Xóa dữ liệu tồn đọng?',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: t.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Xóa vĩnh viễn ${summary.entryCount} mục (${_formatBytes(summary.totalBytes)}) của "${summary.pluginId}".',
+                style: TextStyle(fontSize: 13.5, color: t.textSecondary),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: t.textPrimary,
+                          side: BorderSide(color: t.borderStrong),
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: const Text('Hủy'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: t.expense,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: const Text(
+                          'Xóa dữ liệu',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Xóa dữ liệu'),
-          ),
-        ],
       ),
     );
     if (confirmed != true) return;
     await database.clearPluginStorage(summary.pluginId);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Đã xóa dữ liệu của "${summary.pluginId}".'),
-      ),
-    );
+    _showToast('Đã xóa dữ liệu của "${summary.pluginId}".');
     await _refresh();
   }
 
   Future<void> _openPlugin(InstalledPlugin plugin) async {
     final rev = _registry?.findRevocation(plugin.pluginId, plugin.activeVersion);
     if (rev != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Plugin đã bị thu hồi: ${rev.reason}')),
-      );
+      _showToast('Plugin đã bị thu hồi: ${rev.reason}');
       return;
     }
     await Navigator.of(context).push(
@@ -529,204 +964,622 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     return null;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final hasSampleInstalled =
-        _plugins.any((p) => p.pluginId == PluginManager.kSamplePluginId);
+  OfficialPluginEntry? _findCatalogEntry(String pluginId) {
+    final list = _registry?.plugins;
+    if (list == null) return null;
+    for (final e in list) {
+      if (e.id == pluginId) return e;
+    }
+    return null;
+  }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tiện ích mở rộng (Plugins)'),
-        actions: [
-          IconButton(
-            tooltip: 'Kiểm tra lại & làm mới danh mục',
-            onPressed: _busy
-                ? null
-                : () => _refresh(runReconcile: true, fetchCatalog: true),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
+  Widget _pluginIconTile(PluginThemeSnapshot t, IconData icon) {
+    return Container(
+      width: 42,
+      height: 42,
+      decoration: BoxDecoration(
+        color: t.bgElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.borderSubtle),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Card(
-                  margin: EdgeInsets.zero,
-                  elevation: 0,
-                  color: scheme.secondaryContainer.withOpacity(0.55),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.verified_user_outlined,
-                              size: 20,
-                              color: scheme.onSecondaryContainer,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Plugin chính thức có chữ ký (Giai đoạn 1)',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Chỉ chạy trên Android. Mọi gói từ kho chính thức được xác minh chữ ký ECDSA P-256. WebView luôn offline; plugin có quyền mạng chỉ gọi qua cổng kiểm soát tên miền và không đọc hay tạo giao dịch trong sổ tài chính.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (_statusBanner != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: scheme.errorContainer.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(12),
-                      border: BorderSide(color: scheme.error.withOpacity(0.4))
-                          .toBorder(),
-                    ),
-                    child: Text(
-                      _statusBanner!,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                Text(
-                  'KHO PLUGIN CHÍNH THỨC (EZWALLET)',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: scheme.onSurface.withOpacity(0.65),
-                      ),
-                ),
-                const SizedBox(height: 8),
-                if (_loadingCatalog && _registry == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (_registry != null && _registry!.plugins.isNotEmpty)
-                  ..._registry!.plugins
-                      .map((entry) => _buildCatalogCard(context, entry))
-                else
-                  Card(
-                    margin: EdgeInsets.zero,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(color: scheme.outlineVariant),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _catalogError ??
-                                'Chưa có plugin nào trong danh mục chính thức.',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          if (!hasSampleInstalled) ...[
-                            const SizedBox(height: 10),
-                            FilledButton.tonalIcon(
-                              onPressed: _busy ? null : () => _installSample(),
-                              icon: const Icon(Icons.download_rounded, size: 18),
-                              label: const Text(
-                                'Cài plugin mẫu tích hợp sẵn (Sổ tay Offline)',
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                if (_catalogError != null && _registry != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    _catalogError!,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.error,
-                        ),
-                  ),
-                ],
-                if (_busy) ...[
-                  const SizedBox(height: 12),
-                  const LinearProgressIndicator(),
-                ],
-                const SizedBox(height: 20),
-                Text(
-                  'PLUGIN ĐÃ CÀI',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: scheme.onSurface.withOpacity(0.65),
-                      ),
-                ),
-                const SizedBox(height: 8),
-                if (_plugins.isEmpty)
-                  Card(
-                    margin: EdgeInsets.zero,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(color: scheme.outlineVariant),
-                    ),
-                    child: const Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text(
-                        'Chưa có plugin nào được cài đặt. Bạn có thể chọn một plugin chính thức ở mục trên.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  )
-                else
-                  ..._plugins.map((plugin) => _buildPluginCard(context, plugin)),
-                const SizedBox(height: 22),
-                Text(
-                  'DỮ LIỆU PLUGIN ĐÃ GỠ',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: scheme.onSurface.withOpacity(0.65),
-                      ),
-                ),
-                const SizedBox(height: 8),
-                if (_orphaned.isEmpty)
-                  Text(
-                    'Không có dữ liệu tồn đọng từ plugin đã gỡ.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurface.withOpacity(0.6),
-                        ),
-                  )
-                else
-                  ..._orphaned.map((s) => _buildOrphanCard(context, s)),
-              ],
-            ),
+      child: Icon(icon, size: 20, color: t.textPrimary),
     );
   }
 
-  Widget _buildCatalogCard(BuildContext context, OfficialPluginEntry entry) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _surfaceWrapper({
+    required BuildContext context,
+    required PluginThemeSnapshot t,
+    required Widget child,
+    EdgeInsetsGeometry? margin,
+    EdgeInsetsGeometry? padding,
+  }) {
+    final ProTokens? pro = context.maybePro;
+    if (pro != null) {
+      return ProElevatedSurface(
+        margin: margin,
+        padding: padding,
+        borderRadius: BorderRadius.circular(t.cardRadius),
+        child: child,
+      );
+    }
+    return Container(
+      margin: margin,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(t.cardRadius),
+        border: Border.all(color: t.borderSubtle),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildSegmentedPill(PluginThemeSnapshot t) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: t.bgElevated,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: t.borderSubtle),
+      ),
+      child: Row(
+        children: [
+          _buildSegmentItem(
+            t,
+            label: _plugins.isEmpty ? 'Đã cài' : 'Đã cài (${_plugins.length})',
+            selected: _activeTab == 0,
+            onTap: () => setState(() => _activeTab = 0),
+          ),
+          _buildSegmentItem(
+            t,
+            label: 'Kho chính thức',
+            selected: _activeTab == 1,
+            onTap: () => setState(() => _activeTab = 1),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegmentItem(
+    PluginThemeSnapshot t, {
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? t.pillBg : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: selected ? t.pillFg : t.textSecondary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = PluginThemeBridge.fromContext(context);
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarBrightness: t.isDark ? Brightness.dark : Brightness.light,
+      statusBarIconBrightness: t.isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: t.bgBase,
+      systemNavigationBarIconBrightness:
+          t.isDark ? Brightness.light : Brightness.dark,
+    );
+
+    return Scaffold(
+      backgroundColor: t.bgBase,
+      appBar: AppBar(
+        backgroundColor: t.bgBase,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: overlayStyle,
+        iconTheme: IconThemeData(color: t.textPrimary),
+        titleSpacing: 0,
+        title: Text(
+          'Tiện ích mở rộng',
+          style: TextStyle(
+            color: t.textPrimary,
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Làm mới',
+            onPressed: _busy
+                ? null
+                : () => _refresh(runReconcile: true, fetchCatalog: true),
+            icon: Icon(Icons.refresh_rounded, color: t.textPrimary),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: _buildSegmentedPill(t),
+          ),
+          if (_busy)
+            LinearProgressIndicator(
+              minHeight: 2,
+              backgroundColor: Colors.transparent,
+              color: t.accent,
+            ),
+          Expanded(
+            child: _loading
+                ? Center(
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: t.accent,
+                    ),
+                  )
+                : RefreshIndicator(
+                    color: t.accent,
+                    backgroundColor: t.bgElevated2,
+                    onRefresh: () =>
+                        _refresh(runReconcile: true, fetchCatalog: true),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                      children: [
+                        if (_statusBanner != null) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: t.warningSoft,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              _statusBanner!,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: t.warning,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (_activeTab == 0)
+                          ..._buildInstalledTab(context, t)
+                        else
+                          ..._buildCatalogTab(context, t),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildInstalledTab(BuildContext context, PluginThemeSnapshot t) {
+    final hasSampleInstalled =
+        _plugins.any((p) => p.pluginId == PluginManager.kSamplePluginId);
+
+    if (_plugins.isEmpty && _orphaned.isEmpty) {
+      return [
+        _surfaceWrapper(
+          context: context,
+          t: t,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+          child: Column(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: t.bgElevated,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.extension_outlined,
+                  size: 24,
+                  color: t.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Chưa có plugin nào',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: t.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Cài các tiện ích chính thức đã xác minh từ kho EZWallet. App vẫn gọn nhẹ, dữ liệu sổ sách được cô lập.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: t.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 44,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: t.pillBg,
+                    foregroundColor: t.pillFg,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () => setState(() => _activeTab = 1),
+                  child: const Text(
+                    'Mở kho chính thức',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+              if (!hasSampleInstalled) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _busy ? null : () => _installSample(),
+                  child: Text(
+                    'Cài nhanh Sổ tay Offline tích hợp sẵn',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: t.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ];
+    }
+
+    return [
+      if (_plugins.isNotEmpty)
+        _surfaceWrapper(
+          context: context,
+          t: t,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(t.cardRadius),
+            child: Column(
+              children: [
+                for (int i = 0; i < _plugins.length; i++) ...[
+                  _buildInstalledRow(t, _plugins[i]),
+                  if (i < _plugins.length - 1)
+                    Divider(
+                      height: 0.75,
+                      thickness: 0.75,
+                      indent: 68,
+                      color: t.borderSubtle,
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      if (_orphaned.isNotEmpty) ...[
+        const SizedBox(height: 22),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            'DỮ LIỆU PLUGIN ĐÃ GỠ',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.5,
+              color: t.textTertiary,
+            ),
+          ),
+        ),
+        _surfaceWrapper(
+          context: context,
+          t: t,
+          child: Column(
+            children: [
+              for (int i = 0; i < _orphaned.length; i++) ...[
+                _buildOrphanRow(t, _orphaned[i]),
+                if (i < _orphaned.length - 1)
+                  Divider(
+                    height: 0.75,
+                    thickness: 0.75,
+                    indent: 16,
+                    color: t.borderSubtle,
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ];
+  }
+
+  Widget _buildInstalledRow(PluginThemeSnapshot t, InstalledPlugin plugin) {
+    final bool isMissing = plugin.installState == 'missing_files';
+    final rev = _registry?.findRevocation(plugin.pluginId, plugin.activeVersion);
+    final bool isRevoked = rev != null;
+    final bool canOpen = !isMissing && !isRevoked && plugin.enabled;
+    final catalogEntry = _findCatalogEntry(plugin.pluginId);
+    final hasUpdate = catalogEntry != null &&
+        PluginRegistryService.compareSemver(
+              catalogEntry.version,
+              plugin.activeVersion,
+            ) >
+            0 &&
+        !isRevoked;
+
+    String description = '';
+    bool hasNetwork = false;
+    try {
+      final manifest = PluginManifest.fromJsonString(plugin.manifestJson);
+      description = manifest.description;
+      hasNetwork = manifest.hasNetworkAccess;
+    } catch (_) {}
+
+    String? statusNote;
+    Color? statusColor;
+    if (isRevoked) {
+      statusNote = 'Đã thu hồi';
+      statusColor = t.expense;
+    } else if (isMissing) {
+      statusNote = 'Thiếu tệp';
+      statusColor = t.expense;
+    } else if (!plugin.enabled) {
+      statusNote = 'Đang tắt';
+      statusColor = t.textTertiary;
+    } else if (hasUpdate) {
+      statusNote = 'Có bản mới';
+      statusColor = t.income;
+    }
+
+    return InkWell(
+      onTap: canOpen
+          ? () => _openPlugin(plugin)
+          : () => _showPluginActionsSheet(plugin),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            _pluginIconTile(
+              t,
+              hasNetwork ? Icons.show_chart_rounded : Icons.checklist_rounded,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          plugin.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: canOpen ? t.textPrimary : t.textSecondary,
+                          ),
+                        ),
+                      ),
+                      if (statusNote != null) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          statusNote,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: statusColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    description.isNotEmpty
+                        ? description
+                        : (hasNetwork ? 'Trực tuyến' : 'Offline'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: t.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Tùy chọn',
+              onPressed: _busy ? null : () => _showPluginActionsSheet(plugin),
+              icon: Icon(Icons.more_horiz_rounded, color: t.textSecondary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOrphanRow(
+    PluginThemeSnapshot t,
+    OrphanedPluginStorageSummary summary,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  summary.pluginId,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: t.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${summary.entryCount} mục · ${_formatBytes(summary.totalBytes)}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: t.textTertiary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () => _confirmDeleteOrphanData(summary),
+            child: Text(
+              'Xóa',
+              style: TextStyle(
+                color: t.expense,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildCatalogTab(BuildContext context, PluginThemeSnapshot t) {
+    final hasSampleInstalled =
+        _plugins.any((p) => p.pluginId == PluginManager.kSamplePluginId);
+
+    if (_loadingCatalog && _registry == null) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 48),
+          child: Center(
+            child: CircularProgressIndicator(strokeWidth: 2.2, color: t.accent),
+          ),
+        ),
+      ];
+    }
+
+    final widgets = <Widget>[];
+    if (_catalogError != null) {
+      widgets.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: t.warningSoft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            _catalogError!,
+            style: TextStyle(fontSize: 12.5, color: t.warning, height: 1.4),
+          ),
+        ),
+      );
+    }
+
+    if (_registry != null && _registry!.plugins.isNotEmpty) {
+      for (final entry in _registry!.plugins) {
+        widgets.add(_buildCatalogCard(context, t, entry));
+      }
+    } else {
+      widgets.add(
+        _surfaceWrapper(
+          context: context,
+          t: t,
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              Text(
+                'Chưa tải được danh mục chính thức.',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  color: t.textPrimary,
+                ),
+              ),
+              if (!hasSampleInstalled) ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 42,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: t.pillBg,
+                      foregroundColor: t.pillFg,
+                      elevation: 0,
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: _busy ? null : () => _installSample(),
+                    child: const Text('Cài Sổ tay Offline tích hợp sẵn'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    widgets.add(
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          'Mọi gói chính thức trên Android đều được xác minh chữ ký ECDSA P-256 và không đọc hay tạo giao dịch trong sổ thu chi.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            color: t.textTertiary,
+            height: 1.45,
+          ),
+        ),
+      ),
+    );
+
+    return widgets;
+  }
+
+  Widget _buildCatalogCard(
+    BuildContext context,
+    PluginThemeSnapshot t,
+    OfficialPluginEntry entry,
+  ) {
     final existing = _findInstalled(entry.id);
     final isInstalled = existing != null;
     final isRevoked = _registry?.findRevocation(entry.id, entry.version) != null;
@@ -738,314 +1591,151 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
             0;
     final isMissing = isInstalled && existing.installState == 'missing_files';
 
-    final String statusLabel;
-    final Color statusColor;
-    if (isRevoked) {
-      statusLabel = 'Đã thu hồi';
-      statusColor = scheme.error;
-    } else if (hasUpdate) {
-      statusLabel = 'Có bản cập nhật';
-      statusColor = scheme.primary;
-    } else if (isMissing) {
-      statusLabel = 'Thiếu tệp';
-      statusColor = scheme.error;
-    } else if (isInstalled) {
-      statusLabel = 'Đã cài';
-      statusColor = Colors.green;
-    } else {
-      statusLabel = 'Chưa cài';
-      statusColor = scheme.onSurface.withOpacity(0.65);
-    }
+    final bool showAction =
+        !isRevoked && (!isInstalled || hasUpdate || isMissing);
+    final String buttonLabel = hasUpdate
+        ? 'Cập nhật'
+        : isMissing
+            ? 'Cài lại'
+            : isRevoked
+                ? 'Đã thu hồi'
+                : isInstalled
+                    ? 'Mở'
+                    : 'Cài đặt';
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  entry.hasNetworkAccess
-                      ? Icons.public_rounded
-                      : Icons.offline_pin_outlined,
-                  color: scheme.primary,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              entry.name,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Icon(
-                            Icons.verified_rounded,
-                            size: 16,
-                            color: scheme.primary,
-                          ),
-                        ],
-                      ),
-                      Text(
-                        'v${entry.version} · ${_formatBytes(entry.sizeBytes)} · ${entry.hasNetworkAccess ? "Mạng giới hạn (${entry.networkDomains.length} tên miền)" : "Offline"}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurface.withOpacity(0.65),
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    statusLabel,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: statusColor,
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                ),
-              ],
-            ),
-            if (entry.description.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                entry.description,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
-            if (entry.networkDomains.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Tên miền: ${entry.networkDomains.join(', ')}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurface.withOpacity(0.7),
-                    ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (!isRevoked && (!isInstalled || hasUpdate || isMissing))
-                  FilledButton.icon(
-                    onPressed: _busy
-                        ? null
-                        : () => _installFromCatalog(entry, existing: existing),
-                    icon: Icon(
-                      hasUpdate
-                          ? Icons.system_update_rounded
-                          : Icons.download_rounded,
-                      size: 18,
-                    ),
-                    label: Text(
-                      hasUpdate
-                          ? 'Cập nhật v${entry.version}'
-                          : isMissing
-                              ? 'Cài lại'
-                              : 'Cài đặt',
-                    ),
-                  ),
-                if (isInstalled &&
-                    !isMissing &&
-                    existing.enabled &&
-                    _registry?.findRevocation(
-                          existing.pluginId,
-                          existing.activeVersion,
-                        ) ==
-                        null)
-                  FilledButton.tonalIcon(
-                    onPressed: () => _openPlugin(existing),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: const Text('Mở'),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPluginCard(BuildContext context, InstalledPlugin plugin) {
-    final scheme = Theme.of(context).colorScheme;
-    final bool isMissing = plugin.installState == 'missing_files';
-    final rev = _registry?.findRevocation(plugin.pluginId, plugin.activeVersion);
-    final bool isRevoked = rev != null;
-    final bool canOpen = !isMissing && !isRevoked && plugin.enabled;
-    String description = '';
-    bool hasNetwork = false;
-    int domainCount = 0;
-    try {
-      final manifest = PluginManifest.fromJsonString(plugin.manifestJson);
-      description = manifest.description;
-      hasNetwork = manifest.hasNetworkAccess;
-      domainCount = manifest.networkDomains.length;
-    } catch (_) {}
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: (isMissing || isRevoked)
-              ? scheme.error.withOpacity(0.6)
-              : scheme.outlineVariant,
-        ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: canOpen ? () => _openPlugin(plugin) : null,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return _surfaceWrapper(
+      context: context,
+      t: t,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.extension_rounded,
-                    color: canOpen ? scheme.primary : scheme.outline,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              _pluginIconTile(
+                t,
+                entry.hasNetworkAccess
+                    ? Icons.show_chart_rounded
+                    : Icons.checklist_rounded,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          plugin.name,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                        Flexible(
+                          child: Text(
+                            entry.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: t.textPrimary,
+                            ),
+                          ),
                         ),
-                        Text(
-                          '${plugin.pluginId} · v${plugin.activeVersion} · ${hasNetwork ? "Mạng giới hạn ($domainCount tên miền)" : "Offline"}',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurface.withOpacity(0.65),
-                              ),
+                        const SizedBox(width: 5),
+                        Icon(
+                          Icons.verified_rounded,
+                          size: 15,
+                          color: t.income,
                         ),
                       ],
                     ),
-                  ),
-                  Switch(
-                    value: plugin.enabled,
-                    onChanged: (isMissing || isRevoked)
-                        ? null
-                        : (v) => _toggleEnabled(plugin, v),
-                  ),
-                ],
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: entry.hasNetworkAccess
+                                ? t.infoSoft
+                                : t.bgElevated,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            entry.hasNetworkAccess ? 'Trực tuyến' : 'Offline',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: entry.hasNetworkAccess
+                                  ? t.info
+                                  : t.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'v${entry.version} · ${_formatBytes(entry.sizeBytes)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: t.textTertiary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              if (description.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  description,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-              if (isRevoked) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'Plugin đã bị thu hồi và tự động vô hiệu hóa: ${rev.reason}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.error,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ] else if (isMissing) ...[
-                const SizedBox(height: 10),
-                Text(
-                  'Thiếu tệp hoặc checksum không khớp (có thể do khôi phục từ máy khác). Dữ liệu riêng vẫn được bảo toàn.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.error,
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (canOpen)
-                    FilledButton.tonalIcon(
-                      onPressed: () => _openPlugin(plugin),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Mở plugin'),
-                    ),
-                  if (isMissing &&
-                      !isRevoked &&
-                      plugin.pluginId == PluginManager.kSamplePluginId)
-                    FilledButton.icon(
-                      onPressed: _busy
-                          ? null
-                          : () => _installSample(allowReinstallMissing: true),
-                      icon: const Icon(Icons.download_rounded, size: 18),
-                      label: const Text('Cài lại đúng phiên bản'),
-                    ),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _confirmUninstall(plugin),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    label: const Text('Gỡ bỏ'),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 36,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isRevoked
+                        ? t.bgElevated
+                        : (showAction ? t.pillBg : t.bgElevated),
+                    foregroundColor: isRevoked
+                        ? t.expense
+                        : (showAction ? t.pillFg : t.textPrimary),
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    shape: const StadiumBorder(),
+                    side: (!showAction && !isRevoked)
+                        ? BorderSide(color: t.borderSubtle)
+                        : BorderSide.none,
                   ),
-                ],
+                  onPressed: (_busy || isRevoked)
+                      ? null
+                      : showAction
+                          ? () => _installFromCatalog(entry, existing: existing)
+                          : (existing != null && existing.enabled
+                              ? () => _openPlugin(existing)
+                              : null),
+                  child: Text(
+                    buttonLabel,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
-        ),
+          if (entry.description.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              entry.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                color: t.textSecondary,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
-
-  Widget _buildOrphanCard(
-    BuildContext context,
-    OrphanedPluginStorageSummary summary,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: scheme.outlineVariant),
-      ),
-      child: ListTile(
-        leading: const Icon(Icons.storage_rounded),
-        title: Text(summary.pluginId),
-        subtitle: Text(
-          '${summary.entryCount} mục · ${_formatBytes(summary.totalBytes)}',
-        ),
-        trailing: TextButton(
-          onPressed: () => _confirmDeleteOrphanData(summary),
-          child: const Text('Xóa dữ liệu'),
-        ),
-      ),
-    );
-  }
-}
-
-extension on BorderSide {
-  BoxBorder toBorder() => Border.fromBorderSide(this);
 }

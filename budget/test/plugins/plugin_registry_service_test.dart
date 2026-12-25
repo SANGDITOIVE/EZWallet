@@ -34,9 +34,14 @@ void main() {
     setUpAll(() {
       realRegistryJson =
           File('../plugins/registry.json').readAsStringSync();
-      realCryptoZip = File(
-        '../plugins/packages/crypto-price-tracker-1.0.0.ezplugin',
-      ).readAsBytesSync();
+      final decoded = jsonDecode(realRegistryJson) as Map<String, dynamic>;
+      final plugins = (decoded['payload'] as Map<String, dynamic>)['plugins']
+          as List<dynamic>;
+      final crypto = plugins
+          .cast<Map<String, dynamic>>()
+          .firstWhere((e) => e['id'] == 'crypto-price-tracker');
+      final fileName = Uri.parse(crypto['downloadUrl'] as String).pathSegments.last;
+      realCryptoZip = File('../plugins/packages/$fileName').readAsBytesSync();
     });
 
     test('fetches and verifies real generated registry.json structure', () async {
