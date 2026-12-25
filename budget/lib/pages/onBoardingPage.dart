@@ -16,6 +16,7 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/network/wifi_only_download_prefs.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_data/parsers/auto_rule_consent_prefs.dart';
+import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 import 'package:budget/widgets/currencyPicker.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -23,6 +24,7 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -36,6 +38,7 @@ class _FeatureSlideSpec {
     required this.descEn,
     this.noteVi,
     this.noteEn,
+    this.showTitleCheckIcon = false,
   });
 
   final OnboardingMediaScene scene;
@@ -45,58 +48,56 @@ class _FeatureSlideSpec {
   final String descEn;
   final String? noteVi;
   final String? noteEn;
+  final bool showTitleCheckIcon;
 }
 
 const List<_FeatureSlideSpec> _kFeatureSlides = [
   _FeatureSlideSpec(
     scene: OnboardingMediaScene.voice,
-    titleVi: 'Nói là ghi.',
-    titleEn: 'Just say it.',
-    descVi: 'Đọc một câu, giao dịch tự vào sổ.',
-    descEn: 'Speak once, it gets logged.',
-    noteVi: 'Cần tải ~28–38 MB.',
-    noteEn: '~28–38 MB download.',
+    titleVi: 'Giữ và nói để nhập liệu',
+    titleEn: 'Hold and speak to log',
+    descVi: 'Ăn phở Thìn hết 65 nghìn tiền mặt',
+    descEn: 'e.g. "Pho Thin 65k cash"',
+    noteVi: 'Cần tải gói dữ liệu (~28–38 MB)',
+    noteEn: 'Requires data pack (~28–38 MB)',
   ),
   _FeatureSlideSpec(
     scene: OnboardingMediaScene.notifications,
-    titleVi: 'Ngân hàng báo, EZWallet ghi.',
-    titleEn: 'Bank pings, EZWallet logs.',
+    titleVi: 'Ngân hàng báo. Đã ghi nhận',
+    titleEn: 'Bank pings. Logged',
     descVi: 'Thông báo chuyển khoản chờ bạn duyệt.',
     descEn: 'Transfer alerts wait for your approval.',
-    noteVi: 'Chỉ trên Android.',
-    noteEn: 'Android only.',
+    showTitleCheckIcon: true,
   ),
   _FeatureSlideSpec(
     scene: OnboardingMediaScene.receipt,
     titleVi: 'Chụp là xong.',
     titleEn: 'Snap it.',
-    descVi: 'Chụp hóa đơn, EZWallet đọc giúp số tiền.',
-    descEn: 'Photograph a receipt to read the amount.',
-    noteVi: 'Quét AI cần key riêng.',
-    noteEn: 'AI needs your key.',
+    descVi: 'Chụp hóa đơn, tự điền số tiền.',
+    descEn: 'Snap a receipt, amount fills itself.',
+    noteVi: 'Quét bằng AI bằng khóa API riêng.',
+    noteEn: 'AI scan uses your own API key.',
   ),
   _FeatureSlideSpec(
     scene: OnboardingMediaScene.multiWallet,
     titleVi: 'Mỗi khoản một ví.',
     titleEn: 'A wallet for everything.',
-    descVi: 'Xem riêng từng ví, hoặc gộp lại.',
-    descEn: 'View each wallet, or all together.',
+    descVi: 'Xem riêng từng ví, hoặc cả tổng quan.',
+    descEn: 'View each wallet, or the full picture.',
   ),
   _FeatureSlideSpec(
     scene: OnboardingMediaScene.stocks,
     titleVi: 'Cổ phiếu cũng có ví.',
     titleEn: 'Stocks get a wallet too.',
-    descVi: 'Theo dõi danh mục cạnh khoản chi.',
-    descEn: 'Track your portfolio beside daily spending.',
+    descVi: 'Danh mục nằm ngay bên chi tiêu.',
+    descEn: 'Your portfolio sits beside daily spending.',
   ),
   _FeatureSlideSpec(
     scene: OnboardingMediaScene.plugins,
-    titleVi: 'Cần gì cài nấy.',
-    titleEn: 'Add what you need.',
-    descVi: 'Thêm tiện ích khi cần, không thì thôi.',
-    descEn: 'Install extras only when you want.',
-    noteVi: 'Chỉ trên Android.',
-    noteEn: 'Android only.',
+    titleVi: 'Tiện lợi - Cá nhân hóa',
+    titleEn: 'Handy — Personalized',
+    descVi: 'Thêm tiện ích khi bạn cần.',
+    descEn: 'Add extras when you need them.',
   ),
 ];
 
@@ -108,6 +109,8 @@ class OnBoardingPage extends StatelessWidget {
     this.initialStep = 0,
     this.initialFeatureIndex = 0,
     this.enableVideo = true,
+    this.followDeviceBrightness = true,
+    this.showPhoneSetupOverride,
   });
 
   final bool popNavigationWhenDone;
@@ -115,11 +118,29 @@ class OnBoardingPage extends StatelessWidget {
   final int initialStep;
   final int initialFeatureIndex;
   final bool enableVideo;
+  final bool followDeviceBrightness;
+  final bool? showPhoneSetupOverride;
 
   @override
   Widget build(BuildContext context) {
-    final pro = context.pro;
-    final overlayStyle = pro.isDark
+    final ThemeData baseTheme = Theme.of(context);
+    final ProTokens resolvedTokens;
+    final ThemeData effectiveTheme;
+    if (followDeviceBrightness) {
+      final bool deviceDark =
+          MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+      resolvedTokens =
+          deviceDark ? ProTokens.okxDark : ProTokens.pocketLight;
+      effectiveTheme = baseTheme.copyWith(
+        brightness: resolvedTokens.brightness,
+        extensions: <ThemeExtension<dynamic>>[resolvedTokens],
+      );
+    } else {
+      resolvedTokens = context.pro;
+      effectiveTheme = baseTheme;
+    }
+
+    final overlayStyle = resolvedTokens.isDark
         ? SystemUiOverlayStyle.light.copyWith(
             statusBarColor: Colors.transparent,
             systemNavigationBarColor: Colors.transparent,
@@ -129,19 +150,23 @@ class OnBoardingPage extends StatelessWidget {
             systemNavigationBarColor: Colors.transparent,
           );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: overlayStyle,
-      child: Scaffold(
-        backgroundColor: pro.bgBase,
-        extendBody: true,
-        extendBodyBehindAppBar: true,
-        resizeToAvoidBottomInset: true,
-        body: OnBoardingPageBody(
-          popNavigationWhenDone: popNavigationWhenDone,
-          showPreviewDemoButton: showPreviewDemoButton,
-          initialStep: initialStep,
-          initialFeatureIndex: initialFeatureIndex,
-          enableVideo: enableVideo,
+    return Theme(
+      data: effectiveTheme,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
+        child: Scaffold(
+          backgroundColor: resolvedTokens.bgBase,
+          extendBody: true,
+          extendBodyBehindAppBar: true,
+          resizeToAvoidBottomInset: true,
+          body: OnBoardingPageBody(
+            popNavigationWhenDone: popNavigationWhenDone,
+            showPreviewDemoButton: showPreviewDemoButton,
+            initialStep: initialStep,
+            initialFeatureIndex: initialFeatureIndex,
+            enableVideo: enableVideo,
+            showPhoneSetupOverride: showPhoneSetupOverride,
+          ),
         ),
       ),
     );
@@ -156,6 +181,7 @@ class OnBoardingPageBody extends StatefulWidget {
     this.initialStep = 0,
     this.initialFeatureIndex = 0,
     this.enableVideo = true,
+    this.showPhoneSetupOverride,
   });
 
   final bool popNavigationWhenDone;
@@ -163,6 +189,7 @@ class OnBoardingPageBody extends StatefulWidget {
   final int initialStep;
   final int initialFeatureIndex;
   final bool enableVideo;
+  final bool? showPhoneSetupOverride;
 
   @override
   State<OnBoardingPageBody> createState() => OnBoardingPageBodyState();
@@ -171,10 +198,16 @@ class OnBoardingPageBody extends StatefulWidget {
 class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     with WidgetsBindingObserver {
   /// External DemoModeManager step contract:
-  /// 0 = Welcome, 1 = Features (6 slides), 2 = Policy, 3 = Wallet,
-  /// 4 = Permissions & downloads, 5 = Done.
-  static const int totalSteps = 6;
-  static const int _totalStorySegments = 11; // 1 + 6 + 4
+  /// 0 = Welcome, 1 = Features (6 slides), 2 = Policy,
+  /// 3 = Permissions & downloads, 4 = Create first wallet,
+  /// 5 = Phone setup (Android only), 6 = Done.
+  static const int totalSteps = 7;
+
+  bool get _showPhoneSetupStep =>
+      widget.showPhoneSetupOverride ??
+      (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+
+  int get _totalStorySegments => _showPhoneSetupStep ? 12 : 11;
 
   late int _currentStep = widget.initialStep.clamp(0, totalSteps - 1);
   late int _featureIndex =
@@ -198,7 +231,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
   bool _autoRuleImprovementEnabled =
       AutoRuleConsentPrefs.isEnabled(sharedPreferences);
 
-  // Step 3: First Wallet & Currency (default VND ₫)
+  // Step 3: Permissions & Downloads (default Wi-Fi-only ON)
+  bool _wifiOnlyDownloads = WifiOnlyDownloadPrefs.isEnabled(sharedPreferences);
+
+  // Step 4: First Wallet & Currency (default VND ₫)
   late final TextEditingController _walletNameController =
       TextEditingController(text: 'Tiền mặt');
   bool _walletNameTouched = false;
@@ -207,8 +243,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
   String _selectedCurrency = 'vnd';
   String _savedWalletSummaryName = '';
 
-  // Step 4: Permissions & Downloads (default Wi-Fi-only ON)
-  bool _wifiOnlyDownloads = WifiOnlyDownloadPrefs.isEnabled(sharedPreferences);
+  // Step 5: Phone setup (Android only)
+  AndroidPermissionStatuses _androidPermStatuses =
+      const AndroidPermissionStatuses();
+  bool _autoStartOpened = false;
 
   late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
     ..onTap = () => openLegalDocPage(context, LegalDocType.privacyPolicy);
@@ -221,7 +259,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
   int get _storySegmentIndex {
     if (_currentStep == 0) return 0;
     if (_currentStep == 1) return 1 + _featureIndex;
-    return 5 + _currentStep; // 2->7, 3->8, 4->9, 5->10
+    if (_currentStep == 6 && !_showPhoneSetupStep) return 10;
+    return 5 + _currentStep; // 2->7, 3->8, 4->9, 5->10, 6->11
   }
 
   @override
@@ -252,11 +291,21 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     });
 
     unawaited(_refreshPowerSaveMode());
+    if (_showPhoneSetupStep) {
+      unawaited(_refreshAndroidPermStatuses());
+    }
     Future.delayed(Duration.zero, () async {
       if (!DemoModeManager.isActive) {
         await initializeDefaultDatabase();
       }
     });
+  }
+
+  Future<void> _refreshAndroidPermStatuses() async {
+    if (!_showPhoneSetupStep) return;
+    final statuses = await NativeQueueBridge.fetchAndroidPermissionStatuses();
+    if (!mounted) return;
+    setState(() => _androidPermStatuses = statuses);
   }
 
   void _scheduleMediaSync({
@@ -299,6 +348,9 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     if (state == AppLifecycleState.resumed) {
       _videoPool.setLifecyclePaused(false);
       unawaited(_refreshPowerSaveMode());
+      if (_showPhoneSetupStep) {
+        unawaited(_refreshAndroidPermStatuses());
+      }
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
@@ -451,9 +503,11 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     } else if (_currentStep == 2) {
       unawaited(_acceptPolicyAndContinue());
     } else if (_currentStep == 3) {
-      unawaited(_saveFirstWalletAndContinue());
+      _goToStep(4);
     } else if (_currentStep == 4) {
-      _goToStep(5);
+      unawaited(_saveFirstWalletAndContinue());
+    } else if (_currentStep == 5) {
+      _goToStep(6);
     }
   }
 
@@ -466,6 +520,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
       }
     } else if (_currentStep == 2) {
       _goToStep(1, featureIndex: _kFeatureSlides.length - 1);
+    } else if (_currentStep == 6 && !_showPhoneSetupStep) {
+      _goToStep(4);
     } else if (_currentStep > 2) {
       _goToStep(_currentStep - 1);
     }
@@ -475,6 +531,36 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     await PolicyConsentPrefs.recordAcceptance(sharedPreferences);
     if (!mounted) return;
     _goToStep(3);
+  }
+
+  Future<void> _skipWalletAndContinue() async {
+    final isVi = isVietnameseLocale(context);
+    final defaultName = isVi ? 'Tiền mặt' : 'Cash';
+    _savedWalletSummaryName = defaultName;
+    if (!DemoModeManager.isActive) {
+      try {
+        await initializeDefaultDatabase();
+        final existing = await database.getAllWallets();
+        if (existing.isEmpty) {
+          await database.createOrUpdateWallet(
+            TransactionWallet(
+              walletPk: '0',
+              name: defaultName,
+              dateCreated: DateTime.now(),
+              order: 0,
+              currency: 'vnd',
+              decimals: 0,
+              dateTimeModified: DateTime.now(),
+              homePageWidgetDisplay: defaultWalletHomePageWidgetDisplay,
+            ),
+          );
+        }
+      } catch (e) {
+        debugPrint('Onboarding default wallet note: $e');
+      }
+    }
+    if (!mounted) return;
+    _goToStep(_showPhoneSetupStep ? 5 : 6);
   }
 
   Future<void> _saveFirstWalletAndContinue() async {
@@ -540,7 +626,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
       }
     }
     if (!mounted) return;
-    _goToStep(4);
+    _goToStep(_showPhoneSetupStep ? 5 : 6);
   }
 
   Future<void> nextNavigation({
@@ -830,8 +916,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                     const SizedBox(height: 10),
                     Text(
                       isVi
-                          ? 'Ghi nhanh, nhìn rõ tiền đi đâu.'
-                          : 'Log fast, see where it goes.',
+                          ? 'Ghi nhanh, quản lý dễ dàng'
+                          : 'Log fast, manage with ease.',
                       textAlign:
                           isLandscapeTablet ? TextAlign.start : TextAlign.center,
                       style: TextStyle(
@@ -862,7 +948,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                           child: PreviewDemoButton(
                             nextNavigation: nextNavigation,
                             returnStep: 0,
-                            label: isVi ? 'Xem thử demo' : 'Try the demo',
+                            label: isVi ? 'Trải nghiệm' : 'Try the demo',
                             asTextLink: true,
                           ),
                         ),
@@ -876,6 +962,16 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
 
           final slide = _kFeatureSlides[index - 1];
           final note = isVi ? slide.noteVi : slide.noteEn;
+          final titleText = isVi ? slide.titleVi : slide.titleEn;
+          final secondaryLinkColor =
+              pro.isDark ? pro.brandLimeText : pro.textPrimary;
+          final titleStyle = TextStyle(
+            fontSize: isWide ? 32 : 27,
+            fontWeight: FontWeight.w800,
+            height: 1.15,
+            letterSpacing: -0.4,
+            color: pro.textPrimary,
+          );
           return _FullBleedStorySlide(
             scene: slide.scene,
             pool: _videoPool,
@@ -885,22 +981,38 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
             isPortraitTablet: isPortraitTablet,
             topInset: padding.top,
             bottomInset: padding.bottom,
+            footerNote: note,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  isVi ? slide.titleVi : slide.titleEn,
-                  textAlign:
-                      isLandscapeTablet ? TextAlign.start : TextAlign.center,
-                  style: TextStyle(
-                    fontSize: isWide ? 32 : 27,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                    letterSpacing: -0.4,
-                    color: pro.textPrimary,
+                if (slide.showTitleCheckIcon)
+                  Text.rich(
+                    TextSpan(
+                      style: titleStyle,
+                      children: [
+                        TextSpan(text: titleText),
+                        const TextSpan(text: ' '),
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: Icon(
+                            Icons.check_circle_rounded,
+                            size: isWide ? 28 : 24,
+                            color: pro.isDark ? pro.brandLime : pro.income,
+                          ),
+                        ),
+                      ],
+                    ),
+                    textAlign:
+                        isLandscapeTablet ? TextAlign.start : TextAlign.center,
+                  )
+                else
+                  Text(
+                    titleText,
+                    textAlign:
+                        isLandscapeTablet ? TextAlign.start : TextAlign.center,
+                    style: titleStyle,
                   ),
-                ),
                 const SizedBox(height: 10),
                 Text(
                   isVi ? slide.descVi : slide.descEn,
@@ -912,18 +1024,6 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                     color: pro.textSecondary,
                   ),
                 ),
-                if (note != null && note.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    note,
-                    textAlign:
-                        isLandscapeTablet ? TextAlign.start : TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: pro.textTertiary,
-                    ),
-                  ),
-                ],
                 const SizedBox(height: 22),
                 _ProPrimaryButton(
                   label: isVi ? 'Tiếp tục' : 'Continue',
@@ -937,6 +1037,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                         : Alignment.center,
                     child: TextButton(
                       style: TextButton.styleFrom(
+                        foregroundColor: secondaryLinkColor,
                         minimumSize: const Size(48, 44),
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
@@ -957,10 +1058,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w600,
-                            color: pro.isPocket &&
-                                    pro.brightness == Brightness.light
-                                ? const Color(0xFF9A1C3F)
-                                : pro.brandLimeText,
+                            color: secondaryLinkColor,
                           ),
                         ),
                       ),
@@ -999,10 +1097,15 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
         body = _buildPolicyContent(pro, isVi);
         break;
       case 3:
-        body = _buildWalletContent(pro, isVi);
+        body = _buildPermissionsContent(pro, isVi);
         break;
       case 4:
-        body = _buildPermissionsContent(pro, isVi);
+        body = _buildWalletContent(pro, isVi);
+        break;
+      case 5:
+        body = _showPhoneSetupStep
+            ? _buildPhoneSetupContent(pro, isVi)
+            : _buildDoneContent(pro, isVi);
         break;
       default:
         body = _buildDoneContent(pro, isVi);
@@ -1095,7 +1198,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
         const SizedBox(height: 10),
         Text(
           isVi
-              ? 'Sổ chi tiêu lưu trên máy bạn. Chỉ khi bạn bật đồng bộ hoặc dùng AI thì dữ liệu tương ứng mới được gửi đi.'
+              ? 'Sổ chi tiêu lưu trên máy bạn. Chỉ khi bạn bật đồng bộ hoặc dùng AI, dữ liệu tương ứng mới được gửi đi.'
               : 'Your ledger stays on your device. Corresponding data is sent only when you enable sync or AI.',
           style: TextStyle(
             fontSize: 14,
@@ -1147,8 +1250,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
               ),
               Text(
                 isVi
-                    ? 'Đang bật sẵn, bạn có thể tắt bất cứ lúc nào trong Cài đặt.'
-                    : 'Enabled by default; you can turn this off anytime in Settings.',
+                    ? 'Có thể tùy chỉnh lại bất cứ khi nào trong Cài đặt'
+                    : 'Can be changed anytime in Settings',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: pro.brandLimeText,
@@ -1381,6 +1484,265 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
           label: isVi ? 'Tiếp tục' : 'Continue',
           onPressed: _saveFirstWalletAndContinue,
         ),
+        const SizedBox(height: 6),
+        Center(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: pro.isDark ? pro.brandLimeText : pro.textPrimary,
+              minimumSize: const Size(48, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+            ),
+            onPressed: _skipWalletAndContinue,
+            child: Text(
+              isVi ? 'Bỏ qua' : 'Skip',
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: pro.isDark ? pro.brandLimeText : pro.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmAndOpenNotificationListener(bool isVi) async {
+    final bool? proceed = await showDialog<bool>(
+      context: context,
+      builder: (dlgCtx) {
+        final dPro = dlgCtx.pro;
+        return AlertDialog(
+          backgroundColor: dPro.bgElevated,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: Text(
+            isVi ? 'Quyền đọc thông báo' : 'Notification access',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: dPro.textPrimary,
+            ),
+          ),
+          content: Text(
+            isVi
+                ? 'EZWallet chỉ đọc thông báo biến động số dư ngay trên máy để đưa vào hàng chờ duyệt. Mã OTP và tin nhắn cá nhân luôn được bỏ qua.'
+                : 'EZWallet only reads bank balance alerts on your device to queue them for review. OTP codes and personal messages are always ignored.',
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.45,
+              color: dPro.textSecondary,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dlgCtx).pop(false),
+              child: Text(isVi ? 'Hủy' : 'Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: dPro.pillSelectedBg,
+                foregroundColor: dPro.pillSelectedFg,
+              ),
+              onPressed: () => Navigator.of(dlgCtx).pop(true),
+              child: Text(isVi ? 'Mở cài đặt' : 'Open settings'),
+            ),
+          ],
+        );
+      },
+    );
+    if (proceed == true) {
+      await NativeQueueBridge.openNotificationListenerSettingsStatic();
+    }
+  }
+
+  Widget _buildPhoneSetupContent(ProTokens pro, bool isVi) {
+    final statuses = _androidPermStatuses;
+    final cards = <({
+      IconData icon,
+      String title,
+      String desc,
+      bool enabled,
+      String statusLabel,
+      VoidCallback onOpen,
+    })>[
+      (
+        icon: Icons.notifications_active_outlined,
+        title: isVi ? 'Cho phép thông báo' : 'Allow notifications',
+        desc: isVi
+            ? 'Để nhắc giao dịch định kỳ và giao dịch chờ duyệt.'
+            : 'To remind recurring items and pending reviews.',
+        enabled: statuses.postNotificationsEnabled,
+        statusLabel: statuses.postNotificationsEnabled
+            ? (isVi ? 'Đã bật' : 'On')
+            : (isVi ? 'Chưa bật' : 'Off'),
+        onOpen: () => NativeQueueBridge.openAppDetailsSettingsStatic(),
+      ),
+      (
+        icon: Icons.mark_chat_read_outlined,
+        title: isVi ? 'Quyền đọc thông báo' : 'Notification access',
+        desc: isVi
+            ? 'Để bắt thông báo chuyển khoản vào hàng chờ duyệt.'
+            : 'To catch transfer alerts into your review queue.',
+        enabled: statuses.notificationListenerEnabled,
+        statusLabel: statuses.notificationListenerEnabled
+            ? (isVi ? 'Đã bật' : 'On')
+            : (isVi ? 'Chưa bật' : 'Off'),
+        onOpen: () => _confirmAndOpenNotificationListener(isVi),
+      ),
+      (
+        icon: Icons.battery_saver_rounded,
+        title: isVi ? 'Không giới hạn tiết kiệm pin' : 'Unrestricted battery',
+        desc: isVi
+            ? 'Để không bỏ lỡ thông báo ngân hàng khi màn hình tắt.'
+            : 'To avoid missing bank alerts when the screen is off.',
+        enabled: statuses.ignoringBatteryOptimizations,
+        statusLabel: statuses.ignoringBatteryOptimizations
+            ? (isVi ? 'Đã bật' : 'On')
+            : (isVi ? 'Chưa bật' : 'Off'),
+        onOpen: () => NativeQueueBridge.openBatteryOptimizationSettingsStatic(),
+      ),
+      if (statuses.hasOemAutoStart)
+        (
+          icon: Icons.restart_alt_rounded,
+          title: isVi ? 'Tự khởi động' : 'Auto-start',
+          desc: isVi
+              ? 'Giúp ứng dụng chạy ổn định sau khi khởi động lại máy (${statuses.manufacturer}).'
+              : 'Keeps background alerts working after reboot (${statuses.manufacturer}).',
+          enabled: _autoStartOpened,
+          statusLabel: _autoStartOpened
+              ? (isVi ? 'Đã mở' : 'Opened')
+              : (isVi ? 'Khuyến nghị' : 'Recommended'),
+          onOpen: () {
+            setState(() => _autoStartOpened = true);
+            unawaited(NativeQueueBridge.openAutoStartSettingsStatic());
+          },
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          isVi ? 'Thiết lập điện thoại' : 'Phone setup',
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w800,
+            color: pro.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          isVi
+              ? 'Trạng thái tự cập nhật khi bạn quay lại. Có thể làm sau.'
+              : 'Statuses refresh when you return. You can also do this later.',
+          style: TextStyle(fontSize: 14, color: pro.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        for (int i = 0; i < cards.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: pro.surface,
+              borderRadius: BorderRadius.circular(pro.cardRadius > 20 ? 20 : 16),
+              border: Border.all(color: pro.borderSubtle),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(cards[i].icon, size: 19, color: pro.brandLimeText),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        cards[i].title,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: pro.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cards[i].enabled
+                            ? pro.incomeSoft
+                            : pro.surfaceHigh,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: cards[i].enabled
+                              ? pro.income.withOpacity(0.4)
+                              : pro.borderSubtle,
+                        ),
+                      ),
+                      child: Text(
+                        cards[i].statusLabel,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: cards[i].enabled
+                              ? pro.income
+                              : pro.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        cards[i].desc,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.35,
+                          color: pro.textSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor:
+                            pro.isDark ? pro.brandLimeText : pro.textPrimary,
+                        side: BorderSide(color: pro.borderStrong),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(horizontal: 11),
+                      ),
+                      onPressed: cards[i].onOpen,
+                      child: Text(
+                        isVi ? 'Mở cài đặt' : 'Open settings',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        _ProPrimaryButton(
+          label: isVi ? 'Tiếp tục' : 'Continue',
+          onPressed: () => _goToStep(6),
+        ),
       ],
     );
   }
@@ -1410,7 +1772,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          isVi ? 'Khi nào EZWallet xin quyền' : 'When EZWallet asks for access',
+          isVi ? 'Quyền và lý do' : 'Permissions and why',
           style: TextStyle(
             fontSize: 25,
             fontWeight: FontWeight.w800,
@@ -1420,8 +1782,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
         const SizedBox(height: 8),
         Text(
           isVi
-              ? 'EZWallet chỉ hỏi đúng lúc bạn cần dùng.'
-              : 'EZWallet only asks when you use them.',
+              ? 'Ứng dụng chỉ hỏi khi bạn cần dùng.'
+              : 'Only asked when you need them.',
           style: TextStyle(fontSize: 14, color: pro.textSecondary),
         ),
         const SizedBox(height: 14),
@@ -1527,7 +1889,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
         const SizedBox(height: 18),
         _ProPrimaryButton(
           label: isVi ? 'Tiếp tục' : 'Continue',
-          onPressed: () => _goToStep(5),
+          onPressed: () => _goToStep(4),
         ),
       ],
     );
@@ -1558,7 +1920,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
       ),
       (
         icon: Icons.insights_outlined,
-        title: isVi ? 'Gửi thống kê ẩn danh' : 'Share anonymous stats',
+        title: isVi ? 'Thống kê ẩn danh' : 'Anonymous stats',
         value: _autoRuleImprovementEnabled
             ? (isVi ? 'Đang bật' : 'On')
             : (isVi ? 'Đang tắt' : 'Off'),
@@ -1567,8 +1929,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
         icon: Icons.tune_rounded,
         title: isVi ? 'Làm sau trong Cài đặt' : 'Set up later',
         value: isVi
-            ? 'Quyền thông báo, giọng nói, AI'
-            : 'Alerts, voice model, AI keys',
+            ? 'Quyền thông báo, giọng nói, khóa AI'
+            : 'Alerts, voice pack, AI keys',
       ),
     ];
 
@@ -1674,6 +2036,7 @@ class _FullBleedStorySlide extends StatelessWidget {
     required this.topInset,
     required this.bottomInset,
     required this.child,
+    this.footerNote,
   });
 
   final OnboardingMediaScene scene;
@@ -1685,10 +2048,16 @@ class _FullBleedStorySlide extends StatelessWidget {
   final double topInset;
   final double bottomInset;
   final Widget child;
+  final String? footerNote;
 
   @override
   Widget build(BuildContext context) {
-    final base = context.pro.bgBase;
+    final pro = context.pro;
+    final base = pro.bgBase;
+    final noteColor = pro.isDark
+        ? pro.textSecondary
+        : pro.textPrimary.withOpacity(0.72);
+    final hasNote = footerNote != null && footerNote!.isNotEmpty;
 
     if (isLandscapeTablet) {
       return ColoredBox(
@@ -1776,15 +2145,34 @@ class _FullBleedStorySlide extends StatelessWidget {
                         20,
                         topInset + 64,
                         36,
-                        bottomInset + 24,
+                        bottomInset + 10,
                       ),
-                      child: Center(
-                        child: SingleChildScrollView(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 440),
-                            child: child,
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: SingleChildScrollView(
+                                child: ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 440),
+                                  child: child,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          if (hasNote)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8, bottom: 2),
+                              child: Text(
+                                footerNote!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: noteColor,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -1828,7 +2216,7 @@ class _FullBleedStorySlide extends StatelessWidget {
         Positioned(
           left: 22,
           right: 22,
-          bottom: bottomInset + (isPortraitTablet ? 40 : 22),
+          bottom: bottomInset + (isPortraitTablet ? 44 : (hasNote ? 38 : 22)),
           child: Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
@@ -1838,6 +2226,22 @@ class _FullBleedStorySlide extends StatelessWidget {
             ),
           ),
         ),
+        if (hasNote)
+          Positioned(
+            left: 22,
+            right: 22,
+            bottom: bottomInset + 6,
+            child: Center(
+              child: Text(
+                footerNote!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: noteColor,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

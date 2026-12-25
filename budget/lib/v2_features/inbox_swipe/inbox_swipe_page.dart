@@ -1,6 +1,10 @@
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/features/settings/pages/settings_control_center.dart';
+import 'package:budget/features/settings/registry/settings_registry.dart';
 import 'package:budget/pages/demo/demo_tour_controller.dart';
+import 'package:budget/pages/onboarding/feature_scene_media.dart';
+import 'package:budget/pages/onboarding/onboarding_motion_media.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
@@ -466,50 +470,68 @@ class _NotionEmptyReviewState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = isDark ? Colors.white : NotionColors.inkBlack;
-    final bodyColor = isDark ? const Color(0xFFA1A1AA) : NotionColors.graphite;
-    final iconBg = isDark
-        ? Colors.white.withOpacity(0.06)
-        : Colors.black.withOpacity(0.04);
-    final iconColor = isDark ? const Color(0xFFD4D4D8) : const Color(0xFF52525B);
+    final ProTokens pro = context.pro;
+    final titleColor =
+        pro.textPrimary;
+    final bodyColor =
+        pro.textSecondary;
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(16),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FeatureSceneMedia(
+                scene: OnboardingMediaScene.notifications,
+                height: 184,
+                borderRadius: BorderRadius.circular(20),
+                showBottomScrim: true,
+                alignment: const Alignment(0, -0.15),
+                borderColor: pro.borderSubtle,
               ),
-              child: Icon(
-                Icons.inbox_outlined,
-                size: 26,
-                color: iconColor,
+              const SizedBox(height: 16),
+              Text(
+                isVi ? 'Không có giao dịch chờ duyệt' : 'No pending transactions',
+                textAlign: TextAlign.center,
+                style: NotionTypography.sectionTitle(color: titleColor).copyWith(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              isVi ? 'Không có giao dịch chờ duyệt' : 'No pending transactions',
-              textAlign: TextAlign.center,
-              style: NotionTypography.sectionTitle(color: titleColor).copyWith(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w600,
+              const SizedBox(height: 6),
+              Text(
+                isVi
+                    ? 'Giao dịch tự động từ ngân hàng sẽ hiển thị ở đây.'
+                    : 'Automatic bank transactions will appear here.',
+                textAlign: TextAlign.center,
+                style: NotionTypography.bodySm(color: bodyColor),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isVi
-                  ? 'Giao dịch tự động từ ngân hàng sẽ hiển thị ở đây.'
-                  : 'Automatic bank transactions will appear here.',
-              textAlign: TextAlign.center,
-              style: NotionTypography.bodySm(color: bodyColor),
-            ),
-          ],
+              const SizedBox(height: 16),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: pro.textPrimary,
+                  side: BorderSide(color: pro.borderSubtle),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 11,
+                  ),
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: () =>
+                    openSettingsHub(context, SettingHub.automation),
+                child: Text(
+                  isVi ? 'Thiết lập tự động đọc' : 'Set up auto-capture',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

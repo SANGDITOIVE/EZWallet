@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/accountsPage.dart';
@@ -7,6 +8,8 @@ import 'package:budget/pages/debugPage.dart';
 import 'package:budget/pages/detailedChangelogPage.dart';
 import 'package:budget/pages/legalDocsPage.dart';
 import 'package:budget/pages/onBoardingPage.dart';
+import 'package:budget/pages/onboarding/feature_scene_media.dart';
+import 'package:budget/pages/onboarding/onboarding_motion_media.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
@@ -47,63 +50,80 @@ class AboutPageState extends State<AboutPage> {
             amountLight: 0.2, amountDark: 0.6)
         : getColor(context, "lightDarkAccent");
 
+    final ProTokens pro = context.pro;
     Widget ezwalletInformation = Column(
       children: [
-        Wrap(
-          alignment: WrapAlignment.center,
-          runAlignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: Image(
-                image: AssetImage(AppIconService.activePreset.assetPath),
-                height: 72,
-                width: 72,
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                Tappable(
-                  borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-                  onLongPress: () {
-                    if (allowDebugFlags) {
-                      pushRoute(
-                        context,
-                        DebugPage(),
-                      );
-                    }
-                  },
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(
-                        vertical: 3, horizontal: 10),
-                    child: TextFont(
-                      text: globalAppName,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 26,
-                      textAlign: TextAlign.start,
-                      maxLines: 2,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: FeatureSceneMedia(
+            scene: OnboardingMediaScene.welcome,
+            height: 176,
+            borderRadius: BorderRadius.circular(20),
+            showBottomScrim: true,
+            scrimOpacity: pro.isDark ? 0.90 : 0.92,
+            borderColor: pro.borderSubtle,
+            alignment: const Alignment(0, -0.15),
+            overlayChild: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image(
+                      image: AssetImage(AppIconService.activePreset.assetPath),
+                      height: 60,
+                      width: 60,
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                      vertical: 0, horizontal: 10),
-                  child: TextFont(
-                    text: getVersionString(),
-                    fontSize: 14,
-                    textColor: getColor(context, "textLight"),
-                    textAlign: TextAlign.start,
-                    maxLines: 2,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Tappable(
+                          borderRadius:
+                              getPlatform() == PlatformOS.isIOS ? 10 : 15,
+                          onLongPress: () {
+                            if (allowDebugFlags) {
+                              pushRoute(
+                                context,
+                                DebugPage(),
+                              );
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.symmetric(
+                                vertical: 2, horizontal: 6),
+                            child: TextFont(
+                              text: globalAppName,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 24,
+                              textColor: pro.textPrimary,
+                              textAlign: TextAlign.start,
+                              maxLines: 2,
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                              vertical: 0, horizontal: 6),
+                          child: TextFont(
+                            text: getVersionString(),
+                            fontSize: 13.5,
+                            textColor: pro.textSecondary,
+                            textAlign: TextAlign.start,
+                            maxLines: 2,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            )
-          ],
+                ],
+              ),
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         Padding(
@@ -589,7 +609,7 @@ void openLicensesPage(BuildContext context) {
       applicationLegalese:
           "EZwallet — ${EzWalletPublisherInfo.brandLabel}\n"
               "Email: ${EzWalletPublisherInfo.contactEmail}\n"
-              "Location / Phone: ${EzWalletPublisherInfo.addressPhone}\n\n"
+              "Region: ${EzWalletPublisherInfo.regionEn}\n\n"
               "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE." +
               "\n\n" +
               "exchange-rate-notice-description".tr());

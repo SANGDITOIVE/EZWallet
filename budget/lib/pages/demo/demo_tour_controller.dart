@@ -384,7 +384,7 @@ class DemoTourController extends ChangeNotifier {
               pageNavigationFrameworkKey.currentState?.changePage(0);
             },
             message: (isVi, _) => isVi
-                ? 'Danh sách giờ chỉ hiện ví này.'
+                ? 'Danh sách chỉ hiện ví này.'
                 : 'The list now shows this wallet only.',
           ),
           DemoTourStep(

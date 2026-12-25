@@ -21,13 +21,36 @@ class AndroidPermissionStatuses {
   final bool ignoringBatteryOptimizations;
   final bool postNotificationsEnabled;
   final int androidSdkInt;
+  final String manufacturer;
 
   const AndroidPermissionStatuses({
     this.notificationListenerEnabled = false,
     this.ignoringBatteryOptimizations = false,
     this.postNotificationsEnabled = false,
     this.androidSdkInt = 0,
+    this.manufacturer = '',
   });
+
+  static const List<String> _oemAutoStartBrands = <String>[
+    'xiaomi',
+    'redmi',
+    'poco',
+    'oppo',
+    'realme',
+    'oneplus',
+    'vivo',
+    'iqoo',
+    'huawei',
+    'honor',
+    'samsung',
+    'asus',
+  ];
+
+  bool get hasOemAutoStart {
+    final normalized = manufacturer.toLowerCase();
+    if (normalized.isEmpty) return false;
+    return _oemAutoStartBrands.any(normalized.contains);
+  }
 
   int get grantedCoreCount =>
       (notificationListenerEnabled ? 1 : 0) +
@@ -43,7 +66,8 @@ class AndroidPermissionStatuses {
           notificationListenerEnabled == other.notificationListenerEnabled &&
           ignoringBatteryOptimizations == other.ignoringBatteryOptimizations &&
           postNotificationsEnabled == other.postNotificationsEnabled &&
-          androidSdkInt == other.androidSdkInt;
+          androidSdkInt == other.androidSdkInt &&
+          manufacturer == other.manufacturer;
 
   @override
   int get hashCode => Object.hash(
@@ -51,6 +75,7 @@ class AndroidPermissionStatuses {
         ignoringBatteryOptimizations,
         postNotificationsEnabled,
         androidSdkInt,
+        manufacturer,
       );
 }
 
@@ -128,6 +153,7 @@ class NativeQueueBridge {
               raw['ignoringBatteryOptimizations'] == true,
           postNotificationsEnabled: raw['postNotificationsEnabled'] == true,
           androidSdkInt: (raw['androidSdkInt'] as num?)?.toInt() ?? 0,
+          manufacturer: (raw['manufacturer'] ?? '').toString(),
         );
       }
     } catch (_) {
@@ -161,6 +187,15 @@ class NativeQueueBridge {
   static Future<void> openAppDetailsSettingsStatic() async {
     if (kIsWeb) return;
     await channel.invokeMethod('openAppDetailsSettings');
+  }
+
+  static Future<void> openAutoStartSettingsStatic() async {
+    if (kIsWeb) return;
+    try {
+      await channel.invokeMethod('openAutoStartSettings');
+    } catch (_) {
+      await openAppDetailsSettingsStatic();
+    }
   }
 
   Future<AndroidPermissionStatuses> getAndroidPermissionStatuses() {

@@ -270,8 +270,8 @@ class DemoModeManager {
   /// 2. Re-opens real `db.sqlite` untouched.
   /// 3. Clears `demo_mode_active_v1`.
   /// 4. If [startUsingApp] is `false` ("Thoát demo"), returns to saved step.
-  ///    If [startUsingApp] is `true` ("Bắt đầu dùng thật"), jumps to Step 4
-  ///    (index 3: Create wallet) when policy is already accepted, otherwise
+  ///    If [startUsingApp] is `true` ("Bắt đầu dùng thật"), jumps to Step 5
+  ///    (index 4: Create wallet) when policy is already accepted, otherwise
   ///    jumps to Step 3 (index 2: Policy & consent).
   static Future<int> exitDemoMode({
     required bool startUsingApp,
@@ -284,7 +284,7 @@ class DemoModeManager {
     final savedStep = sp.getInt(demoReturnStepKey) ?? 0;
     final savedFeatureIndex = sp.getInt(demoReturnFeatureIndexKey) ?? 0;
     final targetStep = startUsingApp
-        ? (PolicyConsentPrefs.hasAcceptedCurrentPolicy(sp) ? 3 : 2)
+        ? (PolicyConsentPrefs.hasAcceptedCurrentPolicy(sp) ? 4 : 2)
         : savedStep;
     final targetFeatureIndex = (!startUsingApp && savedStep == 1)
         ? savedFeatureIndex.clamp(0, DemoFeatureTour.values.length - 1)

@@ -1515,16 +1515,21 @@ class PreviewDemoButton extends StatelessWidget {
     final effectiveLabel =
         label ?? (isVi ? 'Xem thử demo' : 'Try the demo');
     if (asTextLink) {
+      final Color linkColor = pro.isDark ? pro.brandLimeText : pro.textPrimary;
       return TextButton(
         style: TextButton.styleFrom(
-          foregroundColor: pro.textSecondary,
+          foregroundColor: linkColor,
           minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18),
         ),
         onPressed: () => _openConfirm(context, isVi),
         child: Text(
           effectiveLabel,
-          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+            color: linkColor,
+          ),
         ),
       );
     }

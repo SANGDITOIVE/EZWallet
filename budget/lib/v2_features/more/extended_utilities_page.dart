@@ -11,6 +11,7 @@ import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/aboutPage.dart';
+import 'package:budget/pages/onboarding/feature_discovery_hub_page.dart';
 import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/budgetsListPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
@@ -329,9 +330,7 @@ class ExtendedUtilitiesView extends StatelessWidget {
                       label: isVi ? 'Trợ giúp' : 'Help',
                       isDark: isDark,
                       onTap: () {
-                        HapticService.instance.play(Haptic.tap);
-                        openUrl(
-                            "https://github.com/SANGDITOIVE/EZWallet#readme");
+                        _openPage(context, const FeatureDiscoveryHubPage());
                       },
                     ),
                   ),

@@ -4,6 +4,7 @@ import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/features/settings/components/settings_components.dart';
 import 'package:budget/features/settings/components/settings_tokens.dart';
 import 'package:budget/pages/activityPage.dart';
+import 'package:budget/pages/onboarding/feature_scene_media.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_data/parsers/auto_rule_consent_prefs.dart';
@@ -150,10 +151,39 @@ class _AutomationHubPageState extends ConsumerState<AutomationHubPage>
     final Duration duration = ProExperienceScope.motionOf(context)
         .resolveDuration(context, const Duration(milliseconds: 200));
 
+    final bool isVi = isVietnameseLocale(context);
+    final int grantedCount = (statuses.notificationListenerEnabled ? 1 : 0) +
+        (statuses.ignoringBatteryOptimizations ? 1 : 0) +
+        (statuses.postNotificationsEnabled ? 1 : 0);
+    final bool allReady = kIsWeb || grantedCount == 3;
+
     return SettingsScaffold(
       title: 'settings_v3.hub.automation'.tr(),
       onRefresh: _refreshStatuses,
       children: <Widget>[
+        FeatureAmbientBanner(
+          title: isVi ? 'Tự động đọc thông báo' : 'Auto-capture engine',
+          subtitle: kIsWeb
+              ? (isVi
+                  ? 'Tính năng đọc thông báo ngân hàng chỉ hỗ trợ trên Android.'
+                  : 'Bank notification capture is available on Android only.')
+              : (allReady
+                  ? (isVi
+                      ? 'Tất cả quyền đã sẵn sàng để đưa giao dịch vào hàng chờ.'
+                      : 'All permissions are ready to queue bank transactions.')
+                  : (isVi
+                      ? 'Hoàn tất cấp quyền để tự động nhận diện giao dịch ngân hàng.'
+                      : 'Grant missing permissions to capture bank alerts automatically.')),
+          trailing: SettingStatusChip(
+            label: kIsWeb ? 'v2.auto.android_only'.tr() : '$grantedCount/3',
+            tone: kIsWeb
+                ? SettingChipTone.neutral
+                : (allReady
+                    ? SettingChipTone.healthy
+                    : SettingChipTone.warning),
+          ),
+        ),
+        const SizedBox(height: 16),
         // Group 1: Auto-capture permissions (1 single Open App Info at footer)
         SettingGroupCard(
           title: 'settings_v3.auto.group_perms'.tr(),

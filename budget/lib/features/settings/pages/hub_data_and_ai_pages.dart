@@ -2,6 +2,7 @@
 import 'package:budget/core/motion/motion_navigation.dart';
 import 'package:budget/features/settings/components/settings_components.dart';
 import 'package:budget/features/settings/components/settings_tokens.dart';
+import 'package:budget/pages/onboarding/feature_scene_media.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/multi_ai_client.dart';
@@ -776,9 +777,29 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
         ? _slots.where((AiApiSlot s) => s.enabled && s.isConfigured).length
         : 0;
 
+    final bool isVi = isVietnameseLocale(context);
     return SettingsScaffold(
       title: 'settings_v3.hub.ai_assistant'.tr(),
       children: <Widget>[
+        FeatureAmbientBanner(
+          title: isVi ? 'Trợ lý AI & Giọng nói' : 'AI & Offline Voice',
+          subtitle: activeCount > 0
+              ? (isVi
+                  ? 'Đang bật $activeCount kết nối AI cho hóa đơn và giọng nói.'
+                  : '$activeCount active AI slot(s) ready for receipts and voice.')
+              : (isVi
+                  ? 'Thêm API key của bạn để quét hóa đơn & phân tích nâng cao.'
+                  : 'Add your own API key to enable advanced receipt & voice parsing.'),
+          trailing: SettingStatusChip(
+            label: activeCount > 0
+                ? (isVi ? '$activeCount hoạt động' : '$activeCount active')
+                : (isVi ? 'Chưa cấu hình' : 'Not set'),
+            tone: activeCount > 0
+                ? SettingChipTone.healthy
+                : SettingChipTone.neutral,
+          ),
+        ),
+        const SizedBox(height: 16),
         SettingGroupCard(
           children: <Widget>[
             SettingRow.toggle(

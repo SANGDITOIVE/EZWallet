@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
+import 'package:budget/pages/onboarding/feature_scene_media.dart';
+import 'package:budget/pages/onboarding/onboarding_motion_media.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
@@ -324,65 +326,93 @@ class _HomeStockPortfolioCardState
     Color textSecondary,
     Color accent,
   ) {
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: accent.withOpacity(0.14),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(Icons.candlestick_chart_rounded, color: accent, size: 22),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
+    final pro = context.pro;
+    return FeatureSceneMedia(
+      scene: OnboardingMediaScene.stocks,
+      height: 132,
+      borderRadius: BorderRadius.circular(16),
+      showBottomScrim: true,
+      scrimOpacity: pro.isDark ? 0.90 : 0.92,
+      alignment: const Alignment(0, -0.1),
+      overlayChild: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    stockTr(
+                      context,
+                      'v2.stocks.empty_onboarding_title',
+                      vi: 'Theo dõi cổ phiếu VN',
+                      en: 'Track VN stocks',
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    stockTr(
+                      context,
+                      'v2.stocks.empty_onboarding_desc',
+                      vi: 'Tạo ví chứng khoán để tách riêng tiền mặt & cổ phiếu.',
+                      en: 'Create a securities wallet to separate cash & stocks.',
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: textSecondary,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: pro.pillSelectedBg,
+                foregroundColor: pro.pillSelectedFg,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                minimumSize: const Size(0, 36),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: () => pushRoute(
+                context,
+                AddWalletPage(
+                  routesToPopAfterDelete: RoutesToPopAfterDelete.None,
+                  initialIsSecurities: true,
+                ),
+              ),
+              child: Text(
                 stockTr(
                   context,
-                  'v2.stocks.empty_onboarding_title',
-                  vi: 'Theo dõi cổ phiếu VN',
-                  en: 'Track VN stocks',
+                  'v2.stocks.create_wallet_cta',
+                  vi: 'Tạo ví',
+                  en: 'Create wallet',
                 ),
-                style: TextStyle(
-                  fontSize: 14,
+                style: const TextStyle(
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: textPrimary,
                 ),
               ),
-              Text(
-                stockTr(
-                  context,
-                  'v2.stocks.empty_onboarding_desc',
-                  vi: 'Tạo ví chứng khoán để tách riêng tiền mặt & cổ phiếu.',
-                  en: 'Create a securities wallet to separate cash & stocks.',
-                ),
-                style: TextStyle(fontSize: 11.5, color: textSecondary),
-              ),
-            ],
-          ),
-        ),
-        TextButton(
-          onPressed: () => pushRoute(
-            context,
-            AddWalletPage(
-              routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-              initialIsSecurities: true,
             ),
-          ),
-          child: Text(
-            stockTr(
-              context,
-              'v2.stocks.create_wallet_cta',
-              vi: 'Tạo ví',
-              en: 'Create wallet',
-            ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

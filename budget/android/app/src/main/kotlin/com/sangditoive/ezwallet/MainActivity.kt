@@ -246,7 +246,8 @@ class MainActivity : FlutterFragmentActivity() {
                                 "ignoringBatteryOptimizations" to ignoringBattery,
                                 "isPowerSaveMode" to isPowerSave,
                                 "postNotificationsEnabled" to postNotifications,
-                                "androidSdkInt" to Build.VERSION.SDK_INT
+                                "androidSdkInt" to Build.VERSION.SDK_INT,
+                                "manufacturer" to (Build.MANUFACTURER ?: "")
                             )
                         )
                     }
@@ -296,6 +297,43 @@ class MainActivity : FlutterFragmentActivity() {
                         )
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         startActivity(intent)
+                        result.success(true)
+                    }
+                    "openAutoStartSettings" -> {
+                        val candidates = listOf(
+                            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+                            ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+                            ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+                            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                            ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"),
+                            ComponentName("com.asus.mobilemanager", "com.asus.mobilemanager.MainActivity")
+                        )
+                        var launched = false
+                        for (component in candidates) {
+                            try {
+                                val intent = Intent().apply {
+                                    this.component = component
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                if (packageManager.resolveActivity(intent, 0) != null) {
+                                    startActivity(intent)
+                                    launched = true
+                                    break
+                                }
+                            } catch (_: Exception) {
+                            }
+                        }
+                        if (!launched) {
+                            try {
+                                val fallback = Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null)
+                                )
+                                fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(fallback)
+                            } catch (_: Exception) {
+                            }
+                        }
                         result.success(true)
                     }
                     else -> result.notImplemented()

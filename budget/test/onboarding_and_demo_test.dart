@@ -1,10 +1,12 @@
 import 'dart:ffi' show DynamicLibrary;
 import 'dart:io';
 
+import 'package:budget/core/theme/app_style.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/demo_feature_tour.dart';
 import 'package:budget/database/generatePreviewData.dart';
+import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/main.dart' show resolveSafeTimezoneLocation;
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
@@ -18,6 +20,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/network/wifi_only_download_prefs.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/parsers/auto_rule_consent_prefs.dart';
+import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_data/parsers/rules_ota_updater.dart';
 import 'package:budget/v2_data/parsers/structural_fingerprint.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart'
@@ -296,7 +299,7 @@ void main() {
       expect(jumpWithoutPolicy, 2);
       await database.close();
 
-      // With policy accepted -> Step 4 (index 3: Create wallet)
+      // With policy accepted -> Step 5 (index 4: Create wallet)
       database = openTmpDb(DemoModeManager.realDbName);
       await PolicyConsentPrefs.recordAcceptance(sharedPreferences);
       await DemoModeManager.enterDemoMode(
@@ -307,7 +310,7 @@ void main() {
         startUsingApp: true,
         prefs: sharedPreferences,
       );
-      expect(jumpWithPolicy, 3);
+      expect(jumpWithPolicy, 4);
       await database.close();
     });
 
@@ -424,8 +427,11 @@ void main() {
   });
 
   group('Legal docs & Demo banner across Pro themes and viewports', () {
-    testWidgets('LegalDocPage shows verbatim publisher info in VI and EN',
+    testWidgets('LegalDocPage shows verbatim publisher info, TOC, hides phone & tech jargon, and hides draft when disabled',
         (tester) async {
+      addTearDown(() => LegalDocPage.showDraftOverride = null);
+      LegalDocPage.showDraftOverride = false;
+
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [ProTokens.dark]),
@@ -445,24 +451,39 @@ void main() {
         findsWidgets,
       );
       expect(find.textContaining('lequangdai.spc@gmail.com'), findsWidgets);
-      expect(
-        find.textContaining('HANOI - VIETNAM - 84+ 865366368'),
-        findsWidgets,
-      );
-      expect(find.textContaining('Khu vực / SĐT:'), findsWidgets);
-      expect(find.textContaining('Địa chỉ / SĐT:'), findsNothing);
+      expect(find.textContaining('865366368'), findsNothing);
+      expect(find.textContaining('Khu vực:'), findsWidgets);
+      expect(find.textContaining('Hà Nội, Việt Nam'), findsWidgets);
+      expect(find.text('Mục lục'), findsOneWidget);
+      expect(find.textContaining('BẢN NHÁP'), findsNothing);
       expect(find.textContaining('BẬT SẴN'), findsWidgets);
       expect(find.textContaining('Gửi thống kê ẩn danh'), findsWidgets);
       expect(find.textContaining('Tự động ghi nhận & Thông báo'), findsWidgets);
 
+      for (final jargon in [
+        'schemaVersion',
+        'appBuild',
+        'packageName',
+        'patternHash',
+        'ephemeralBucket',
+        'Cloudflare Worker',
+        'abstractTemplate',
+      ]) {
+        expect(find.textContaining(jargon), findsNothing,
+            reason: 'Technical identifier "$jargon" leaked in LegalDocPage VI');
+      }
+
       // Toggle to English and scroll to section 2
       await tester.tap(find.text('EN'));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView), const Offset(0, -350));
+      expect(find.text('Contents'), findsOneWidget);
+      expect(find.textContaining('DRAFT'), findsNothing);
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -350));
       await tester.pumpAndSettle();
       expect(find.textContaining('ENABLED BY DEFAULT'), findsWidgets);
       expect(find.textContaining('Share anonymous stats'), findsWidgets);
       expect(find.textContaining('Auto-capture & Alerts'), findsWidgets);
+      expect(find.textContaining('865366368'), findsNothing);
     });
 
     for (final entry in <String, ProTokens>{
@@ -780,8 +801,11 @@ void main() {
       await database.close();
     });
 
-    testWidgets('LegalDocPage displays DRAFT and Vietnamese precedence notice in EN',
+    testWidgets('LegalDocPage displays DRAFT (in debug) and Vietnamese precedence notice in EN',
         (tester) async {
+      addTearDown(() => LegalDocPage.showDraftOverride = null);
+      LegalDocPage.showDraftOverride = true;
+
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData.dark().copyWith(extensions: const [ProTokens.dark]),
@@ -918,6 +942,7 @@ void main() {
               data: MediaQueryData(
                 size: size,
                 disableAnimations: reduceMotion,
+                platformBrightness: tokens.brightness,
               ),
               child: OnBoardingPage(
                 key: ValueKey<String>(label),
@@ -1044,7 +1069,10 @@ void main() {
               useMaterial3: true,
             ).copyWith(extensions: [tokens]),
             home: MediaQuery(
-              data: MediaQueryData(size: size),
+              data: MediaQueryData(
+                size: size,
+                platformBrightness: tokens.brightness,
+              ),
               child: OnBoardingPage(
                 key: ValueKey<String>('tablet-story-$label'),
                 enableVideo: false,
@@ -1079,7 +1107,10 @@ void main() {
                 useMaterial3: true,
               ).copyWith(extensions: [tokens]),
               home: MediaQuery(
-                data: MediaQueryData(size: size),
+                data: MediaQueryData(
+                  size: size,
+                  platformBrightness: tokens.brightness,
+                ),
                 child: OnBoardingPage(
                   key: ValueKey<String>('tablet-form-$label-$step'),
                   initialStep: step,
@@ -1119,7 +1150,10 @@ void main() {
               useMaterial3: true,
             ).copyWith(extensions: [tokens]),
             home: MediaQuery(
-              data: const MediaQueryData(size: size),
+              data: MediaQueryData(
+                size: size,
+                platformBrightness: tokens.brightness,
+              ),
               child: OnBoardingPage(
                 key: ValueKey<String>('portrait-story-$label'),
                 enableVideo: false,
@@ -1147,7 +1181,10 @@ void main() {
               useMaterial3: true,
             ).copyWith(extensions: [tokens]),
             home: MediaQuery(
-              data: const MediaQueryData(size: size),
+              data: MediaQueryData(
+                size: size,
+                platformBrightness: tokens.brightness,
+              ),
               child: OnBoardingPage(
                 key: ValueKey<String>('portrait-form-$label'),
                 initialStep: 2,
@@ -1180,6 +1217,208 @@ void main() {
         final loc = resolveSafeTimezoneLocation(raw);
         expect(loc.name, isNotEmpty, reason: 'Failed for raw tz=$raw');
       }
+    });
+
+    test('AndroidPermissionStatuses detects OEM autostart brands accurately', () {
+      expect(
+        const AndroidPermissionStatuses(manufacturer: 'Xiaomi').hasOemAutoStart,
+        isTrue,
+      );
+      expect(
+        const AndroidPermissionStatuses(manufacturer: 'samsung').hasOemAutoStart,
+        isTrue,
+      );
+      expect(
+        const AndroidPermissionStatuses(manufacturer: 'Google').hasOemAutoStart,
+        isFalse,
+      );
+      expect(
+        const AndroidPermissionStatuses().hasOemAutoStart,
+        isFalse,
+      );
+    });
+
+    testWidgets(
+        'OnBoardingPage follows device brightness (dark->Web3 Dark, light->Pocket Light)',
+        (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(412, 915),
+              platformBrightness: Brightness.dark,
+            ),
+            child: OnBoardingPage(
+              key: ValueKey<String>('device-dark'),
+              enableVideo: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      final darkCtx = tester.element(find.byType(OnBoardingPageBody));
+      expect(darkCtx.pro.style, ProStyle.okx);
+      expect(darkCtx.pro.brightness, Brightness.dark);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(412, 915),
+              platformBrightness: Brightness.light,
+            ),
+            child: OnBoardingPage(
+              key: ValueKey<String>('device-light'),
+              enableVideo: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      final lightCtx = tester.element(find.byType(OnBoardingPageBody));
+      expect(lightCtx.pro.style, ProStyle.pocketGlass);
+      expect(lightCtx.pro.brightness, Brightness.light);
+    });
+
+    testWidgets('OnBoardingPage v4 copy, check icon, footer notes, and step order work cleanly',
+        (tester) async {
+      final prevDb = _inMemoryDb();
+      database = prevDb;
+      addTearDown(() async {
+        await tester.runAsync(() async {
+          await prevDb
+              .close()
+              .timeout(const Duration(seconds: 2), onTimeout: () {});
+        });
+      });
+      await tester.runAsync(() async {
+        await initializeDefaultDatabase();
+      });
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(412, 915),
+              platformBrightness: Brightness.light,
+            ),
+            child: OnBoardingPage(
+              enableVideo: false,
+              showPhoneSetupOverride: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // Welcome v4 copy
+      expect(find.text('Tiền bạc, gọn một chỗ.'), findsOneWidget);
+      expect(find.text('Ghi nhanh, quản lý dễ dàng'), findsOneWidget);
+      expect(find.text('Trải nghiệm'), findsOneWidget);
+
+      // Slide 0: Voice
+      await tester.tap(find.text('Bắt đầu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Giữ và nói để nhập liệu'), findsOneWidget);
+      expect(find.text('Ăn phở Thìn hết 65 nghìn tiền mặt'), findsOneWidget);
+      expect(find.text('Cần tải gói dữ liệu (~28–38 MB)'), findsOneWidget);
+
+      // Slide 1: Notifications (inline check icon, no Android note)
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Ngân hàng báo. Đã ghi nhận'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+      expect(find.text('Chỉ trên Android.'), findsNothing);
+
+      // Slide 2: Receipt -> Slide 3: Wallets -> Slide 4: Stocks -> Slide 5: Plugins
+      for (int i = 0; i < 4; i++) {
+        await tester.tap(find.text('Tiếp tục'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Tiện lợi - Cá nhân hóa'), findsOneWidget);
+      expect(find.text('Chỉ trên Android.'), findsNothing);
+
+      // Step 2: Policy
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dữ liệu của bạn'), findsOneWidget);
+      expect(
+        find.text('Có thể tùy chỉnh lại bất cứ khi nào trong Cài đặt'),
+        findsOneWidget,
+      );
+
+      // Step 3: Permissions & Why
+      await tester.tap(find.text('Đồng ý và tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quyền và lý do'), findsOneWidget);
+      expect(find.text('Ứng dụng chỉ hỏi khi bạn cần dùng.'), findsOneWidget);
+
+      // Step 4: Create First Wallet (with Skip)
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tạo ví đầu tiên'), findsOneWidget);
+      expect(find.text('Bỏ qua'), findsOneWidget);
+
+      // Skip wallet -> Step 5: Phone Setup (Android)
+      await tester.ensureVisible(find.text('Bỏ qua'));
+      await tester.tap(find.text('Bỏ qua'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.text('Thiết lập điện thoại'), findsOneWidget);
+      expect(find.text('Cho phép thông báo'), findsOneWidget);
+      expect(find.text('Quyền đọc thông báo'), findsOneWidget);
+      expect(find.text('Không giới hạn tiết kiệm pin'), findsOneWidget);
+
+      // Non-blocking continue -> Step 6: Done
+      await tester.ensureVisible(find.text('Tiếp tục'));
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hoàn tất'), findsOneWidget);
+      expect(find.text('Thống kê ẩn danh'), findsOneWidget);
+      expect(find.text('Quyền thông báo, giọng nói, khóa AI'), findsOneWidget);
+
+      // Non-Android skips Phone Setup step directly from Wallet -> Done
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(412, 915),
+              platformBrightness: Brightness.dark,
+            ),
+            child: OnBoardingPage(
+              key: ValueKey<String>('no-phone-setup'),
+              initialStep: 4,
+              enableVideo: false,
+              showPhoneSetupOverride: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Tạo ví đầu tiên'), findsOneWidget);
+      await tester.ensureVisible(find.text('Bỏ qua'));
+      await tester.tap(find.text('Bỏ qua'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pumpAndSettle();
+      expect(find.text('Hoàn tất'), findsOneWidget);
+      expect(find.text('Thiết lập điện thoại'), findsNothing);
     });
   });
 }

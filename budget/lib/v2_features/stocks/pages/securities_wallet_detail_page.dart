@@ -10,6 +10,8 @@ import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/pages/demo/demo_tour_controller.dart';
 import 'package:budget/pages/demo/demo_tour_targets.dart';
+import 'package:budget/pages/onboarding/feature_scene_media.dart';
+import 'package:budget/pages/onboarding/onboarding_motion_media.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
@@ -518,15 +520,80 @@ class _SecuritiesWalletDetailPageState
     final isVi = isVietnameseLocale(context);
     final isDark = brightness == Brightness.dark;
     if (summary.holdings.isEmpty) {
+      final pro = context.pro;
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            isVi
-                ? 'Chưa có mã cổ phiếu đang nắm giữ.\nBấm "Thêm lệnh" hoặc icon quét ảnh để nhập lệnh khớp.'
-                : 'No holdings yet.\nTap "Add order" or the scan icon to record a trade.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: isDark ? Colors.white60 : Colors.black54),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 96),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FeatureSceneMedia(
+                  scene: OnboardingMediaScene.stocks,
+                  height: 176,
+                  borderRadius: BorderRadius.circular(20),
+                  showBottomScrim: true,
+                  alignment: const Alignment(0, -0.1),
+                  borderColor: pro.borderSubtle,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  isVi
+                      ? 'Chưa có mã cổ phiếu đang nắm giữ.\nBấm "Thêm lệnh" hoặc quét ảnh để nhập lệnh khớp.'
+                      : 'No holdings yet.\nTap "Add order" or scan a screenshot to record a trade.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.45,
+                    color: isDark ? Colors.white70 : Colors.black54,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: pro.pillSelectedBg,
+                        foregroundColor: pro.pillSelectedFg,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 11,
+                        ),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: () => showAddStockTradeSheet(
+                        context,
+                        walletPk: widget.walletPk,
+                      ),
+                      child: Text(
+                        isVi ? 'Thêm lệnh' : 'Add order',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: pro.textPrimary,
+                        side: BorderSide(color: pro.borderSubtle),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 11,
+                        ),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: _openScannerForOrder,
+                      child: Text(
+                        isVi ? 'Quét ảnh lệnh' : 'Scan order',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       );

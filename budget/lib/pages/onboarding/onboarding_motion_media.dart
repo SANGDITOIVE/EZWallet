@@ -470,6 +470,7 @@ class OnboardingMediaLayer extends StatefulWidget {
     this.parallaxOffset = 0.0,
     this.alignment = Alignment.center,
     this.fit = BoxFit.cover,
+    this.animatePosterFallback = true,
   });
 
   final OnboardingMediaScene scene;
@@ -478,6 +479,11 @@ class OnboardingMediaLayer extends StatefulWidget {
   final double parallaxOffset;
   final Alignment alignment;
   final BoxFit fit;
+
+  /// When false, the fallback poster remains completely static (no repeating
+  /// idle drift/scale animation). Use false for reusable in-app cards so
+  /// widget tests and dense app screens never run idle repeating animations.
+  final bool animatePosterFallback;
 
   @override
   State<OnboardingMediaLayer> createState() => _OnboardingMediaLayerState();
@@ -517,7 +523,8 @@ class _OnboardingMediaLayerState extends State<OnboardingMediaLayer>
     final videoReady = widget.pool.shouldPlayVideo &&
         controller != null &&
         controller.value.isInitialized;
-    final shouldAnimatePoster = widget.pool.allowPosterMotion &&
+    final shouldAnimatePoster = widget.animatePosterFallback &&
+        widget.pool.allowPosterMotion &&
         !videoReady &&
         widget.pool.isPosterOnlyFallback(videoPath);
 
@@ -614,7 +621,8 @@ class _OnboardingMediaLayerState extends State<OnboardingMediaLayer>
                   child: AnimatedBuilder(
                     animation: _posterCurve,
                     builder: (context, child) {
-                      final active = widget.pool.allowPosterMotion &&
+                      final active = widget.animatePosterFallback &&
+                          widget.pool.allowPosterMotion &&
                           !showVideo &&
                           posterOnlyFallback;
                       if (!active) return child!;

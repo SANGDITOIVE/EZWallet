@@ -4,6 +4,8 @@ import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/demo/demo_tour_controller.dart';
 import 'package:budget/pages/demo/demo_tour_targets.dart';
+import 'package:budget/pages/onboarding/feature_scene_media.dart';
+import 'package:budget/pages/onboarding/onboarding_motion_media.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'dart:convert';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -1327,20 +1329,18 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
           child: Column(
             children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: t.bgElevated,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.extension_outlined,
-                  size: 24,
-                  color: t.textSecondary,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 340),
+                child: FeatureSceneMedia(
+                  scene: OnboardingMediaScene.plugins,
+                  height: 176,
+                  borderRadius: BorderRadius.circular(18),
+                  showBottomScrim: true,
+                  alignment: const Alignment(0, -0.1),
+                  borderColor: t.borderSubtle,
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Text(
                 'Chưa có plugin nào',
                 style: TextStyle(
@@ -1351,7 +1351,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Cài các tiện ích chính thức đã xác minh từ kho EZWallet. App vẫn gọn nhẹ, dữ liệu sổ sách được cô lập.',
+                'Cài các tiện ích chính thức đã xác minh từ kho EZWallet. EZWallet vẫn gọn nhẹ, dữ liệu sổ sách được cô lập.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13.5,
