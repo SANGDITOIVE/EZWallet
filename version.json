@@ -1,9 +1,9 @@
 {
-  "versionCode": 2480,
-  "versionName": "5.19.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.19.0%2B2480/ezwallet-5.19.0%2B2480.apk",
-  "sha256": "9082be512bd38deeaf710cf7191fb59e1ec7d051da2d6f52435f3afe4ccb51e0",
-  "changelog": "Ra mắt nền tảng Plugin Offline (Giai đoạn 0, Android): sandbox WebView cô lập theo từng plugin, nâng cấp CSDL v49, quản lý cài/gỡ/phục hồi (rollback & kiểm tra checksum) và plugin mẫu Sổ tay Offline.",
+  "versionCode": 2481,
+  "versionName": "5.19.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.19.1%2B2481/ezwallet-5.19.1%2B2481.apk",
+  "sha256": "897685e95a26bbcf0b69ae9522c8dab742b96ac84b8ef3ee01346da009d4d18b",
+  "changelog": "Sửa lỗi cầu nối JS vùng cô lập plugin (trước đây kẹt 'Đang kết nối vùng cô lập...', không đồng bộ giao diện sáng/tối và không nạp lại ghi chú đã lưu), khắc phục race condition khi khởi tạo WebView và thêm fallback sang version.json khi GitHub API lỗi 5xx/timeout.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T07:16:32.000000Z"
+  "publishedAt": "2026-12-25T07:34:02.097823Z"
 }
