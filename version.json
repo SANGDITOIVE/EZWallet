@@ -1,9 +1,9 @@
 {
-  "versionCode": 2489,
-  "versionName": "5.24.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.24.0%2B2489/ezwallet-5.24.0%2B2489.apk",
-  "sha256": "6ab1610f2438784461514319998ce5d733b06a4dc4bc36cbca3cc52cda62495a",
-  "changelog": "Nâng cấp Onboarding v3 toàn màn hình theo giao diện Pro (Web3 & Pocket Glass), chọn ngôn ngữ cờ VN/UK ngay trang đầu, chế độ Demo cách ly 4 ví VND với biểu đồ Net Worth chuẩn và hướng dẫn tương tác trực tiếp T1–T6.",
+  "versionCode": 2490,
+  "versionName": "5.24.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.24.1%2B2490/ezwallet-5.24.1%2B2490.apk",
+  "sha256": "0dfb0bbcf5e3ba039ba1be4387c6a35d9b8303533a89709e3f3e6a70aeba741a",
+  "changelog": "Bổ sung đủ 16/16 ảnh poster WebP cho Onboarding v3 (hoàn thiện Chứng khoán sáng, Plugin sáng/tối và đầu trang form dùng chung sáng/tối theo phong cách Web3 & Pocket Glass).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T10:56:47.868594Z"
+  "publishedAt": "2026-12-25T12:55:02.163647Z"
 }
