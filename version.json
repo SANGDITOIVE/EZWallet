@@ -1,7 +1,7 @@
 {
   "versionCode": 2495,
   "versionName": "5.25.4",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.4%2B2495/ezwallet-5.25.4.2495.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.4%2B2495/ezwallet-5.25.4%2B2495.apk",
   "sha256": "2e516721a26408a2539584bfa5d11863a5baf48aded7b5f820bff23e2861227b",
   "changelog": "Sửa lỗi nghiêm trọng trên Tablet bị kẹt màn hình đen và xoay vòng vô hạn khi mở Chế độ Demo hoặc vào Trang chủ:\n- Sửa `popRoute` / `maybePopRoute` / `popAllRoutes` ưu tiên đóng popup/dialog/bottom sheet trên Root Navigator của tablet, không bao giờ pop nhầm màn hình Onboarding/Trang chủ bên dưới gây nền đen và kẹt vòng xoay.\n- Chuyển `selectedWalletPkController` sang broadcast stream để không còn crash `Stream has already been listened to` khi chuyển đổi sang cơ sở dữ liệu Demo.\n- Thêm `hasOnboardedNotifier` đồng bộ tức thì chuyển từ Onboarding sang Trang chủ và hiển thị Tablet Dock đúng lúc.\n- Bổ sung cơ chế timeout + `try/finally` cho `enterDemoMode` / `exitDemoMode` để đảm bảo loading popup luôn đóng an toàn.",
   "forceUpdate": false,
