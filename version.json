@@ -1,7 +1,7 @@
 {
   "versionCode": 2480,
   "versionName": "5.19.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.19.0+2480/ezwallet-5.19.0.2480.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.19.0%2B2480/ezwallet-5.19.0%2B2480.apk",
   "sha256": "9082be512bd38deeaf710cf7191fb59e1ec7d051da2d6f52435f3afe4ccb51e0",
   "changelog": "Ra mắt nền tảng Plugin Offline (Giai đoạn 0, Android): sandbox WebView cô lập theo từng plugin, nâng cấp CSDL v49, quản lý cài/gỡ/phục hồi (rollback & kiểm tra checksum) và plugin mẫu Sổ tay Offline.",
   "forceUpdate": false,
