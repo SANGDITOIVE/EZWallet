@@ -196,6 +196,37 @@ class OnboardingVideoPool extends ChangeNotifier {
 
   bool hasFailed(String assetPath) => _failedAssets.contains(assetPath);
 
+  /// True only when no MP4 is available (missing from bundle or failed to
+  /// initialize), so the poster should display gentle idle motion. While a
+  /// bundled MP4 is initializing or ready, returns false so frame 0 of the
+  /// poster and frame 0 of the video stay locked 1:1 with zero scale jump.
+  bool isPosterOnlyFallback(String assetPath) =>
+      _failedAssets.contains(assetPath);
+
+  /// Lightweight swipe-time activation: switches active playback to an
+  /// already-initialized controller and pauses others WITHOUT calling
+  /// `dispose()` or `initialize()` mid-drag/fling.
+  void activateDuringSwipe(String activeAsset) {
+    if (_disposed) return;
+    _activeAsset = activeAsset;
+    if (!enableVideo || _motionDisabled) return;
+
+    bool changed = false;
+    for (final entry in _controllers.entries) {
+      final c = entry.value;
+      if (!c.value.isInitialized) continue;
+      if (entry.key == activeAsset) {
+        if (!_pausedByLifecycle && !c.value.isPlaying) {
+          unawaited(c.play());
+          changed = true;
+        }
+      } else if (c.value.isPlaying) {
+        unawaited(c.pause());
+      }
+    }
+    if (changed) _safeNotify();
+  }
+
   void setMotionDisabled(bool disabled) {
     if (_motionDisabled == disabled) return;
     _motionDisabled = disabled;
@@ -486,7 +517,9 @@ class _OnboardingMediaLayerState extends State<OnboardingMediaLayer>
     final videoReady = widget.pool.shouldPlayVideo &&
         controller != null &&
         controller.value.isInitialized;
-    final shouldAnimatePoster = widget.pool.allowPosterMotion && !videoReady;
+    final shouldAnimatePoster = widget.pool.allowPosterMotion &&
+        !videoReady &&
+        widget.pool.isPosterOnlyFallback(videoPath);
 
     if (shouldAnimatePoster) {
       if (!_posterMotionController.isAnimating) {
@@ -514,117 +547,115 @@ class _OnboardingMediaLayerState extends State<OnboardingMediaLayer>
     final posterPath = widget.scene.posterAssetPath(isLight: widget.isLight);
 
     return ClipRect(
-      child: Transform.translate(
-        offset: Offset(widget.parallaxOffset, 0),
-        child: Transform.scale(
-          // Slight overscan prevents exposed edges during parallax shift.
-          scale: widget.parallaxOffset.abs() > 0.1 ? 1.08 : 1.0,
-          child: ColoredBox(
-            color: pro.bgBase,
-            child: ListenableBuilder(
-              listenable: widget.pool,
-              builder: (context, _) {
-                final controller = widget.pool.controllerFor(videoPath);
-                final showVideo = widget.pool.shouldPlayVideo &&
-                    controller != null &&
-                    controller.value.isInitialized;
+      child: ColoredBox(
+        color: pro.bgBase,
+        child: ListenableBuilder(
+          listenable: widget.pool,
+          builder: (context, _) {
+            final controller = widget.pool.controllerFor(videoPath);
+            final showVideo = widget.pool.shouldPlayVideo &&
+                controller != null &&
+                controller.value.isInitialized;
+            final posterOnlyFallback =
+                widget.pool.isPosterOnlyFallback(videoPath);
 
-                final proAssetsFallback =
-                    widget.scene.fallbackAssetBuilder?.call(assets);
-                Widget buildProOrIconFallback() {
-                  if (proAssetsFallback == null) {
-                    return _IconFallbackBackdrop(
-                      icon: widget.scene.fallbackIcon,
-                      pro: pro,
-                    );
-                  }
+            final proAssetsFallback =
+                widget.scene.fallbackAssetBuilder?.call(assets);
+            Widget buildProOrIconFallback() {
+              if (proAssetsFallback == null) {
+                return _IconFallbackBackdrop(
+                  icon: widget.scene.fallbackIcon,
+                  pro: pro,
+                );
+              }
+              return Image.asset(
+                proAssetsFallback,
+                fit: BoxFit.contain,
+                alignment: const Alignment(0, -0.35),
+                filterQuality: FilterQuality.high,
+                gaplessPlayback: true,
+                errorBuilder: (_, __, ___) => _IconFallbackBackdrop(
+                  icon: widget.scene.fallbackIcon,
+                  pro: pro,
+                ),
+              );
+            }
+
+            final fallbackPosterPath = widget.scene.fallbackPosterAssetPath(
+              isLight: widget.isLight,
+            );
+            final posterImage = Image.asset(
+              posterPath,
+              fit: widget.fit,
+              alignment: widget.alignment,
+              filterQuality: FilterQuality.high,
+              gaplessPlayback: true,
+              errorBuilder: (_, __, ___) {
+                if (fallbackPosterPath != null) {
                   return Image.asset(
-                    proAssetsFallback,
-                    fit: BoxFit.contain,
-                    alignment: const Alignment(0, -0.35),
+                    fallbackPosterPath,
+                    fit: widget.fit,
+                    alignment: widget.alignment,
+                    filterQuality: FilterQuality.high,
                     gaplessPlayback: true,
-                    errorBuilder: (_, __, ___) => _IconFallbackBackdrop(
-                      icon: widget.scene.fallbackIcon,
-                      pro: pro,
-                    ),
+                    errorBuilder: (_, __, ___) => buildProOrIconFallback(),
                   );
                 }
+                return buildProOrIconFallback();
+              },
+            );
 
-                final fallbackPosterPath =
-                    widget.scene.fallbackPosterAssetPath(
-                  isLight: widget.isLight,
-                );
-                final posterImage = Image.asset(
-                  posterPath,
-                  fit: widget.fit,
-                  alignment: widget.alignment,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, __, ___) {
-                    if (fallbackPosterPath != null) {
-                      return Image.asset(
-                        fallbackPosterPath,
-                        fit: widget.fit,
-                        alignment: widget.alignment,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, __, ___) => buildProOrIconFallback(),
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                // 1. Instant frame-0 poster locked 1:1 with video frame 0.
+                // Gentle idle motion only activates when no MP4 is available.
+                RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _posterCurve,
+                    builder: (context, child) {
+                      final active = widget.pool.allowPosterMotion &&
+                          !showVideo &&
+                          posterOnlyFallback;
+                      if (!active) return child!;
+                      final t = _posterCurve.value;
+                      final driftY = (t - 0.5) * 12.0; // ±6px
+                      final scale = 1.0 + 0.025 * t;
+                      return Transform.translate(
+                        offset: Offset(0, driftY),
+                        child: Transform.scale(
+                          scale: scale,
+                          child: child,
+                        ),
                       );
-                    }
-                    return buildProOrIconFallback();
-                  },
-                );
-
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // 1. Instant poster frame (never flashes black) with gentle
-                    // compositor-only idle drift when MP4 video isn't playing.
-                    RepaintBoundary(
-                      child: AnimatedBuilder(
-                        animation: _posterCurve,
-                        builder: (context, child) {
-                          final t = _posterCurve.value;
-                          final active =
-                              widget.pool.allowPosterMotion && !showVideo;
-                          if (!active) return child!;
-                          final driftY = (t - 0.5) * 12.0; // ±6px
-                          final scale = 1.0 + 0.025 * t;
-                          return Transform.translate(
-                            offset: Offset(0, driftY),
-                            child: Transform.scale(
-                              scale: scale,
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: posterImage,
+                    },
+                    child: posterImage,
+                  ),
+                ),
+                // 2. Looping muted video smoothly revealed at exact same scale.
+                if (controller != null && controller.value.isInitialized)
+                  AnimatedOpacity(
+                    opacity: showVideo ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 140),
+                    curve: Curves.easeOut,
+                    child: FittedBox(
+                      fit: widget.fit,
+                      alignment: widget.alignment,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox(
+                        width: controller.value.size.width > 0
+                            ? controller.value.size.width
+                            : 720,
+                        height: controller.value.size.height > 0
+                            ? controller.value.size.height
+                            : 1280,
+                        child: VideoPlayer(controller),
                       ),
                     ),
-                    // 2. Looping muted video smoothly revealed once ready
-                    if (controller != null && controller.value.isInitialized)
-                      AnimatedOpacity(
-                        opacity: showVideo ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOut,
-                        child: FittedBox(
-                          fit: widget.fit,
-                          alignment: widget.alignment,
-                          clipBehavior: Clip.hardEdge,
-                          child: SizedBox(
-                            width: controller.value.size.width > 0
-                                ? controller.value.size.width
-                                : 720,
-                            height: controller.value.size.height > 0
-                                ? controller.value.size.height
-                                : 1280,
-                            child: VideoPlayer(controller),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -796,9 +827,10 @@ class OnboardingFormHeaderMedia extends StatelessWidget {
   }
 }
 
-/// Shared left-panel media for landscape tablet Split-View form steps,
-/// blending smoothly into the right form column via right-edge and vertical
-/// theme-matched gradients.
+/// Shared left-panel media for landscape tablet Split-View form steps.
+/// Keeps the 16:9 `v7_header` artwork at its native aspect ratio (avoiding
+/// ~3× zoom blur inside a tall portrait column) and blends all four edges
+/// smoothly into `pro.bgBase`.
 class OnboardingFormSideMedia extends StatelessWidget {
   const OnboardingFormSideMedia({
     super.key,
@@ -814,54 +846,58 @@ class OnboardingFormSideMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = context.pro.bgBase;
-    return SizedBox.expand(
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          OnboardingMediaLayer(
-            scene: scene,
-            pool: pool,
-            isLight: isLight,
-            alignment: Alignment.center,
-            fit: BoxFit.cover,
-          ),
-          // Seamless right-edge blend into the form column
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  stops: const [0.0, 0.60, 0.88, 1.0],
-                  colors: [
-                    base.withOpacity(0.0),
-                    base.withOpacity(0.0),
-                    base.withOpacity(0.88),
-                    base,
-                  ],
+    return ColoredBox(
+      color: base,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              OnboardingMediaLayer(
+                scene: scene,
+                pool: pool,
+                isLight: isLight,
+                alignment: Alignment.center,
+                fit: BoxFit.cover,
+              ),
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: const [0.0, 0.14, 0.78, 1.0],
+                      colors: [
+                        base,
+                        base.withOpacity(0.0),
+                        base.withOpacity(0.0),
+                        base,
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          // Subtle top and bottom vignette into theme bgBase
-          IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  stops: const [0.0, 0.22, 0.78, 1.0],
-                  colors: [
-                    base.withOpacity(0.55),
-                    base.withOpacity(0.0),
-                    base.withOpacity(0.0),
-                    base.withOpacity(0.75),
-                  ],
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.22, 0.78, 1.0],
+                      colors: [
+                        base,
+                        base.withOpacity(0.0),
+                        base.withOpacity(0.0),
+                        base,
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

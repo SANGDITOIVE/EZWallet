@@ -52,7 +52,11 @@ String? getResolvedFontFamily([String? rawFont]) {
 }
 
 Future<bool> initializeSettings() async {
-  packageInfoGlobal = await PackageInfo.fromPlatform();
+  try {
+    packageInfoGlobal = await PackageInfo.fromPlatform();
+  } catch (e) {
+    debugPrint('initializeSettings PackageInfo non-fatal: $e');
+  }
 
   Map<String, dynamic> userSettings = await getUserSettings();
   if (userSettings["databaseJustImported"] == true) {
@@ -116,13 +120,33 @@ Future<bool> initializeSettings() async {
 
   // Do some actions based on loaded settings
   if (appStateSettings["accentSystemColor"] == true) {
-    appStateSettings["accentColor"] = await getAccentColorSystemString();
+    try {
+      appStateSettings["accentColor"] = await getAccentColorSystemString();
+    } catch (e) {
+      debugPrint('initializeSettings accentSystemColor non-fatal: $e');
+    }
   }
 
-  await attemptToMigrateSetLongTermLoansAmountTo0();
-  await attemptToMigrateMissingCategoryAndObjectiveIcons();
-  attemptToMigrateCustomNumberFormattingSettings();
-  attemptToMigrateProExperienceSettings();
+  try {
+    await attemptToMigrateSetLongTermLoansAmountTo0();
+  } catch (e) {
+    debugPrint('initializeSettings loan migration non-fatal: $e');
+  }
+  try {
+    await attemptToMigrateMissingCategoryAndObjectiveIcons();
+  } catch (e) {
+    debugPrint('initializeSettings icon migration non-fatal: $e');
+  }
+  try {
+    attemptToMigrateCustomNumberFormattingSettings();
+  } catch (e) {
+    debugPrint('initializeSettings number format migration non-fatal: $e');
+  }
+  try {
+    attemptToMigrateProExperienceSettings();
+  } catch (e) {
+    debugPrint('initializeSettings pro migration non-fatal: $e');
+  }
 
   // Avenir, DM Sans and Metropolis lack Vietnamese glyphs (ệ, ặ, ư, ơ, ₫ ...),
   // which caused mixed/broken fonts. Move users to Inconsolata Monospace.
@@ -148,7 +172,8 @@ Future<bool> initializeSettings() async {
   // }
 
   if (appStateSettings["hasOnboarded"] == true) {
-    appStateSettings["numLogins"] = appStateSettings["numLogins"] + 1;
+    final int prevLogins = (appStateSettings["numLogins"] as num?)?.toInt() ?? 0;
+    appStateSettings["numLogins"] = prevLogins + 1;
   }
 
   appStateSettings["appOpenedHour"] = DateTime.now().hour;
@@ -156,7 +181,13 @@ Future<bool> initializeSettings() async {
 
   String? retrievedClientID = await sharedPreferences.getString("clientID");
   if (retrievedClientID == null) {
-    String systemID = await getDeviceInfo();
+    String systemID = '';
+    try {
+      systemID = await getDeviceInfo();
+    } catch (e) {
+      debugPrint('initializeSettings getDeviceInfo non-fatal: $e');
+    }
+    if (systemID.isEmpty) systemID = 'device';
     String newClientID = systemID
             .substring(0, (systemID.length > 17 ? 17 : systemID.length))
             .replaceAll("-", "_") +
@@ -168,15 +199,26 @@ Future<bool> initializeSettings() async {
     clientID = retrievedClientID;
   }
 
-  timeDilation = double.parse(appStateSettings["animationSpeed"].toString());
+  final double parsedSpeed =
+      double.tryParse(appStateSettings["animationSpeed"]?.toString() ?? '') ??
+          1.0;
+  timeDilation = parsedSpeed.clamp(0.25, 4.0);
 
   selectedWalletPkController.add(SelectedWalletPk(
       selectedWalletPk: appStateSettings["selectedWalletPk"] ?? "0"));
 
   Map<String, dynamic> defaultPreferences = await getDefaultPreferences();
 
-  fixHomePageOrder(defaultPreferences, "homePageOrder");
-  fixHomePageOrder(defaultPreferences, "homePageOrderFullScreen");
+  try {
+    fixHomePageOrder(defaultPreferences, "homePageOrder");
+  } catch (e) {
+    debugPrint('initializeSettings fixHomePageOrder non-fatal: $e');
+  }
+  try {
+    fixHomePageOrder(defaultPreferences, "homePageOrderFullScreen");
+  } catch (e) {
+    debugPrint('initializeSettings fixHomePageOrderFullScreen non-fatal: $e');
+  }
 
   // Enforce symmetrical EZwallet 4-tab bar order on first migration
   // and strip any removed legacy "inboxReview" shortcut from the bottom bar.

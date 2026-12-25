@@ -46,6 +46,7 @@ import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/pages/demo/coach_mark_overlay.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
@@ -72,32 +73,94 @@ bool enableDevicePreview = false && kDebugMode;
 bool allowDebugFlags = true || kIsWeb;
 bool allowDangerousDebugFlags = kDebugMode;
 
+/// Resolves a device timezone identifier safely so non-IANA or legacy ROM
+/// values (e.g. `"Asia/Saigon"`, `"GMT+07:00"`, `""`, `null`) never throw
+/// `LocationNotFoundException` during cold start before `runApp()`.
+@visibleForTesting
+tz.Location resolveSafeTimezoneLocation(String? locationName) {
+  final String raw = (locationName ?? '').trim();
+  final List<String> candidates = <String>[
+    if (raw.isNotEmpty) raw,
+    if (raw == 'Asia/Saigon') 'Asia/Ho_Chi_Minh',
+    'Asia/Ho_Chi_Minh',
+    'UTC',
+  ];
+  for (final String name in candidates) {
+    try {
+      return tz.getLocation(name);
+    } catch (_) {
+      // Try next fallback candidate.
+    }
+  }
+  return tz.UTC;
+}
+
 void main() async {
   captureLogs(() async {
     WidgetsFlutterBinding.ensureInitialized();
     PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
     PaintingBinding.instance.imageCache.maximumSize = 120;
 
-    // Run independent cold-start I/O tasks in parallel.
+    // Run independent cold-start I/O tasks in parallel. Every non-fatal task
+    // is guarded with try/catch + timeouts so `runApp()` is guaranteed to fire
+    // even if a platform plugin throws or stalls on a tablet ROM.
     final prefsFuture = SharedPreferences.getInstance();
-    final splashConfigFuture = SplashConfig.load();
-    final localizationFuture = EasyLocalization.ensureInitialized();
+    final splashConfigFuture = SplashConfig.load().then<SplashConfig?>(
+      (cfg) => cfg,
+      onError: (Object e) {
+        debugPrint('SplashConfig.load non-fatal: $e');
+        return null;
+      },
+    );
+    final localizationFuture = EasyLocalization.ensureInitialized().catchError(
+      (Object e) {
+        debugPrint('EasyLocalization.ensureInitialized non-fatal: $e');
+      },
+    );
     final dbFuture = constructDb('db');
-    final currencyFuture = loadCurrencyJSON();
-    final brandCatalogFuture = BrandCatalogService.instance.ensureLoaded();
-    final timezoneNameFuture = FlutterTimezone.getLocalTimezone();
+    final currencyFuture = loadCurrencyJSON()
+        .timeout(const Duration(seconds: 4), onTimeout: () {})
+        .catchError((Object e) {
+      debugPrint('loadCurrencyJSON non-fatal: $e');
+    });
+    final brandCatalogFuture = BrandCatalogService.instance
+        .ensureLoaded()
+        .timeout(const Duration(seconds: 4), onTimeout: () {})
+        .catchError((Object e) {
+      debugPrint('BrandCatalogService.ensureLoaded non-fatal: $e');
+    });
+    final timezoneNameFuture = FlutterTimezone.getLocalTimezone()
+        .then<String?>((v) => v)
+        .timeout(const Duration(seconds: 3), onTimeout: () => null)
+        .catchError((Object e) {
+      debugPrint('FlutterTimezone.getLocalTimezone non-fatal: $e');
+      return null;
+    });
 
     sharedPreferences = await prefsFuture;
-    await DemoModeManager.recoverIfKilledDuringDemo(sharedPreferences);
-    final baseSplashConfig = await splashConfigFuture;
-    final startupIconPreset = AppIconPresets.forId(
-      AppIconService.activeIdFromPrefs(sharedPreferences),
-    );
-    _baseSplashConfigGlobal = baseSplashConfig;
-    _splashConfigGlobal = AppIconService.resolveSplashConfig(
-      baseSplashConfig,
-      startupIconPreset,
-    );
+    try {
+      await DemoModeManager.recoverIfKilledDuringDemo(sharedPreferences);
+    } catch (e) {
+      debugPrint('DemoModeManager.recoverIfKilledDuringDemo non-fatal: $e');
+    }
+
+    try {
+      final baseSplashConfig = await splashConfigFuture;
+      if (baseSplashConfig != null) {
+        final startupIconPreset = AppIconPresets.forId(
+          AppIconService.activeIdFromPrefs(sharedPreferences),
+        );
+        _baseSplashConfigGlobal = baseSplashConfig;
+        _splashConfigGlobal = AppIconService.resolveSplashConfig(
+          baseSplashConfig,
+          startupIconPreset,
+        );
+      }
+    } catch (e) {
+      debugPrint('Splash setup non-fatal: $e');
+      _splashConfigGlobal = null;
+    }
+
     if (kEnableLegacyFirebaseSync) {
       try {
         await Firebase.initializeApp(
@@ -107,18 +170,41 @@ void main() async {
         debugPrint('Firebase initialization skipped/failed safely: $e');
       }
     }
+
     await localizationFuture;
     database = await dbFuture;
     entireAppLoaded = false;
-    final notifFuture = initializeNotifications();
-    await initializeSettings();
+
+    final notifFuture = initializeNotifications()
+        .timeout(const Duration(seconds: 4), onTimeout: () => null)
+        .catchError((Object e) {
+      debugPrint('initializeNotifications non-fatal: $e');
+      return null;
+    });
+
+    try {
+      await initializeSettings();
+    } catch (e) {
+      debugPrint('initializeSettings fallback to defaults: $e');
+      appStateSettings = await getDefaultPreferences();
+      try {
+        attemptToMigrateProExperienceSettings();
+      } catch (_) {}
+    }
+
     await currencyFuture;
     await brandCatalogFuture;
     notificationPayload = await notifFuture;
-    tz.initializeTimeZones();
-    final String? locationName = await timezoneNameFuture;
-    tz.setLocalLocation(tz.getLocation(locationName ?? "America/New_York"));
-    setHighRefreshRate();
+
+    try {
+      tz.initializeTimeZones();
+      final String? locationName = await timezoneNameFuture;
+      tz.setLocalLocation(resolveSafeTimezoneLocation(locationName));
+    } catch (e) {
+      debugPrint('Timezone init non-fatal: $e');
+    }
+
+    unawaited(setHighRefreshRate());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       iconObjects.sort((a, b) => (a.mostLikelyCategoryName ?? a.icon)
           .compareTo((b.mostLikelyCategoryName ?? b.icon)));
@@ -266,7 +352,39 @@ class App extends StatelessWidget {
       builder: (context, child) {
         if (kReleaseMode) {
           ErrorWidget.builder = (FlutterErrorDetails errorDetails) {
-            return Container(color: Colors.transparent);
+            final String rawMsg = errorDetails.exceptionAsString();
+            final String shortMsg =
+                rawMsg.length > 240 ? '${rawMsg.substring(0, 240)}...' : rawMsg;
+            return Material(
+              color: const Color(0xFF111216),
+              child: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Container(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1B1D24),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.12),
+                        ),
+                      ),
+                      child: Text(
+                        'UI error: $shortMsg',
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
           };
         }
 

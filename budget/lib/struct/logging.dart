@@ -50,7 +50,12 @@ captureLogs(Function body) {
     () async {
       await body();
     },
-    (error, stackTrace) {},
+    (error, stackTrace) {
+      debugPrint('Uncaught zone error: $error\n$stackTrace');
+      try {
+        logService.log('UNCAUGHT ERROR: $error\n$stackTrace');
+      } catch (_) {}
+    },
     zoneSpecification: ZoneSpecification(
       print: (Zone self, ZoneDelegate parent, Zone zone, String message) {
         logService.log(message);

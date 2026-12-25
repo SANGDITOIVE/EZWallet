@@ -184,7 +184,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
   late final PageController _storyController = PageController(
     initialPage: _currentStep == 0 ? 0 : (_featureIndex + 1),
   );
-  double _storyPage = 0.0;
+  Timer? _mediaSettleTimer;
 
   late final OnboardingVideoPool _videoPool = OnboardingVideoPool(
     maxLiveControllers: 2,
@@ -228,8 +228,6 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _storyPage = _currentStep == 0 ? 0.0 : (_featureIndex + 1).toDouble();
-    _storyController.addListener(_onStoryScroll);
 
     _focusAttachment = _focusNode.attach(context, onKeyEvent: (node, event) {
       if (event is KeyDownEvent) {
@@ -261,11 +259,29 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     });
   }
 
-  void _onStoryScroll() {
-    if (!_storyController.hasClients) return;
-    final nextPage = _storyController.page;
-    if (nextPage == null || (nextPage - _storyPage).abs() < 0.002) return;
-    setState(() => _storyPage = nextPage);
+  void _scheduleMediaSync({
+    Duration delay = const Duration(milliseconds: 220),
+  }) {
+    _mediaSettleTimer?.cancel();
+    _mediaSettleTimer = Timer(delay, () {
+      if (!mounted) return;
+      _syncActiveMedia();
+    });
+  }
+
+  String _activeVideoAssetPathFor({
+    required int step,
+    required int featureIndex,
+  }) {
+    final isLight = _lastIsLight;
+    if (step == 0) {
+      return OnboardingMediaScene.welcome.videoAssetPath(isLight: isLight);
+    }
+    if (step == 1) {
+      return _kFeatureSlides[featureIndex].scene
+          .videoAssetPath(isLight: isLight);
+    }
+    return OnboardingMediaScene.formHeader.videoAssetPath(isLight: isLight);
   }
 
   Future<void> _refreshPowerSaveMode() async {
@@ -373,7 +389,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _storyController.removeListener(_onStoryScroll);
+    _mediaSettleTimer?.cancel();
     _storyController.dispose();
     _videoPool.dispose();
     _walletNameController.dispose();
@@ -399,13 +415,17 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
 
     if (isStory) {
       final storyPage = target == 0 ? 0 : (nextFeature + 1);
-      _storyPage = storyPage.toDouble();
       if (wasStory && _storyController.hasClients) {
+        _videoPool.activateDuringSwipe(
+          _activeVideoAssetPathFor(step: target, featureIndex: nextFeature),
+        );
         _storyController.animateToPage(
           storyPage,
           duration: const Duration(milliseconds: 340),
           curve: Curves.easeOutCubic,
         );
+        _scheduleMediaSync(delay: const Duration(milliseconds: 360));
+        return;
       } else {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _storyController.hasClients) {
@@ -415,6 +435,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
       }
     }
 
+    _mediaSettleTimer?.cancel();
     _syncActiveMedia();
   }
 
@@ -743,26 +764,120 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
   ) {
     final totalStoryPages = 1 + _kFeatureSlides.length;
 
-    return PageView.builder(
-      controller: _storyController,
-      itemCount: totalStoryPages,
-      onPageChanged: (index) {
-        setState(() {
-          if (index == 0) {
-            _currentStep = 0;
-          } else {
-            _currentStep = 1;
-            _featureIndex = index - 1;
-          }
-        });
-        _syncActiveMedia();
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification is ScrollStartNotification) {
+          _mediaSettleTimer?.cancel();
+        } else if (notification is ScrollEndNotification) {
+          _mediaSettleTimer?.cancel();
+          _syncActiveMedia();
+        }
+        return false;
       },
-      itemBuilder: (context, index) {
-        final parallax = (index - _storyPage) * 42.0;
+      child: PageView.builder(
+        controller: _storyController,
+        allowImplicitScrolling: true,
+        itemCount: totalStoryPages,
+        onPageChanged: (index) {
+          final nextStep = index == 0 ? 0 : 1;
+          final nextFeature = index == 0 ? _featureIndex : (index - 1);
+          setState(() {
+            _currentStep = nextStep;
+            if (index > 0) _featureIndex = nextFeature;
+          });
+          // Switch playback immediately if already preloaded; defer heavy
+          // ExoPlayer dispose/initialize until scroll settles.
+          _videoPool.activateDuringSwipe(
+            _activeVideoAssetPathFor(
+              step: nextStep,
+              featureIndex: nextFeature,
+            ),
+          );
+          _scheduleMediaSync();
+        },
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return _FullBleedStorySlide(
+              scene: OnboardingMediaScene.welcome,
+              pool: _videoPool,
+              isLight: isLight,
+              isWide: isWide,
+              isLandscapeTablet: isLandscapeTablet,
+              isPortraitTablet: isPortraitTablet,
+              topInset: padding.top,
+              bottomInset: padding.bottom,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                child: Column(
+                  key: ValueKey<String>(isVi ? 'v0_vi' : 'v0_en'),
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      isVi ? 'Tiền bạc, gọn một chỗ.' : 'Your money, in one place.',
+                      textAlign:
+                          isLandscapeTablet ? TextAlign.start : TextAlign.center,
+                      style: TextStyle(
+                        fontSize: isWide ? 36 : 30,
+                        fontWeight: FontWeight.w800,
+                        height: 1.12,
+                        letterSpacing: -0.5,
+                        color: pro.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      isVi
+                          ? 'Ghi nhanh, nhìn rõ tiền đi đâu.'
+                          : 'Log fast, see where it goes.',
+                      textAlign:
+                          isLandscapeTablet ? TextAlign.start : TextAlign.center,
+                      style: TextStyle(
+                        fontSize: isWide ? 17 : 15.5,
+                        height: 1.45,
+                        color: pro.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    _ProPrimaryButton(
+                      label: isVi ? 'Bắt đầu' : 'Get started',
+                      semanticsLabel: isVi
+                          ? 'Bắt đầu thiết lập EZWallet'
+                          : 'Start setting up EZWallet',
+                      onPressed: () => _goToStep(1, featureIndex: 0),
+                    ),
+                    if (widget.showPreviewDemoButton) ...[
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: isLandscapeTablet
+                            ? Alignment.centerLeft
+                            : Alignment.center,
+                        child: Semantics(
+                          button: true,
+                          label: isVi
+                              ? 'Mở chế độ xem thử demo'
+                              : 'Open preview demo mode',
+                          child: PreviewDemoButton(
+                            nextNavigation: nextNavigation,
+                            returnStep: 0,
+                            label: isVi ? 'Xem thử demo' : 'Try the demo',
+                            asTextLink: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }
 
-        if (index == 0) {
+          final slide = _kFeatureSlides[index - 1];
+          final note = isVi ? slide.noteVi : slide.noteEn;
           return _FullBleedStorySlide(
-            scene: OnboardingMediaScene.welcome,
+            scene: slide.scene,
             pool: _videoPool,
             isLight: isLight,
             isWide: isWide,
@@ -770,173 +885,93 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
             isPortraitTablet: isPortraitTablet,
             topInset: padding.top,
             bottomInset: padding.bottom,
-            parallaxOffset: parallax,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              switchInCurve: Curves.easeOut,
-              switchOutCurve: Curves.easeIn,
-              child: Column(
-                key: ValueKey<String>(isVi ? 'v0_vi' : 'v0_en'),
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    isVi ? 'Tiền bạc, gọn một chỗ.' : 'Your money, in one place.',
-                    textAlign:
-                        isLandscapeTablet ? TextAlign.start : TextAlign.center,
-                    style: TextStyle(
-                      fontSize: isWide ? 36 : 30,
-                      fontWeight: FontWeight.w800,
-                      height: 1.12,
-                      letterSpacing: -0.5,
-                      color: pro.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    isVi
-                        ? 'Ghi nhanh, nhìn rõ tiền đi đâu.'
-                        : 'Log fast, see where it goes.',
-                    textAlign:
-                        isLandscapeTablet ? TextAlign.start : TextAlign.center,
-                    style: TextStyle(
-                      fontSize: isWide ? 17 : 15.5,
-                      height: 1.45,
-                      color: pro.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 26),
-                  _ProPrimaryButton(
-                    label: isVi ? 'Bắt đầu' : 'Get started',
-                    semanticsLabel: isVi
-                        ? 'Bắt đầu thiết lập EZWallet'
-                        : 'Start setting up EZWallet',
-                    onPressed: () => _goToStep(1, featureIndex: 0),
-                  ),
-                  if (widget.showPreviewDemoButton) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: isLandscapeTablet
-                          ? Alignment.centerLeft
-                          : Alignment.center,
-                      child: Semantics(
-                        button: true,
-                        label: isVi
-                            ? 'Mở chế độ xem thử demo'
-                            : 'Open preview demo mode',
-                        child: PreviewDemoButton(
-                          nextNavigation: nextNavigation,
-                          returnStep: 0,
-                          label: isVi ? 'Xem thử demo' : 'Try the demo',
-                          asTextLink: true,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }
-
-        final slide = _kFeatureSlides[index - 1];
-        final note = isVi ? slide.noteVi : slide.noteEn;
-        return _FullBleedStorySlide(
-          scene: slide.scene,
-          pool: _videoPool,
-          isLight: isLight,
-          isWide: isWide,
-          isLandscapeTablet: isLandscapeTablet,
-          isPortraitTablet: isPortraitTablet,
-          topInset: padding.top,
-          bottomInset: padding.bottom,
-          parallaxOffset: parallax,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                isVi ? slide.titleVi : slide.titleEn,
-                textAlign:
-                    isLandscapeTablet ? TextAlign.start : TextAlign.center,
-                style: TextStyle(
-                  fontSize: isWide ? 32 : 27,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15,
-                  letterSpacing: -0.4,
-                  color: pro.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                isVi ? slide.descVi : slide.descEn,
-                textAlign:
-                    isLandscapeTablet ? TextAlign.start : TextAlign.center,
-                style: TextStyle(
-                  fontSize: isWide ? 16.5 : 15,
-                  height: 1.45,
-                  color: pro.textSecondary,
-                ),
-              ),
-              if (note != null && note.isNotEmpty) ...[
-                const SizedBox(height: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Text(
-                  note,
+                  isVi ? slide.titleVi : slide.titleEn,
                   textAlign:
                       isLandscapeTablet ? TextAlign.start : TextAlign.center,
                   style: TextStyle(
-                    fontSize: 12.5,
-                    color: pro.textTertiary,
+                    fontSize: isWide ? 32 : 27,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    letterSpacing: -0.4,
+                    color: pro.textPrimary,
                   ),
                 ),
-              ],
-              const SizedBox(height: 22),
-              _ProPrimaryButton(
-                label: isVi ? 'Tiếp tục' : 'Continue',
-                onPressed: _advancePrimary,
-              ),
-              if (widget.showPreviewDemoButton) ...[
-                const SizedBox(height: 6),
-                Align(
-                  alignment: isLandscapeTablet
-                      ? Alignment.centerLeft
-                      : Alignment.center,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                const SizedBox(height: 10),
+                Text(
+                  isVi ? slide.descVi : slide.descEn,
+                  textAlign:
+                      isLandscapeTablet ? TextAlign.start : TextAlign.center,
+                  style: TextStyle(
+                    fontSize: isWide ? 16.5 : 15,
+                    height: 1.45,
+                    color: pro.textSecondary,
+                  ),
+                ),
+                if (note != null && note.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    note,
+                    textAlign:
+                        isLandscapeTablet ? TextAlign.start : TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: pro.textTertiary,
                     ),
-                    onPressed: () => nextNavigation(
-                      generatePreview: true,
-                      returnStep: 1,
-                      returnFeatureIndex: index - 1,
-                      initialTour: DemoFeatureTour.fromIndex(index - 1),
-                    ),
-                    child: Semantics(
-                      button: true,
-                      label: isVi
-                          ? 'Thử ngay tính năng ${slide.titleVi.replaceAll('.', '')}'
-                          : 'Try ${slide.titleEn.replaceAll('.', '')} now',
-                      excludeSemantics: true,
-                      child: Text(
-                        isVi ? 'Thử ngay' : 'Try now',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color:
-                              pro.isPocket && pro.brightness == Brightness.light
-                                  ? const Color(0xFF9A1C3F)
-                                  : pro.brandLimeText,
+                  ),
+                ],
+                const SizedBox(height: 22),
+                _ProPrimaryButton(
+                  label: isVi ? 'Tiếp tục' : 'Continue',
+                  onPressed: _advancePrimary,
+                ),
+                if (widget.showPreviewDemoButton) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: isLandscapeTablet
+                        ? Alignment.centerLeft
+                        : Alignment.center,
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      onPressed: () => nextNavigation(
+                        generatePreview: true,
+                        returnStep: 1,
+                        returnFeatureIndex: index - 1,
+                        initialTour: DemoFeatureTour.fromIndex(index - 1),
+                      ),
+                      child: Semantics(
+                        button: true,
+                        label: isVi
+                            ? 'Thử ngay tính năng ${slide.titleVi.replaceAll('.', '')}'
+                            : 'Try ${slide.titleEn.replaceAll('.', '')} now',
+                        excludeSemantics: true,
+                        child: Text(
+                          isVi ? 'Thử ngay' : 'Try now',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: pro.isPocket &&
+                                    pro.brightness == Brightness.light
+                                ? const Color(0xFF9A1C3F)
+                                : pro.brandLimeText,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1638,7 +1673,6 @@ class _FullBleedStorySlide extends StatelessWidget {
     required this.isPortraitTablet,
     required this.topInset,
     required this.bottomInset,
-    required this.parallaxOffset,
     required this.child,
   });
 
@@ -1650,7 +1684,6 @@ class _FullBleedStorySlide extends StatelessWidget {
   final bool isPortraitTablet;
   final double topInset;
   final double bottomInset;
-  final double parallaxOffset;
   final Widget child;
 
   @override
@@ -1666,7 +1699,9 @@ class _FullBleedStorySlide extends StatelessWidget {
           children: [
             Row(
               children: [
-                // Left column: generous 9:16 video showcase softly feathered into bgBase.
+                // Left column: crisp 9:16 video showcase rendered directly on
+                // native hardware texture (no ShaderMask saveLayer pass) with
+                // lightweight edge-only fades into bgBase.
                 Expanded(
                   flex: 52,
                   child: Padding(
@@ -1676,25 +1711,55 @@ class _FullBleedStorySlide extends StatelessWidget {
                       left: 24,
                       right: 8,
                     ),
-                    child: ShaderMask(
-                      blendMode: BlendMode.dstIn,
-                      shaderCallback: (rect) => const RadialGradient(
-                        center: Alignment.center,
-                        radius: 0.62,
-                        stops: [0.0, 0.72, 1.0],
-                        colors: [
-                          Colors.white,
-                          Colors.white,
-                          Colors.transparent,
-                        ],
-                      ).createShader(rect),
-                      child: OnboardingMediaLayer(
-                        scene: scene,
-                        pool: pool,
-                        isLight: isLight,
-                        parallaxOffset: parallaxOffset * 0.6,
-                        alignment: Alignment.center,
-                        fit: BoxFit.contain,
+                    child: Center(
+                      child: AspectRatio(
+                        aspectRatio: 9 / 16,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            OnboardingMediaLayer(
+                              scene: scene,
+                              pool: pool,
+                              isLight: isLight,
+                              alignment: Alignment.center,
+                              fit: BoxFit.cover,
+                            ),
+                            IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                    stops: const [0.0, 0.11, 0.89, 1.0],
+                                    colors: [
+                                      base,
+                                      base.withOpacity(0.0),
+                                      base.withOpacity(0.0),
+                                      base,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    stops: const [0.0, 0.11, 0.89, 1.0],
+                                    colors: [
+                                      base,
+                                      base.withOpacity(0.0),
+                                      base.withOpacity(0.0),
+                                      base,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1744,7 +1809,6 @@ class _FullBleedStorySlide extends StatelessWidget {
           scene: scene,
           pool: pool,
           isLight: isLight,
-          parallaxOffset: parallaxOffset,
           alignment: isPortraitTablet
               ? const Alignment(0, -0.14)
               : const Alignment(0, -0.18),

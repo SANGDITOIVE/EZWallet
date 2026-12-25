@@ -6,6 +6,7 @@ import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/demo_feature_tour.dart';
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/tables.dart';
+import 'package:budget/main.dart' show resolveSafeTimezoneLocation;
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
 import 'package:budget/pages/homePage/homePageWalletSwitcher.dart';
 import 'package:budget/pages/legalDocsPage.dart';
@@ -34,6 +35,7 @@ import 'package:provider/provider.dart'
     show ChangeNotifierProvider, MultiProvider, Provider;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqlite3/open.dart';
+import 'package:timezone/data/latest.dart' as tz;
 
 FinanceDatabase _inMemoryDb() => FinanceDatabase(NativeDatabase.memory());
 
@@ -862,6 +864,17 @@ void main() {
       addTearDown(pool.dispose);
       expect(pool.shouldPlayVideo, isTrue);
 
+      // Before an asset fails/is missing, poster-only fallback must be false so
+      // frame 0 stays locked 1:1 with the incoming video.
+      expect(
+        pool.isPosterOnlyFallback('assets/onboarding/media/v0_welcome_dark.mp4'),
+        isFalse,
+      );
+
+      // activateDuringSwipe must never throw or evict controllers mid-swipe.
+      pool.activateDuringSwipe('assets/onboarding/media/v1_voice_dark.mp4');
+      expect(pool.liveControllerCount, 0);
+
       pool.setMotionDisabled(true);
       expect(pool.shouldPlayVideo, isFalse);
       expect(pool.liveControllerCount, 0);
@@ -1150,6 +1163,22 @@ void main() {
           find.byKey(const Key('onboarding_tablet_split_form')),
           findsNothing,
         );
+      }
+    });
+
+    test('resolveSafeTimezoneLocation never throws on legacy/invalid tablet timezones',
+        () {
+      tz.initializeTimeZones();
+      for (final raw in <String?>[
+        'Asia/Ho_Chi_Minh',
+        'Asia/Saigon',
+        'GMT+07:00',
+        'Invalid/Zone',
+        '',
+        null,
+      ]) {
+        final loc = resolveSafeTimezoneLocation(raw);
+        expect(loc.name, isNotEmpty, reason: 'Failed for raw tz=$raw');
       }
     });
   });

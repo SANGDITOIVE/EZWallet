@@ -136,7 +136,11 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
       if (!mounted || !_isTablet) return;
       _refreshNativeInsets();
       _loadQuickCategories();
-      unawaited(_voiceController.loadDefaultLangAndPrewarm());
+      unawaited(
+        _voiceController.loadDefaultLangAndPrewarm().catchError((Object e) {
+          debugPrint('Tablet voice prewarm skipped: $e');
+        }),
+      );
     });
   }
 
@@ -172,12 +176,16 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
   }
 
   Future<void> _loadQuickCategories() async {
-    final List<TransactionCategory> cats =
-        await loadSmartQuickCategories(limit: 12);
-    if (!mounted) return;
-    setState(() {
-      _quickCategories = cats;
-    });
+    try {
+      final List<TransactionCategory> cats =
+          await loadSmartQuickCategories(limit: 12);
+      if (!mounted) return;
+      setState(() {
+        _quickCategories = cats;
+      });
+    } catch (e) {
+      debugPrint('AdaptiveNavShell _loadQuickCategories non-fatal: $e');
+    }
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
@@ -501,6 +509,9 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
                         tooltip: data.label.tr(),
                       );
                     }).toList(growable: false);
+                    if (items.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
 
                     return ValueListenableBuilder<int>(
                       valueListenable: tabletNavCurrentPageNotifier,
