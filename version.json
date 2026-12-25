@@ -1,9 +1,9 @@
 {
-  "versionCode": 2492,
-  "versionName": "5.25.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.1%2B2492/ezwallet-5.25.1%2B2492.apk",
-  "sha256": "35766529c70504d43a01666ead8b5cba13fb8905f5a28815bab11e1a6994f962",
-  "changelog": "Sửa lỗi màn hình đen không vào được app trên Tablet & nâng cấp chất lượng video Onboarding v3:\n- Chống màn hình đen khi khởi động lạnh trên tablet/ROM lạ: bọc an toàn toàn bộ bước khởi tạo trước runApp() (timezone legacy/non-IANA như Asia/Saigon hoặc GMT+07:00, thông báo, cài đặt, SplashConfig, tiền tệ, brand catalog có timeout); ngừng nuốt lỗi im lặng trong captureLogs và thay ErrorWidget tàng hình bằng thông báo lỗi gọn.\n- Phòng lỗi async trên AdaptiveNavShell tablet (_loadQuickCategories, prewarm giọng nói, guard items.isEmpty).\n- Nâng bitrate video gấp ~4-6x (CRF 22-23, H.264 High, cas=0.35, WebP q92, FilterQuality.high), tổng 32 file 7.87 MiB (≤ 8 MiB).\n- Thay Boomerang có B-frame bằng vòng lặp tiến crossfade 0.75s (~3.25s, zero B-frame -bf 0 -g 24) để lặp liền mạch không khựng.\n- Sửa lỗi lệch scale (khóa poster/video frame 0 trùng 1:1, bỏ scale 1.08 nhảy đột ngột).\n- Hết giật cục khi vuốt (bỏ setState theo từng pixel kéo, bật allowImplicitScrolling, hoãn dispose/init ExoPlayer tới khi dừng trượt, bỏ ShaderMask saveLayer trên tablet).",
+  "versionCode": 2493,
+  "versionName": "5.25.2",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.2%2B2493/ezwallet-5.25.2%2B2493.apk",
+  "sha256": "e39ee734c36f415e86ea9e1880df1b691b69abb752488feb687836324f938ae8",
+  "changelog": "Nâng cấp 16 video Onboarding v3 lên 1080p H.265/HEVC sắc nét & áp dụng lại vòng lặp Boomerang 7.92s:\n- Upscale ngoại tuyến từ 720p gốc lên 1080×1920 (V0–V6) và 1920×1080 (V7) bằng Lanczos + tăng nét cạnh (unsharp=0.45, cas=0.40) sau khi xóa watermark Gemini ở độ phân giải gốc.\n- Mã hóa H.265/HEVC (hvc1, 8-bit Main, CRF 22–23, bframes=0, open-gop=0, không track âm thanh, +faststart) cho độ nét cao hơn hẳn khi chiếu full-screen trên màn FullHD+/2K.\n- Áp dụng lại vòng lặp Boomerang đầy đủ (~7.92s, 190 frame @ 24fps: tiến 0..95 + lùi 94..1, bỏ cả hai khung hình trùng ở điểm quay đầu/lặp).\n- Xuất lại 16 poster WebP frame 0 (1080p, q92) khớp 1:1 với frame đầu video; tổng 32 file = 19.114 MiB (nằm trong ngân sách 15–22 MiB đã duyệt).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T14:14:54.656461Z"
+  "publishedAt": "2026-12-25T14:43:01.172421Z"
 }
