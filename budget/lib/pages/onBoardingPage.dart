@@ -20,6 +20,7 @@ import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 import 'package:budget/widgets/currencyPicker.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
+import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:drift/drift.dart' hide Column;
@@ -247,6 +248,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
   AndroidPermissionStatuses _androidPermStatuses =
       const AndroidPermissionStatuses();
   bool _autoStartOpened = false;
+  bool _isEnteringDemo = false;
 
   late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
     ..onTap = () => openLegalDocPage(context, LegalDocType.privacyPolicy);
@@ -636,18 +638,30 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody>
     DemoFeatureTour? initialTour,
   }) async {
     if (generatePreview) {
+      if (_isEnteringDemo) return;
+      _isEnteringDemo = true;
       final isVi = isVietnameseLocale(context);
       _videoPool.pauseAll();
       openLoadingPopup(context);
-      await DemoModeManager.enterDemoMode(
-        returnStep: returnStep ?? _currentStep,
-        returnFeatureIndex: returnFeatureIndex ?? _featureIndex,
-        initialTour: initialTour,
-        isVietnamese: isVi,
-        prefs: sharedPreferences,
-      );
-      if (mounted) {
-        popRoute(context);
+      bool entered = false;
+      try {
+        await DemoModeManager.enterDemoMode(
+          returnStep: returnStep ?? _currentStep,
+          returnFeatureIndex: returnFeatureIndex ?? _featureIndex,
+          initialTour: initialTour,
+          isVietnamese: isVi,
+          prefs: sharedPreferences,
+        );
+        entered = true;
+      } catch (e) {
+        debugPrint('Enter demo mode error: $e');
+      } finally {
+        _isEnteringDemo = false;
+        if (mounted) {
+          popRoute(context);
+        } else if (!entered) {
+          popRoute(navigatorKey.currentContext);
+        }
       }
       return;
     }

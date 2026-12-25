@@ -997,17 +997,22 @@ popRoute<T extends Object?>(BuildContext? context, [T? result]) {
   BuildContext? contextToPop = context;
   if (context == null) contextToPop = navigatorKey.currentContext;
   if (contextToPop == null) return;
-  Navigator.of(contextToPop, rootNavigator: false).pop(result);
-  // bool hasPopped = false;
-  // Navigator.of(contextToPop, rootNavigator: true).popUntil((route) {
-  //   if (route.isFirst) return true;
-  //   if (hasPopped == false) {
-  //     hasPopped = true;
-  //     return route.isFirst;
-  //   } else {
-  //     return true;
-  //   }
-  // });
+  // On tablets, popups/loading dialogs/bottom sheets are pushed onto the root
+  // Navigator (`useRootNavigator: isTabletWindowOf(context)`). Pop the root
+  // modal first when present so callers using a nested-navigator context never
+  // pop the underlying page (e.g. OnBoardingPage / HomePage) into a black screen.
+  final NavigatorState? rootNav =
+      Navigator.maybeOf(contextToPop, rootNavigator: true);
+  final NavigatorState? localNav =
+      Navigator.maybeOf(contextToPop, rootNavigator: false);
+  if (rootNav != null && rootNav != localNav && rootNav.canPop()) {
+    rootNav.pop(result);
+    return;
+  }
+  if (localNav != null && localNav.canPop()) {
+    localNav.pop(result);
+    return;
+  }
 }
 
 Future<bool> maybePopRoute<T extends Object?>(BuildContext? context,
@@ -1015,15 +1020,31 @@ Future<bool> maybePopRoute<T extends Object?>(BuildContext? context,
   BuildContext? contextToPop = context;
   if (context == null) contextToPop = navigatorKey.currentContext;
   if (contextToPop == null) return false;
-  return Navigator.of(contextToPop, rootNavigator: false).maybePop(result);
+  final NavigatorState? rootNav =
+      Navigator.maybeOf(contextToPop, rootNavigator: true);
+  final NavigatorState? localNav =
+      Navigator.maybeOf(contextToPop, rootNavigator: false);
+  if (rootNav != null && rootNav != localNav && rootNav.canPop()) {
+    return rootNav.maybePop(result);
+  }
+  if (localNav != null) {
+    return localNav.maybePop(result);
+  }
+  return false;
 }
 
 popAllRoutes(BuildContext? context) {
   BuildContext? contextToPop = context;
   if (context == null) contextToPop = navigatorKey.currentContext;
   if (contextToPop == null) return;
-  Navigator.of(contextToPop, rootNavigator: false)
-      .popUntil((route) => route.isFirst);
+  final NavigatorState? rootNav =
+      Navigator.maybeOf(contextToPop, rootNavigator: true);
+  final NavigatorState? localNav =
+      Navigator.maybeOf(contextToPop, rootNavigator: false);
+  if (rootNav != null && rootNav != localNav && rootNav.canPop()) {
+    rootNav.popUntil((route) => route.isFirst);
+  }
+  localNav?.popUntil((route) => route.isFirst);
 }
 
 Future<dynamic> pushRoute(BuildContext? context, Widget page,

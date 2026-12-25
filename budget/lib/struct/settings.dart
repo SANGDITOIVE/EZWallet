@@ -28,6 +28,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 
 Map<String, dynamic> appStateSettings = {};
+final ValueNotifier<bool> hasOnboardedNotifier = ValueNotifier<bool>(false);
 bool isDatabaseCorrupted = false;
 String databaseCorruptedError = "";
 bool isDatabaseImportedOnThisSession = false;
@@ -175,6 +176,7 @@ Future<bool> initializeSettings() async {
     final int prevLogins = (appStateSettings["numLogins"] as num?)?.toInt() ?? 0;
     appStateSettings["numLogins"] = prevLogins + 1;
   }
+  hasOnboardedNotifier.value = appStateSettings["hasOnboarded"] == true;
 
   appStateSettings["appOpenedHour"] = DateTime.now().hour;
   appStateSettings["appOpenedMinute"] = DateTime.now().minute;
@@ -444,6 +446,9 @@ Future<bool> updateSettings(
   bool isChanged = appStateSettings[setting] != value;
 
   appStateSettings[setting] = value;
+  if (setting == 'hasOnboarded') {
+    hasOnboardedNotifier.value = value == true;
+  }
   await sharedPreferences.setString(
       'userSettings', json.encode(appStateSettings));
 

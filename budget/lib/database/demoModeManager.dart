@@ -234,12 +234,13 @@ class DemoModeManager {
     appStateSettings['selectedWalletPk'] = 'demo-wallet-cash';
 
     try {
-      await cancelUpcomingTransactionsNotification();
+      await cancelUpcomingTransactionsNotification()
+          .timeout(const Duration(seconds: 3));
     } catch (_) {}
 
     // Safely release real DB handles before swapping global `database`.
     try {
-      await database.close();
+      await database.close().timeout(const Duration(seconds: 3));
     } catch (_) {}
 
     try {
@@ -291,7 +292,7 @@ class DemoModeManager {
         : 0;
 
     try {
-      await database.close();
+      await database.close().timeout(const Duration(seconds: 3));
     } catch (_) {}
 
     try {

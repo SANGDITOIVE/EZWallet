@@ -7,6 +7,7 @@ import 'package:budget/core/layout/app_insets.dart';
 import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/navigation/app_destination.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
@@ -435,8 +436,6 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
 
     final bool isTablet = context.isTabletWindow;
     _isTablet = isTablet;
-    final bool hasOnboarded = appStateSettings['hasOnboarded'] == true;
-    final bool showTabletNav = isTablet && hasOnboarded;
 
     // Phone (< 600dp): zero wrapper padding, zero overlay — 100% untouched.
     if (!isTablet) {
@@ -486,10 +485,22 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
             child: widget.child,
           ),
 
-          if (showTabletNav)
-            ValueListenableBuilder<int>(
-              valueListenable: tabletDockSettingsRevision,
-              builder: (BuildContext context, _, __) {
+          AnimatedBuilder(
+            animation: Listenable.merge(<Listenable>[
+              DemoModeManager.activeNotifier,
+              hasOnboardedNotifier,
+            ]),
+            builder: (BuildContext context, _) {
+              final bool showTabletNav = isTablet &&
+                  (appStateSettings['hasOnboarded'] == true ||
+                      hasOnboardedNotifier.value ||
+                      DemoModeManager.activeNotifier.value);
+              if (!showTabletNav) {
+                return const SizedBox.shrink();
+              }
+              return ValueListenableBuilder<int>(
+                valueListenable: tabletDockSettingsRevision,
+                builder: (BuildContext context, _, __) {
                 final DockSettings dockSettings =
                     DockSettings.fromSettings(appStateSettings);
 
@@ -635,7 +646,9 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
                   },
                 );
               },
-            ),
+            );
+            },
+          ),
         ],
       ),
     );

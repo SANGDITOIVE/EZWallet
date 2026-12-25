@@ -1,9 +1,9 @@
 {
-  "versionCode": 2494,
-  "versionName": "5.25.3",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.3%2B2494/ezwallet-5.25.3%2B2494.apk",
-  "sha256": "0319aea1f196754f536c7c6fddcd82cb8a7a2c40ab8768b54eba1144c3589527",
-  "changelog": "Onboarding v4 + Tái sử dụng bộ video 3D 1080p xuyên suốt EZWallet (0 MB dung lượng APK tăng thêm):\n- Onboarding v4: áp dụng toàn bộ câu chữ mới (bao gồm dấu tick cạnh tiêu đề thông báo, ghi chú gọn ở mép dưới, nút phụ đạt tương phản WCAG AA).\n- Tự động chọn theme Onboarding theo thiết bị: chế độ tối dùng Web3 Dark, chế độ sáng dùng Pocket Glass Light.\n- Sắp xếp lại luồng 7 bước: Chính sách → Quyền và lý do → Tạo ví đầu tiên (có nút Bỏ qua, mặc định VND) → Thiết lập điện thoại (chỉ Android, không chặn tiếp tục, có giải thích trước khi mở quyền đọc thông báo và tự nhận diện Tự khởi động theo hãng máy) → Hoàn tất.\n- Làm gọn Chính sách quyền riêng tư & Điều khoản sử dụng: ẩn nhãn BẢN NHÁP trên bản phát hành, ẩn số điện thoại, bỏ thuật ngữ kỹ thuật và thêm Mục lục cuộn nhanh.\n- Tái sử dụng bộ video 3D 1080p (Gói 1): nâng cấp trạng thái trống ở Tab Duyệt, Chứng khoán, Kho Plugin, hộp thoại tải model Giọng nói; thêm Trung tâm Khám phá tính năng ở nút Trợ giúp (?); làm mới Hero Giới thiệu và banner động Cài đặt Tự động hóa/AI.",
+  "versionCode": 2495,
+  "versionName": "5.25.4",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.4%2B2495/ezwallet-5.25.4.2495.apk",
+  "sha256": "2e516721a26408a2539584bfa5d11863a5baf48aded7b5f820bff23e2861227b",
+  "changelog": "Sửa lỗi nghiêm trọng trên Tablet bị kẹt màn hình đen và xoay vòng vô hạn khi mở Chế độ Demo hoặc vào Trang chủ:\n- Sửa `popRoute` / `maybePopRoute` / `popAllRoutes` ưu tiên đóng popup/dialog/bottom sheet trên Root Navigator của tablet, không bao giờ pop nhầm màn hình Onboarding/Trang chủ bên dưới gây nền đen và kẹt vòng xoay.\n- Chuyển `selectedWalletPkController` sang broadcast stream để không còn crash `Stream has already been listened to` khi chuyển đổi sang cơ sở dữ liệu Demo.\n- Thêm `hasOnboardedNotifier` đồng bộ tức thì chuyển từ Onboarding sang Trang chủ và hiển thị Tablet Dock đúng lúc.\n- Bổ sung cơ chế timeout + `try/finally` cho `enterDemoMode` / `exitDemoMode` để đảm bảo loading popup luôn đóng an toàn.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T15:38:48.991696Z"
+  "publishedAt": "2026-12-25T16:08:00Z"
 }

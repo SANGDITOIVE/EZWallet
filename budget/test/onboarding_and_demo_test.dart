@@ -8,7 +8,12 @@ import 'package:budget/database/demo_feature_tour.dart';
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
+import 'package:budget/functions.dart' show popRoute;
 import 'package:budget/main.dart' show resolveSafeTimezoneLocation;
+import 'package:budget/widgets/openPopup.dart'
+    show openLoadingPopup, openPopup;
+import 'package:budget/widgets/watchAllWallets.dart'
+    show WatchSelectedWalletPk, selectedWalletPkController;
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
 import 'package:budget/pages/homePage/homePageWalletSwitcher.dart';
 import 'package:budget/pages/legalDocsPage.dart';
@@ -66,6 +71,7 @@ void main() {
       'previewDemo': false,
       'selectedWalletPk': '0',
     };
+    hasOnboardedNotifier.value = false;
     DemoModeManager.activeNotifier.value = false;
     DemoModeManager.pendingOnboardingStepNotifier.value = null;
     DemoModeManager.pendingOnboardingFeatureIndexNotifier.value = null;
@@ -1420,5 +1426,102 @@ void main() {
       expect(find.text('Hoàn tất'), findsOneWidget);
       expect(find.text('Thiết lập điện thoại'), findsNothing);
     });
+
+    testWidgets(
+      'tablet popRoute dismisses root-navigator openPopup & openLoadingPopup without popping nested page',
+      (tester) async {
+        appStateSettings['materialYou'] = false;
+        appStateSettings['outlinedIcons'] = false;
+        appStateSettings['reduceMotion'] = true;
+
+        tester.view.physicalSize = const Size(1024, 768);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        late BuildContext nestedContext;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark().copyWith(
+              extensions: const <ThemeExtension<dynamic>>[ProTokens.okxDark],
+            ),
+            home: Navigator(
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                builder: (ctx) {
+                  nestedContext = ctx;
+                  return const Scaffold(
+                    body: Center(child: Text('NESTED_ONBOARDING_ALIVE')),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('NESTED_ONBOARDING_ALIVE'), findsOneWidget);
+
+        // 1. Open confirmation popup on tablet (pushes onto root navigator)
+        openPopup(
+          nestedContext,
+          title: 'Try demo mode',
+          onCancelLabel: 'Cancel',
+          onCancel: () => popRoute(nestedContext),
+          onSubmitLabel: 'Open demo',
+          onSubmit: () => popRoute(nestedContext),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Try demo mode'), findsOneWidget);
+
+        // Tap Open demo -> must dismiss root dialog and keep nested page alive
+        await tester.tap(find.text('Open demo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Try demo mode'), findsNothing);
+        expect(find.text('NESTED_ONBOARDING_ALIVE'), findsOneWidget);
+
+        // 2. Open loading popup on tablet (pushes onto root navigator)
+        openLoadingPopup(nestedContext);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+        // popRoute(nestedContext) must dismiss the loading popup cleanly
+        popRoute(nestedContext);
+        await tester.pumpAndSettle();
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.text('NESTED_ONBOARDING_ALIVE'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'WatchSelectedWalletPk remounts cleanly on DB swap and hasOnboardedNotifier updates reactively',
+      (tester) async {
+        // Mount twice with different keys to simulate ProviderScope DB-epoch rebuild
+        for (int epoch = 0; epoch < 3; epoch++) {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey<int>(epoch),
+              home: const WatchSelectedWalletPk(
+                child: Scaffold(body: Text('WALLET_STREAM_OK')),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(find.text('WALLET_STREAM_OK'), findsOneWidget);
+        }
+        expect(selectedWalletPkController.stream.isBroadcast, isTrue);
+
+        // hasOnboardedNotifier must flip synchronously when updateSettings runs
+        expect(hasOnboardedNotifier.value, isFalse);
+        await updateSettings(
+          'hasOnboarded',
+          true,
+          updateGlobalState: false,
+        );
+        expect(hasOnboardedNotifier.value, isTrue);
+      },
+    );
   });
 }

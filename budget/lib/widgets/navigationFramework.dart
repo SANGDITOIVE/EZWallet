@@ -97,11 +97,16 @@ class InitialPageRouteNavigator extends StatelessWidget {
       observers: <NavigatorObserver>[tabletNavRouteObserver],
       onGenerateRoute: (settings) => PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            ValueListenableBuilder<bool>(
-          valueListenable: DemoModeManager.activeNotifier,
-          builder: (context, demoActive, _) {
-            final bool showMainApp =
-                demoActive || appStateSettings["hasOnboarded"] == true;
+            AnimatedBuilder(
+          animation: Listenable.merge([
+            DemoModeManager.activeNotifier,
+            hasOnboardedNotifier,
+          ]),
+          builder: (context, _) {
+            final bool demoActive = DemoModeManager.activeNotifier.value;
+            final bool showMainApp = demoActive ||
+                appStateSettings["hasOnboarded"] == true ||
+                hasOnboardedNotifier.value;
             return AnimatedSwitcher(
               duration: Duration(milliseconds: 650),
               switchInCurve: Curves.easeInOutCubic,
