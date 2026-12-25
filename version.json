@@ -1,9 +1,9 @@
 {
-  "versionCode": 2482,
-  "versionName": "5.20.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.20.0%2B2482/ezwallet-5.20.0%2B2482.apk",
-  "sha256": "6fb6351829fe6f560a6f5270b9c4062c116de231417646b522d540632587ea5a",
-  "changelog": "Thiết kế lại luồng Onboarding 6 bước chuẩn Pro (Web3 & Pocket Glass, hỗ trợ phone/tablet), làm mới hoàn toàn chế độ Preview Demo tiếng Việt (VND ₫) tách biệt bằng cơ sở dữ liệu riêng (demo_db.sqlite) kèm mã cổ phiếu hư cấu, banner thoát nhanh & tự dọn khi app bị đóng đột ngột; thêm Chính sách quyền riêng tư & Điều khoản sử dụng ngoại tuyến (VI/EN), công tắc tín hiệu ẩn danh bật sẵn và kiểm tra Wi-Fi thật khi tải model giọng nói/OTA.",
+  "versionCode": 2483,
+  "versionName": "5.21.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.21.0%2B2483/ezwallet-5.21.0%2B2483.apk",
+  "sha256": "e185fc5961b313aee2d219cea7ebd0e289bbd1579da28434aeea9923a83a04f9",
+  "changelog": "Ra mắt Giai đoạn 1 Tiện ích mở rộng (Plugins chính thức có ký số ECDSA P-256), Proxy mạng HTTPS có kiểm soát (chỉ GET, chặn SSRF/redirect, giữ WebView hoàn toàn offline), cảnh báo tăng quyền khi cập nhật, cơ chế thu hồi plugin và plugin chính thức đầu tiên: Theo dõi giá Crypto (BTC/ETH/SOL... USD & VND).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T07:53:34.774344Z"
+  "publishedAt": "2026-12-25T08:00:41.184307Z"
 }
