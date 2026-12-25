@@ -19,3 +19,8 @@ In **every chat session**, whenever you finish implementing a feature, UI change
 5. **Create GitHub Release & upload APK**:
    - Use GitHub REST API via Python (`urllib.request`) with token retrieved from `git credential fill` (`protocol=https\nhost=github.com\n\n`) to create release `vX.Y.Z+BUILD` (include `sha256: <hash>` + Vietnamese changelog in body) and upload `ezwallet-X.Y.Z+BUILD.apk` as an asset.
    - Verify `https://api.github.com/repos/SANGDITOIVE/EZWallet/releases/latest` returns the new tag and APK asset.
+
+## Plugin UI & Contract Rule
+
+Before creating or modifying any EZWallet plugin (`budget/plugin_samples/**`) or plugin host UI/theme bridge (`budget/lib/v2_features/plugins/**`, `PluginSandboxWebView.kt`), **always read and follow** `budget/PLUGIN_DESIGN_GUIDE.md`. Plugins must consume host-injected `--ez-*` CSS variables and `.ez-*` base classes exclusively (no hardcoded theme hex colors, no emojis, no AI gradients, `tabular-nums` for numbers, flat `0.75px` divider rows).
+

@@ -52,7 +52,7 @@ void main() {
       final pkg = PluginPackageValidator.validateZipBytes(bytes);
 
       expect(pkg.manifest.id, 'offline-sandbox-demo');
-      expect(pkg.manifest.version, '1.0.0');
+      expect(pkg.manifest.version, '1.1.0');
       expect(pkg.manifest.entry, 'index.html');
       expect(pkg.manifest.permissions, containsAll(['storage.own', 'theme.read']));
       expect(pkg.manifest.networkDomains, isEmpty);
@@ -137,13 +137,13 @@ void main() {
 
     test('accepts Phase 1 crypto_price_tracker plugin package', () {
       final zipFile =
-          File('../plugins/packages/crypto-price-tracker-1.0.0.ezplugin');
+          File('../plugins/packages/crypto-price-tracker-1.1.0.ezplugin');
       expect(zipFile.existsSync(), isTrue);
       final bytes = zipFile.readAsBytesSync();
       final pkg = PluginPackageValidator.validateZipBytes(bytes);
 
       expect(pkg.manifest.id, 'crypto-price-tracker');
-      expect(pkg.manifest.version, '1.0.0');
+      expect(pkg.manifest.version, '1.1.0');
       expect(pkg.manifest.hasNetworkAccess, isTrue);
       expect(
         pkg.manifest.permissions,

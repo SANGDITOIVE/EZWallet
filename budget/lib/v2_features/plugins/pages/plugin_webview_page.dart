@@ -9,6 +9,7 @@ import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
 import 'package:budget/v2_features/plugins/services/plugin_js_bridge.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_network_proxy.dart';
+import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -96,13 +97,8 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
       permissions: _manifest.permissions,
       db: database,
       networkProxy: networkProxy,
-      themeContextProvider: () {
-        final brightness = Theme.of(context).brightness;
-        return {
-          'isDark': brightness == Brightness.dark,
-          'themeMode': brightness == Brightness.dark ? 'dark' : 'light',
-        };
-      },
+      themeContextProvider: () =>
+          PluginThemeBridge.fromContext(context).toContextMap(),
       onReady: () async {
         _readyReceived = true;
         _startupTimer?.cancel();
@@ -167,6 +163,173 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
     _startTimeoutIfUnverified();
   }
 
+  String _permissionLabel(String perm) {
+    switch (perm) {
+      case 'storage.own':
+        return 'Lưu dữ liệu riêng trong vùng cô lập của plugin';
+      case 'theme.read':
+        return 'Đồng bộ giao diện sáng/tối và màu Pro của ứng dụng';
+      case 'network.public':
+        return 'Gọi dữ liệu công khai qua cổng kiểm soát tên miền của app';
+      default:
+        return perm;
+    }
+  }
+
+  Future<void> _showInfoSheet(PluginThemeSnapshot t) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _plugin.name,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: t.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_manifest.author.isNotEmpty ? _manifest.author : 'EZWallet'} · v${_plugin.activeVersion}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: t.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: t.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: t.borderSubtle),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Trạng thái kết nối',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: t.textTertiary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _manifest.hasNetworkAccess
+                            ? 'Trực tuyến qua cổng kiểm soát tên miền'
+                            : 'Hoàn toàn offline (không truy cập mạng)',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: _manifest.hasNetworkAccess
+                              ? t.income
+                              : t.textPrimary,
+                        ),
+                      ),
+                      if (_manifest.networkDomains.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          'Tên miền được phép',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: t.textTertiary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ..._manifest.networkDomains.map(
+                          (d) => Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: Text(
+                              d,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: t.textPrimary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'QUYỀN ĐÃ CẤP',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.5,
+                    color: t.textTertiary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ..._manifest.permissions.map(
+                  (p) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: t.textTertiary,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _permissionLabel(p),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: t.textSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Mã định danh: ${_plugin.pluginId}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: t.textTertiary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _startupTimer?.cancel();
@@ -176,113 +339,226 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final t = PluginThemeBridge.fromContext(context);
+    final overlayStyle = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarBrightness: t.isDark ? Brightness.dark : Brightness.light,
+      statusBarIconBrightness: t.isDark ? Brightness.light : Brightness.dark,
+      systemNavigationBarColor: t.bgBase,
+      systemNavigationBarIconBrightness:
+          t.isDark ? Brightness.light : Brightness.dark,
+    );
+
     if (!PluginHostChannel.isSupportedPlatform) {
       return Scaffold(
-        appBar: AppBar(title: Text(_plugin.name)),
-        body: const Center(
+        backgroundColor: t.bgBase,
+        appBar: AppBar(
+          backgroundColor: t.bgBase,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          systemOverlayStyle: overlayStyle,
+          iconTheme: IconThemeData(color: t.textPrimary),
+          title: Text(
+            _plugin.name,
+            style: TextStyle(
+              color: t.textPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        body: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Text(
               'Hệ thống Plugin hiện chỉ hỗ trợ trên Android.',
               textAlign: TextAlign.center,
+              style: TextStyle(color: t.textSecondary, fontSize: 14),
             ),
           ),
         ),
       );
     }
 
+    final String themeCss = t.buildInjectedCss();
+    final String themeFingerprint =
+        '${t.isPro}_${t.proStyle}_${t.isDark}_${t.bgColorArgb}';
+
     return Scaffold(
+      backgroundColor: t.bgBase,
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _plugin.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            Text(
-              _manifest.hasNetworkAccess
-                  ? 'v${_plugin.activeVersion} · Trực tuyến (${_manifest.networkDomains.length} tên miền)'
-                  : 'v${_plugin.activeVersion} · Offline',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurface.withOpacity(0.65),
-                  ),
-            ),
-          ],
+        backgroundColor: t.bgBase,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        systemOverlayStyle: overlayStyle,
+        iconTheme: IconThemeData(color: t.textPrimary),
+        titleSpacing: 0,
+        title: Text(
+          _plugin.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: t.textPrimary,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Tải lại',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _reloadPlugin,
+          PopupMenuButton<String>(
+            tooltip: 'Tùy chọn plugin',
+            color: t.bgElevated2,
+            icon: Icon(Icons.more_vert_rounded, color: t.textPrimary),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: t.borderSubtle),
+            ),
+            onSelected: (value) {
+              if (value == 'reload') {
+                _reloadPlugin();
+              } else if (value == 'info') {
+                _showInfoSheet(t);
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem<String>(
+                value: 'reload',
+                child: Row(
+                  children: [
+                    Icon(Icons.refresh_rounded, size: 18, color: t.textPrimary),
+                    const SizedBox(width: 10),
+                    Text('Tải lại', style: TextStyle(color: t.textPrimary)),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'info',
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 18,
+                      color: t.textPrimary,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Thông tin & Quyền',
+                      style: TextStyle(color: t.textPrimary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
       body: _errorCode != null
-          ? _buildErrorView(context)
-          : AndroidView(
-              key: ValueKey('plugin_wv_${_plugin.pluginId}_${_plugin.activeVersion}_$_viewGeneration'),
-              viewType: 'com.sangditoive.ezwallet/plugin_sandbox_webview',
-              onPlatformViewCreated: _onPlatformViewCreated,
-              creationParams: <String, dynamic>{
-                'pluginId': _plugin.pluginId,
-                'version': _plugin.activeVersion,
-                'entryPath': _manifest.entry,
-              },
-              creationParamsCodec: const StandardMessageCodec(),
+          ? _buildErrorView(context, t)
+          : ColoredBox(
+              color: t.bgBase,
+              child: AndroidView(
+                key: ValueKey(
+                  'plugin_wv_${_plugin.pluginId}_${_plugin.activeVersion}_${_viewGeneration}_$themeFingerprint',
+                ),
+                viewType: 'com.sangditoive.ezwallet/plugin_sandbox_webview',
+                onPlatformViewCreated: _onPlatformViewCreated,
+                creationParams: <String, dynamic>{
+                  'pluginId': _plugin.pluginId,
+                  'version': _plugin.activeVersion,
+                  'entryPath': _manifest.entry,
+                  'bgColorArgb': t.bgColorArgb,
+                  'themeCss': themeCss,
+                },
+                creationParamsCodec: const StandardMessageCodec(),
+              ),
             ),
     );
   }
 
-  Widget _buildErrorView(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _buildErrorView(BuildContext context, PluginThemeSnapshot t) {
     final bool isUnsupportedWebView = _errorCode == 'UNSUPPORTED_WEBVIEW';
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isUnsupportedWebView
-                  ? Icons.security_rounded
-                  : Icons.error_outline_rounded,
-              size: 52,
-              color: scheme.error,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              isUnsupportedWebView
-                  ? 'Không thể mở Plugin ($_errorCode)'
-                  : 'Plugin gặp sự cố khi mở ($_errorCode)',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: t.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: t.borderSubtle),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: t.expenseSoft,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isUnsupportedWebView
+                      ? Icons.shield_outlined
+                      : Icons.error_outline_rounded,
+                  size: 24,
+                  color: t.expense,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                isUnsupportedWebView
+                    ? 'Không thể mở Plugin'
+                    : 'Plugin gặp sự cố khi mở',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: t.textPrimary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _errorMessage ?? '',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: t.textSecondary,
+                  height: 1.45,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              if (_errorCode != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Mã: $_errorCode',
+                  style: TextStyle(fontSize: 11.5, color: t.textTertiary),
+                ),
+              ],
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: t.pillBg,
+                    foregroundColor: t.pillFg,
+                    elevation: 0,
+                    shape: const StadiumBorder(),
                   ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              _errorMessage ?? '',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurface.withOpacity(0.75),
+                  onPressed: () {
+                    Navigator.of(context).pop(_rolledBack);
+                  },
+                  child: Text(
+                    _rolledBack ? 'Quay lại danh sách' : 'Đóng',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: () {
-                if (_rolledBack) {
-                  Navigator.of(context).pop(true);
-                } else {
-                  Navigator.of(context).pop(false);
-                }
-              },
-              icon: const Icon(Icons.arrow_back_rounded),
-              label: Text(_rolledBack ? 'Quay lại danh sách' : 'Đóng'),
-            ),
-          ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
