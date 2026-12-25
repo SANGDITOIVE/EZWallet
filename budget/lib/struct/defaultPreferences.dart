@@ -27,9 +27,9 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "appIcon": "classic_blue", //classic_blue, obsidian_lime, frosted_pastel, midnight_neon
     "appBrightness": "system", //system, light, dark (used by Pro Theme)
     "proMotionEnabled": true,
-    "proHapticsEnabled": false,
-    "proHapticIntensity": "normal", //light, normal (switch controls off)
-    "proHapticsPromptDismissed": false,
+    "proHapticsEnabled": true,
+    "proHapticIntensity": "light", //light, normal, strong (switch controls off)
+    "proHapticsPromptDismissed": true,
     "proHapticsMigratedV1": false,
     "use24HourFormat": "system", //system, 12-hour, 24-hour
     "numberCountUpAnimation": true,

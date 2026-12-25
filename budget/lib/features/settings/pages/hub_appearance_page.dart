@@ -122,6 +122,12 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
         HapticSettings(enabled: true, intensity: nextIntensity),
       );
       service.play(Haptic.toggle);
+    } else {
+      updateSettings(
+        ProSettingKeys.hapticsPromptDismissed,
+        true,
+        updateGlobalState: false,
+      );
     }
     if (mounted) setState(() {});
   }

@@ -244,7 +244,7 @@ class _InitializeAppState extends State<InitializeApp> {
 
   HapticSettings _resolveHapticSettings() {
     return HapticSettings(
-      enabled: appStateSettings[ProSettingKeys.hapticsEnabled] == true,
+      enabled: appStateSettings[ProSettingKeys.hapticsEnabled] != false,
       intensity: ProSettingKeys.parseIntensity(
         appStateSettings[ProSettingKeys.hapticIntensity],
       ),

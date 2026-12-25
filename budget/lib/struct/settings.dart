@@ -358,7 +358,7 @@ void attemptToMigrateProExperienceSettings() {
   appStateSettings[ProSettingKeys.appBrightness] ??=
       AppBrightness.system.storageKey;
   appStateSettings[ProSettingKeys.motionEnabled] ??= true;
-  appStateSettings[ProSettingKeys.hapticsPromptDismissed] ??= false;
+  appStateSettings[ProSettingKeys.hapticsPromptDismissed] ??= true;
 
   final bool hadLegacyHaptic = ProSettingKeys.legacyHapticKeys
       .any((String key) => appStateSettings[key] == true);
@@ -366,8 +366,8 @@ void attemptToMigrateProExperienceSettings() {
     appStateSettings[ProSettingKeys.hapticsEnabled] = true;
     appStateSettings[ProSettingKeys.hapticIntensity] = 'light';
   } else {
-    appStateSettings[ProSettingKeys.hapticsEnabled] ??= false;
-    appStateSettings[ProSettingKeys.hapticIntensity] ??= 'normal';
+    appStateSettings[ProSettingKeys.hapticsEnabled] ??= true;
+    appStateSettings[ProSettingKeys.hapticIntensity] ??= 'light';
   }
   appStateSettings[ProSettingKeys.hapticsMigratedV1] = true;
 }

@@ -96,12 +96,13 @@ abstract final class ProSettingKeys {
     switch (raw?.toString()) {
       case 'off':
         return HapticIntensity.off;
-      case 'light':
-        return HapticIntensity.light;
+      case 'normal':
+        return HapticIntensity.normal;
       case 'strong':
         return HapticIntensity.strong;
+      case 'light':
       default:
-        return HapticIntensity.normal;
+        return HapticIntensity.light;
     }
   }
 

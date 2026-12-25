@@ -1,8 +1,10 @@
 package com.sangditoive.ezwallet
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +14,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.sangditoive.ezwallet.plugins.PluginPaths
@@ -58,8 +61,9 @@ class MainActivity : FlutterFragmentActivity() {
 
         val level = when (intensity) {
             "light" -> 0
+            "normal" -> 1
             "strong" -> 2
-            else -> 1
+            else -> 0
         }
 
         val timings: LongArray
@@ -225,6 +229,13 @@ class MainActivity : FlutterFragmentActivity() {
                     "isNotificationListenerEnabled" -> {
                         result.success(isListenerEnabled())
                     }
+                    "isMicrophonePermissionGranted" -> {
+                        val granted = ContextCompat.checkSelfPermission(
+                            this,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        result.success(granted)
+                    }
                     "getAndroidPermissionStatuses" -> {
                         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                         val ignoringBattery = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -368,7 +379,7 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "play" -> {
                         val type = call.argument<String>("type") ?: "tap"
-                        val intensity = call.argument<String>("intensity") ?: "normal"
+                        val intensity = call.argument<String>("intensity") ?: "light"
                         result.success(playNativeHaptic(type, intensity))
                     }
                     else -> result.notImplemented()

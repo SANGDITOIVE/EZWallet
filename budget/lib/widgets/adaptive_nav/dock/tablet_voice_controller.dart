@@ -26,6 +26,7 @@ class TabletVoiceBubbleController extends ChangeNotifier {
   TabletVoicePhase _phase = TabletVoicePhase.idle;
   VoiceLanguage _voiceLang = VoiceLanguage.vi;
   bool _isStartingRecording = false;
+  bool _isRequestingMicPermission = false;
   bool _pendingStopAfterStart = false;
   bool _cancelledDuringStart = false;
   bool _disposed = false;
@@ -99,7 +100,8 @@ class TabletVoiceBubbleController extends ChangeNotifier {
 
   Future<void> startRecording({bool isVi = true}) async {
     if (_phase == TabletVoicePhase.downloading ||
-        _phase == TabletVoicePhase.processing) {
+        _phase == TabletVoicePhase.processing ||
+        _isRequestingMicPermission) {
       return;
     }
     if (_phase == TabletVoicePhase.recording) return;
@@ -144,6 +146,51 @@ class TabletVoiceBubbleController extends ChangeNotifier {
       return;
     }
 
+    final bool alreadyPermitted =
+        await _stt.isMicPermissionGrantedWithoutPrompt();
+    if (_disposed) return;
+
+    if (!alreadyPermitted) {
+      _isRequestingMicPermission = true;
+      bool granted = false;
+      try {
+        granted = await _stt.requestMicPermissionAndWaitForResume();
+      } finally {
+        _isRequestingMicPermission = false;
+      }
+      if (_disposed) return;
+      // Clear stale hold/cancel flags created before the OS permission dialog took focus.
+      _pendingStopAfterStart = false;
+      _pendingStopCallbacks = null;
+      _cancelledDuringStart = false;
+      if (!granted) {
+        _postToast(
+          icon: Icons.mic_off_rounded,
+          title: isVi
+              ? 'Cần quyền truy cập Micro'
+              : 'Microphone permission required',
+          description: isVi
+              ? 'Hãy cấp quyền Micro trong cài đặt để ghi âm.'
+              : 'Grant microphone permission in Settings to record.',
+        );
+        return;
+      }
+      try {
+        await _stt.ensureEngineLoaded(paths);
+      } catch (e) {
+        if (_disposed) return;
+        _postToast(
+          icon: Icons.error_outline_rounded,
+          title: isVi
+              ? 'Không thể khởi tạo nhận diện giọng nói'
+              : 'Could not initialize speech recognizer',
+          description: e.toString(),
+        );
+        return;
+      }
+      if (_disposed) return;
+    }
+
     // Immediate 0ms visual + haptic morph right at the Voice bubble position.
     HapticService.instance.play(Haptic.select);
     _phase = TabletVoicePhase.recording;
@@ -152,7 +199,11 @@ class TabletVoiceBubbleController extends ChangeNotifier {
 
     _isStartingRecording = true;
     try {
-      final started = await _stt.startRecording(paths);
+      final started = await _stt.startRecording(
+        paths,
+        skipPermissionCheck: true,
+        freshlyGranted: !alreadyPermitted,
+      );
       _isStartingRecording = false;
       if (_disposed || _cancelledDuringStart) {
         _cancelledDuringStart = false;

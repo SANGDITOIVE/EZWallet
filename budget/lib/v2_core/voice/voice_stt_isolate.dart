@@ -3,10 +3,45 @@ import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import 'voice_model_manager.dart';
+
+/// Pure helper used to detect silenced Android AudioRecord PCM16 buffers
+/// (e.g., when AudioPolicyService zeroes capture right after permission grant).
+@visibleForTesting
+bool isPcmBufferAllZero(Uint8List bytes) {
+  final int usableLen = bytes.length.isOdd ? bytes.length - 1 : bytes.length;
+  if (usableLen < 2) return true;
+  final ByteData byteData = ByteData.sublistView(bytes, 0, usableLen);
+  for (int i = 0; i < usableLen; i += 2) {
+    if (byteData.getInt16(i, Endian.little) != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+class _ResumeLifecycleObserver with WidgetsBindingObserver {
+  bool leftResumed = false;
+  final Completer<void> resumedCompleter = Completer<void>();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      leftResumed = true;
+    } else if (state == AppLifecycleState.resumed &&
+        leftResumed &&
+        !resumedCompleter.isCompleted) {
+      resumedCompleter.complete();
+    }
+  }
+}
 
 /// Commands sent from the UI isolate to the STT worker isolate.
 class _WorkerInitCmd {
@@ -42,6 +77,19 @@ void _sttWorkerMain(SendPort mainSendPort) {
   bool bindingsInitialized = false;
   final List<String> segments = <String>[];
 
+  // Fallback raw PCM ring (capped at 20s @ 16kHz) in case Silero VAD misses
+  // a short/quiet utterance right after mic startup.
+  const int maxRawSamples = 320000;
+  final List<Float32List> rawChunks = <Float32List>[];
+  int rawSampleCount = 0;
+  double rawMaxAbs = 0.0;
+
+  void clearRawBuffer() {
+    rawChunks.clear();
+    rawSampleCount = 0;
+    rawMaxAbs = 0.0;
+  }
+
   void releaseNative() {
     try {
       recognizer?.free();
@@ -52,6 +100,7 @@ void _sttWorkerMain(SendPort mainSendPort) {
     } catch (_) {}
     vad = null;
     segments.clear();
+    clearRawBuffer();
   }
 
   void drainVadSegments() {
@@ -80,6 +129,27 @@ void _sttWorkerMain(SendPort mainSendPort) {
       } finally {
         stream.free();
       }
+    }
+  }
+
+  String decodeRawFallback() {
+    final activeRec = recognizer;
+    if (activeRec == null || rawSampleCount < 3200 || rawMaxAbs < 0.008) {
+      return '';
+    }
+    final merged = Float32List(rawSampleCount);
+    int offset = 0;
+    for (final chunk in rawChunks) {
+      merged.setRange(offset, offset + chunk.length, chunk);
+      offset += chunk.length;
+    }
+    final stream = activeRec.createStream();
+    try {
+      stream.acceptWaveform(samples: merged, sampleRate: 16000);
+      activeRec.decode(stream);
+      return activeRec.getResult(stream).text.trim();
+    } finally {
+      stream.free();
     }
   }
 
@@ -170,6 +240,7 @@ void _sttWorkerMain(SendPort mainSendPort) {
 
     if (message is _WorkerResetCmd) {
       segments.clear();
+      clearRawBuffer();
       try {
         vad?.reset();
       } catch (_) {}
@@ -180,7 +251,20 @@ void _sttWorkerMain(SendPort mainSendPort) {
       final activeVad = vad;
       if (activeVad == null) return;
       try {
-        activeVad.acceptWaveform(message.samples);
+        final samples = message.samples;
+        if (rawSampleCount < maxRawSamples && samples.isNotEmpty) {
+          final remaining = maxRawSamples - rawSampleCount;
+          final slice = samples.length <= remaining
+              ? samples
+              : Float32List.sublistView(samples, 0, remaining);
+          rawChunks.add(slice);
+          rawSampleCount += slice.length;
+          for (int i = 0; i < slice.length; i++) {
+            final absVal = slice[i].abs();
+            if (absVal > rawMaxAbs) rawMaxAbs = absVal;
+          }
+        }
+        activeVad.acceptWaveform(samples);
         drainVadSegments();
       } catch (_) {}
       return;
@@ -190,8 +274,14 @@ void _sttWorkerMain(SendPort mainSendPort) {
       try {
         vad?.flush();
         drainVadSegments();
-        final fullText = segments.join(' ').trim();
+        String fullText = segments.join(' ').trim();
+        if (fullText.isEmpty) {
+          try {
+            fullText = decodeRawFallback();
+          } catch (_) {}
+        }
         segments.clear();
+        clearRawBuffer();
         vad?.reset();
         mainSendPort.send({
           'type': 'reply',
@@ -200,6 +290,7 @@ void _sttWorkerMain(SendPort mainSendPort) {
           'text': fullText,
         });
       } catch (e) {
+        clearRawBuffer();
         mainSendPort.send({
           'type': 'reply',
           'id': message.replyId,
@@ -230,12 +321,23 @@ class VoiceSttController {
   /// loaded across quick-add opens (zero cold-start lag on mic press).
   static final VoiceSttController shared = VoiceSttController();
 
-  final AudioRecorder _recorder = AudioRecorder();
+  static const MethodChannel _nativeQueueChannel =
+      MethodChannel('com.sangditoive.ezwallet/v2_native_queue');
+
+  AudioRecorder? _recorder;
+  StreamSubscription<RecordState>? _recorderStateSub;
+  Object? _lastRecorderError;
+  Completer<void>? _firstChunkCompleter;
+
   Isolate? _isolate;
   SendPort? _workerSendPort;
   ReceivePort? _mainReceivePort;
   StreamSubscription<dynamic>? _workerSub;
   StreamSubscription<Uint8List>? _audioSub;
+
+  Future<void>? _spawnFuture;
+  Future<void>? _initFuture;
+  VoiceLanguage? _initializingLanguage;
 
   int _nextReplyId = 1;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
@@ -244,6 +346,13 @@ class VoiceSttController {
   final Uint8List _pcmResidual = Uint8List(1);
   bool _hasResidualByte = false;
 
+  int _sessionToken = 0;
+  int _receivedChunks = 0;
+  int _receivedSamples = 0;
+  int _nonZeroSamples = 0;
+  bool _didRestartForSilence = false;
+  bool _isBouncingRecorder = false;
+
   final ValueNotifier<double> amplitudeNotifier = ValueNotifier<double>(0.0);
   final ValueNotifier<String> partialTranscriptNotifier =
       ValueNotifier<String>('');
@@ -251,25 +360,166 @@ class VoiceSttController {
   bool get isRecording => _isRecording;
   VoiceLanguage? get loadedLanguage => _loadedLanguage;
 
+  AudioRecorder _getOrCreateRecorder() {
+    final existing = _recorder;
+    if (existing != null) return existing;
+    final created = AudioRecorder();
+    _recorder = created;
+    _attachRecorderStateListener(created);
+    return created;
+  }
+
+  void _attachRecorderStateListener(AudioRecorder recorder) {
+    _recorderStateSub?.cancel();
+    _recorderStateSub = recorder.onStateChanged().listen(
+      (_) {},
+      onError: (Object error) {
+        _lastRecorderError = error;
+        final fc = _firstChunkCompleter;
+        if (fc != null && !fc.isCompleted) {
+          fc.completeError(error);
+        }
+      },
+    );
+  }
+
+  /// Replaces the underlying [AudioRecorder] immediately so a wedged
+  /// `record_android` semaphore from an earlier native error can never block
+  /// subsequent recording attempts.
+  Future<void> _recreateRecorder() async {
+    try {
+      await _audioSub?.cancel();
+    } catch (_) {}
+    _audioSub = null;
+
+    try {
+      await _recorderStateSub?.cancel();
+    } catch (_) {}
+    _recorderStateSub = null;
+
+    final AudioRecorder? old = _recorder;
+    final AudioRecorder fresh = AudioRecorder();
+    _recorder = fresh;
+    _lastRecorderError = null;
+    _attachRecorderStateListener(fresh);
+
+    if (old != null) {
+      unawaited(
+        old
+            .dispose()
+            .timeout(const Duration(seconds: 2))
+            .catchError((_) {}),
+      );
+    }
+  }
+
   Future<bool> hasMicPermission() async {
-    return _recorder.hasPermission();
+    return _getOrCreateRecorder().hasPermission();
+  }
+
+  /// Checks `RECORD_AUDIO` without launching the Android runtime permission
+  /// dialog, so UI callers can avoid morphing into recording before permission
+  /// is actually granted.
+  Future<bool> isMicPermissionGrantedWithoutPrompt() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return false;
+    }
+    try {
+      final bool? granted = await _nativeQueueChannel
+          .invokeMethod<bool>('isMicrophonePermissionGranted');
+      return granted == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Requests microphone permission and, on Android, waits until the Activity
+  /// has returned to `resumed` + completed one frame + short settle delay so
+  /// Android 11+ AudioPolicyService/AppOps un-silences `AudioRecord`.
+  Future<bool> requestMicPermissionAndWaitForResume() async {
+    final observer = _ResumeLifecycleObserver();
+    final binding = WidgetsBinding.instance;
+    binding.addObserver(observer);
+    try {
+      bool granted = false;
+      try {
+        granted = await _getOrCreateRecorder()
+            .hasPermission()
+            .timeout(const Duration(seconds: 60));
+      } catch (_) {
+        await _recreateRecorder();
+        return false;
+      }
+
+      if (granted && !kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        if (binding.lifecycleState != AppLifecycleState.resumed) {
+          try {
+            await observer.resumedCompleter.future
+                .timeout(const Duration(milliseconds: 1200));
+          } catch (_) {}
+        }
+        try {
+          await binding.endOfFrame.timeout(const Duration(milliseconds: 300));
+        } catch (_) {}
+        await Future<void>.delayed(const Duration(milliseconds: 220));
+      }
+      return granted;
+    } finally {
+      binding.removeObserver(observer);
+    }
   }
 
   Future<void> ensureEngineLoaded(VoiceModelPaths paths) async {
     if (_workerSendPort != null && _loadedLanguage == paths.language) {
       return;
     }
-    await _ensureIsolateSpawned();
-    final res = await _sendAndWait(
-      (id) => _WorkerInitCmd(paths, id),
-      timeout: const Duration(seconds: 25),
-    );
-    if (res['ok'] != true) {
-      throw StateError(
-        res['error']?.toString() ?? 'Không thể khởi tạo bộ nhận diện giọng nói',
-      );
+
+    while (_initFuture != null) {
+      final inFlight = _initFuture!;
+      final inFlightLang = _initializingLanguage;
+      if (inFlightLang == paths.language) {
+        await inFlight;
+        if (_workerSendPort != null && _loadedLanguage == paths.language) {
+          return;
+        }
+        break;
+      } else {
+        try {
+          await inFlight;
+        } catch (_) {}
+      }
     }
-    _loadedLanguage = paths.language;
+
+    if (_workerSendPort != null && _loadedLanguage == paths.language) {
+      return;
+    }
+
+    final completer = Completer<void>();
+    _initFuture = completer.future;
+    _initializingLanguage = paths.language;
+    try {
+      await _ensureIsolateSpawned();
+      final res = await _sendAndWait(
+        (id) => _WorkerInitCmd(paths, id),
+        timeout: const Duration(seconds: 25),
+      );
+      if (res['ok'] != true) {
+        throw StateError(
+          res['error']?.toString() ??
+              'Không thể khởi tạo bộ nhận diện giọng nói',
+        );
+      }
+      _loadedLanguage = paths.language;
+      completer.complete();
+    } catch (e, st) {
+      completer.completeError(e, st);
+      rethrow;
+    } finally {
+      if (identical(_initFuture, completer.future)) {
+        _initFuture = null;
+        _initializingLanguage = null;
+      }
+    }
   }
 
   Future<void> prewarm(VoiceModelPaths paths) async {
@@ -282,35 +532,60 @@ class VoiceSttController {
 
   Future<void> _ensureIsolateSpawned() async {
     if (_isolate != null && _workerSendPort != null) return;
-    final port = ReceivePort();
-    _mainReceivePort = port;
-    final readyCompleter = Completer<SendPort>();
+    if (_spawnFuture != null) {
+      await _spawnFuture;
+      return;
+    }
 
-    _workerSub = port.listen((dynamic message) {
-      if (message is SendPort) {
-        if (!readyCompleter.isCompleted) readyCompleter.complete(message);
-        return;
-      }
-      if (message is Map) {
-        final type = message['type'];
-        if (type == 'partial') {
-          partialTranscriptNotifier.value = (message['text'] ?? '').toString();
-        } else if (type == 'reply') {
-          final id = message['id'] as int?;
-          if (id != null) {
-            final completer = _pending.remove(id);
-            if (completer != null && !completer.isCompleted) {
-              completer.complete(Map<String, dynamic>.from(message));
+    final completer = Completer<void>();
+    _spawnFuture = completer.future;
+    try {
+      final port = ReceivePort();
+      _mainReceivePort = port;
+      final readyCompleter = Completer<SendPort>();
+
+      _workerSub = port.listen((dynamic message) {
+        if (message is SendPort) {
+          if (!readyCompleter.isCompleted) readyCompleter.complete(message);
+          return;
+        }
+        if (message is Map) {
+          final type = message['type'];
+          if (type == 'partial') {
+            partialTranscriptNotifier.value =
+                (message['text'] ?? '').toString();
+          } else if (type == 'reply') {
+            final id = message['id'] as int?;
+            if (id != null) {
+              final pendingCompleter = _pending.remove(id);
+              if (pendingCompleter != null && !pendingCompleter.isCompleted) {
+                pendingCompleter.complete(Map<String, dynamic>.from(message));
+              }
             }
           }
         }
-      }
-    });
+      });
 
-    _isolate = await Isolate.spawn(_sttWorkerMain, port.sendPort);
-    _workerSendPort = await readyCompleter.future.timeout(
-      const Duration(seconds: 10),
-    );
+      _isolate = await Isolate.spawn(_sttWorkerMain, port.sendPort);
+      _workerSendPort = await readyCompleter.future.timeout(
+        const Duration(seconds: 10),
+      );
+      completer.complete();
+    } catch (e, st) {
+      await _workerSub?.cancel();
+      _workerSub = null;
+      _mainReceivePort?.close();
+      _mainReceivePort = null;
+      _isolate?.kill(priority: Isolate.immediate);
+      _isolate = null;
+      _workerSendPort = null;
+      completer.completeError(e, st);
+      rethrow;
+    } finally {
+      if (identical(_spawnFuture, completer.future)) {
+        _spawnFuture = null;
+      }
+    }
   }
 
   Future<Map<String, dynamic>> _sendAndWait(
@@ -331,36 +606,188 @@ class VoiceSttController {
     });
   }
 
-  Future<bool> startRecording(VoiceModelPaths paths) async {
+  Future<bool> startRecording(
+    VoiceModelPaths paths, {
+    bool skipPermissionCheck = false,
+    bool freshlyGranted = false,
+  }) async {
     if (_isRecording) return true;
-    final permitted = await _recorder.hasPermission();
-    if (!permitted) return false;
+
+    bool didFreshGrant = freshlyGranted;
+    if (!skipPermissionCheck) {
+      final alreadyPermitted = await isMicPermissionGrantedWithoutPrompt();
+      if (!alreadyPermitted) {
+        final permitted = await requestMicPermissionAndWaitForResume();
+        if (!permitted) return false;
+        didFreshGrant = true;
+      }
+    }
 
     await ensureEngineLoaded(paths);
     partialTranscriptNotifier.value = '';
     amplitudeNotifier.value = 0.0;
     _hasResidualByte = false;
+    _receivedChunks = 0;
+    _receivedSamples = 0;
+    _nonZeroSamples = 0;
+    _didRestartForSilence = false;
+    _isBouncingRecorder = false;
+    _lastRecorderError = null;
+    final int mySession = ++_sessionToken;
     _workerSendPort?.send(_WorkerResetCmd());
 
-    final stream = await _recorder.startStream(
-      const RecordConfig(
-        encoder: AudioEncoder.pcm16bits,
-        sampleRate: 16000,
-        numChannels: 1,
-      ),
-    );
-    _isRecording = true;
-
-    _audioSub = stream.listen(
-      _onPcmChunk,
-      onError: (_) {},
-      cancelOnError: false,
+    await _startPcmStreamWithRetry(
+      sessionToken: mySession,
+      freshlyGranted: didFreshGrant,
     );
     return true;
   }
 
-  void _onPcmChunk(Uint8List rawBytes) {
-    if (rawBytes.isEmpty) return;
+  RecordConfig _buildRecordConfig(AndroidAudioSource source) {
+    return RecordConfig(
+      encoder: AudioEncoder.pcm16bits,
+      sampleRate: 16000,
+      numChannels: 1,
+      androidConfig: AndroidRecordConfig(
+        audioSource: source,
+        manageBluetooth: false,
+      ),
+    );
+  }
+
+  Future<void> _startPcmStreamWithRetry({
+    required int sessionToken,
+    required bool freshlyGranted,
+  }) async {
+    const List<AndroidAudioSource> attempts = <AndroidAudioSource>[
+      AndroidAudioSource.voiceRecognition,
+      AndroidAudioSource.mic,
+    ];
+    Object? lastError;
+
+    for (int i = 0; i < attempts.length; i++) {
+      if (sessionToken != _sessionToken) return;
+      final source = attempts[i];
+      if (i > 0) {
+        await _recreateRecorder();
+        await Future<void>.delayed(
+          Duration(milliseconds: freshlyGranted ? 220 : 180),
+        );
+        if (sessionToken != _sessionToken) return;
+      }
+
+      _lastRecorderError = null;
+      _receivedChunks = 0;
+      _receivedSamples = 0;
+      _nonZeroSamples = 0;
+      _hasResidualByte = false;
+      final firstChunkCompleter = Completer<void>();
+      _firstChunkCompleter = firstChunkCompleter;
+
+      try {
+        final recorder = _getOrCreateRecorder();
+        final stream = await recorder
+            .startStream(_buildRecordConfig(source))
+            .timeout(const Duration(seconds: 4));
+
+        if (sessionToken != _sessionToken) {
+          unawaited(_stopRecorderSafely());
+          return;
+        }
+
+        _isRecording = true;
+        _audioSub = stream.listen(
+          (chunk) => _onPcmChunk(chunk, sessionToken),
+          onError: (Object err) {
+            _lastRecorderError = err;
+            if (!firstChunkCompleter.isCompleted) {
+              firstChunkCompleter.completeError(err);
+            }
+          },
+          cancelOnError: false,
+        );
+
+        await firstChunkCompleter.future.timeout(
+          const Duration(milliseconds: 700),
+        );
+        return;
+      } catch (e) {
+        lastError = _lastRecorderError ?? e;
+        try {
+          await _audioSub?.cancel();
+        } catch (_) {}
+        _audioSub = null;
+        if (i == attempts.length - 1) {
+          if (sessionToken == _sessionToken) {
+            _isRecording = false;
+          }
+          await _recreateRecorder();
+          if (lastError is TimeoutException && _lastRecorderError == null) {
+            throw StateError(
+              'Micro chưa gửi dữ liệu âm thanh. Vui lòng thử lại.',
+            );
+          }
+          throw StateError(lastError.toString());
+        }
+      } finally {
+        if (identical(_firstChunkCompleter, firstChunkCompleter)) {
+          _firstChunkCompleter = null;
+        }
+      }
+    }
+  }
+
+  /// Self-heals an Android AudioRecord stream that only emits all-zero samples
+  /// (common right after the first runtime RECORD_AUDIO permission grant).
+  Future<void> _bounceSilencedRecorder(int sessionToken) async {
+    if (_isBouncingRecorder || !_isRecording || sessionToken != _sessionToken) {
+      return;
+    }
+    _isBouncingRecorder = true;
+    try {
+      await _recreateRecorder();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      if (!_isRecording || sessionToken != _sessionToken) return;
+
+      _hasResidualByte = false;
+      _receivedChunks = 0;
+      _receivedSamples = 0;
+      _nonZeroSamples = 0;
+      _workerSendPort?.send(_WorkerResetCmd());
+
+      final stream = await _getOrCreateRecorder()
+          .startStream(_buildRecordConfig(AndroidAudioSource.mic))
+          .timeout(const Duration(seconds: 4));
+
+      if (!_isRecording || sessionToken != _sessionToken) {
+        await _stopRecorderSafely();
+        return;
+      }
+
+      _audioSub = stream.listen(
+        (chunk) => _onPcmChunk(chunk, sessionToken),
+        onError: (Object err) {
+          _lastRecorderError = err;
+        },
+        cancelOnError: false,
+      );
+    } catch (_) {
+      // Keep session alive; user can stop and retry cleanly.
+    } finally {
+      _isBouncingRecorder = false;
+    }
+  }
+
+  void _onPcmChunk(Uint8List rawBytes, int sessionToken) {
+    if (!_isRecording || sessionToken != _sessionToken || rawBytes.isEmpty) {
+      return;
+    }
+
+    _receivedChunks++;
+    final fc = _firstChunkCompleter;
+    if (fc != null && !fc.isCompleted) {
+      fc.complete();
+    }
 
     Uint8List bytes = rawBytes;
     if (_hasResidualByte) {
@@ -383,33 +810,68 @@ class VoiceSttController {
     final byteData = ByteData.sublistView(bytes, 0, usableLen);
     final floats = Float32List(sampleCount);
     double sumSq = 0.0;
+    int chunkNonZero = 0;
 
     for (int i = 0; i < sampleCount; i++) {
-      final s = byteData.getInt16(i * 2, Endian.little) / 32768.0;
+      final rawSample = byteData.getInt16(i * 2, Endian.little);
+      if (rawSample != 0) chunkNonZero++;
+      final s = rawSample / 32768.0;
       floats[i] = s;
       sumSq += s * s;
     }
 
+    _receivedSamples += sampleCount;
+    _nonZeroSamples += chunkNonZero;
+
+    if (!_didRestartForSilence &&
+        _receivedChunks > 0 &&
+        _receivedSamples >= 9600 &&
+        _nonZeroSamples == 0) {
+      _didRestartForSilence = true;
+      unawaited(_bounceSilencedRecorder(sessionToken));
+      return;
+    }
+
     // Smooth RMS energy mapped into [0.0, 1.0] for the 60fps SwiftMemo waveform
     final rms = math.sqrt(sumSq / sampleCount);
-    final normalized = ((rms * 6.5).clamp(0.0, 1.0));
+    final normalized = (rms * 6.5).clamp(0.0, 1.0);
     amplitudeNotifier.value =
         amplitudeNotifier.value * 0.35 + normalized * 0.65;
 
     _workerSendPort?.send(_WorkerAudioCmd(floats));
   }
 
-  Future<String> stopAndFinalize() async {
-    _isRecording = false;
-    amplitudeNotifier.value = 0.0;
+  Future<void> _stopRecorderSafely() async {
     try {
       await _audioSub?.cancel();
     } catch (_) {}
     _audioSub = null;
 
-    try {
-      await _recorder.stop();
-    } catch (_) {}
+    bool needsRecreate = _lastRecorderError != null;
+    final recorder = _recorder;
+    if (recorder != null) {
+      try {
+        await recorder.stop().timeout(const Duration(milliseconds: 1200));
+      } catch (_) {
+        needsRecreate = true;
+      }
+    }
+    if (needsRecreate) {
+      await _recreateRecorder();
+    }
+  }
+
+  Future<String> stopAndFinalize() async {
+    _sessionToken++;
+    _isRecording = false;
+    amplitudeNotifier.value = 0.0;
+    final fc = _firstChunkCompleter;
+    if (fc != null && !fc.isCompleted) {
+      fc.completeError(StateError('Recording stopped'));
+    }
+    _firstChunkCompleter = null;
+
+    await _stopRecorderSafely();
 
     if (_workerSendPort == null) {
       return partialTranscriptNotifier.value.trim();
@@ -430,16 +892,17 @@ class VoiceSttController {
   }
 
   Future<void> cancelRecording() async {
+    _sessionToken++;
     _isRecording = false;
     amplitudeNotifier.value = 0.0;
     partialTranscriptNotifier.value = '';
-    try {
-      await _audioSub?.cancel();
-    } catch (_) {}
-    _audioSub = null;
-    try {
-      await _recorder.stop();
-    } catch (_) {}
+    final fc = _firstChunkCompleter;
+    if (fc != null && !fc.isCompleted) {
+      fc.completeError(StateError('Recording cancelled'));
+    }
+    _firstChunkCompleter = null;
+
+    await _stopRecorderSafely();
     _workerSendPort?.send(_WorkerResetCmd());
   }
 
@@ -469,8 +932,13 @@ class VoiceSttController {
   Future<void> dispose() async {
     await releaseEngine();
     try {
-      await _recorder.dispose();
+      await _recorderStateSub?.cancel();
     } catch (_) {}
+    _recorderStateSub = null;
+    try {
+      await _recorder?.dispose().timeout(const Duration(seconds: 2));
+    } catch (_) {}
+    _recorder = null;
     amplitudeNotifier.dispose();
     partialTranscriptNotifier.dispose();
   }

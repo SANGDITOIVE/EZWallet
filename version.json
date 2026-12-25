@@ -1,9 +1,9 @@
 {
-  "versionCode": 2495,
-  "versionName": "5.25.4",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.4%2B2495/ezwallet-5.25.4%2B2495.apk",
-  "sha256": "2e516721a26408a2539584bfa5d11863a5baf48aded7b5f820bff23e2861227b",
-  "changelog": "Sửa lỗi nghiêm trọng trên Tablet bị kẹt màn hình đen và xoay vòng vô hạn khi mở Chế độ Demo hoặc vào Trang chủ:\n- Sửa `popRoute` / `maybePopRoute` / `popAllRoutes` ưu tiên đóng popup/dialog/bottom sheet trên Root Navigator của tablet, không bao giờ pop nhầm màn hình Onboarding/Trang chủ bên dưới gây nền đen và kẹt vòng xoay.\n- Chuyển `selectedWalletPkController` sang broadcast stream để không còn crash `Stream has already been listened to` khi chuyển đổi sang cơ sở dữ liệu Demo.\n- Thêm `hasOnboardedNotifier` đồng bộ tức thì chuyển từ Onboarding sang Trang chủ và hiển thị Tablet Dock đúng lúc.\n- Bổ sung cơ chế timeout + `try/finally` cho `enterDemoMode` / `exitDemoMode` để đảm bảo loading popup luôn đóng an toàn.",
+  "versionCode": 2496,
+  "versionName": "5.25.5",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.5%2B2496/ezwallet-5.25.5.2496.apk",
+  "sha256": "fac1e40c6904893bc540c42e0d47b6f7f6465cab15f71617a579183de2b241bc",
+  "changelog": "Cập nhật mặc định và sửa lỗi nhận diện giọng nói lần đầu:\n- Mặc định bật phản hồi rung (haptic feedback) ở mức Nhẹ (light) trên toàn ứng dụng và native Android.\n- Sửa lỗi cốt lõi khi cấp quyền Micro lần đầu trong ứng dụng khiến STT không nhận diện được giọng nói: tách bước xin quyền khỏi hiệu ứng ghi âm, chờ Activity resume + AudioPolicyService ổn định, chống kẹt semaphore của AudioRecorder, tự động thử lại luồng PCM khi bị câm/0 và thêm fallback giải mã trực tiếp khi Silero VAD bỏ sót.\n- Đặt đơn vị tiền tệ mặc định là VNĐ (0 chữ số thập phân) trên toàn bộ ví và màn hình khởi tạo.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T16:08:00Z"
+  "publishedAt": "2026-12-25T18:00:00Z"
 }

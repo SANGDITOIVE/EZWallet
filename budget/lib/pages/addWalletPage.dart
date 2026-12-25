@@ -74,7 +74,8 @@ class _AddWalletPageState extends State<AddWalletPage> {
   String? searchCurrency = "";
   String selectedCurrency =
       getDevicesDefaultCurrencyCode(); //if no currency selected use empty string
-  int selectedDecimals = 2;
+  int selectedDecimals = 0;
+  bool _decimalsManuallyEdited = false;
   FocusNode _titleFocusNode = FocusNode();
 
   // Securities / stock account configuration (stored in 1:1 `wallet_stock_configs`)
@@ -146,6 +147,12 @@ class _AddWalletPageState extends State<AddWalletPage> {
   void setSelectedCurrency(String currencyKey) {
     setState(() {
       selectedCurrency = currencyKey;
+      if (widget.wallet == null && !_decimalsManuallyEdited) {
+        selectedDecimals =
+            const {'vnd', 'jpy', 'krw'}.contains(currencyKey.toLowerCase())
+                ? 0
+                : 2;
+      }
     });
     determineBottomButton();
     return;
@@ -255,7 +262,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
           ? null
           : HexColor(widget.wallet!.colour);
       selectedIconName = widget.wallet!.iconName;
-      selectedCurrency = widget.wallet!.currency ?? "usd";
+      selectedCurrency = widget.wallet!.currency ?? "vnd";
       selectedDecimals = widget.wallet!.decimals;
       _loadExistingStockConfig(widget.wallet!.walletPk);
     } else if (widget.initialIsSecurities) {
@@ -350,7 +357,8 @@ class _AddWalletPageState extends State<AddWalletPage> {
           enableDecimal: false,
           amountPassed: selectedDecimals.toString(),
           setSelectedAmount: (amount, amountString) {
-            if (amountString == "") amount = 2;
+            if (amountString == "") amount = 0;
+            _decimalsManuallyEdited = true;
             selectedDecimals = amount.toInt();
             if (amount > 12) {
               selectedDecimals = 12;

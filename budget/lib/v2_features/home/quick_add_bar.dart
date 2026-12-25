@@ -326,6 +326,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
   DateTime? _micDownAt;
   bool _stopOnPointerUp = false;
   bool _isStartingRecording = false;
+  bool _isRequestingMicPermission = false;
   bool _pendingStopAfterStart = false;
   bool _cancelledDuringStart = false;
   Duration _elapsed = Duration.zero;
@@ -449,7 +450,8 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
 
   void _onMicPointerDown(PointerDownEvent event) {
     if (_voicePhase == _QuickVoicePhase.downloading ||
-        _voicePhase == _QuickVoicePhase.processing) {
+        _voicePhase == _QuickVoicePhase.processing ||
+        _isRequestingMicPermission) {
       return;
     }
     if (_activePointerId != null) return;
@@ -548,6 +550,50 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       return;
     }
 
+    final bool alreadyPermitted =
+        await _stt.isMicPermissionGrantedWithoutPrompt();
+    if (!mounted) return;
+
+    if (!alreadyPermitted) {
+      if (_isRequestingMicPermission) return;
+      _isRequestingMicPermission = true;
+      bool granted = false;
+      try {
+        granted = await _stt.requestMicPermissionAndWaitForResume();
+      } finally {
+        _isRequestingMicPermission = false;
+      }
+      if (!mounted) return;
+      // Clear stale gesture flags created before the OS permission dialog took focus.
+      _activePointerId = null;
+      _stopOnPointerUp = false;
+      _pendingStopAfterStart = false;
+      _cancelledDuringStart = false;
+      _micDownAt = null;
+      if (!granted) {
+        _showOverlayToast(
+          icon: Icons.mic_off_rounded,
+          title: 'Cần quyền truy cập Micro',
+          description: 'Hãy cấp quyền Micro trong cài đặt để ghi âm.',
+          isError: true,
+        );
+        return;
+      }
+      try {
+        await _stt.ensureEngineLoaded(paths);
+      } catch (e) {
+        if (!mounted) return;
+        _showOverlayToast(
+          icon: Icons.error_outline_rounded,
+          title: 'Không thể khởi tạo nhận diện giọng nói',
+          description: e.toString(),
+          isError: true,
+        );
+        return;
+      }
+      if (!mounted) return;
+    }
+
     // Immediate 0ms visual + haptic transition before awaiting recorder stream.
     HapticService.instance.play(Haptic.select);
     setState(() {
@@ -557,7 +603,11 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
 
     _isStartingRecording = true;
     try {
-      final started = await _stt.startRecording(paths);
+      final started = await _stt.startRecording(
+        paths,
+        skipPermissionCheck: true,
+        freshlyGranted: !alreadyPermitted,
+      );
       _isStartingRecording = false;
       if (!mounted || _cancelledDuringStart) {
         _cancelledDuringStart = false;

@@ -30,7 +30,7 @@ enum Haptic {
 class HapticSettings {
   const HapticSettings({
     this.enabled = true,
-    this.intensity = HapticIntensity.normal,
+    this.intensity = HapticIntensity.light,
   });
 
   final bool enabled;
@@ -113,7 +113,10 @@ class HapticService {
   final Duration throttle;
 
   static HapticService instance = HapticService(
-    settings: const HapticSettings(enabled: false),
+    settings: const HapticSettings(
+      enabled: true,
+      intensity: HapticIntensity.light,
+    ),
   );
 
   DateTime _lastPlayed = DateTime.fromMillisecondsSinceEpoch(0);

@@ -150,9 +150,11 @@ void main() {
       expect(appStateSettings[ProSettingKeys.proStyle], 'okx');
       expect(appStateSettings[ProSettingKeys.appBrightness], 'system');
       expect(appStateSettings[ProSettingKeys.classicRemovedNoticePending], isNot(true));
-      expect(appStateSettings[ProSettingKeys.hapticsEnabled], false);
-      expect(appStateSettings[ProSettingKeys.hapticIntensity], 'normal');
+      expect(appStateSettings[ProSettingKeys.hapticsEnabled], true);
+      expect(appStateSettings[ProSettingKeys.hapticIntensity], 'light');
       expect(appStateSettings[ProSettingKeys.hapticsMigratedV1], true);
+      expect(ProSettingKeys.parseIntensity(null), HapticIntensity.light);
+      expect(const HapticSettings().intensity, HapticIntensity.light);
     });
 
     test('Classic users migrate to Pro Web3 preserving light/dark/black/system and get notice once', () {
