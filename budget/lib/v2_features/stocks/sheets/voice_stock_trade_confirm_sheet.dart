@@ -371,8 +371,12 @@ class _VoiceStockTradeConfirmSheetState
                   onPressed: () async {
                     if (_isVaporizingClose) return;
                     _isVaporizingClose = true;
-                    await triggerVapourDissolve(context, _sheetVapourKey);
-                    if (context.mounted) Navigator.of(context).pop(false);
+                    try {
+                      await triggerVapourDissolve(context, _sheetVapourKey);
+                      if (context.mounted) Navigator.of(context).pop(false);
+                    } finally {
+                      if (mounted) _isVaporizingClose = false;
+                    }
                   },
                   icon: const Icon(Icons.close_rounded),
                 ),

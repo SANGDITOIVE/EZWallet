@@ -736,8 +736,12 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                     onTap: () async {
                       if (_isVaporizingClose) return;
                       _isVaporizingClose = true;
-                      await triggerVapourDissolve(context, _sheetVapourKey);
-                      if (context.mounted) Navigator.of(context).pop();
+                      try {
+                        await triggerVapourDissolve(context, _sheetVapourKey);
+                        if (context.mounted) Navigator.of(context).pop();
+                      } finally {
+                        if (mounted) _isVaporizingClose = false;
+                      }
                     },
                     child: SizedBox(
                       width: 60,

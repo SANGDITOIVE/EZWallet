@@ -193,11 +193,54 @@ void main() {
       );
 
       await tester.tap(find.text('Dismiss'));
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
       expect(callbackRan, isTrue);
 
       // Flush safety timer so test framework reports zero pending timers.
       await tester.pump(const Duration(seconds: 3));
     });
+
+    testWidgets(
+      'never throws and completes promptly on unmounted or empty keys',
+      (WidgetTester tester) async {
+        final unmountedKey = GlobalKey();
+        final zeroSizeKey = GlobalKey();
+        bool unmountedCompleted = false;
+        bool zeroSizeCompleted = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  RepaintBoundary(
+                    key: zeroSizeKey,
+                    child: const SizedBox.shrink(),
+                  ),
+                  Builder(
+                    builder: (ctx) => TextButton(
+                      onPressed: () async {
+                        await triggerVapourDissolve(ctx, unmountedKey);
+                        unmountedCompleted = true;
+                        await triggerVapourDissolve(ctx, zeroSizeKey);
+                        zeroSizeCompleted = true;
+                      },
+                      child: const Text('TriggerInvalid'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('TriggerInvalid'));
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(unmountedCompleted, isTrue);
+        expect(zeroSizeCompleted, isTrue);
+      },
+    );
   });
 }

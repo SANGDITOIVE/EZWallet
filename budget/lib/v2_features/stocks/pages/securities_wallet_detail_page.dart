@@ -719,8 +719,10 @@ class _SecuritiesWalletDetailPageState
 
         final rowKey = _keyForTrade(t.id);
 
-        return Dismissible(
-          key: ValueKey(t.id),
+        return RepaintBoundary(
+          key: rowKey,
+          child: Dismissible(
+            key: ValueKey(t.id),
           direction: DismissDirection.endToStart,
           confirmDismiss: (_) async {
             await triggerVapourDissolve(context, rowKey);
@@ -740,8 +742,6 @@ class _SecuritiesWalletDetailPageState
             final db = ref.read(v2DatabaseProvider);
             if (db != null) await db.deleteStockTradeCascade(t.id);
           },
-          child: RepaintBoundary(
-            key: rowKey,
             child: ListTile(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),

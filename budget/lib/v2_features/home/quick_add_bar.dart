@@ -2178,12 +2178,16 @@ class _CategoryFirstTransactionFormPageState
   Future<void> _closeWithVapour(BuildContext ctx) async {
     if (_isVaporizingClose) return;
     _isVaporizingClose = true;
-    await triggerVapourDissolve(
-      ctx,
-      widget.vapourBoundaryKey ?? _fallbackVapourKey,
-    );
-    if (ctx.mounted) {
-      Navigator.of(ctx).pop();
+    try {
+      await triggerVapourDissolve(
+        ctx,
+        widget.vapourBoundaryKey ?? _fallbackVapourKey,
+      );
+      if (ctx.mounted) {
+        Navigator.of(ctx).pop();
+      }
+    } finally {
+      if (mounted) _isVaporizingClose = false;
     }
   }
 

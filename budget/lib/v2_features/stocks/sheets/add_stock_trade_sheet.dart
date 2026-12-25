@@ -563,8 +563,12 @@ class _AddStockTradeSheetState extends ConsumerState<AddStockTradeSheet> {
                   onPressed: () async {
                     if (_isVaporizingClose) return;
                     _isVaporizingClose = true;
-                    await triggerVapourDissolve(context, _sheetVapourKey);
-                    if (context.mounted) Navigator.of(context).pop();
+                    try {
+                      await triggerVapourDissolve(context, _sheetVapourKey);
+                      if (context.mounted) Navigator.of(context).pop();
+                    } finally {
+                      if (mounted) _isVaporizingClose = false;
+                    }
                   },
                   icon: const Icon(Icons.close_rounded),
                 ),

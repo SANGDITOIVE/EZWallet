@@ -218,34 +218,47 @@ Future<void> triggerVapourDissolve(
   double density = 5.0,
   bool leftToRight = true,
 }) async {
-  if (!isProStyleActive()) return;
-  if (!context.mounted) return;
-  if (MediaQuery.maybeOf(context)?.disableAnimations == true) return;
-
-  final OverlayState? overlay = Overlay.maybeOf(context, rootOverlay: true);
-  if (overlay == null) return;
-
-  final RenderObject? ro = boundaryKey.currentContext?.findRenderObject();
-  if (ro is! RenderRepaintBoundary || !ro.attached || ro.debugNeedsPaint) {
-    return;
-  }
-
-  final Size logicalSize = ro.size;
-  if (logicalSize.isEmpty ||
-      logicalSize.width < 2 ||
-      logicalSize.height < 2) {
-    return;
-  }
-
-  final Offset globalOffset = ro.localToGlobal(Offset.zero);
-  final double dpr = (MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0)
-      .clamp(1.0, 1.5);
-
   ui.Image? snapshot;
   try {
-    snapshot = await ro.toImage(pixelRatio: dpr);
-    final ByteData? byteData =
-        await snapshot.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (!isProStyleActive()) return;
+    if (!context.mounted) return;
+    if (MediaQuery.maybeOf(context)?.disableAnimations == true) return;
+
+    final OverlayState? overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+
+    final RenderObject? ro = boundaryKey.currentContext?.findRenderObject();
+    if (ro is! RenderRepaintBoundary || !ro.attached) {
+      return;
+    }
+
+    if (kDebugMode && ro.debugNeedsPaint) {
+      try {
+        await WidgetsBinding.instance.endOfFrame
+            .timeout(const Duration(milliseconds: 80));
+      } catch (_) {
+        return;
+      }
+      if (!ro.attached || (kDebugMode && ro.debugNeedsPaint)) {
+        return;
+      }
+    }
+
+    final Size logicalSize = ro.size;
+    if (logicalSize.isEmpty ||
+        logicalSize.width < 2 ||
+        logicalSize.height < 2) {
+      return;
+    }
+
+    final Offset globalOffset = ro.localToGlobal(Offset.zero);
+
+    snapshot = await ro
+        .toImage(pixelRatio: 1.0)
+        .timeout(const Duration(milliseconds: 350));
+    final ByteData? byteData = await snapshot
+        .toByteData(format: ui.ImageByteFormat.rawRgba)
+        .timeout(const Duration(milliseconds: 350));
     if (byteData == null) return;
 
     final VapourParticleSimulation? sim = _buildSimulationFromRgba(
@@ -302,7 +315,7 @@ VapourParticleSimulation? _buildSimulationFromRgba({
 }) {
   if (imgWidth <= 0 || imgHeight <= 0) return null;
 
-  const int maxParticles = 16000;
+  const int maxParticles = 6500;
   final int totalPixels = imgWidth * imgHeight;
   int step = math.max(1, math.sqrt(totalPixels / maxParticles).ceil());
 
