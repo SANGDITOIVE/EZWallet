@@ -1,9 +1,9 @@
 {
-  "versionCode": 2490,
-  "versionName": "5.24.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.24.1%2B2490/ezwallet-5.24.1%2B2490.apk",
-  "sha256": "0dfb0bbcf5e3ba039ba1be4387c6a35d9b8303533a89709e3f3e6a70aeba741a",
-  "changelog": "Bổ sung đủ 16/16 ảnh poster WebP cho Onboarding v3 (hoàn thiện Chứng khoán sáng, Plugin sáng/tối và đầu trang form dùng chung sáng/tối theo phong cách Web3 & Pocket Glass).",
+  "versionCode": 2491,
+  "versionName": "5.25.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.0%2B2491/ezwallet-5.25.0%2B2491.apk",
+  "sha256": "fe866cd9cebe92e6371acd56f30cc39c3cfbb212c80d0201e52f0f34a67c5fea",
+  "changelog": "Tích hợp đầy đủ 16 video nền chuyển động Onboarding v3 (Dark Web3 & Light Pocket Glass, đã xóa logo Gemini, lặp Boomerang mượt ~6s, không âm thanh, tổng dung lượng media 3.49 MiB) và tối ưu bố cục Split-View 2 cột cho Tablet ngang.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T12:55:02.163647Z"
+  "publishedAt": "2026-12-25T13:43:03.795851Z"
 }
