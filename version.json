@@ -1,7 +1,7 @@
 {
   "versionCode": 2496,
   "versionName": "5.25.5",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.5%2B2496/ezwallet-5.25.5.2496.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.5%2B2496/ezwallet-5.25.5%2B2496.apk",
   "sha256": "fac1e40c6904893bc540c42e0d47b6f7f6465cab15f71617a579183de2b241bc",
   "changelog": "Cập nhật mặc định và sửa lỗi nhận diện giọng nói lần đầu:\n- Mặc định bật phản hồi rung (haptic feedback) ở mức Nhẹ (light) trên toàn ứng dụng và native Android.\n- Sửa lỗi cốt lõi khi cấp quyền Micro lần đầu trong ứng dụng khiến STT không nhận diện được giọng nói: tách bước xin quyền khỏi hiệu ứng ghi âm, chờ Activity resume + AudioPolicyService ổn định, chống kẹt semaphore của AudioRecorder, tự động thử lại luồng PCM khi bị câm/0 và thêm fallback giải mã trực tiếp khi Silero VAD bỏ sót.\n- Đặt đơn vị tiền tệ mặc định là VNĐ (0 chữ số thập phân) trên toàn bộ ví và màn hình khởi tạo.",
   "forceUpdate": false,
