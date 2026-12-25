@@ -12,7 +12,6 @@ import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/widgets/app_background.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_features/charts/charts_providers.dart';
@@ -205,19 +204,16 @@ Future<FinanceDatabase> _seedDeterministicGoldenDb() async {
 
 class _ThemeVariant {
   final String key;
-  final String backgroundKey;
-  final String themeMode; // 'light' or 'dark'
-  const _ThemeVariant(this.key, this.backgroundKey, this.themeMode);
+  final String proStyle; // 'okx' or 'pocketGlass'
+  final String brightness; // 'light' or 'dark'
+  const _ThemeVariant(this.key, this.proStyle, this.brightness);
 }
 
 const _themeVariants = <_ThemeVariant>[
-  _ThemeVariant('solid_light', 'none', 'light'),
-  _ThemeVariant('solid_dark', 'none', 'dark'),
-  _ThemeVariant('aurora', 'aurora', 'dark'),
-  _ThemeVariant('lightRays', 'lightRays', 'light'),
-  _ThemeVariant('grainGradient', 'grainGradient', 'light'),
-  _ThemeVariant('ditherGradient', 'ditherGradient', 'light'),
-  _ThemeVariant('leafShade', 'leafShade', 'light'),
+  _ThemeVariant('web3_light', 'okx', 'light'),
+  _ThemeVariant('web3_dark', 'okx', 'dark'),
+  _ThemeVariant('pocket_light', 'pocketGlass', 'light'),
+  _ThemeVariant('pocket_dark', 'pocketGlass', 'dark'),
 ];
 
 late Map<String, dynamic> _viTranslationsMap;
@@ -283,9 +279,9 @@ void main() {
           });
         });
 
-        appStateSettings[AppBackgroundThemes.settingKey] =
-            variant.backgroundKey;
-        appStateSettings['theme'] = variant.themeMode;
+        appStateSettings['appStyle'] = 'pro';
+        appStateSettings['proStyle'] = variant.proStyle;
+        appStateSettings['appBrightness'] = variant.brightness;
 
         tester.view.devicePixelRatio = 1.0;
         tester.view.physicalSize = const Size(412, 915);

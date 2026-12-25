@@ -128,7 +128,7 @@ Widget _buildShowcase({
 }
 
 void main() {
-  testWidgets('capture 3-style visual renders (Classic, OKX, Pocket Glass)',
+  testWidgets('capture Pro style visual renders (Web3, Pocket Glass)',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -143,18 +143,11 @@ void main() {
       String label,
     })>[
       (
-        file: 'goldens/settings_classic_light.png',
-        tokens: null,
-        brightness: Brightness.light,
-        proStyle: ProStyle.okx,
-        label: 'Classic · Light',
-      ),
-      (
         file: 'goldens/settings_pro_okx_dark.png',
         tokens: ProTokens.okxDark,
         brightness: Brightness.dark,
         proStyle: ProStyle.okx,
-        label: 'OKX · Dark',
+        label: 'Web3 · Dark',
       ),
       (
         file: 'goldens/settings_pro_pocket_glass_light.png',

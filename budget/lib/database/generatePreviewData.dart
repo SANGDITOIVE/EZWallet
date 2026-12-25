@@ -5,6 +5,7 @@ import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
@@ -31,7 +32,10 @@ Future<void> generatePreviewData({int returnStep = 0}) async {
 Future<void> seedVietnameseDemoDatabase(
   FinanceDatabase db, {
   DateTime? referenceNow,
+  bool isVietnamese = true,
 }) async {
+  final vi = isVietnamese;
+  String l(String viText, String enText) => vi ? viText : enText;
   final now = referenceNow ?? DateTime.now();
   final today = DateTime(now.year, now.month, now.day, 12, 0);
 
@@ -46,36 +50,45 @@ Future<void> seedVietnameseDemoDatabase(
   const bankWalletPk = 'demo-wallet-bank';
   const stockWalletPk = 'demo-wallet-stocks';
 
+  final demoDisplays = Value<List<HomePageWidgetDisplay>>([
+    HomePageWidgetDisplay.WalletSwitcher,
+    HomePageWidgetDisplay.WalletList,
+    HomePageWidgetDisplay.NetWorth,
+  ]);
+
   final wallets = <WalletsCompanion>[
     WalletsCompanion.insert(
       walletPk: const Value(cashWalletPk),
-      name: 'Tiền mặt',
+      name: l('Tiền mặt', 'Cash'),
       colour: const Value('ff2bd67b'),
       iconName: const Value('mi:account_balance_wallet'),
       order: 0,
       currency: const Value('vnd'),
       decimals: const Value(0),
       dateCreated: Value(daysAgo(75)),
+      homePageWidgetDisplay: demoDisplays,
     ),
     WalletsCompanion.insert(
       walletPk: const Value(bankWalletPk),
-      name: 'Ngân hàng (Mẫu)',
+      name: l('Ví ngân hàng', 'Bank account'),
       colour: const Value('ff38bdf8'),
       iconName: const Value('mi:account_balance'),
       order: 1,
       currency: const Value('vnd'),
       decimals: const Value(0),
       dateCreated: Value(daysAgo(75)),
+      homePageWidgetDisplay: demoDisplays,
     ),
     WalletsCompanion.insert(
       walletPk: const Value(stockWalletPk),
-      name: 'Chứng khoán (Mẫu)',
+      name: l('Chứng khoán', 'Stocks'),
       colour: const Value('ffc4acff'),
       iconName: const Value('mi:show_chart'),
       order: 2,
       currency: const Value('vnd'),
       decimals: const Value(0),
       dateCreated: Value(daysAgo(75)),
+      homePageWidgetDisplay: demoDisplays,
     ),
   ];
   await db.batch((b) => b.insertAllOnConflictUpdate(db.wallets, wallets));
@@ -116,7 +129,7 @@ Future<void> seedVietnameseDemoDatabase(
   final categories = <CategoriesCompanion>[
     CategoriesCompanion.insert(
       categoryPk: const Value(catBalanceAdjust),
-      name: 'Điều chỉnh số dư',
+      name: l('Điều chỉnh số dư', 'Balance adjustment'),
       colour: const Value('ff64748b'),
       iconName: const Value('mi:tune'),
       order: 99,
@@ -124,7 +137,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catDining),
-      name: 'Ăn uống',
+      name: l('Ăn uống', 'Dining'),
       colour: const Value('fff59e0b'),
       iconName: const Value('mi:restaurant'),
       order: 0,
@@ -132,7 +145,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catGroceries),
-      name: 'Đi chợ & Siêu thị',
+      name: l('Đi chợ & Siêu thị', 'Groceries'),
       colour: const Value('ff2bd67b'),
       iconName: const Value('mi:local_grocery_store'),
       order: 1,
@@ -140,7 +153,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catShopping),
-      name: 'Mua sắm',
+      name: l('Mua sắm', 'Shopping'),
       colour: const Value('ffff7a90'),
       iconName: const Value('mi:shopping_bag'),
       order: 2,
@@ -148,7 +161,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catTransit),
-      name: 'Di chuyển',
+      name: l('Di chuyển', 'Transport'),
       colour: const Value('ff38bdf8'),
       iconName: const Value('mi:directions_car'),
       order: 3,
@@ -156,7 +169,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catBills),
-      name: 'Hóa đơn & Tiện ích',
+      name: l('Hóa đơn & Tiện ích', 'Bills & utilities'),
       colour: const Value('ffc4acff'),
       iconName: const Value('mi:receipt_long'),
       order: 4,
@@ -164,7 +177,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catEntertainment),
-      name: 'Giải trí',
+      name: l('Giải trí', 'Entertainment'),
       colour: const Value('ffe392c2'),
       iconName: const Value('mi:movie'),
       order: 5,
@@ -172,7 +185,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catHealth),
-      name: 'Sức khỏe',
+      name: l('Sức khỏe', 'Health'),
       colour: const Value('ff10b981'),
       iconName: const Value('mi:medical_services'),
       order: 6,
@@ -180,7 +193,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catEducation),
-      name: 'Học tập',
+      name: l('Học tập', 'Education'),
       colour: const Value('ff8fcbf0'),
       iconName: const Value('mi:school'),
       order: 7,
@@ -188,7 +201,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catHousing),
-      name: 'Nhà cửa',
+      name: l('Nhà cửa', 'Housing'),
       colour: const Value('fff6b48f'),
       iconName: const Value('mi:home'),
       order: 8,
@@ -196,7 +209,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catSalary),
-      name: 'Lương',
+      name: l('Lương', 'Salary'),
       colour: const Value('ff2bd67b'),
       iconName: const Value('mi:payments'),
       order: 9,
@@ -204,7 +217,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catBonus),
-      name: 'Thưởng & Phụ cấp',
+      name: l('Thưởng & Phụ cấp', 'Bonus'),
       colour: const Value('ffc3ff26'),
       iconName: const Value('mi:card_giftcard'),
       order: 10,
@@ -212,7 +225,7 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     CategoriesCompanion.insert(
       categoryPk: const Value(catDividend),
-      name: 'Cổ tức & Đầu tư',
+      name: l('Cổ tức & Đầu tư', 'Dividends'),
       colour: const Value('ffa995f2'),
       iconName: const Value('mi:trending_up'),
       order: 11,
@@ -231,7 +244,7 @@ Future<void> seedVietnameseDemoDatabase(
         ObjectivesCompanion.insert(
           objectivePk: const Value(goalEmergencyPk),
           type: const Value(ObjectiveType.goal),
-          name: 'Quỹ dự phòng',
+          name: l('Quỹ dự phòng', 'Emergency fund'),
           amount: 50000000,
           order: 0,
           colour: const Value('ff2bd67b'),
@@ -245,7 +258,7 @@ Future<void> seedVietnameseDemoDatabase(
         ObjectivesCompanion.insert(
           objectivePk: const Value(goalTravelPk),
           type: const Value(ObjectiveType.goal),
-          name: 'Du lịch cuối năm',
+          name: l('Du lịch cuối năm', 'Year-end trip'),
           amount: 18000000,
           order: 1,
           colour: const Value('ffc4acff'),
@@ -303,7 +316,7 @@ Future<void> seedVietnameseDemoDatabase(
   final txs = <TransactionsCompanion>[
     // Opening capital & cash balances
     makeTx(
-      name: 'Số dư tiền mặt ban đầu',
+      name: l('Số dư tiền mặt ban đầu', 'Opening cash balance'),
       amount: 3500000,
       income: true,
       categoryFk: catSalary,
@@ -313,20 +326,20 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.preview,
     ),
     makeTx(
-      name: 'Nạp vốn tài khoản chứng khoán',
+      name: l('Nạp vốn tài khoản chứng khoán', 'Stock account deposit'),
       amount: 85000000,
       income: true,
       categoryFk: catDividend,
       walletFk: stockWalletPk,
       daysBefore: 58,
       hour: 9,
-      note: 'Số dư mẫu dùng để minh họa biểu đồ danh mục.',
+      note: '',
       methodAdded: MethodAdded.preview,
     ),
 
     // Month -2 Income
     makeTx(
-      name: 'Lương tháng trước',
+      name: l('Lương tháng trước', 'Last month salary'),
       amount: 24500000,
       income: true,
       categoryFk: catSalary,
@@ -334,11 +347,11 @@ Future<void> seedVietnameseDemoDatabase(
       daysBefore: 55,
       hour: 9,
       minute: 15,
-      note: 'Tự động ghi nhận từ biến động số dư mẫu',
+      note: l('Ghi từ thông báo chuyển khoản', 'Logged from bank alert'),
       methodAdded: MethodAdded.notification,
     ),
     makeTx(
-      name: 'Thưởng dự án hoàn thành',
+      name: l('Thưởng dự án hoàn thành', 'Project bonus'),
       amount: 3500000,
       income: true,
       categoryFk: catBonus,
@@ -350,7 +363,7 @@ Future<void> seedVietnameseDemoDatabase(
 
     // Month -2 Recurring & Housing
     makeTx(
-      name: 'Tiền thuê căn hộ',
+      name: l('Tiền thuê căn hộ', 'Apartment rent'),
       amount: -6500000,
       income: false,
       categoryFk: catHousing,
@@ -363,7 +376,7 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.notification,
     ),
     makeTx(
-      name: 'Internet cáp quang',
+      name: l('Internet cáp quang', 'Home internet'),
       amount: -245000,
       income: false,
       categoryFk: catBills,
@@ -376,7 +389,7 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.notification,
     ),
     makeTx(
-      name: 'Gói lưu trữ đám mây',
+      name: l('Gói lưu trữ đám mây', 'Cloud storage plan'),
       amount: -59000,
       income: false,
       categoryFk: catBills,
@@ -389,7 +402,7 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.preview,
     ),
     makeTx(
-      name: 'Thẻ tập thể dục tháng',
+      name: l('Thẻ tập thể dục tháng', 'Gym membership'),
       amount: -450000,
       income: false,
       categoryFk: catHealth,
@@ -402,7 +415,7 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.preview,
     ),
     makeTx(
-      name: 'Gói nghe nhạc trực tuyến',
+      name: l('Gói nghe nhạc trực tuyến', 'Music streaming'),
       amount: -65000,
       income: false,
       categoryFk: catEntertainment,
@@ -416,32 +429,32 @@ Future<void> seedVietnameseDemoDatabase(
     ),
 
     // Month -2 Everyday Expenses
-    makeTx(name: 'Cà phê sáng', amount: -45000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 57, hour: 8, minute: 20, methodAdded: MethodAdded.voice, note: 'Nhập nhanh bằng giọng nói'),
-    makeTx(name: 'Siêu thị tuần 1', amount: -620000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 56, hour: 18, methodAdded: MethodAdded.receipt, note: 'Quét từ hóa đơn mua hàng'),
-    makeTx(name: 'Cơm trưa văn phòng', amount: -55000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 55, hour: 12, minute: 15, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Đổ xăng xe máy', amount: -90000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 53, hour: 7, minute: 45, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Hóa đơn điện sinh hoạt', amount: -780000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 52, hour: 9, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Bún bò buổi sáng', amount: -50000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 50, hour: 8, methodAdded: MethodAdded.preview),
-    makeTx(name: 'Mua áo sơ mi', amount: -480000, income: false, categoryFk: catShopping, walletFk: bankWalletPk, daysBefore: 49, hour: 20, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Xe công nghệ đi họp', amount: -78000, income: false, categoryFk: catTransit, walletFk: bankWalletPk, daysBefore: 47, hour: 14, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Siêu thị tuần 2', amount: -540000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 45, hour: 18, minute: 30, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Khóa học ngoại ngữ online', amount: -950000, income: false, categoryFk: catEducation, walletFk: bankWalletPk, daysBefore: 43, hour: 21, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Vé xem phim cuối tuần', amount: -220000, income: false, categoryFk: catEntertainment, walletFk: bankWalletPk, daysBefore: 41, hour: 19, minute: 40, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Ăn tối cùng gia đình', amount: -680000, income: false, categoryFk: catDining, walletFk: bankWalletPk, daysBefore: 40, hour: 19, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Mua thuốc cảm cúm', amount: -135000, income: false, categoryFk: catHealth, walletFk: cashWalletPk, daysBefore: 39, hour: 16, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Trà sữa chiều', amount: -58000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 38, hour: 15, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Nước sinh hoạt', amount: -145000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 37, hour: 10, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Siêu thị tuần 3', amount: -590000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 36, hour: 17, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Đổ xăng cuối tháng', amount: -85000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 35, hour: 8, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Cà phê làm việc', amount: -65000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 34, hour: 10, methodAdded: MethodAdded.preview),
-    makeTx(name: 'Mua sách kỹ năng', amount: -210000, income: false, categoryFk: catEducation, walletFk: bankWalletPk, daysBefore: 33, hour: 20, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Gửi tiết kiệm dự phòng (tháng trước)', amount: 15000000, income: true, categoryFk: catSalary, walletFk: bankWalletPk, daysBefore: 32, hour: 10, objectiveFk: goalEmergencyPk, methodAdded: MethodAdded.preview),
-    makeTx(name: 'Tích lũy du lịch (tháng trước)', amount: 4000000, income: true, categoryFk: catBonus, walletFk: bankWalletPk, daysBefore: 31, hour: 11, objectiveFk: goalTravelPk, methodAdded: MethodAdded.preview),
-    makeTx(name: 'Phở sáng cuối tuần', amount: -60000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 30, hour: 8, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Cà phê sáng', 'Morning coffee'), amount: -45000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 57, hour: 8, minute: 20, methodAdded: MethodAdded.voice, note: l('Nhập bằng giọng nói', 'Logged by voice')),
+    makeTx(name: l('Siêu thị tuần 1', 'Week 1 groceries'), amount: -620000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 56, hour: 18, methodAdded: MethodAdded.receipt, note: l('Quét từ hóa đơn', 'Scanned from receipt')),
+    makeTx(name: l('Cơm trưa văn phòng', 'Office lunch'), amount: -55000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 55, hour: 12, minute: 15, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Đổ xăng xe máy', 'Motorbike fuel'), amount: -90000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 53, hour: 7, minute: 45, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Hóa đơn điện sinh hoạt', 'Electricity bill'), amount: -780000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 52, hour: 9, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Bún bò buổi sáng', 'Beef noodle soup'), amount: -50000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 50, hour: 8, methodAdded: MethodAdded.preview),
+    makeTx(name: l('Mua áo sơ mi', 'Dress shirt'), amount: -480000, income: false, categoryFk: catShopping, walletFk: bankWalletPk, daysBefore: 49, hour: 20, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Xe công nghệ đi họp', 'Ride to meeting'), amount: -78000, income: false, categoryFk: catTransit, walletFk: bankWalletPk, daysBefore: 47, hour: 14, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Siêu thị tuần 2', 'Week 2 groceries'), amount: -540000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 45, hour: 18, minute: 30, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Khóa học ngoại ngữ online', 'Online language course'), amount: -950000, income: false, categoryFk: catEducation, walletFk: bankWalletPk, daysBefore: 43, hour: 21, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Vé xem phim cuối tuần', 'Weekend movie tickets'), amount: -220000, income: false, categoryFk: catEntertainment, walletFk: bankWalletPk, daysBefore: 41, hour: 19, minute: 40, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Ăn tối cùng gia đình', 'Family dinner'), amount: -680000, income: false, categoryFk: catDining, walletFk: bankWalletPk, daysBefore: 40, hour: 19, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Mua thuốc cảm cúm', 'Pharmacy'), amount: -135000, income: false, categoryFk: catHealth, walletFk: cashWalletPk, daysBefore: 39, hour: 16, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Trà sữa chiều', 'Afternoon milk tea'), amount: -58000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 38, hour: 15, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Nước sinh hoạt', 'Water bill'), amount: -145000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 37, hour: 10, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Siêu thị tuần 3', 'Week 3 groceries'), amount: -590000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 36, hour: 17, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Đổ xăng cuối tháng', 'End-of-month fuel'), amount: -85000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 35, hour: 8, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Cà phê làm việc', 'Work coffee'), amount: -65000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 34, hour: 10, methodAdded: MethodAdded.preview),
+    makeTx(name: l('Mua sách kỹ năng', 'Skill book'), amount: -210000, income: false, categoryFk: catEducation, walletFk: bankWalletPk, daysBefore: 33, hour: 20, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Gửi tiết kiệm dự phòng', 'Emergency fund deposit'), amount: 15000000, income: true, categoryFk: catSalary, walletFk: bankWalletPk, daysBefore: 32, hour: 10, objectiveFk: goalEmergencyPk, methodAdded: MethodAdded.preview),
+    makeTx(name: l('Tích lũy du lịch', 'Trip savings deposit'), amount: 4000000, income: true, categoryFk: catBonus, walletFk: bankWalletPk, daysBefore: 31, hour: 11, objectiveFk: goalTravelPk, methodAdded: MethodAdded.preview),
+    makeTx(name: l('Phở sáng cuối tuần', 'Weekend pho'), amount: -60000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 30, hour: 8, methodAdded: MethodAdded.voice),
 
     // Current Month Income
     makeTx(
-      name: 'Lương tháng này',
+      name: l('Lương tháng này', 'Monthly salary'),
       amount: 25500000,
       income: true,
       categoryFk: catSalary,
@@ -449,11 +462,11 @@ Future<void> seedVietnameseDemoDatabase(
       daysBefore: 25,
       hour: 9,
       minute: 10,
-      note: 'Nhận lương định kỳ (dữ liệu mẫu)',
+      note: '',
       methodAdded: MethodAdded.notification,
     ),
     makeTx(
-      name: 'Thu nhập thiết kế tự do',
+      name: l('Thu nhập thiết kế tự do', 'Freelance design'),
       amount: 4800000,
       income: true,
       categoryFk: catBonus,
@@ -463,20 +476,20 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.notification,
     ),
     makeTx(
-      name: 'Cổ tức tiền mặt mã QNT (Mẫu)',
+      name: l('Cổ tức tiền mặt QNT', 'QNT cash dividend'),
       amount: 760000,
       income: true,
       categoryFk: catDividend,
       walletFk: stockWalletPk,
       daysBefore: 11,
       hour: 10,
-      note: 'Cổ phiếu hư cấu chỉ dùng minh họa',
+      note: '',
       methodAdded: MethodAdded.preview,
     ),
 
     // Current Month Savings Goals contributions (totaling reasonable % progress)
     makeTx(
-      name: 'Tích lũy quỹ dự phòng',
+      name: l('Tích lũy quỹ dự phòng', 'Emergency fund top-up'),
       amount: 15000000,
       income: true,
       categoryFk: catSalary,
@@ -487,7 +500,7 @@ Future<void> seedVietnameseDemoDatabase(
       methodAdded: MethodAdded.preview,
     ),
     makeTx(
-      name: 'Tích lũy du lịch cuối năm',
+      name: l('Tích lũy du lịch cuối năm', 'Year-end trip top-up'),
       amount: 4100000,
       income: true,
       categoryFk: catBonus,
@@ -499,33 +512,33 @@ Future<void> seedVietnameseDemoDatabase(
     ),
 
     // Current Month Expenses (kept realistic & under monthly budget)
-    makeTx(name: 'Tiền thuê căn hộ', amount: -6500000, income: false, categoryFk: catHousing, walletFk: bankWalletPk, daysBefore: 24, hour: 10, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Internet cáp quang', amount: -245000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 21, hour: 14, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Siêu thị đầu tháng', amount: -710000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 20, hour: 18, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Đổ xăng xe máy', amount: -95000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 19, hour: 8, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Bánh mì & cà phê', amount: -48000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 18, hour: 7, minute: 50, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Hóa đơn điện', amount: -820000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 17, hour: 10, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Cơm tấm trưa', amount: -55000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 15, hour: 12, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Mua giày chạy bộ', amount: -1150000, income: false, categoryFk: catShopping, walletFk: bankWalletPk, daysBefore: 13, hour: 19, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Gói lưu trữ đám mây', amount: -59000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 12, hour: 11, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.preview),
-    makeTx(name: 'Đi taxi sân bay mẫu', amount: -185000, income: false, categoryFk: catTransit, walletFk: bankWalletPk, daysBefore: 11, hour: 17, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Siêu thị cuối tuần', amount: -580000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 10, hour: 18, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Thẻ tập thể dục tháng', amount: -450000, income: false, categoryFk: catHealth, walletFk: bankWalletPk, daysBefore: 9, hour: 17, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.preview),
-    makeTx(name: 'Bún chả trưa', amount: -60000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 8, hour: 12, minute: 30, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Khám răng định kỳ', amount: -380000, income: false, categoryFk: catHealth, walletFk: bankWalletPk, daysBefore: 7, hour: 16, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Gói nghe nhạc trực tuyến', amount: -65000, income: false, categoryFk: catEntertainment, walletFk: bankWalletPk, daysBefore: 6, hour: 19, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.preview),
-    makeTx(name: 'Ăn lẩu nhóm bạn', amount: -520000, income: false, categoryFk: catDining, walletFk: bankWalletPk, daysBefore: 5, hour: 19, minute: 45, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Xe công nghệ trời mưa', amount: -68000, income: false, categoryFk: catTransit, walletFk: bankWalletPk, daysBefore: 4, hour: 18, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Mua đồ gia dụng nhỏ', amount: -320000, income: false, categoryFk: catShopping, walletFk: bankWalletPk, daysBefore: 3, hour: 20, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Cà phê chiều làm việc', amount: -55000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 2, hour: 14, minute: 20, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Mua trái cây tươi', amount: -165000, income: false, categoryFk: catGroceries, walletFk: cashWalletPk, daysBefore: 2, hour: 17, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Đổ xăng tuần này', amount: -90000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 1, hour: 8, minute: 15, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Cơm văn phòng hôm nay', amount: -52000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 0, hour: 12, minute: 10, methodAdded: MethodAdded.voice),
-    makeTx(name: 'Trà đào giải khát', amount: -39000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 0, hour: 15, minute: 0, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Rạp phim cuối tuần', amount: -190000, income: false, categoryFk: catEntertainment, walletFk: bankWalletPk, daysBefore: 1, hour: 20, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Mua tai nghe phổ thông', amount: -420000, income: false, categoryFk: catShopping, walletFk: bankWalletPk, daysBefore: 4, hour: 13, methodAdded: MethodAdded.receipt),
-    makeTx(name: 'Hóa đơn nước', amount: -155000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 6, hour: 9, methodAdded: MethodAdded.notification),
-    makeTx(name: 'Khóa đọc sách điện tử', amount: -199000, income: false, categoryFk: catEducation, walletFk: bankWalletPk, daysBefore: 8, hour: 21, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Tiền thuê căn hộ', 'Apartment rent'), amount: -6500000, income: false, categoryFk: catHousing, walletFk: bankWalletPk, daysBefore: 24, hour: 10, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Internet cáp quang', 'Home internet'), amount: -245000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 21, hour: 14, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Siêu thị đầu tháng', 'Early-month groceries'), amount: -710000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 20, hour: 18, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Đổ xăng xe máy', 'Motorbike fuel'), amount: -95000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 19, hour: 8, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Bánh mì & cà phê', 'Banh mi & coffee'), amount: -48000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 18, hour: 7, minute: 50, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Hóa đơn điện', 'Electricity bill'), amount: -820000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 17, hour: 10, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Cơm tấm trưa', 'Broken rice lunch'), amount: -55000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 15, hour: 12, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Mua giày chạy bộ', 'Running shoes'), amount: -1150000, income: false, categoryFk: catShopping, walletFk: bankWalletPk, daysBefore: 13, hour: 19, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Gói lưu trữ đám mây', 'Cloud storage plan'), amount: -59000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 12, hour: 11, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.preview),
+    makeTx(name: l('Taxi sân bay', 'Airport taxi'), amount: -185000, income: false, categoryFk: catTransit, walletFk: bankWalletPk, daysBefore: 11, hour: 17, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Siêu thị cuối tuần', 'Weekend groceries'), amount: -580000, income: false, categoryFk: catGroceries, walletFk: bankWalletPk, daysBefore: 10, hour: 18, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Thẻ tập thể dục tháng', 'Gym membership'), amount: -450000, income: false, categoryFk: catHealth, walletFk: bankWalletPk, daysBefore: 9, hour: 17, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.preview),
+    makeTx(name: l('Bún chả trưa', 'Grilled pork noodles'), amount: -60000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 8, hour: 12, minute: 30, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Khám răng định kỳ', 'Dental checkup'), amount: -380000, income: false, categoryFk: catHealth, walletFk: bankWalletPk, daysBefore: 7, hour: 16, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Gói nghe nhạc trực tuyến', 'Music streaming'), amount: -65000, income: false, categoryFk: catEntertainment, walletFk: bankWalletPk, daysBefore: 6, hour: 19, type: TransactionSpecialType.subscription, periodLength: 1, reoccurrence: BudgetReoccurence.monthly, methodAdded: MethodAdded.preview),
+    makeTx(name: l('Ăn lẩu nhóm bạn', 'Hotpot with friends'), amount: -520000, income: false, categoryFk: catDining, walletFk: bankWalletPk, daysBefore: 5, hour: 19, minute: 45, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Xe công nghệ trời mưa', 'Rainy day ride'), amount: -68000, income: false, categoryFk: catTransit, walletFk: bankWalletPk, daysBefore: 4, hour: 18, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Mua đồ gia dụng nhỏ', 'Home essentials'), amount: -320000, income: false, categoryFk: catShopping, walletFk: bankWalletPk, daysBefore: 3, hour: 20, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Cà phê chiều làm việc', 'Afternoon coffee'), amount: -55000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 2, hour: 14, minute: 20, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Mua trái cây tươi', 'Fresh fruit'), amount: -165000, income: false, categoryFk: catGroceries, walletFk: cashWalletPk, daysBefore: 2, hour: 17, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Đổ xăng tuần này', 'Weekly fuel'), amount: -90000, income: false, categoryFk: catTransit, walletFk: cashWalletPk, daysBefore: 1, hour: 8, minute: 15, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Cơm văn phòng hôm nay', 'Lunch today'), amount: -52000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 0, hour: 12, minute: 10, methodAdded: MethodAdded.voice),
+    makeTx(name: l('Trà đào giải khát', 'Peach iced tea'), amount: -39000, income: false, categoryFk: catDining, walletFk: cashWalletPk, daysBefore: 0, hour: 15, minute: 0, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Rạp phim cuối tuần', 'Cinema night'), amount: -190000, income: false, categoryFk: catEntertainment, walletFk: bankWalletPk, daysBefore: 1, hour: 20, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Mua tai nghe phổ thông', 'Everyday earbuds'), amount: -420000, income: false, categoryFk: catShopping, walletFk: bankWalletPk, daysBefore: 4, hour: 13, methodAdded: MethodAdded.receipt),
+    makeTx(name: l('Hóa đơn nước', 'Water bill'), amount: -155000, income: false, categoryFk: catBills, walletFk: bankWalletPk, daysBefore: 6, hour: 9, methodAdded: MethodAdded.notification),
+    makeTx(name: l('Khóa đọc sách điện tử', 'E-book subscription'), amount: -199000, income: false, categoryFk: catEducation, walletFk: bankWalletPk, daysBefore: 8, hour: 21, methodAdded: MethodAdded.notification),
   ];
 
   await db.batch((b) => b.insertAllOnConflictUpdate(db.transactions, txs));
@@ -538,7 +551,7 @@ Future<void> seedVietnameseDemoDatabase(
   await db.batch((b) => b.insertAllOnConflictUpdate(db.budgets, [
         BudgetsCompanion.insert(
           budgetPk: const Value('demo-budget-monthly'),
-          name: 'Chi tiêu tháng này',
+          name: l('Chi tiêu tháng này', 'Monthly spending'),
           amount: 20000000,
           colour: const Value('ffc3ff26'),
           startDate: monthStart,
@@ -553,7 +566,7 @@ Future<void> seedVietnameseDemoDatabase(
         ),
         BudgetsCompanion.insert(
           budgetPk: const Value('demo-budget-dining'),
-          name: 'Ăn uống & Cà phê',
+          name: l('Ăn uống & Cà phê', 'Dining & coffee'),
           amount: 3500000,
           colour: const Value('fff59e0b'),
           startDate: monthStart,
@@ -568,7 +581,7 @@ Future<void> seedVietnameseDemoDatabase(
         ),
         BudgetsCompanion.insert(
           budgetPk: const Value('demo-budget-transit'),
-          name: 'Di chuyển',
+          name: l('Di chuyển', 'Transport'),
           amount: 1500000,
           colour: const Value('ff38bdf8'),
           startDate: monthStart,
@@ -599,8 +612,8 @@ Future<void> seedVietnameseDemoDatabase(
   })>[
     (
       symbol: 'QNT',
-      name: 'Công ty Mẫu Quantum (Hư cấu)',
-      shortName: 'Quantum Mẫu',
+      name: 'Quantum Systems',
+      shortName: 'Quantum',
       board: 'HSX',
       buyPrice: 42000,
       currentPrice: 46800,
@@ -610,8 +623,8 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     (
       symbol: 'LMA',
-      name: 'Tập đoàn Mẫu Lumina (Hư cấu)',
-      shortName: 'Lumina Mẫu',
+      name: 'Lumina Group',
+      shortName: 'Lumina',
       board: 'HSX',
       buyPrice: 28500,
       currentPrice: 30200,
@@ -621,8 +634,8 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     (
       symbol: 'VTR',
-      name: 'Công nghệ Mẫu Vectora (Hư cấu)',
-      shortName: 'Vectora Mẫu',
+      name: 'Vectora Tech',
+      shortName: 'Vectora',
       board: 'HNX',
       buyPrice: 19800,
       currentPrice: 21100,
@@ -632,8 +645,8 @@ Future<void> seedVietnameseDemoDatabase(
     ),
     (
       symbol: 'SGL',
-      name: 'Năng lượng Mẫu Solgrid (Hư cấu)',
-      shortName: 'Solgrid Mẫu',
+      name: 'Solgrid Energy',
+      shortName: 'Solgrid',
       board: 'HSX',
       buyPrice: 15200,
       currentPrice: 14900,
@@ -699,7 +712,7 @@ Future<void> seedVietnameseDemoDatabase(
         syncCash: const Value(true),
         executedAt: execAt,
         settleAt: Value(execAt.add(const Duration(days: 2))),
-        note: const Value('Lệnh mua mẫu (mã cổ phiếu hư cấu)'),
+        note: Value(l('Lệnh mua', 'Buy order')),
         createdAt: execAt,
         updatedAt: execAt,
       ),
@@ -756,7 +769,7 @@ Future<void> seedVietnameseDemoDatabase(
       taxVnd: const Value(40000),
       syncCash: const Value(true),
       executedAt: divDate,
-      note: const Value('Cổ tức tiền mặt mẫu (QNT hư cấu)'),
+      note: Value(l('Cổ tức tiền mặt QNT', 'QNT cash dividend')),
       createdAt: divDate,
       updatedAt: divDate,
     ),
@@ -817,8 +830,8 @@ Future<void> seedVietnameseDemoDatabase(
         PendingTransactionsCompanion.insert(
           id: 'demo-pending-1',
           source: 'notification',
-          rawAppPkg: const Value('demo.bank.sample'),
-          merchantOrTitle: 'Cà phê Rang Xay',
+          rawAppPkg: const Value(''),
+          merchantOrTitle: l('Cà phê Rang Xay', 'Roasted Coffee Shop'),
           amountMinor: 55000,
           direction: 'expense',
           suggestedWalletId: const Value(bankWalletPk),
@@ -828,12 +841,15 @@ Future<void> seedVietnameseDemoDatabase(
           status: const Value('pending'),
           occurredAt: daysAgo(0, hour: 9, minute: 35),
           createdAt: daysAgo(0, hour: 9, minute: 35),
-          sanitizedSnippet: 'GD -55.000đ tại Cà phê Rang Xay (Thông báo mẫu)',
+          sanitizedSnippet: l(
+            'Chi 55.000đ tại Cà phê Rang Xay',
+            'Spent 55,000đ at Roasted Coffee Shop',
+          ),
         ),
         PendingTransactionsCompanion.insert(
           id: 'demo-pending-2',
           source: 'ocr',
-          merchantOrTitle: 'Siêu thị Tiện Lợi',
+          merchantOrTitle: l('Siêu thị Tiện Lợi', 'Corner Supermarket'),
           amountMinor: 315000,
           direction: 'expense',
           suggestedWalletId: const Value(bankWalletPk),
@@ -843,13 +859,16 @@ Future<void> seedVietnameseDemoDatabase(
           status: const Value('pending'),
           occurredAt: daysAgo(0, hour: 11, minute: 10),
           createdAt: daysAgo(0, hour: 11, minute: 10),
-          sanitizedSnippet: 'Hóa đơn quét OCR mẫu • Tổng thanh toán 315.000đ',
+          sanitizedSnippet: l(
+            'Hóa đơn quét được 315.000đ',
+            'Scanned receipt total 315,000đ',
+          ),
         ),
         PendingTransactionsCompanion.insert(
           id: 'demo-pending-3',
           source: 'notification',
-          rawAppPkg: const Value('demo.bank.sample'),
-          merchantOrTitle: 'Hoàn tiền mua sắm',
+          rawAppPkg: const Value(''),
+          merchantOrTitle: l('Hoàn tiền mua sắm', 'Shopping cashback'),
           amountMinor: 120000,
           direction: 'income',
           suggestedWalletId: const Value(bankWalletPk),
@@ -859,19 +878,26 @@ Future<void> seedVietnameseDemoDatabase(
           status: const Value('pending'),
           occurredAt: daysAgo(1, hour: 16, minute: 45),
           createdAt: daysAgo(1, hour: 16, minute: 45),
-          sanitizedSnippet: 'GD +120.000đ Hoàn tiền khuyến mãi (Thông báo mẫu)',
+          sanitizedSnippet: l(
+            'Nhận 120.000đ hoàn tiền khuyến mãi',
+            'Received 120,000đ cashback',
+          ),
         ),
       ]));
 
   // ---------------------------------------------------------------------------
   // 8. Sample Offline Plugin (matches `plugin_samples/offline_sandbox_demo`)
   // ---------------------------------------------------------------------------
-  const pluginManifest = {
+  final pluginName = l('Sổ tay cá nhân', 'Personal Notebook');
+  final pluginDesc = l(
+    'Ghi chú và danh sách việc cần làm chạy hoàn toàn trên máy, không đọc sổ tài chính.',
+    'Notes and to-do lists stored locally on your device without reading your ledger.',
+  );
+  final pluginManifest = {
     'id': 'offline-sandbox-demo',
-    'name': 'Sổ tay Offline (Plugin Mẫu)',
+    'name': pluginName,
     'version': '1.0.0',
-    'description':
-        'Ghi chú & danh sách việc cần làm cá nhân chạy hoàn toàn offline trong vùng cô lập riêng, không đọc sổ tài chính.',
+    'description': pluginDesc,
     'entry': 'index.html',
     'permissions': ['storage.own', 'theme.read'],
     'networkDomains': <String>[],
@@ -880,7 +906,7 @@ Future<void> seedVietnameseDemoDatabase(
   await db.into(db.installedPlugins).insertOnConflictUpdate(
         InstalledPluginsCompanion.insert(
           pluginId: 'offline-sandbox-demo',
-          name: 'Sổ tay Offline (Plugin Mẫu)',
+          name: pluginName,
           activeVersion: '1.0.0',
           installState: const Value('active'),
           activeVerified: const Value(true),
@@ -893,8 +919,8 @@ Future<void> seedVietnameseDemoDatabase(
       );
   final sampleNote = jsonEncode({
     'items': [
-      {'text': 'Kiểm tra ngân sách cuối tuần', 'done': true},
-      {'text': 'Soát lại danh mục cổ phiếu mẫu QNT/LMA', 'done': false},
+      {'text': l('Kiểm tra ngân sách cuối tuần', 'Check weekend budget'), 'done': true},
+      {'text': l('Soát lại danh mục cổ phiếu QNT/LMA', 'Review QNT/LMA holdings'), 'done': false},
     ]
   });
   await db.into(db.pluginStorageEntries).insertOnConflictUpdate(
@@ -923,6 +949,7 @@ class PreviewDemoWarning extends StatelessWidget {
           return const SizedBox.shrink();
         }
         final pro = context.pro;
+        final isVi = isVietnameseLocale(context);
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final bgColor = pro.isPocket
             ? (isDark ? const Color(0xFF282036) : const Color(0xFF1A1622))
@@ -966,10 +993,10 @@ class PreviewDemoWarning extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Flexible(
+                        Flexible(
                           child: Text(
-                            'Đang xem chế độ demo',
-                            style: TextStyle(
+                            isVi ? 'Đang xem chế độ demo' : 'Viewing demo mode',
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
@@ -1000,9 +1027,9 @@ class PreviewDemoWarning extends StatelessWidget {
                               startUsingApp: false,
                             );
                           },
-                          child: const Text(
-                            'Thoát demo',
-                            style: TextStyle(
+                          child: Text(
+                            isVi ? 'Thoát demo' : 'Exit demo',
+                            style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1023,9 +1050,9 @@ class PreviewDemoWarning extends StatelessWidget {
                               startUsingApp: true,
                             );
                           },
-                          child: const Text(
-                            'Bắt đầu sử dụng',
-                            style: TextStyle(
+                          child: Text(
+                            isVi ? 'Bắt đầu sử dụng' : 'Start using app',
+                            style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -1044,53 +1071,52 @@ class PreviewDemoWarning extends StatelessWidget {
   }
 }
 
-/// Entry button shown for ALL locales on Onboarding (old `en`-only guard removed).
+/// Entry button shown for ALL locales on Onboarding (no compass icon).
 class PreviewDemoButton extends StatelessWidget {
   const PreviewDemoButton({
     required this.nextNavigation,
     this.returnStep = 0,
-    this.label = 'Xem thử bản Demo',
+    this.label,
     super.key,
   });
 
   final Function nextNavigation;
   final int returnStep;
-  final String label;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
     final pro = context.pro;
-    return OutlinedButton.icon(
+    final isVi = isVietnameseLocale(context);
+    final effectiveLabel =
+        label ?? (isVi ? 'Xem thử demo' : 'Try the demo');
+    return OutlinedButton(
       style: OutlinedButton.styleFrom(
         foregroundColor: pro.textPrimary,
         side: BorderSide(color: pro.borderStrong),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
       ),
       onPressed: () {
         openPopup(
           context,
-          title: 'Xem thử chế độ Demo',
-          description:
-              'Mở không gian dữ liệu mẫu tiếng Việt (VND ₫) hoàn toàn tách biệt với dữ liệu thật. Đồng bộ Drive, thông báo thật và gọi AI sẽ tạm khóa trong Demo.',
+          title: isVi ? 'Xem thử chế độ demo' : 'Try demo mode',
+          description: isVi
+              ? 'Mở dữ liệu mẫu (VND ₫) tách biệt hoàn toàn với dữ liệu thật. Đồng bộ Drive, thông báo thật và gọi AI sẽ tạm khóa trong demo.'
+              : 'Open sample data (VND ₫) completely isolated from your real data. Drive sync, live notifications, and AI calls are paused in demo mode.',
           onCancel: () {
             popRoute(context);
           },
-          onCancelLabel: 'Hủy',
+          onCancelLabel: isVi ? 'Hủy' : 'Cancel',
           onSubmit: () {
             popRoute(context);
             nextNavigation(generatePreview: true, returnStep: returnStep);
           },
-          onSubmitLabel: 'Mở Demo',
+          onSubmitLabel: isVi ? 'Mở demo' : 'Open demo',
         );
       },
-      icon: Icon(
-        Icons.explore_outlined,
-        size: 18,
-        color: pro.brandLimeText,
-      ),
-      label: Text(
-        label,
+      child: Text(
+        effectiveLabel,
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
     );
@@ -1102,21 +1128,25 @@ class PreviewDemoButton extends StatelessWidget {
 Future<bool> checkLockedFeatureIfInDemoMode(BuildContext? context) async {
   if (!DemoModeManager.isActive) return true;
   if (context == null) return false;
+  final isVi = isVietnameseLocale(context);
   await openPopup(
     context,
     icon: Icons.shield_outlined,
-    title: 'Đang tạm khóa trong chế độ Demo',
-    description:
-        'Tính năng đồng bộ Drive, sao lưu/xuất dữ liệu và API thật được tắt để bảo vệ dữ liệu của bạn. Thoát Demo để sử dụng đầy đủ.',
+    title: isVi
+        ? 'Đang tạm khóa trong chế độ demo'
+        : 'Paused in demo mode',
+    description: isVi
+        ? 'Đồng bộ Drive, sao lưu/xuất dữ liệu và API thật được tắt để bảo vệ dữ liệu của bạn. Thoát demo để sử dụng đầy đủ.'
+        : 'Drive sync, backup/export, and live API calls are paused to protect your data. Exit demo to use everything.',
     onCancel: () {
       popRoute(context);
     },
-    onCancelLabel: 'Tiếp tục xem Demo',
+    onCancelLabel: isVi ? 'Tiếp tục xem demo' : 'Stay in demo',
     onSubmit: () {
       popAllRoutes(context);
       DemoModeManager.exitDemoMode(startUsingApp: false);
     },
-    onSubmitLabel: 'Thoát demo',
+    onSubmitLabel: isVi ? 'Thoát demo' : 'Exit demo',
   );
   return false;
 }

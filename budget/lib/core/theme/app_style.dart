@@ -3,20 +3,15 @@ import 'package:flutter/material.dart';
 
 import '../haptics/haptic_service.dart';
 
-/// Hai phong cách giao diện độc lập của EZWallet.
-/// - [classic]: giữ nguyên toàn bộ 5 theme nền + màu tĩnh hiện có.
-/// - [pro]: diện mạo Pro (OKX hoặc Pocket Glass), tách biệt khỏi 5 nền Classic.
+/// Chế độ giao diện của EZWallet (chỉ còn Pro sau khi gỡ bỏ Classic).
 enum AppStyle {
-  classic('classic'),
   pro('pro');
 
   const AppStyle(this.storageKey);
   final String storageKey;
 
-  static AppStyle parse(Object? raw) {
-    final String value = raw?.toString() ?? '';
-    return value == pro.storageKey ? AppStyle.pro : AppStyle.classic;
-  }
+  /// Mọi giá trị null / `'classic'` / không nhận ra đều fallback an toàn về [AppStyle.pro].
+  static AppStyle parse(Object? raw) => AppStyle.pro;
 }
 
 /// Phong cách con bên trong Pro Theme.
@@ -83,6 +78,11 @@ abstract final class ProSettingKeys {
   static const String hapticIntensity = 'proHapticIntensity';
   static const String hapticsPromptDismissed = 'proHapticsPromptDismissed';
   static const String hapticsMigratedV1 = 'proHapticsMigratedV1';
+  static const String classicRemovedMigratedV1 = 'classicRemovedMigratedV1';
+  static const String classicRemovedNoticePending =
+      'classicRemovedNoticePending';
+  static const String classicRemovedNoticeDismissed =
+      'classicRemovedNoticeDismissed';
 
   /// 4 khóa rung cũ dùng để migrate một lần cho người dùng hiện tại.
   static const List<String> legacyHapticKeys = <String>[

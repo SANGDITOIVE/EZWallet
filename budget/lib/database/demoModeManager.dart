@@ -62,6 +62,8 @@ class DemoModeManager {
   static const String demoReturnStepKey = 'demo_return_step_v1';
   static const String demoPendingOnboardingJumpKey =
       'demo_pending_onboarding_jump_v1';
+  static const String demoSavedSelectedWalletPkKey =
+      'demo_saved_selected_wallet_pk_v1';
 
   /// Live notifier consumed by the pinned Demo Banner & root navigation shell.
   static final ValueNotifier<bool> activeNotifier = ValueNotifier<bool>(false);
@@ -115,6 +117,11 @@ class DemoModeManager {
     }
     await prefs.setBool(demoModeActiveKey, false);
     await prefs.setInt(demoPendingOnboardingJumpKey, savedStep);
+    final savedWalletPk = prefs.getString(demoSavedSelectedWalletPkKey);
+    if (savedWalletPk != null) {
+      appStateSettings['selectedWalletPk'] = savedWalletPk;
+      await prefs.remove(demoSavedSelectedWalletPkKey);
+    }
     activeNotifier.value = false;
     pendingOnboardingStepNotifier.value = savedStep;
     // Ensure in-memory legacy setting is false too.
@@ -144,16 +151,24 @@ class DemoModeManager {
   /// 4. Notifies root `ProviderScope` to rebind all Riverpod streams.
   static Future<void> enterDemoMode({
     required int returnStep,
+    bool? isVietnamese,
     SharedPreferences? prefs,
   }) async {
     final sp = prefs ?? sharedPreferences;
     final constructFn = constructDbOverride ?? constructDb;
     final deleteFn = deleteDbOverride ?? deleteDbFiles;
 
+    if (!sp.containsKey(demoSavedSelectedWalletPkKey)) {
+      await sp.setString(
+        demoSavedSelectedWalletPkKey,
+        (appStateSettings['selectedWalletPk'] ?? '0').toString(),
+      );
+    }
     await sp.setInt(demoReturnStepKey, returnStep);
     await sp.setBool(demoModeActiveKey, true);
     activeNotifier.value = true;
     appStateSettings['previewDemo'] = true;
+    appStateSettings['selectedWalletPk'] = 'demo-wallet-cash';
 
     try {
       await cancelUpcomingTransactionsNotification();
@@ -170,10 +185,21 @@ class DemoModeManager {
       debugPrint('Could not delete previous demo DB: $e');
     }
 
+    final resolvedVi = isVietnamese ?? _inferVietnameseFromPrefs(sp);
     database = await constructFn(demoDbName);
-    await seedVietnameseDemoDatabase(database);
+    await seedVietnameseDemoDatabase(database, isVietnamese: resolvedVi);
 
     onDatabaseSwapped?.call();
+  }
+
+  static bool _inferVietnameseFromPrefs(SharedPreferences sp) {
+    final saved = appStateSettings['locale']?.toString();
+    if (saved == 'vi') return true;
+    if (saved == 'en') return false;
+    final easy = sp.getString('locale');
+    if (easy != null && easy.startsWith('vi')) return true;
+    if (easy != null && easy.startsWith('en')) return false;
+    return PlatformDispatcher.instance.locale.languageCode == 'vi';
   }
 
   /// Exits Demo Mode cleanly:
@@ -211,6 +237,11 @@ class DemoModeManager {
 
     await sp.setBool(demoModeActiveKey, false);
     await sp.setInt(demoPendingOnboardingJumpKey, targetStep);
+    final savedWalletPk = sp.getString(demoSavedSelectedWalletPkKey);
+    if (savedWalletPk != null) {
+      appStateSettings['selectedWalletPk'] = savedWalletPk;
+      await sp.remove(demoSavedSelectedWalletPkKey);
+    }
     activeNotifier.value = false;
     pendingOnboardingStepNotifier.value = targetStep;
     appStateSettings['previewDemo'] = false;

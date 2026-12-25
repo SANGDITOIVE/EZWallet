@@ -119,7 +119,6 @@ void main() {
         ..clear()
         ..addAll(<String, dynamic>{
           'theme': 'system',
-          'appBackgroundTheme': 'aurora',
           'accentColor': '0xFF0075DE',
           'forceFullDarkBackground': false,
           'batterySaver': false,
@@ -133,9 +132,10 @@ void main() {
         ..addAll(backupSettings);
     });
 
-    test('AppStyle and AppBrightness parse safely with classic/system defaults', () {
-      expect(AppStyle.parse(null), AppStyle.classic);
-      expect(AppStyle.parse('unknown'), AppStyle.classic);
+    test('AppStyle always resolves safely to Pro and AppBrightness parses safely', () {
+      expect(AppStyle.parse(null), AppStyle.pro);
+      expect(AppStyle.parse('classic'), AppStyle.pro);
+      expect(AppStyle.parse('unknown'), AppStyle.pro);
       expect(AppStyle.parse('pro'), AppStyle.pro);
 
       expect(AppBrightness.parse(null), AppBrightness.system);
@@ -144,12 +144,72 @@ void main() {
       expect(AppBrightness.dark.toThemeMode(), ThemeMode.dark);
     });
 
-    test('Migration preserves off default when no legacy haptic flag enabled', () {
+    test('Fresh install defaults to Pro Web3 with no Classic-removed notice', () {
       attemptToMigrateProExperienceSettings();
-      expect(appStateSettings[ProSettingKeys.appStyle], 'classic');
+      expect(appStateSettings[ProSettingKeys.appStyle], 'pro');
+      expect(appStateSettings[ProSettingKeys.proStyle], 'okx');
+      expect(appStateSettings[ProSettingKeys.appBrightness], 'system');
+      expect(appStateSettings[ProSettingKeys.classicRemovedNoticePending], isNot(true));
       expect(appStateSettings[ProSettingKeys.hapticsEnabled], false);
       expect(appStateSettings[ProSettingKeys.hapticIntensity], 'normal');
       expect(appStateSettings[ProSettingKeys.hapticsMigratedV1], true);
+    });
+
+    test('Classic users migrate to Pro Web3 preserving light/dark/black/system and get notice once', () {
+      final cases = <({String rawStyle, String legacyTheme, String expectedBrightness})>[
+        (rawStyle: 'classic', legacyTheme: 'dark', expectedBrightness: 'dark'),
+        (rawStyle: 'classic', legacyTheme: 'black', expectedBrightness: 'dark'),
+        (rawStyle: 'classic', legacyTheme: 'light', expectedBrightness: 'light'),
+        (rawStyle: 'classic', legacyTheme: 'system', expectedBrightness: 'system'),
+        (rawStyle: 'unknown_xyz', legacyTheme: 'light', expectedBrightness: 'light'),
+      ];
+      for (final c in cases) {
+        appStateSettings
+          ..clear()
+          ..addAll(<String, dynamic>{
+            'appStyle': c.rawStyle,
+            'theme': c.legacyTheme,
+            'hasOnboarded': true,
+          });
+        attemptToMigrateProExperienceSettings();
+        expect(appStateSettings[ProSettingKeys.appStyle], 'pro', reason: c.rawStyle);
+        expect(appStateSettings[ProSettingKeys.proStyle], 'okx', reason: c.rawStyle);
+        expect(
+          appStateSettings[ProSettingKeys.appBrightness],
+          c.expectedBrightness,
+          reason: '${c.rawStyle}/${c.legacyTheme}',
+        );
+        expect(
+          appStateSettings[ProSettingKeys.classicRemovedNoticePending],
+          true,
+          reason: c.rawStyle,
+        );
+      }
+
+      // Once dismissed, notice must not come back even if migration runs again.
+      appStateSettings[ProSettingKeys.classicRemovedNoticePending] = false;
+      appStateSettings[ProSettingKeys.classicRemovedNoticeDismissed] = true;
+      appStateSettings[ProSettingKeys.classicRemovedMigratedV1] = false;
+      appStateSettings[ProSettingKeys.appStyle] = 'classic';
+      attemptToMigrateProExperienceSettings();
+      expect(appStateSettings[ProSettingKeys.classicRemovedNoticePending], false);
+    });
+
+    test('Existing Pro Pocket Glass user keeps style & brightness with no notice', () {
+      appStateSettings
+        ..clear()
+        ..addAll(<String, dynamic>{
+          'appStyle': 'pro',
+          'proStyle': 'pocketGlass',
+          'appBrightness': 'light',
+          'theme': 'dark',
+          'hasOnboarded': true,
+        });
+      attemptToMigrateProExperienceSettings();
+      expect(appStateSettings[ProSettingKeys.appStyle], 'pro');
+      expect(appStateSettings[ProSettingKeys.proStyle], 'pocketGlass');
+      expect(appStateSettings[ProSettingKeys.appBrightness], 'light');
+      expect(appStateSettings[ProSettingKeys.classicRemovedNoticePending], isNot(true));
     });
 
     test('Migration enables light haptics when any legacy haptic flag was true', () {
@@ -160,22 +220,12 @@ void main() {
       expect(appStateSettings[ProSettingKeys.hapticsMigratedV1], true);
     });
 
-    test('Pro ignores Classic background theme for effective ThemeMode & tokens', () {
-      // Classic + aurora forces dark
-      expect(isProStyleActive(), false);
-      expect(getEffectiveThemeMode(), ThemeMode.dark);
-      expect(
-        getLightTheme().extension<ProTokens>(),
-        isNull,
-        reason: 'Classic theme must not attach ProTokens',
-      );
-
-      // Switch to Pro + light while aurora remains saved in appBackgroundTheme
+    test('Pro theme always attaches ProTokens and respects appBrightness & batterySaver', () {
       appStateSettings[ProSettingKeys.appStyle] = 'pro';
+      appStateSettings[ProSettingKeys.proStyle] = 'okx';
       appStateSettings[ProSettingKeys.appBrightness] = 'light';
       expect(isProStyleActive(), true);
       expect(getEffectiveThemeMode(), ThemeMode.light);
-      expect(appStateSettings['appBackgroundTheme'], 'aurora');
 
       final ThemeData proLight = getLightTheme();
       final ProTokens? proExt = proLight.extension<ProTokens>();

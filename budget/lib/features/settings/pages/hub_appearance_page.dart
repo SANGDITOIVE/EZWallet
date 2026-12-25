@@ -1,5 +1,4 @@
 // Path: lib/features/settings/pages/hub_appearance_page.dart
-import 'package:budget/colors.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/motion/motion_navigation.dart';
@@ -19,9 +18,7 @@ import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
-import 'package:budget/v2_core/theme/app_background_themes.dart';
 import 'package:budget/v2_core/theme/app_icon_presets.dart';
-import 'package:budget/v2_core/widgets/app_background.dart';
 import 'package:budget/v2_features/home/quick_categories_service.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -30,7 +27,6 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openSnackbar.dart';
 import 'package:budget/widgets/radioItems.dart';
 import 'package:budget/widgets/restartApp.dart';
-import 'package:budget/widgets/selectColor.dart';
 import 'package:budget/widgets/util/checkWidgetLaunch.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -51,47 +47,8 @@ class AppearanceHubPage extends StatefulWidget {
 
 class _AppearanceHubPageState extends State<AppearanceHubPage> {
   late int _tabIndex = widget.initialTab.clamp(0, 2);
-  AppBackgroundThemeId _lastSelectedTheme = AppBackgroundThemeId.aurora;
-
-  static const List<Color> _solidSwatches = <Color>[
-    Color(0xFF0075DE),
-    Color(0xFF16A34A),
-    Color(0xFF0D9488),
-    Color(0xFF0284C7),
-    Color(0xFF4F46E5),
-    Color(0xFF7C3AED),
-    Color(0xFFC026D3),
-    Color(0xFFE11D48),
-    Color(0xFFEA580C),
-    Color(0xFFD97706),
-    Color(0xFF475569),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    final AppBackgroundThemeId active = AppBackgroundThemes.activeId;
-    if (active != AppBackgroundThemeId.none) {
-      _lastSelectedTheme = active;
-    }
-  }
 
   bool _isHighlighted(String id) => widget.highlightSettingId == id;
-
-  void _selectAppStyle(AppStyle style) {
-    final AppStyle current =
-        AppStyle.parse(appStateSettings[ProSettingKeys.appStyle]);
-    if (current == style) return;
-    HapticService.instance.play(Haptic.select);
-    updateSettings(
-      ProSettingKeys.appStyle,
-      style.storageKey,
-      updateGlobalState: true,
-      forceGlobalStateUpdate: true,
-    );
-    updateWidgetColorsAndText(context);
-    if (mounted) setState(() {});
-  }
 
   void _selectProStyle(ProStyle proStyle) {
     final ProStyle current =
@@ -118,38 +75,6 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
     );
     updateWidgetColorsAndText(context);
     if (mounted) setState(() {});
-  }
-
-  Future<void> _selectClassicThemeMode(String value) async {
-    if (!isProStyleActive() && AppBackgroundThemes.hasActiveBackground) {
-      await updateSettings(
-        AppBackgroundThemes.settingKey,
-        'none',
-        updateGlobalState: false,
-      );
-    }
-    if (value == 'black') {
-      await updateSettings(
-        'forceFullDarkBackground',
-        true,
-        updateGlobalState: false,
-      );
-    } else if (value == 'dark') {
-      await updateSettings(
-        'forceFullDarkBackground',
-        false,
-        updateGlobalState: false,
-      );
-    }
-    await updateSettings(
-      'theme',
-      value,
-      updateGlobalState: true,
-      forceGlobalStateUpdate: true,
-    );
-    if (!mounted) return;
-    updateWidgetColorsAndText(context);
-    setState(() {});
   }
 
   void _toggleProLightGlass(bool enabled) {
@@ -326,62 +251,8 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
     );
   }
 
-  void _selectBackgroundTheme(AppBackgroundThemeSpec spec) {
-    HapticService.instance.play(Haptic.select);
-    _lastSelectedTheme = spec.id;
-    updateSettings(
-      AppBackgroundThemes.settingKey,
-      spec.storageKey,
-      updateGlobalState: true,
-      forceGlobalStateUpdate: true,
-    );
-    updateWidgetColorsAndText(context);
-    if (mounted) setState(() {});
-  }
-
-  void _selectSolidMode([Color? specificColor]) {
-    HapticService.instance.play(Haptic.select);
-    updateSettings(
-      AppBackgroundThemes.settingKey,
-      'none',
-      updateGlobalState: specificColor == null,
-      forceGlobalStateUpdate: specificColor == null,
-    );
-    if (specificColor != null) {
-      updateSettings('accentSystemColor', false, updateGlobalState: false);
-      updateSettings(
-        'accentColor',
-        toHexString(specificColor),
-        updateGlobalState: true,
-        forceGlobalStateUpdate: true,
-      );
-    }
-    updateWidgetColorsAndText(context);
-    if (mounted) setState(() {});
-  }
-
-  void _openCustomColorPicker(Color currentSolid) {
-    openBottomSheet(
-      context,
-      useParentContextForTheme: false,
-      PopupFramework(
-        title: 'select-color'.tr(),
-        child: SelectColor(
-          selectableColorsList: selectableAccentColors(context),
-          includeThemeColor: false,
-          selectedColor: currentSolid,
-          setSelectedColor: (Color? color) {
-            if (color != null) _selectSolidMode(color);
-          },
-          useSystemColorPrompt: true,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final bool isPro = isProStyleActive();
     final ProStyle activeProStyle =
         ProStyle.parse(appStateSettings[ProSettingKeys.proStyle]);
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
@@ -392,7 +263,7 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
       title: 'settings_v3.hub.appearance'.tr(),
       children: <Widget>[
         LivePreviewCard(
-          isPro: isPro,
+          isPro: true,
           proStyle: activeProStyle,
           isDark: isDark,
           lightGlass: lightGlassEnabled,
@@ -418,323 +289,122 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
 
   Widget _buildThemeTab(BuildContext context) {
     final SettingsVisualTokens t = SettingsVisualTokens.of(context);
-    final bool isPro = isProStyleActive();
     final ProStyle activeProStyle =
         ProStyle.parse(appStateSettings[ProSettingKeys.proStyle]);
     final AppBrightness proBrightness =
         AppBrightness.parse(appStateSettings[ProSettingKeys.appBrightness]);
     final bool lightGlassEnabled =
         appStateSettings[ProSettingKeys.proLightGlass] == true;
-
-    final AppBackgroundThemeId activeThemeId = AppBackgroundThemes.activeId;
-    final bool isThemeMode = activeThemeId != AppBackgroundThemeId.none;
-    final bool isVi = isVietnameseLocale(context);
-    final Color currentSolidColor = HexColor(
-      appStateSettings['accentColor']?.toString(),
-      defaultColor: const Color(0xFF0075DE),
-    ).withOpacity(1);
-
-    final String classicThemeVal =
-        appStateSettings['theme'].toString() == 'black' &&
-                appStateSettings['materialYou'] == false
-            ? 'dark'
-            : appStateSettings['theme'].toString();
+    final bool showClassicRemovedNotice =
+        appStateSettings[ProSettingKeys.classicRemovedNoticePending] == true &&
+            appStateSettings[ProSettingKeys.classicRemovedNoticeDismissed] !=
+                true;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        SettingGroupCard(
-          title: 'settings_v3.appearance.app_style'.tr(),
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SettingsSegmentedTabs<AppStyle>(
-                selected: isPro ? AppStyle.pro : AppStyle.classic,
-                onSelected: _selectAppStyle,
-                items: <({AppStyle value, String label})>[
-                  (value: AppStyle.classic, label: 'settings_v3.status.classic'.tr()),
-                  (value: AppStyle.pro, label: 'Pro'),
-                ],
-              ),
-            ),
-            if (isPro) ...<Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      'settings_v3.appearance.pro_style'.tr(),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: t.textSecondary,
-                      ),
+        if (showClassicRemovedNotice) ...<Widget>[
+          t.buildCardSurface(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    'settings_v3.classic_removed_notice'.tr(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: t.textPrimary,
                     ),
-                    const SizedBox(height: 8),
-                    SettingsSegmentedTabs<ProStyle>(
-                      selected: activeProStyle,
-                      onSelected: _selectProStyle,
-                      items: <({ProStyle value, String label})>[
-                        (
-                          value: ProStyle.okx,
-                          label: 'settings_v3.status.pro_okx'.tr(),
-                        ),
-                        (
-                          value: ProStyle.pocketGlass,
-                          label: 'settings_v3.status.pro_pocket'.tr(),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      'settings_v3.appearance.brightness'.tr(),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: t.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SettingsSegmentedTabs<AppBrightness>(
-                      selected: proBrightness,
-                      onSelected: _selectProBrightness,
-                      items: <({AppBrightness value, String label})>[
-                        (
-                          value: AppBrightness.system,
-                          label: 'settings_v3.status.system'.tr(),
-                        ),
-                        (
-                          value: AppBrightness.light,
-                          label: 'settings_v3.status.light'.tr(),
-                        ),
-                        (
-                          value: AppBrightness.dark,
-                          label: 'settings_v3.status.dark'.tr(),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              SettingRow.toggle(
-                title: 'settings_v3.appearance.light_glass'.tr(),
-                description: 'settings_v3.appearance.light_glass_desc'.tr(),
-                icon: Icons.blur_off_rounded,
-                value: lightGlassEnabled,
-                onChanged: _toggleProLightGlass,
-                highlighted: _isHighlighted('appearance.pro_light_glass'),
-              ),
-            ] else ...<Widget>[
-              // Classic Brightness (theme)
-              SettingRow.value(
-                title: 'settings_v3.appearance.brightness'.tr(),
-                icon: Icons.contrast_rounded,
-                valueText: classicThemeVal.tr(),
-                highlighted: _isHighlighted('appearance.brightness'),
-                onTap: () {
-                  final List<String> items = <String>[
-                    'system',
-                    'light',
-                    'dark',
-                    if (appStateSettings['materialYou'] == true) 'black',
-                  ];
-                  openBottomSheet(
-                    context,
-                    PopupFramework(
-                      title: 'theme-mode'.tr(),
-                      child: RadioItems(
-                        items: items,
-                        initial: classicThemeVal,
-                        displayFilter: (String s) => s.tr(),
-                        onChanged: (String v) async {
-                          await _selectClassicThemeMode(v);
-                          if (context.mounted) popRoute(context);
-                        },
-                      ),
-                    ),
-                  );
-                },
-              ),
-              if (getPlatform() != PlatformOS.isIOS)
-                SettingRow.toggle(
-                  title: 'material-you'.tr(),
-                  description: 'material-you-description'.tr(),
-                  icon: Icons.brush_outlined,
-                  value: appStateSettings['materialYou'] == true,
-                  highlighted: _isHighlighted('appearance.classic_material_you'),
-                  onChanged: (bool val) {
+                TextButton(
+                  onPressed: () {
                     updateSettings(
-                      'materialYou',
-                      val,
-                      updateGlobalState: true,
+                      ProSettingKeys.classicRemovedNoticePending,
+                      false,
+                      updateGlobalState: false,
+                    );
+                    updateSettings(
+                      ProSettingKeys.classicRemovedNoticeDismissed,
+                      true,
+                      updateGlobalState: false,
                     );
                     if (mounted) setState(() {});
                   },
+                  child: Text('settings_v3.classic_removed_dismiss'.tr()),
                 ),
-            ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        SettingGroupCard(
+          title: 'settings_v3.appearance.pro_style'.tr(),
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+              child: SettingsSegmentedTabs<ProStyle>(
+                selected: activeProStyle,
+                onSelected: _selectProStyle,
+                items: <({ProStyle value, String label})>[
+                  (
+                    value: ProStyle.okx,
+                    label: 'settings_v3.status.pro_okx'.tr(),
+                  ),
+                  (
+                    value: ProStyle.pocketGlass,
+                    label: 'settings_v3.status.pro_pocket'.tr(),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'settings_v3.appearance.brightness'.tr(),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: t.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SettingsSegmentedTabs<AppBrightness>(
+                    selected: proBrightness,
+                    onSelected: _selectProBrightness,
+                    items: <({AppBrightness value, String label})>[
+                      (
+                        value: AppBrightness.system,
+                        label: 'settings_v3.status.system'.tr(),
+                      ),
+                      (
+                        value: AppBrightness.light,
+                        label: 'settings_v3.status.light'.tr(),
+                      ),
+                      (
+                        value: AppBrightness.dark,
+                        label: 'settings_v3.status.dark'.tr(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            SettingRow.toggle(
+              title: 'settings_v3.appearance.light_glass'.tr(),
+              description: 'settings_v3.appearance.light_glass_desc'.tr(),
+              icon: Icons.blur_off_rounded,
+              value: lightGlassEnabled,
+              onChanged: _toggleProLightGlass,
+              highlighted: _isHighlighted('appearance.pro_light_glass'),
+            ),
           ],
         ),
-        if (!isPro) ...<Widget>[
-          const SizedBox(height: 16),
-          SettingGroupCard(
-            title: 'settings_v3.appearance.classic_bg'.tr(),
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    SettingsSegmentedTabs<bool>(
-                      selected: isThemeMode,
-                      onSelected: (bool wantTheme) {
-                        if (wantTheme && !isThemeMode) {
-                          final spec =
-                              AppBackgroundThemes.specForId(_lastSelectedTheme) ??
-                                  AppBackgroundThemes.aurora;
-                          _selectBackgroundTheme(spec);
-                        } else if (!wantTheme && isThemeMode) {
-                          _selectSolidMode();
-                        }
-                      },
-                      items: <({bool value, String label})>[
-                        (
-                          value: true,
-                          label: 'settings_v3.appearance.classic_themes_tab'.tr(),
-                        ),
-                        (
-                          value: false,
-                          label: 'settings_v3.appearance.classic_solid_tab'.tr(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    if (isThemeMode)
-                      SizedBox(
-                        height: 140,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: AppBackgroundThemes.gallery.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 10),
-                          itemBuilder: (BuildContext context, int i) {
-                            final spec = AppBackgroundThemes.gallery[i];
-                            final bool selected = spec.id == activeThemeId;
-                            return GestureDetector(
-                              onTap: () => _selectBackgroundTheme(spec),
-                              child: Container(
-                                width: 104,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: selected
-                                        ? spec.tokens.accent
-                                        : t.borderSubtle,
-                                    width: selected ? 2.2 : 1,
-                                  ),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: <Widget>[
-                                      AppBackgroundPreview(tokens: spec.tokens),
-                                      Positioned(
-                                        left: 8,
-                                        right: 8,
-                                        bottom: 8,
-                                        child: Text(
-                                          spec.displayName(isVi: isVi),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
-                                            color: spec.tokens.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      )
-                    else
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: <Widget>[
-                          for (final Color color in _solidSwatches)
-                            GestureDetector(
-                              onTap: () => _selectSolidMode(color),
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: color.value == currentSolidColor.value
-                                        ? t.textPrimary
-                                        : t.borderSubtle,
-                                    width: color.value == currentSolidColor.value
-                                        ? 2.4
-                                        : 1,
-                                  ),
-                                ),
-                                child: color.value == currentSolidColor.value
-                                    ? Icon(
-                                        Icons.check_rounded,
-                                        size: 18,
-                                        color: color.computeLuminance() > 0.65
-                                            ? Colors.black
-                                            : Colors.white,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          GestureDetector(
-                            onTap: () =>
-                                _openCustomColorPicker(currentSolidColor),
-                            child: Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: t.surfaceElevated,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: t.borderSubtle),
-                              ),
-                              child: Icon(
-                                Icons.tune_rounded,
-                                size: 18,
-                                color: t.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    const SizedBox(height: 8),
-                    Text(
-                      isThemeMode
-                          ? 'settings_v3.appearance.classic_theme_note'.tr()
-                          : 'settings_v3.appearance.classic_solid_note'.tr(),
-                      style: TextStyle(fontSize: 12, color: t.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
         const SizedBox(height: 16),
         _buildAppIconSection(context),
       ],
@@ -743,7 +413,6 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
 
   Widget _buildFeelLabTab(BuildContext context) {
     final SettingsVisualTokens t = SettingsVisualTokens.of(context);
-    final bool isPro = isProStyleActive();
     final bool motionEnabled =
         appStateSettings[ProSettingKeys.motionEnabled] != false;
     final bool hapticsEnabled =
@@ -759,8 +428,7 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
       HapticIntensity.normal => 2,
       HapticIntensity.strong => 3,
     };
-    final bool showProHapticsPrompt = isPro &&
-        !hapticsEnabled &&
+    final bool showProHapticsPrompt = !hapticsEnabled &&
         appStateSettings[ProSettingKeys.hapticsPromptDismissed] != true;
 
     final String appAnimValue =

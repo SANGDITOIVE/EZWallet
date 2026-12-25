@@ -54,8 +54,6 @@ void main() {
 
   setUp(() {
     backup = Map<String, dynamic>.from(appStateSettings);
-    appStateSettings['appStyle'] = 'pro';
-    appStateSettings['appBackgroundTheme'] = 'none';
     appStateSettings['batterySaver'] = false;
     appStateSettings['disableShadows'] = false;
     appStateSettings['materialYou'] = false;

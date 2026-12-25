@@ -246,7 +246,6 @@ const Set<String> _widgetRelevantSettingKeys = <String>{
   'netWorthAllWallets',
   'transactionsListPageSetFiltersString',
   'theme',
-  'appStyle',
   'appBrightness',
   'widgetTheme',
   'showTotalSpentForBudget',
@@ -256,18 +255,62 @@ const Set<String> _widgetRelevantSettingKeys = <String>{
   'cycleStartDateNetWorth',
 };
 
+/// Ánh xạ giá trị `theme` cũ của Classic (`system`/`light`/`dark`/`black`) sang
+/// `appBrightness` của Pro để giữ nguyên lựa chọn Sáng/Tối/Theo hệ thống.
+String mapLegacyThemeToAppBrightness(Object? rawTheme) {
+  switch (rawTheme?.toString().trim().toLowerCase()) {
+    case 'light':
+      return AppBrightness.light.storageKey;
+    case 'dark':
+    case 'black':
+      return AppBrightness.dark.storageKey;
+    default:
+      return AppBrightness.system.storageKey;
+  }
+}
+
 /// One-time migration for Pro Experience settings (pure SharedPreferences).
-/// Preserves Classic as default and enables Haptics at `light` intensity if the
-/// user had explicitly enabled any of the 4 legacy haptic toggles.
+/// Migrates legacy Classic (or unknown) `appStyle` values to Pro Web3 (`okx`)
+/// while preserving the user's Light/Dark/System preference, and enables
+/// Haptics at `light` intensity if any legacy haptic toggle was enabled.
 void attemptToMigrateProExperienceSettings() {
-  // Always ensure newly introduced Pro style keys have safe defaults for both
-  // fresh installs and existing users (without overwriting saved choices).
-  appStateSettings[ProSettingKeys.proStyle] ??= ProStyle.okx.storageKey;
+  // Always ensure Pro style keys have safe defaults without overwriting saved
+  // choices of existing Pro users.
+  final Object? rawProStyle = appStateSettings[ProSettingKeys.proStyle];
+  appStateSettings[ProSettingKeys.proStyle] =
+      ProStyle.parse(rawProStyle).storageKey;
   appStateSettings[ProSettingKeys.proLightGlass] ??= false;
   appStateSettings[ProSettingKeys.subscriptionsStringCut] ??= true;
 
+  // One-time migration from removed Classic theme -> Pro Web3 ('okx').
+  final Object? rawAppStyle = appStateSettings[ProSettingKeys.appStyle];
+  final String rawAppStyleStr = rawAppStyle?.toString().trim() ?? '';
+  final bool needsClassicMigration =
+      appStateSettings[ProSettingKeys.classicRemovedMigratedV1] != true &&
+          rawAppStyleStr != AppStyle.pro.storageKey;
+  if (needsClassicMigration) {
+    final bool wasExplicitLegacyOrUnknown =
+        rawAppStyleStr.isNotEmpty || appStateSettings['hasOnboarded'] == true;
+    appStateSettings[ProSettingKeys.appStyle] = AppStyle.pro.storageKey;
+    appStateSettings[ProSettingKeys.proStyle] = ProStyle.okx.storageKey;
+    appStateSettings[ProSettingKeys.appBrightness] =
+        mapLegacyThemeToAppBrightness(appStateSettings['theme']);
+    if (wasExplicitLegacyOrUnknown &&
+        appStateSettings[ProSettingKeys.classicRemovedNoticeDismissed] !=
+            true) {
+      appStateSettings[ProSettingKeys.classicRemovedNoticePending] = true;
+    }
+    appStateSettings[ProSettingKeys.classicRemovedMigratedV1] = true;
+  } else if (rawAppStyleStr != AppStyle.pro.storageKey) {
+    // Hard safety net: any future unknown/corrupted value falls back to Pro Web3.
+    appStateSettings[ProSettingKeys.appStyle] = AppStyle.pro.storageKey;
+    appStateSettings[ProSettingKeys.proStyle] = ProStyle.okx.storageKey;
+    appStateSettings[ProSettingKeys.appBrightness] =
+        mapLegacyThemeToAppBrightness(appStateSettings['theme']);
+  }
+
   if (appStateSettings[ProSettingKeys.hapticsMigratedV1] == true) return;
-  appStateSettings[ProSettingKeys.appStyle] ??= AppStyle.classic.storageKey;
+  appStateSettings[ProSettingKeys.appStyle] ??= AppStyle.pro.storageKey;
   appStateSettings[ProSettingKeys.appBrightness] ??=
       AppBrightness.system.storageKey;
   appStateSettings[ProSettingKeys.motionEnabled] ??= true;

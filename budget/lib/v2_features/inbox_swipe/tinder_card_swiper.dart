@@ -21,6 +21,7 @@ class TinderCardSwiper extends StatelessWidget {
   final ValueChanged<InboxCardItem> onSwipeUpOrTap;
   final String Function(String? walletId, {String? packageName})?
       resolveWalletName;
+  final String Function(String? categoryId)? resolveCategoryName;
 
   const TinderCardSwiper({
     super.key,
@@ -29,6 +30,7 @@ class TinderCardSwiper extends StatelessWidget {
     required this.onSwipeLeft,
     required this.onSwipeUpOrTap,
     this.resolveWalletName,
+    this.resolveCategoryName,
   });
 
   @override
@@ -61,6 +63,7 @@ class TinderCardSwiper extends StatelessWidget {
                       stackIndex: 1,
                       stackTotal: totalCount,
                       resolveWalletName: resolveWalletName,
+                      resolveCategoryName: resolveCategoryName,
                       onApproveTap: () {
                         V2Motion.mediumHaptic();
                         onSwipeRight(visible[0]);
@@ -87,6 +90,7 @@ class TinderCardSwiper extends StatelessWidget {
                             stackIndex: i + 1,
                             stackTotal: totalCount,
                             resolveWalletName: resolveWalletName,
+                            resolveCategoryName: resolveCategoryName,
                           ),
                         ),
                       ),
@@ -108,6 +112,7 @@ class _PendingCardView extends StatelessWidget {
   final VoidCallback? onDismissTap;
   final String Function(String? walletId, {String? packageName})?
       resolveWalletName;
+  final String Function(String? categoryId)? resolveCategoryName;
 
   const _PendingCardView({
     super.key,
@@ -117,6 +122,7 @@ class _PendingCardView extends StatelessWidget {
     this.onApproveTap,
     this.onDismissTap,
     this.resolveWalletName,
+    this.resolveCategoryName,
   });
 
   @override
@@ -420,6 +426,9 @@ class _PendingCardView extends StatelessWidget {
   }
 
   String _categoryDisplay(String? id) {
+    if (resolveCategoryName != null) {
+      return resolveCategoryName!(id);
+    }
     switch (id) {
       case 'coffee':
         return 'v2.cat.coffee'.tr();
@@ -437,6 +446,10 @@ class _PendingCardView extends StatelessWidget {
       case 'other':
         return 'v2.cat.other'.tr();
       default:
+        // Never leak internal DB/demo IDs such as `demo-cat-groceries`.
+        if (id.startsWith('demo-') || id.contains('_') || id.contains('-')) {
+          return 'v2.cat.other'.tr();
+        }
         return id;
     }
   }

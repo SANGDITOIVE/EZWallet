@@ -7,19 +7,19 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/legalDocsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/network/wifi_only_download_prefs.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_data/parsers/auto_rule_consent_prefs.dart';
-import 'package:budget/widgets/accountAndBackup.dart';
+import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 import 'package:budget/widgets/currencyPicker.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
-import 'package:budget/widgets/moreIcons.dart';
-import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:drift/drift.dart' hide Column;
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -103,15 +103,15 @@ final List<_FeatureSlideSpec> _kFeatureSlides = [
   ),
   _FeatureSlideSpec(
     assetFileName: 'feature_plugins_sync.png',
-    titleVi: 'Plugin mở rộng & Đồng bộ riêng tư',
-    titleEn: 'Sandboxed Plugins & Private Sync',
+    titleVi: 'Tiện ích mở rộng chạy trên máy',
+    titleEn: 'Add-ons that run on device',
     subtitleVi:
-        'Chạy tiện ích mở rộng trong vùng cô lập offline và đồng bộ an toàn trực tiếp vào Google Drive cá nhân.',
+        'Cài thêm tiện ích khi cần, chạy tách biệt và không đọc dữ liệu sổ chi tiêu của bạn.',
     subtitleEn:
-        'Run offline sandboxed extensions and sync privately with your own Google Drive storage.',
+        'Install extras only when you want them, isolated from your personal ledger.',
     icon: Icons.shield_rounded,
-    pillsVi: const ['Sandbox Offline', 'Google Drive', 'Riêng tư'],
-    pillsEn: const ['Offline Sandbox', 'Google Drive', 'Private'],
+    pillsVi: const ['Tiện ích', 'Tách biệt', 'Riêng tư'],
+    pillsEn: const ['Add-ons', 'Isolated', 'Private'],
     fallbackAsset: (a) => a.badgeEz,
   ),
 ];
@@ -175,15 +175,14 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
   // Step 4: First Wallet & Currency (default VND ₫)
   late final TextEditingController _walletNameController =
       TextEditingController(text: 'Tiền mặt');
+  bool _walletNameTouched = false;
   final TextEditingController _walletBalanceController =
       TextEditingController();
   String _selectedCurrency = 'vnd';
+  String _savedWalletSummaryName = '';
 
   // Step 5: Automation / AI / Voice (default Wi-Fi-only ON)
   bool _wifiOnlyDownloads = WifiOnlyDownloadPrefs.isEnabled(sharedPreferences);
-
-  // Step 6: busy state for Google sign-in
-  bool _isSigningIn = false;
 
   late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
     ..onTap = () => openLegalDocPage(context, LegalDocType.privacyPolicy);
@@ -227,6 +226,45 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_walletNameTouched) {
+      final defaultName = isVietnameseLocale(context) ? 'Tiền mặt' : 'Cash';
+      if (_walletNameController.text != defaultName) {
+        _walletNameController.text = defaultName;
+      }
+    }
+  }
+
+  Future<void> _switchLocale(String code) async {
+    final target = supportedLocales[code];
+    if (target == null) return;
+    if (safeLocaleOf(context).languageCode == code &&
+        appStateSettings['locale']?.toString() == code) {
+      return;
+    }
+    appStateSettings['locale'] = code;
+    final easyLoc = EasyLocalization.of(context);
+    if (easyLoc != null) {
+      await easyLoc.setLocale(target);
+    }
+    await updateSettings(
+      'locale',
+      code,
+      pagesNeedingRefresh: [3],
+      updateGlobalState: false,
+    );
+    initializeLocalizedMonthNames();
+    WidgetSyncCoordinator.scheduleRefresh(
+      delay: const Duration(milliseconds: 80),
+    );
+    if (!_walletNameTouched) {
+      _walletNameController.text = code == 'vi' ? 'Tiền mặt' : 'Cash';
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
     _stepController.dispose();
     _featureController.dispose();
@@ -257,10 +295,12 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
   }
 
   Future<void> _saveFirstWalletAndContinue() async {
+    final isVi = isVietnameseLocale(context);
+    final walletName = _walletNameController.text.trim().isEmpty
+        ? (isVi ? 'Tiền mặt' : 'Cash')
+        : _walletNameController.text.trim();
+    _savedWalletSummaryName = walletName;
     if (!DemoModeManager.isActive) {
-      final walletName = _walletNameController.text.trim().isEmpty
-          ? 'Tiền mặt'
-          : _walletNameController.text.trim();
       final decimals = _selectedCurrency.toLowerCase() == 'vnd' ? 0 : 2;
       try {
         await initializeDefaultDatabase();
@@ -301,7 +341,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
           await database.into(database.transactions).insertOnConflictUpdate(
                 TransactionsCompanion.insert(
                   transactionPk: Value(txId),
-                  name: 'Số dư ban đầu',
+                  name: isVi ? 'Số dư ban đầu' : 'Opening balance',
                   amount: parsedBal,
                   note: '',
                   categoryFk: '0',
@@ -325,9 +365,11 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     int? returnStep,
   }) async {
     if (generatePreview) {
+      final isVi = isVietnameseLocale(context);
       openLoadingPopup(context);
       await DemoModeManager.enterDemoMode(
         returnStep: returnStep ?? _currentStep,
+        isVietnamese: isVi,
         prefs: sharedPreferences,
       );
       if (mounted) {
@@ -354,41 +396,8 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     }
   }
 
-  Future<void> _signInAndFinish() async {
-    if (_isSigningIn) return;
-    setState(() => _isSigningIn = true);
-    loadingIndeterminateKey.currentState?.setVisibility(true);
-    try {
-      await openLoadingPopupTryCatch(
-        () async {
-          await signInGoogle(
-            context: context,
-            waitForCompletion: false,
-            next: () {},
-          );
-          if (appStateSettings['username'] == '' && googleUser != null) {
-            updateSettings(
-              'username',
-              googleUser?.displayName ?? '',
-              pagesNeedingRefresh: [0],
-              updateGlobalState: false,
-            );
-          }
-          entireAppLoaded = true;
-          await runAllCloudFunctions(context, forceSignIn: true);
-          await nextNavigation();
-        },
-        onError: (e) {
-          debugPrint('Onboarding Google sign-in error: $e');
-        },
-      );
-    } finally {
-      loadingIndeterminateKey.currentState?.setVisibility(false);
-      if (mounted) setState(() => _isSigningIn = false);
-    }
-  }
-
   void _openCurrencySheet() {
+    final isVi = isVietnameseLocale(context);
     openBottomSheet(
       context,
       const SizedBox.shrink(),
@@ -398,8 +407,10 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
           slivers: [
             SliverToBoxAdapter(
               child: PopupFramework(
-                title: 'Chọn đơn vị tiền tệ',
-                subtitle: 'Mặc định là VND (₫), bạn có thể đổi bất cứ lúc nào.',
+                title: isVi ? 'Chọn đơn vị tiền tệ' : 'Choose currency',
+                subtitle: isVi
+                    ? 'Mặc định là VND (₫), bạn có thể đổi bất cứ lúc nào.'
+                    : 'Defaults to VND (₫). You can change it anytime.',
                 bottomSafeAreaExtraPadding: false,
                 child: const SizedBox.shrink(),
               ),
@@ -482,7 +493,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
               ),
             Column(
               children: [
-                // Top step header bar
+                // Single top progress indicator across the entire flow + flag picker on Welcome only
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                   child: Center(
@@ -509,30 +520,29 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                               ),
                             )
                           else
-                            const SizedBox(width: 48),
+                            const SizedBox(width: 12),
                           Expanded(
                             child: _StepProgressBar(
                               currentStep: _currentStep,
                               totalSteps: totalSteps,
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8, left: 8),
-                            child: Text(
-                              '${_currentStep + 1}/$totalSteps',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: pro.textTertiary,
+                          if (_currentStep == 0)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: _LanguageFlagSelector(
+                                isVietnamese: isVi,
+                                onSelect: _switchLocale,
                               ),
-                            ),
-                          ),
+                            )
+                          else
+                            const SizedBox(width: 12),
                         ],
                       ),
                     ),
                   ),
                 ),
-                // Main step content
+                // Main step content (text crossfades smoothly ~200ms on language switch)
                 Expanded(
                   child: PageView(
                     controller: _stepController,
@@ -544,7 +554,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                       _buildStepPolicy(context, pro, isVi, isWide),
                       _buildStepWallet(context, pro, isVi, isWide),
                       _buildStepAutomation(context, pro, isVi, isWide),
-                      _buildStepBackup(context, pro, isVi, isWide),
+                      _buildStepDone(context, pro, isVi, isWide),
                     ],
                   ),
                 ),
@@ -572,53 +582,59 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
       tag: isVi ? 'EZWallet Pro • Local-first' : 'EZWallet Pro • Local-first',
       maxSize: isWide ? 340 : 250,
     );
-    final body = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment:
-          isWide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-      children: [
-        Text(
-          isVi ? 'Chào mừng đến với EZWallet' : 'Welcome to EZWallet',
-          textAlign: isWide ? TextAlign.start : TextAlign.center,
-          style: TextStyle(
-            fontSize: isWide ? 32 : 26,
-            fontWeight: FontWeight.w800,
-            height: 1.15,
-            color: pro.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          isVi
-              ? 'Quản lý tài chính cá nhân thông minh, đa ví, chứng khoán và tự động hóa riêng tư ngay trên thiết bị của bạn.'
-              : 'Smart local-first personal finance with multi-wallet tracking, securities, and private automation.',
-          textAlign: isWide ? TextAlign.start : TextAlign.center,
-          style: TextStyle(
-            fontSize: 15,
-            height: 1.5,
-            color: pro.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: isWide ? 280 : double.infinity,
-          child: _ProPrimaryButton(
-            label: isVi ? 'Khám phá tính năng' : 'Explore features',
-            onPressed: () => _goToStep(1),
-          ),
-        ),
-        if (widget.showPreviewDemoButton) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: isWide ? 280 : double.infinity,
-            child: PreviewDemoButton(
-              nextNavigation: nextNavigation,
-              returnStep: 0,
-              label: isVi ? 'Xem thử bản Demo' : 'Preview Demo',
+    final body = AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: Column(
+        key: ValueKey<String>(isVi ? 'welcome_vi' : 'welcome_en'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment:
+            isWide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          Text(
+            isVi ? 'Chào mừng đến với EZWallet' : 'Welcome to EZWallet',
+            textAlign: isWide ? TextAlign.start : TextAlign.center,
+            style: TextStyle(
+              fontSize: isWide ? 32 : 26,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+              color: pro.textPrimary,
             ),
           ),
+          const SizedBox(height: 12),
+          Text(
+            isVi
+                ? 'Ghi nhanh chi tiêu, theo dõi nhiều ví và chứng khoán ngay trên máy bạn.'
+                : 'Log spending fast and track wallets and stocks right on your device.',
+            textAlign: isWide ? TextAlign.start : TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              height: 1.5,
+              color: pro.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: isWide ? 280 : double.infinity,
+            child: _ProPrimaryButton(
+              label: isVi ? 'Bắt đầu' : 'Get started',
+              onPressed: () => _goToStep(1),
+            ),
+          ),
+          if (widget.showPreviewDemoButton) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: isWide ? 280 : double.infinity,
+              child: PreviewDemoButton(
+                nextNavigation: nextNavigation,
+                returnStep: 0,
+                label: isVi ? 'Xem thử demo' : 'Try the demo',
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
 
     return _ResponsiveOnboardingShell(
@@ -637,7 +653,6 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     bool isVi,
     bool isWide,
   ) {
-    final slide = _kFeatureSlides[_featureIndex];
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 960),
@@ -645,47 +660,6 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
           child: Column(
             children: [
-              // Quick jump pills
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: List.generate(_kFeatureSlides.length, (i) {
-                    final selected = i == _featureIndex;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        showCheckmark: false,
-                        selected: selected,
-                        label: Text(
-                          '${i + 1}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: selected
-                                ? pro.pillSelectedFg
-                                : pro.textSecondary,
-                          ),
-                        ),
-                        selectedColor: pro.pillSelectedBg,
-                        backgroundColor: pro.surface,
-                        side: BorderSide(
-                          color: selected
-                              ? pro.pillSelectedBg
-                              : pro.borderSubtle,
-                        ),
-                        onSelected: (_) {
-                          setState(() => _featureIndex = i);
-                          _featureController.animateToPage(
-                            i,
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOutCubic,
-                          );
-                        },
-                      ),
-                    );
-                  }),
-                ),
-              ),
-              const SizedBox(height: 12),
               Expanded(
                 child: PageView.builder(
                   controller: _featureController,
@@ -697,7 +671,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                       assetFileName: item.assetFileName,
                       fallbackAsset: item.fallbackAsset,
                       icon: item.icon,
-                      tag: '${i + 1}/${_kFeatureSlides.length}',
+                      tag: '',
                       maxSize: isWide ? 310 : 210,
                     );
                     final copy = Column(
@@ -706,39 +680,6 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                           ? CrossAxisAlignment.start
                           : CrossAxisAlignment.center,
                       children: [
-                        Wrap(
-                          alignment: isWide
-                              ? WrapAlignment.start
-                              : WrapAlignment.center,
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: (isVi ? item.pillsVi : item.pillsEn)
-                              .map(
-                                (p) => Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: pro.brandLimeSoft,
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(
-                                      color: pro.brandLimeText.withOpacity(0.35),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    p,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: pro.brandLimeText,
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                        const SizedBox(height: 12),
                         Text(
                           isVi ? item.titleVi : item.titleEn,
                           textAlign:
@@ -762,13 +703,20 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                           ),
                         ),
                         if (widget.showPreviewDemoButton) ...[
-                          const SizedBox(height: 16),
-                          PreviewDemoButton(
-                            nextNavigation: nextNavigation,
-                            returnStep: 1,
-                            label: isVi
-                                ? 'Xem thử trong Demo'
-                                : 'Try in Demo',
+                          const SizedBox(height: 12),
+                          TextButton(
+                            onPressed: () => nextNavigation(
+                              generatePreview: true,
+                              returnStep: 1,
+                            ),
+                            child: Text(
+                              isVi ? 'Thử ngay' : 'Try now',
+                              style: TextStyle(
+                                color: pro.brandLimeText,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
                           ),
                         ],
                       ],
@@ -782,57 +730,21 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
-              // Slide navigation + primary continue
-              Row(
-                children: [
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: pro.textPrimary,
-                      side: BorderSide(color: pro.borderStrong),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: _featureIndex > 0
-                        ? () {
-                            _featureController.previousPage(
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        : null,
-                    child: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _ProPrimaryButton(
-                      label: _featureIndex < _kFeatureSlides.length - 1
-                          ? (isVi ? 'Slide tiếp theo' : 'Next highlight')
-                          : (isVi ? 'Tiếp tục thiết lập' : 'Continue setup'),
-                      onPressed: () {
-                        if (_featureIndex < _kFeatureSlides.length - 1) {
-                          _featureController.nextPage(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOutCubic,
-                          );
-                        } else {
-                          _goToStep(2);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              TextButton(
-                onPressed: () => _goToStep(2),
-                child: Text(
-                  isVi
-                      ? 'Bỏ qua để tiếp tục (${slide.titleVi.split(' ').first})'
-                      : 'Skip to consent',
-                  style: TextStyle(color: pro.textTertiary, fontSize: 12.5),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: isWide ? 320 : double.infinity,
+                child: _ProPrimaryButton(
+                  label: isVi ? 'Tiếp tục' : 'Continue',
+                  onPressed: () {
+                    if (_featureIndex < _kFeatureSlides.length - 1) {
+                      _featureController.nextPage(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                      );
+                    } else {
+                      _goToStep(2);
+                    }
+                  },
                 ),
               ),
             ],
@@ -1080,6 +992,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
             children: [
               TextField(
                 controller: _walletNameController,
+                onChanged: (_) => _walletNameTouched = true,
                 style: TextStyle(color: pro.textPrimary),
                 decoration: InputDecoration(
                   labelText: isVi ? 'Tên ví' : 'Wallet name',
@@ -1294,9 +1207,9 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
   }
 
   // ---------------------------------------------------------------------------
-  // Step 6: Google Drive Backup or Enter App
+  // Step 6: Summary ("Hoàn tất") — NO Google Drive button/login in onboarding
   // ---------------------------------------------------------------------------
-  Widget _buildStepBackup(
+  Widget _buildStepDone(
     BuildContext context,
     ProTokens pro,
     bool isVi,
@@ -1305,57 +1218,139 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
     final visual = _ProOnboardingVisual(
       assetFileName: 'feature_analytics.png',
       fallbackAsset: (a) => a.bentoTrend,
-      icon: Icons.cloud_done_rounded,
-      tag: isVi ? 'Sẵn sàng!' : 'All set!',
-      maxSize: isWide ? 290 : 190,
+      icon: Icons.check_circle_outline_rounded,
+      tag: '',
+      maxSize: isWide ? 280 : 180,
     );
 
-    final isIos = getPlatform() == PlatformOS.isIOS;
+    final walletLabel = _savedWalletSummaryName.isNotEmpty
+        ? _savedWalletSummaryName
+        : (_walletNameController.text.trim().isNotEmpty
+            ? _walletNameController.text.trim()
+            : (isVi ? 'Tiền mặt' : 'Cash'));
+    final currencyLabel = _selectedCurrency == 'vnd'
+        ? 'VND (₫)'
+        : _selectedCurrency.toUpperCase();
+
+    final summaryRows = <({IconData icon, String title, String value})>[
+      (
+        icon: Icons.account_balance_wallet_outlined,
+        title: isVi ? 'Ví đã tạo' : 'Wallet created',
+        value: '$walletLabel • $currencyLabel',
+      ),
+      (
+        icon: Icons.wifi_rounded,
+        title: isVi ? 'Chỉ tải khi có Wi-Fi' : 'Wi-Fi only downloads',
+        value: _wifiOnlyDownloads
+            ? (isVi ? 'Đang bật' : 'On')
+            : (isVi ? 'Đang tắt' : 'Off'),
+      ),
+      (
+        icon: Icons.insights_outlined,
+        title: isVi ? 'Cải thiện nhận diện ẩn danh' : 'Anonymous recognition signals',
+        value: _autoRuleImprovementEnabled
+            ? (isVi ? 'Đang bật' : 'On')
+            : (isVi ? 'Đang tắt' : 'Off'),
+      ),
+      (
+        icon: Icons.tune_rounded,
+        title: isVi ? 'Còn thiếu (tùy chọn)' : 'Optional next steps',
+        value: isVi
+            ? 'Quyền đọc thông báo, model giọng nói, API AI'
+            : 'Notification access, voice model, AI keys',
+      ),
+    ];
+
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          isVi ? 'Sao lưu an toàn với Google Drive' : 'Back up with Google Drive',
+          isVi ? 'Hoàn tất' : 'All set',
           style: TextStyle(
-            fontSize: isWide ? 28 : 23,
+            fontSize: isWide ? 28 : 24,
             fontWeight: FontWeight.w800,
             color: pro.textPrimary,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Text(
           isVi
-              ? 'Bản sao lưu nằm trực tiếp trong Google Drive cá nhân của bạn. Bạn cũng có thể bỏ qua và bật sau trong Cài đặt.'
-              : 'Backups stay in your personal Google Drive. You can skip this and enable sync later in Settings.',
+              ? 'Bạn có thể vào ghi chép ngay, mọi thứ đều đổi được sau.'
+              : 'You are ready to start. Everything can be adjusted later.',
           style: TextStyle(
             fontSize: 14.5,
-            height: 1.5,
+            height: 1.45,
             color: pro.textSecondary,
           ),
         ),
-        const SizedBox(height: 22),
-        if (!isIos) ...[
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: pro.textPrimary,
-              side: BorderSide(color: pro.borderStrong),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
-            ),
-            onPressed: _isSigningIn ? null : _signInAndFinish,
-            icon: Icon(MoreIcons.google, size: 18, color: pro.brandLimeText),
-            label: Text(
-              isVi ? 'Đăng nhập Google & Sao lưu' : 'Sign in with Google',
-              style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
-            ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: pro.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: pro.borderSubtle),
           ),
-          const SizedBox(height: 12),
-        ],
+          child: Column(
+            children: [
+              for (int i = 0; i < summaryRows.length; i++) ...[
+                if (i > 0)
+                  Divider(height: 18, color: pro.borderSubtle),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      summaryRows[i].icon,
+                      size: 18,
+                      color: pro.brandLimeText,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            summaryRows[i].title,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: pro.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            summaryRows[i].value,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: pro.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        // Plain text ONLY (no button, no link) pointing to exact Settings path.
+        Text(
+          isVi
+              ? 'Muốn sao lưu? Vào Cài đặt → Dữ liệu & Đồng bộ để kết nối Google Drive.'
+              : 'Want backups? Connect Google Drive in Settings → Data & Sync.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 1.45,
+            color: pro.textTertiary,
+          ),
+        ),
+        const SizedBox(height: 18),
         _ProPrimaryButton(
-          label: isVi ? 'Vào ứng dụng ngay' : 'Enter EZWallet',
+          label: isVi ? 'Vào ứng dụng' : 'Enter EZWallet',
           onPressed: () => nextNavigation(),
         ),
       ],
@@ -1490,33 +1485,35 @@ class _ProOnboardingVisual extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            top: 12,
-            left: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: pro.surface.withOpacity(0.82),
-                borderRadius: BorderRadius.circular(99),
-                border: Border.all(color: pro.borderSubtle),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 13, color: accent),
-                  const SizedBox(width: 5),
-                  Text(
-                    tag,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: pro.textPrimary,
+          if (tag.isNotEmpty)
+            Positioned(
+              top: 12,
+              left: 12,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: pro.surface.withOpacity(0.82),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: pro.borderSubtle),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 13, color: accent),
+                    const SizedBox(width: 5),
+                    Text(
+                      tag,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: pro.textPrimary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -1551,6 +1548,98 @@ class _ProPrimaryButton extends StatelessWidget {
         style: const TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+class _LanguageFlagSelector extends StatelessWidget {
+  const _LanguageFlagSelector({
+    required this.isVietnamese,
+    required this.onSelect,
+  });
+
+  final bool isVietnamese;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _FlagTapButton(
+          assetPath: 'assets/onboarding/flag_vn.png',
+          semanticsLabel: 'Tiếng Việt',
+          selected: isVietnamese,
+          onTap: () => onSelect('vi'),
+        ),
+        _FlagTapButton(
+          assetPath: 'assets/onboarding/flag_gb.png',
+          semanticsLabel: 'English',
+          selected: !isVietnamese,
+          onTap: () => onSelect('en'),
+        ),
+      ],
+    );
+  }
+}
+
+class _FlagTapButton extends StatelessWidget {
+  const _FlagTapButton({
+    required this.assetPath,
+    required this.semanticsLabel,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String assetPath;
+  final String semanticsLabel;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final pro = context.pro;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: semanticsLabel,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: selected ? pro.brandLimeText : Colors.transparent,
+                  width: 1.8,
+                ),
+                color: selected
+                    ? pro.surface.withOpacity(0.9)
+                    : Colors.transparent,
+              ),
+              child: Opacity(
+                opacity: selected ? 1.0 : 0.55,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: Image.asset(
+                    assetPath,
+                    width: 28,
+                    height: 19,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

@@ -45,18 +45,16 @@ Widget _wrapWithTheme({
 }
 
 void main() {
-  group('Settings v3 Components across 3 styles (Classic, OKX, Pocket Glass)', () {
+  group('Settings v3 Components across Pro styles (Web3, Pocket Glass)', () {
     final List<({String name, ProTokens? tokens, Brightness brightness})>
         themes = <({String name, ProTokens? tokens, Brightness brightness})>[
-      (name: 'Classic Light', tokens: null, brightness: Brightness.light),
-      (name: 'Classic Dark', tokens: null, brightness: Brightness.dark),
       (
-        name: 'Pro OKX Dark',
+        name: 'Pro Web3 Dark',
         tokens: ProTokens.okxDark,
         brightness: Brightness.dark
       ),
       (
-        name: 'Pro OKX Light',
+        name: 'Pro Web3 Light',
         tokens: ProTokens.okxLight,
         brightness: Brightness.light
       ),

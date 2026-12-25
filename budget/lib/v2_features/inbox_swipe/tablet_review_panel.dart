@@ -198,7 +198,13 @@ class TabletReviewQueuePanel extends ConsumerWidget {
           liveState.categoryNamesByPk.containsKey(id)) {
         return liveState.categoryNamesByPk[id]!;
       }
-      return id ?? (isVi ? 'Khác' : 'Other');
+      if (id == null ||
+          id.startsWith('demo-') ||
+          id.contains('_') ||
+          id.contains('-')) {
+        return isVi ? 'Khác' : 'Other';
+      }
+      return id;
     }
 
     return CallbackShortcuts(

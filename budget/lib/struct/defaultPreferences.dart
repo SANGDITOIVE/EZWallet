@@ -23,7 +23,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "devicesHaveBeenSynced": 1,
     "numBackups": 1,
     "theme": "system", //system, light, dark
-    "appStyle": "classic", //classic, pro
+    "appStyle": "pro", //pro only (Classic removed)
     "appIcon": "classic_blue", //classic_blue, obsidian_lime, frosted_pastel, midnight_neon
     "appBrightness": "system", //system, light, dark (used by Pro Theme)
     "proMotionEnabled": true,
@@ -40,7 +40,6 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "selectedSubscriptionType": 0,
     "accentColor": toHexString(Color(0xFF0075DE)),
     "accentSystemColor": false,
-    "appBackgroundTheme": "none",
     "widgetOpacity": 1,
     "widgetTheme": "system", //system, light, dark
     "nonCompactTransactions":
