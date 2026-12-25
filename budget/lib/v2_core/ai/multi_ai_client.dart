@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../database/demoModeManager.dart';
 import 'ai_provider_config.dart';
 
 /// Clean exception type for AI API errors (avoids `Bad state: Bad state:` prefixes).
@@ -181,6 +182,11 @@ class MultiAiClient {
     double temperature = 0.1,
     int maxTokens = 1600,
   }) async {
+    if (DemoModeManager.isActive) {
+      throw const AiProviderException(
+        'AI API calls are disabled while in Demo Mode.',
+      );
+    }
     return _executeAcrossSlots(
       systemPrompt: systemPrompt,
       userPrompt: userPrompt,
@@ -200,6 +206,11 @@ class MultiAiClient {
     double temperature = 0.1,
     int maxTokens = 1400,
   }) async {
+    if (DemoModeManager.isActive) {
+      throw const AiProviderException(
+        'AI vision API calls are disabled while in Demo Mode.',
+      );
+    }
     return _executeAcrossSlots(
       systemPrompt: systemPrompt,
       userPrompt: userPrompt,

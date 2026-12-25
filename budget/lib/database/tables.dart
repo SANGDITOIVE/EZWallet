@@ -130,6 +130,9 @@ enum MethodAdded {
   csv,
   preview,
   appLink,
+  voice,
+  notification,
+  receipt,
 }
 
 enum SharedStatus { waiting, shared, error }

@@ -582,6 +582,12 @@ String getMethodAddedLabel(MethodAdded? methodAdded) {
       return "hc.method-added-preview".tr();
     case MethodAdded.appLink:
       return "hc.method-added-app-link".tr();
+    case MethodAdded.voice:
+      return "Giọng nói";
+    case MethodAdded.notification:
+      return "Thông báo";
+    case MethodAdded.receipt:
+      return "Hóa đơn";
     case null:
       return "default".tr();
   }

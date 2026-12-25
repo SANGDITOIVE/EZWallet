@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../network/wifi_only_download_prefs.dart';
+
 enum VoiceLanguage { vi, en }
 
 extension VoiceLanguageX on VoiceLanguage {
@@ -301,7 +303,10 @@ class VoiceModelManager {
     );
   }
 
-  Future<VoiceModelPaths?> ensureLanguageReady(VoiceLanguage language) async {
+  Future<VoiceModelPaths?> ensureLanguageReady(
+    VoiceLanguage language, {
+    bool ignoreWifiOnly = false,
+  }) async {
     final existing = await resolveModelPaths(language);
     if (existing != null) {
       downloadState.value = VoiceDownloadState(
@@ -315,6 +320,19 @@ class VoiceModelManager {
 
     if (_inFlightDownload != null) {
       return _inFlightDownload;
+    }
+
+    final allowed = await WifiOnlyDownloadPrefs.canDownloadNow(
+      ignoreWifiOnly: ignoreWifiOnly,
+    );
+    if (!allowed) {
+      downloadState.value = VoiceDownloadState(
+        phase: VoiceDownloadPhase.error,
+        language: language,
+        statusLabel: 'Cần kết nối Wi-Fi',
+        errorMessage: const WifiRequiredException().message,
+      );
+      return null;
     }
 
     _cancelRequested = false;

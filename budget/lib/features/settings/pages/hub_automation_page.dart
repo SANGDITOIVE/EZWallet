@@ -261,8 +261,8 @@ class _AutomationHubPageState extends ConsumerState<AutomationHubPage>
                   ? 'Cải thiện độ chính xác nhận diện'
                   : 'Improve recognition accuracy',
               description: isVietnameseLocale(context)
-                  ? 'Dùng tín hiệu ẩn danh để tối ưu nhận diện giao dịch (không gửi dữ liệu cá nhân)'
-                  : 'Use anonymous signals to improve transaction recognition (no personal data sent)',
+                  ? 'Đang bật sẵn, bạn có thể tắt bất cứ lúc nào trong Cài đặt. Khi tắt, ứng dụng ngừng gửi tín hiệu ẩn danh ngay lập tức.'
+                  : 'Enabled by default; you can turn this off anytime in Settings. Turning it off stops uploads immediately.',
               icon: Icons.auto_fix_high_outlined,
               onTap: () => showAutoRulePrivacyDetailsDialog(
                 context,

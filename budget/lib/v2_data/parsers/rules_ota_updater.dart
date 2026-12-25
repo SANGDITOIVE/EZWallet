@@ -4,6 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../database/demoModeManager.dart';
+import '../../v2_core/network/wifi_only_download_prefs.dart';
 import 'auto_rule_consent_prefs.dart';
 import 'bank_rule_engine.dart';
 import 'structural_fingerprint.dart';
@@ -55,6 +57,10 @@ class RulesOtaUpdater {
   }) async {
     final url = (manifestUrlOverride ?? RulesOtaConfig.manifestUrl).trim();
     if (url.isEmpty) return false;
+
+    final allowedByNetwork =
+        await WifiOnlyDownloadPrefs.canDownloadNow(prefs: prefs);
+    if (!allowedByNetwork) return false;
 
     final now = nowUtc ?? DateTime.now().toUtc();
     if (!force && prefs != null) {
@@ -131,6 +137,7 @@ class SignalUploader {
     http.Client? client,
     DateTime? nowUtc,
   }) async {
+    if (DemoModeManager.isActive) return false;
     if (!AutoRuleConsentPrefs.isEnabled(prefs)) return false;
 
     final endpoint =

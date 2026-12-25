@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../struct/databaseGlobal.dart';
+import '../../v2_core/network/wifi_only_download_prefs.dart';
 import '../../v2_core/voice/voice_model_manager.dart';
 import '../../v2_core/voice/voice_stt_isolate.dart';
 
@@ -17,6 +19,7 @@ class VoiceSettingsSection extends StatefulWidget {
 class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
   VoiceLanguage _defaultLang = VoiceLanguage.vi;
   bool _autoApprove = false;
+  bool _wifiOnly = WifiOnlyDownloadPrefs.defaultEnabled;
   final Map<VoiceLanguage, int> _sizes = <VoiceLanguage, int>{};
   final Map<VoiceLanguage, bool> _ready = <VoiceLanguage, bool>{};
   bool _loading = true;
@@ -31,6 +34,8 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
     final lang = await VoiceModelManager.instance.getDefaultLanguage();
     final autoApprove =
         await VoiceModelManager.instance.getOfflineAutoApprove();
+    final wifiOnly =
+        await WifiOnlyDownloadPrefs.isEnabledAsync(sharedPreferences);
     final viSize =
         await VoiceModelManager.instance.getLanguageSizeBytes(VoiceLanguage.vi);
     final enSize =
@@ -43,6 +48,7 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
     setState(() {
       _defaultLang = lang;
       _autoApprove = autoApprove;
+      _wifiOnly = wifiOnly;
       _sizes[VoiceLanguage.vi] = viSize;
       _sizes[VoiceLanguage.en] = enSize;
       _ready[VoiceLanguage.vi] = viReady;
@@ -52,6 +58,42 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
   }
 
   Future<void> _download(VoiceLanguage lang) async {
+    final canDownload = await WifiOnlyDownloadPrefs.canDownloadNow(
+      prefs: sharedPreferences,
+    );
+    if (!canDownload) {
+      if (!mounted) return;
+      final downloadAnyway = await showDialog<bool>(
+        context: context,
+        builder: (dlgCtx) => AlertDialog(
+          title: const Text('Cần kết nối Wi-Fi'),
+          content: Text(
+            'Đang bật "Chỉ tải khi có Wi-Fi". Model ${lang.modelTitle} nặng ~${lang.approxSizeMb + 2} MB.\n\nBạn muốn chờ Wi-Fi hay tải ngay bằng mạng hiện tại?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dlgCtx).pop(false),
+              child: const Text('Để sau'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dlgCtx).pop(true),
+              child: const Text('Tải ngay'),
+            ),
+          ],
+        ),
+      );
+      if (downloadAnyway != true || !mounted) return;
+      final paths = await VoiceModelManager.instance.ensureLanguageReady(
+        lang,
+        ignoreWifiOnly: true,
+      );
+      await _refresh();
+      if (paths != null && lang == _defaultLang) {
+        VoiceSttController.shared.prewarm(paths);
+      }
+      return;
+    }
+
     final paths = await VoiceModelManager.instance.ensureLanguageReady(lang);
     await _refresh();
     if (paths != null && lang == _defaultLang) {
@@ -174,6 +216,23 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
           ),
         const SizedBox(height: 6),
         Divider(height: 1, color: cs.outlineVariant.withOpacity(0.45)),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          value: _wifiOnly,
+          onChanged: (val) async {
+            setState(() => _wifiOnly = val);
+            await WifiOnlyDownloadPrefs.setEnabled(val, sharedPreferences);
+          },
+          title: const Text(
+            'Chỉ tải khi có Wi-Fi',
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            'Áp dụng cho model giọng nói (~28–38 MB) và gói quy tắc OTA.',
+            style: TextStyle(fontSize: 12, color: muted),
+          ),
+        ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           dense: true,

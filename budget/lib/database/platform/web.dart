@@ -20,7 +20,21 @@ Future<FinanceDatabase> constructDb(String dbName,
   );
 }
 
+Future<void> deleteDbFiles(String dbName) async {
+  final supportIndexedDb = await DriftWebStorage.supportsIndexedDb();
+  if (supportIndexedDb) {
+    final storage = await DriftWebStorage.indexedDbIfSupported(dbName);
+    await storage.open();
+    await storage.store(Uint8List(0));
+  } else {
+    html.window.localStorage.remove('moor_db_str_$dbName');
+  }
+}
+
 Future<DBFileInfo> getCurrentDBFileInfo() async {
+  if (sharedPreferences.getBool('demo_mode_active_v1') == true) {
+    throw StateError('Backup/export is disabled while in Demo Mode.');
+  }
   Uint8List dbFileBytes;
   late Stream<List<int>> mediaStream;
   bool supportIndexedDb = await DriftWebStorage.supportsIndexedDb();

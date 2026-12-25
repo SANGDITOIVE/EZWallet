@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../database/demoModeManager.dart';
 import '../../database/tables.dart';
 import '../../struct/settings.dart';
 import '../../v2_core/stocks/stock_accounting_engine.dart';
@@ -268,6 +269,7 @@ class StockMarketSyncController extends StateNotifier<StockSyncState> {
   }
 
   Future<void> _syncSymbolsThenMarket({required bool force}) async {
+    if (DemoModeManager.isActive) return;
     final repo = _ref.read(stockMarketRepositoryProvider);
     if (repo == null) return;
     unawaited(repo.ensureSymbolsSynced(force: false));
@@ -278,6 +280,7 @@ class StockMarketSyncController extends StateNotifier<StockSyncState> {
     bool force = false,
     List<String> extraSymbols = const [],
   }) async {
+    if (DemoModeManager.isActive) return;
     if (_inFlight) return;
     final repo = _ref.read(stockMarketRepositoryProvider);
     final db = _ref.read(v2DatabaseProvider);

@@ -5,6 +5,7 @@ import 'package:budget/pages/accountsPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/debugPage.dart';
 import 'package:budget/pages/detailedChangelogPage.dart';
+import 'package:budget/pages/legalDocsPage.dart';
 import 'package:budget/pages/onBoardingPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/languageMap.dart';
@@ -586,7 +587,10 @@ void openLicensesPage(BuildContext context) {
       applicationName: globalAppName,
       applicationVersion: getVersionString(),
       applicationLegalese:
-          "EZwallet — Developed by SANGDITOIVE.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE." +
+          "EZwallet — ${EzWalletPublisherInfo.brandLabel}\n"
+              "Email: ${EzWalletPublisherInfo.contactEmail}\n"
+              "Location / Phone: ${EzWalletPublisherInfo.addressPhone}\n\n"
+              "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE." +
               "\n\n" +
               "exchange-rate-notice-description".tr());
 }
@@ -742,12 +746,30 @@ class AboutLinks extends StatelessWidget {
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
             _buildTappable(
               context: context,
-              isExternalLink: true,
-              onTap: () => openUrl("https://github.com/SANGDITOIVE/EZWallet#privacy"),
+              isExternalLink: false,
+              onTap: () => openLegalDocPage(
+                context,
+                LegalDocType.privacyPolicy,
+              ),
               icon: appStateSettings["outlinedIcons"]
                   ? Icons.policy_outlined
                   : Icons.policy_rounded,
               text: "privacy-policy".tr(),
+            ),
+            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
+            _buildTappable(
+              context: context,
+              isExternalLink: false,
+              onTap: () => openLegalDocPage(
+                context,
+                LegalDocType.termsOfUse,
+              ),
+              icon: appStateSettings["outlinedIcons"]
+                  ? Icons.gavel_outlined
+                  : Icons.gavel_rounded,
+              text: context.locale.languageCode == 'vi'
+                  ? "Điều khoản sử dụng"
+                  : "Terms of Use",
             ),
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
             _buildTappable(

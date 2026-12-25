@@ -5,6 +5,8 @@ import 'package:budget/colors.dart';
 import 'package:budget/v2_features/home/ezwallet_tabs.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
+import 'package:budget/database/demoModeManager.dart';
+import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -94,39 +96,61 @@ class InitialPageRouteNavigator extends StatelessWidget {
       observers: <NavigatorObserver>[tabletNavRouteObserver],
       onGenerateRoute: (settings) => PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            AnimatedSwitcher(
-          duration: Duration(milliseconds: 1200),
-          switchInCurve: Curves.easeInOutCubic,
-          switchOutCurve: Curves.easeInOutCubic,
-          transitionBuilder: (Widget child, Animation<double> animation) {
-            final inAnimation =
-                Tween<Offset>(begin: Offset(-1.0, 0.0), end: Offset(0.0, 0.0))
+            ValueListenableBuilder<bool>(
+          valueListenable: DemoModeManager.activeNotifier,
+          builder: (context, demoActive, _) {
+            final bool showMainApp =
+                demoActive || appStateSettings["hasOnboarded"] == true;
+            return AnimatedSwitcher(
+              duration: Duration(milliseconds: 650),
+              switchInCurve: Curves.easeInOutCubic,
+              switchOutCurve: Curves.easeInOutCubic,
+              transitionBuilder: (Widget child, Animation<double> animation) {
+                final inAnimation = Tween<Offset>(
+                        begin: Offset(-1.0, 0.0), end: Offset(0.0, 0.0))
                     .animate(animation);
-            final outAnimation =
-                Tween<Offset>(begin: Offset(1.0, 0.0), end: Offset(0.0, 0.0))
+                final outAnimation = Tween<Offset>(
+                        begin: Offset(1.0, 0.0), end: Offset(0.0, 0.0))
                     .animate(animation);
 
-            if (child.key == ValueKey("Onboarding")) {
-              return ClipRect(
-                child: SlideTransition(
-                  position: inAnimation,
-                  child: child,
-                ),
-              );
-            } else {
-              return ClipRect(
-                child: SlideTransition(position: outAnimation, child: child),
-              );
-            }
+                if (child.key == ValueKey("Onboarding")) {
+                  return ClipRect(
+                    child: SlideTransition(
+                      position: inAnimation,
+                      child: child,
+                    ),
+                  );
+                } else {
+                  return ClipRect(
+                    child: SlideTransition(position: outAnimation, child: child),
+                  );
+                }
+              },
+              child: !showMainApp
+                  ? OnBoardingPage(
+                      key: ValueKey("Onboarding"),
+                      initialStep: DemoModeManager.consumePendingOnboardingStep(
+                        sharedPreferences,
+                        fallback: 0,
+                      ),
+                    )
+                  : Column(
+                      key: const ValueKey("MainShellWithDemoBanner"),
+                      children: [
+                        if (demoActive) const PreviewDemoWarning(),
+                        Expanded(
+                          child: PageNavigationFrameworkSafeArea(
+                            child: PageNavigationFramework(
+                              key: pageNavigationFrameworkKey,
+                              widthSideNavigationBar:
+                                  getWidthNavigationSidebar(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            );
           },
-          child: appStateSettings["hasOnboarded"] != true
-              ? OnBoardingPage(key: ValueKey("Onboarding"))
-              : PageNavigationFrameworkSafeArea(
-                  child: PageNavigationFramework(
-                    key: pageNavigationFrameworkKey,
-                    widthSideNavigationBar: getWidthNavigationSidebar(context),
-                  ),
-                ),
         ),
       ),
     );

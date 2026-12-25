@@ -41,7 +41,20 @@ Future<FinanceDatabase> constructDb(String dbName,
   return FinanceDatabase(db);
 }
 
+Future<void> deleteDbFiles(String dbName) async {
+  final dbFolder = await getApplicationDocumentsDirectory();
+  for (final suffix in const ['', '-wal', '-shm']) {
+    final file = File(p.join(dbFolder.path, '$dbName.sqlite$suffix'));
+    if (await file.exists()) {
+      await file.delete();
+    }
+  }
+}
+
 Future<DBFileInfo> getCurrentDBFileInfo() async {
+  if (sharedPreferences.getBool('demo_mode_active_v1') == true) {
+    throw StateError('Backup/export is disabled while in Demo Mode.');
+  }
   Uint8List dbFileBytes;
   late Stream<List<int>> mediaStream;
 
@@ -59,6 +72,9 @@ Future<DBFileInfo> getCurrentDBFileInfo() async {
 }
 
 Future overwriteDefaultDB(Uint8List dataStore) async {
+  if (sharedPreferences.getBool('demo_mode_active_v1') == true) {
+    throw StateError('Restore is disabled while in Demo Mode.');
+  }
   // Close the active database & background isolate first so all SQLite handles
   // and WAL/SHM locks are cleanly released before replacing db.sqlite.
   try {

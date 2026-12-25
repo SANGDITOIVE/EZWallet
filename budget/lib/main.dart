@@ -42,6 +42,7 @@ import 'package:budget/widgets/util/appLinks.dart';
 import 'package:budget/widgets/util/onAppResume.dart';
 import 'package:budget/widgets/util/watchForDayChange.dart';
 import 'package:budget/widgets/watchAllWallets.dart';
+import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
@@ -86,6 +87,7 @@ void main() async {
     final timezoneNameFuture = FlutterTimezone.getLocalTimezone();
 
     sharedPreferences = await prefsFuture;
+    await DemoModeManager.recoverIfKilledDuringDemo(sharedPreferences);
     final baseSplashConfig = await splashConfigFuture;
     final startupIconPreset = AppIconPresets.forId(
       AppIconService.activeIdFromPrefs(sharedPreferences),
@@ -124,19 +126,7 @@ void main() async {
       _appReadyCompleter.complete();
     }
     runApp(
-      ProviderScope(
-        overrides: [
-          v2DatabaseProvider.overrideWithValue(database),
-        ],
-        child: DevicePreview(
-          enabled: enableDevicePreview,
-          builder: (context) => InitializeLocalizations(
-            child: RestartApp(
-              child: InitializeApp(key: appStateKey),
-            ),
-          ),
-        ),
-      ),
+      const _RootDbProviderScope(),
     );
   });
 }
@@ -324,7 +314,7 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   bool _drainRequestedAgain = false;
 
   Future<void> _drainNativeQueueNow() async {
-    if (!mounted || kIsWeb) return;
+    if (!mounted || kIsWeb || DemoModeManager.isActive) return;
     if (_isDrainingNativeQueue) {
       _drainRequestedAgain = true;
       return;
@@ -366,17 +356,22 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
     // stays 100% free of Riverpod/MethodChannel contention during zoom-out.
     unawaited(_deferredBootstrapV2());
     V2ChangelogRecorder.onDatabaseChangedForWidgets = () {
+      if (DemoModeManager.isActive) return;
       WidgetSyncCoordinator.scheduleRefresh();
     };
     if (kEnableV2DeltaSync) {
       V2ChangelogRecorder.onLocalMutation = () {
+        if (DemoModeManager.isActive) return;
         if (mounted) {
           ref.read(syncControllerProvider.notifier).notifyLocalMutation();
         }
       };
       _periodicSyncTimer = Timer.periodic(
         const Duration(minutes: 15),
-        (_) => ref.read(syncControllerProvider.notifier).onWorkManagerTick(),
+        (_) {
+          if (DemoModeManager.isActive) return;
+          ref.read(syncControllerProvider.notifier).onWorkManagerTick();
+        },
       );
     }
   }
@@ -395,7 +390,7 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
     try {
       if (!mounted) return;
       await ref.read(authControllerProvider.notifier).initialize();
-      if (!kIsWeb) {
+      if (!kIsWeb && !DemoModeManager.isActive) {
         await ref.read(androidPermissionStatusesProvider.notifier).refresh();
         final inserted = await NativeQueueBridge(
           database,
@@ -406,13 +401,13 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
         }
         await _drainSharedReceipts();
       }
-      if (kEnableV2DeltaSync && mounted) {
+      if (kEnableV2DeltaSync && mounted && !DemoModeManager.isActive) {
         await ref.read(syncControllerProvider.notifier).onAppResumed();
       }
-      if (mounted) {
+      if (mounted && !DemoModeManager.isActive) {
         ref.read(stockMarketSyncControllerProvider.notifier).onAppStarted();
       }
-      if (!kIsWeb) {
+      if (!kIsWeb && !DemoModeManager.isActive) {
         unawaited(WidgetSyncCoordinator.refreshAndBroadcast());
       }
     } finally {
@@ -448,6 +443,8 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   Future<void> _maybePromptVoiceModelOnFirstLaunch() async {
     if (!mounted ||
         kIsWeb ||
+        DemoModeManager.isActive ||
+        appStateSettings["hasOnboarded"] != true ||
         _voiceOnboardingCheckedThisSession ||
         _updateDialogShownThisSession) {
       return;
@@ -469,7 +466,7 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
   }
 
   Future<void> _drainSharedReceipts() async {
-    if (!mounted || kIsWeb) return;
+    if (!mounted || kIsWeb || DemoModeManager.isActive) return;
     final results = await ReceiptOcrPipeline(
       db: database,
       provider: ref.read(receiptOcrProvider),
@@ -512,6 +509,7 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
       updateGlobalAppLifecycleState: true,
       onAppResume: () async {
         await setHighRefreshRate();
+        if (DemoModeManager.isActive) return;
         if (!kIsWeb) {
           await ref.read(androidPermissionStatusesProvider.notifier).refresh();
           await ref
@@ -549,4 +547,57 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
 @pragma('vm:entry-point')
 Future<void> ezwalletWidgetBackgroundSync() =>
     ezwalletWidgetBackgroundSyncImpl();
+
+/// Root wrapper that cleanly rebuilds `ProviderScope` with the active
+/// `database` whenever `DemoModeManager` swaps between `db.sqlite` and
+/// `demo_db.sqlite`.
+class _RootDbProviderScope extends StatefulWidget {
+  const _RootDbProviderScope();
+
+  @override
+  State<_RootDbProviderScope> createState() => _RootDbProviderScopeState();
+}
+
+class _RootDbProviderScopeState extends State<_RootDbProviderScope> {
+  int _dbEpoch = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    DemoModeManager.onDatabaseSwapped = _handleDbSwap;
+  }
+
+  void _handleDbSwap() {
+    if (!mounted) return;
+    setState(() {
+      _dbEpoch++;
+    });
+  }
+
+  @override
+  void dispose() {
+    if (DemoModeManager.onDatabaseSwapped == _handleDbSwap) {
+      DemoModeManager.onDatabaseSwapped = null;
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ProviderScope(
+      key: ValueKey<int>(_dbEpoch),
+      overrides: [
+        v2DatabaseProvider.overrideWithValue(database),
+      ],
+      child: DevicePreview(
+        enabled: enableDevicePreview,
+        builder: (context) => InitializeLocalizations(
+          child: RestartApp(
+            child: InitializeApp(key: appStateKey),
+          ),
+        ),
+      ),
+    );
+  }
+}
 

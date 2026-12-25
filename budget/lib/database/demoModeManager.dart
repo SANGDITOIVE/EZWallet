@@ -1,0 +1,221 @@
+import 'dart:async';
+
+import 'package:budget/database/generatePreviewData.dart';
+import 'package:budget/database/tables.dart';
+import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/settings.dart';
+import 'package:budget/widgets/notificationsSettings.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Persisted legal policy consent metadata (`policyVersion` + ISO-8601 `acceptedAt`).
+class PolicyConsentPrefs {
+  const PolicyConsentPrefs._();
+
+  static const String currentPolicyVersion = '1.0.0';
+  static const String prefPolicyVersionKey = 'onboarding_policy_version_v1';
+  static const String prefAcceptedAtKey = 'onboarding_policy_accepted_at_v1';
+
+  static String? getAcceptedVersion(SharedPreferences? prefs) =>
+      prefs?.getString(prefPolicyVersionKey);
+
+  static String? getAcceptedAt(SharedPreferences? prefs) =>
+      prefs?.getString(prefAcceptedAtKey);
+
+  static bool hasAcceptedCurrentPolicy(SharedPreferences? prefs) {
+    final version = getAcceptedVersion(prefs);
+    return version != null && version == currentPolicyVersion;
+  }
+
+  static Future<void> recordAcceptance(
+    SharedPreferences? prefs, {
+    String version = currentPolicyVersion,
+    DateTime? acceptedAt,
+  }) async {
+    if (prefs == null) return;
+    await prefs.setString(prefPolicyVersionKey, version);
+    await prefs.setString(
+      prefAcceptedAtKey,
+      (acceptedAt ?? DateTime.now()).toUtc().toIso8601String(),
+    );
+  }
+}
+
+/// Manages strictly isolated Preview Demo mode backed by its own SQLite file
+/// (`demo_db.sqlite`), completely separated from the user's real `db.sqlite`.
+///
+/// Safety guarantees:
+/// - Writes never touch `db.sqlite` while demo mode is active.
+/// - `demo_mode_active_v1` is persisted before swapping DBs so if the OS kills
+///   the app mid-demo, the next cold start deletes `demo_db.sqlite` cleanly and
+///   returns the user to their saved onboarding step.
+/// - Drive sync, real notification reader, backup/export, live stock market
+///   calls, anonymous telemetry signals, and real AI API calls are all blocked
+///   whenever [isActive] is `true`.
+class DemoModeManager {
+  DemoModeManager._();
+
+  static const String demoDbName = 'demo_db';
+  static const String realDbName = 'db';
+
+  static const String demoModeActiveKey = 'demo_mode_active_v1';
+  static const String demoReturnStepKey = 'demo_return_step_v1';
+  static const String demoPendingOnboardingJumpKey =
+      'demo_pending_onboarding_jump_v1';
+
+  /// Live notifier consumed by the pinned Demo Banner & root navigation shell.
+  static final ValueNotifier<bool> activeNotifier = ValueNotifier<bool>(false);
+
+  /// Requested onboarding step index to restore after exiting Demo Mode.
+  static final ValueNotifier<int?> pendingOnboardingStepNotifier =
+      ValueNotifier<int?>(null);
+
+  /// Callback installed by `main.dart` to rebuild `ProviderScope` with the new
+  /// `database` instance after swapping between `db.sqlite` and `demo_db.sqlite`.
+  static VoidCallback? onDatabaseSwapped;
+
+  /// Optional test override hooks.
+  @visibleForTesting
+  static Future<FinanceDatabase> Function(String dbName)? constructDbOverride;
+  @visibleForTesting
+  static Future<void> Function(String dbName)? deleteDbOverride;
+
+  /// Synchronous check safe to call inside guards, widgets, and services.
+  static bool get isActive {
+    if (activeNotifier.value) return true;
+    try {
+      return sharedPreferences.getBool(demoModeActiveKey) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Syncs in-memory notifier with persisted flag without mutating files.
+  static bool readPersistedFlag(SharedPreferences? prefs) =>
+      prefs?.getBool(demoModeActiveKey) == true;
+
+  /// Called on cold start before UI renders. If the previous session was killed
+  /// while inside Demo Mode, deletes `demo_db.sqlite`, clears the flag, and
+  /// queues returning to the onboarding step the user entered demo from.
+  static Future<bool> recoverIfKilledDuringDemo(
+    SharedPreferences prefs,
+  ) async {
+    final wasActive = prefs.getBool(demoModeActiveKey) == true;
+    if (!wasActive) {
+      activeNotifier.value = false;
+      return false;
+    }
+
+    final savedStep = prefs.getInt(demoReturnStepKey) ?? 0;
+    try {
+      final deleteFn = deleteDbOverride ?? deleteDbFiles;
+      await deleteFn(demoDbName);
+    } catch (e) {
+      debugPrint('Demo recovery cleanup warning: $e');
+    }
+    await prefs.setBool(demoModeActiveKey, false);
+    await prefs.setInt(demoPendingOnboardingJumpKey, savedStep);
+    activeNotifier.value = false;
+    pendingOnboardingStepNotifier.value = savedStep;
+    // Ensure in-memory legacy setting is false too.
+    appStateSettings['previewDemo'] = false;
+    return true;
+  }
+
+  /// Consumes a one-shot onboarding step jump (e.g. after demo exit/recovery).
+  static int consumePendingOnboardingStep(
+    SharedPreferences? prefs, {
+    int fallback = 0,
+  }) {
+    final fromNotifier = pendingOnboardingStepNotifier.value;
+    pendingOnboardingStepNotifier.value = null;
+    final fromPrefs = prefs?.getInt(demoPendingOnboardingJumpKey);
+    if (prefs != null && fromPrefs != null) {
+      unawaited(prefs.remove(demoPendingOnboardingJumpKey));
+    }
+    final resolved = fromNotifier ?? fromPrefs ?? fallback;
+    return resolved < 0 ? 0 : resolved;
+  }
+
+  /// Enters strictly isolated Demo Mode:
+  /// 1. Persists `demo_mode_active_v1 = true` and `demo_return_step_v1`.
+  /// 2. Deletes any leftover `demo_db.sqlite` and closes real `db.sqlite`.
+  /// 3. Opens a fresh `demo_db.sqlite` and seeds Vietnamese/VND sample data.
+  /// 4. Notifies root `ProviderScope` to rebind all Riverpod streams.
+  static Future<void> enterDemoMode({
+    required int returnStep,
+    SharedPreferences? prefs,
+  }) async {
+    final sp = prefs ?? sharedPreferences;
+    final constructFn = constructDbOverride ?? constructDb;
+    final deleteFn = deleteDbOverride ?? deleteDbFiles;
+
+    await sp.setInt(demoReturnStepKey, returnStep);
+    await sp.setBool(demoModeActiveKey, true);
+    activeNotifier.value = true;
+    appStateSettings['previewDemo'] = true;
+
+    try {
+      await cancelUpcomingTransactionsNotification();
+    } catch (_) {}
+
+    // Safely release real DB handles before swapping global `database`.
+    try {
+      await database.close();
+    } catch (_) {}
+
+    try {
+      await deleteFn(demoDbName);
+    } catch (e) {
+      debugPrint('Could not delete previous demo DB: $e');
+    }
+
+    database = await constructFn(demoDbName);
+    await seedVietnameseDemoDatabase(database);
+
+    onDatabaseSwapped?.call();
+  }
+
+  /// Exits Demo Mode cleanly:
+  /// 1. Closes and deletes `demo_db.sqlite`.
+  /// 2. Re-opens real `db.sqlite` untouched.
+  /// 3. Clears `demo_mode_active_v1`.
+  /// 4. If [startUsingApp] is `false` ("Thoát demo"), returns to saved step.
+  ///    If [startUsingApp] is `true` ("Bắt đầu sử dụng"), jumps to Step 4
+  ///    (index 3: Create wallet) when policy is already accepted, otherwise
+  ///    jumps to Step 3 (index 2: Policy & consent).
+  static Future<int> exitDemoMode({
+    required bool startUsingApp,
+    SharedPreferences? prefs,
+  }) async {
+    final sp = prefs ?? sharedPreferences;
+    final constructFn = constructDbOverride ?? constructDb;
+    final deleteFn = deleteDbOverride ?? deleteDbFiles;
+
+    final savedStep = sp.getInt(demoReturnStepKey) ?? 0;
+    final targetStep = startUsingApp
+        ? (PolicyConsentPrefs.hasAcceptedCurrentPolicy(sp) ? 3 : 2)
+        : savedStep;
+
+    try {
+      await database.close();
+    } catch (_) {}
+
+    try {
+      await deleteFn(demoDbName);
+    } catch (e) {
+      debugPrint('Could not delete demo DB on exit: $e');
+    }
+
+    database = await constructFn(realDbName);
+
+    await sp.setBool(demoModeActiveKey, false);
+    await sp.setInt(demoPendingOnboardingJumpKey, targetStep);
+    activeNotifier.value = false;
+    pendingOnboardingStepNotifier.value = targetStep;
+    appStateSettings['previewDemo'] = false;
+
+    onDatabaseSwapped?.call();
+    return targetStep;
+  }
+}
