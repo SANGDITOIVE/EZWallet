@@ -7011,6 +7011,9 @@ class FinanceDatabase extends _$FinanceDatabase {
     bool onlyIncomeAndExpense = false, //Remove loan and balance corrections
     bool useAbsoluteSum = false,
   }) {
+    if (allWallets.list.isEmpty) {
+      return Stream.value(TotalWithCount(total: 0, count: 0));
+    }
     // we have to convert currencies to account for all wallets
     List<Stream<TotalWithCount?>> mergedStreams = [];
     for (TransactionWallet wallet in allWallets.list) {

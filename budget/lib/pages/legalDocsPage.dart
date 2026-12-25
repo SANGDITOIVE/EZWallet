@@ -66,7 +66,11 @@ class _LegalDocPageState extends State<LegalDocPage> {
         ? (isVi ? 'Chính sách quyền riêng tư' : 'Privacy Policy')
         : (isVi ? 'Điều khoản sử dụng' : 'Terms of Use');
 
-    final sections = isPrivacy
+    final String langNotice = isVi
+        ? ''
+        : 'Translation notice: If there is any discrepancy, the Vietnamese version prevails. '
+            '(Trường hợp có khác biệt, bản tiếng Việt được ưu tiên.)\n\n';
+    final List<_LegalSection> sections = isPrivacy
         ? (isVi ? _privacySectionsVi : _privacySectionsEn)
         : (isVi ? _termsSectionsVi : _termsSectionsEn);
 
@@ -137,8 +141,8 @@ class _LegalDocPageState extends State<LegalDocPage> {
                     children: [
                       Text(
                         isVi
-                            ? 'Phiên bản ${EzWalletPublisherInfo.policyVersion} • Có thể đọc ngoại tuyến'
-                            : 'Version ${EzWalletPublisherInfo.policyVersion} • Available offline',
+                            ? 'BẢN NHÁP • Phiên bản ${EzWalletPublisherInfo.policyVersion} • Cần rà soát pháp lý'
+                            : 'DRAFT • Version ${EzWalletPublisherInfo.policyVersion} • Pending legal review',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -146,6 +150,17 @@ class _LegalDocPageState extends State<LegalDocPage> {
                         ),
                       ),
                       const SizedBox(height: 6),
+                      Text(
+                        isVi
+                            ? 'Tài liệu này là bản nháp phục vụ thử nghiệm và cần được người có chuyên môn pháp lý rà soát trước khi phát hành chính thức. Bản tiếng Việt là bản chính.'
+                            : 'This document is a draft pending legal review. If there is any discrepancy, the Vietnamese version prevails. (Trường hợp có khác biệt, bản tiếng Việt được ưu tiên.)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.45,
+                          color: pro.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       Text(
                         isVi
                             ? 'Người phát hành: ${EzWalletPublisherInfo.publisherName}\n'
@@ -166,6 +181,18 @@ class _LegalDocPageState extends State<LegalDocPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (langNotice.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      langNotice.trim(),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontStyle: FontStyle.italic,
+                        color: pro.textTertiary,
+                      ),
+                    ),
+                  ),
                 for (final section in sections) ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 14),

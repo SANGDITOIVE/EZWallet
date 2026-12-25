@@ -62,6 +62,11 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
     for (final cat in _categories) {
       if (cat.$1 == _categoryId) return cat.$2;
     }
+    if (_categoryId.startsWith('demo-') ||
+        _categoryId.contains('_') ||
+        _categoryId.contains('-')) {
+      return 'v2.cat.other'.tr();
+    }
     return _categoryId;
   }
 

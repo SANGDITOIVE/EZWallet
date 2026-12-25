@@ -149,6 +149,11 @@ class InboxSwipePage extends ConsumerWidget {
                               packageName: packageName,
                               fallbackLabel: 'v2.common.main_wallet'.tr(),
                             ),
+                            resolveCategoryName: (categoryId) =>
+                                _categoryDisplay(
+                              categoryId,
+                              state.categoryNamesByPk,
+                            ),
                             onSwipeRight: (item) => _openReviewAndApprove(
                                 context, controller, item),
                             onSwipeLeft: (item) => controller.dismissLeft(item),
@@ -245,6 +250,10 @@ class InboxSwipePage extends ConsumerWidget {
       case 'other':
         return 'v2.cat.other'.tr();
       default:
+        // Never leak internal DB/demo IDs such as `demo-cat-groceries`.
+        if (id.startsWith('demo-') || id.contains('_') || id.contains('-')) {
+          return 'v2.cat.other'.tr();
+        }
         return id;
     }
   }
