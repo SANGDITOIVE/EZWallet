@@ -1,7 +1,7 @@
 {
   "versionCode": 2499,
   "versionName": "5.26.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.26.0%2B2499/ezwallet-5.26.0.2499.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.26.0%2B2499/ezwallet-5.26.0%2B2499.apk",
   "sha256": "be6b91cef7348c343a25729adbc5b74decae99c4dbb0535afa648c76a0a587b1",
   "changelog": "Plugin Engine Giai đoạn 2 & Kiểm tra hạn mức API key: - Nâng cấp DB v50 (cột isOfficialSigned & bảng plugin_proposal_receipts chống trùng giao dịch). - Quyền mới & chống rò rỉ dữ liệu (cấm plugin chưa ký kết hợp đọc sổ + truy cập mạng; cảnh báo đỏ rõ ràng cho plugin chính thức đã ký). - API đọc sổ sâu (chỉ đọc: tóm tắt, ví, danh mục, ngân sách, mục tiêu, vay nợ, định kỳ & truy vấn giao dịch giới hạn 120 KB). - Đề xuất giao dịch 2 chế độ có người duyệt (1 giao dịch qua Bottom Sheet chỉnh sửa; hàng loạt 1–20 mục đẩy vào Inbox Swipe). - Cầu nối AI proxy an toàn qua BYOK API key (plugin không thấy key, giới hạn 12 KB/10 lượt/phút, xin phép theo phiên + nút thu hồi). - Thêm tab Kiểm thử P2 trong plugin Sổ tay Offline v1.2.0 (đã ký ECDSA P-256). - Thêm nút kiểm tra hạn mức/rate-limit API key trong Cài đặt → Trợ lý AI (OpenRouter credits, Groq/OpenAI/Anthropic headers, Gemini trạng thái & bộ đếm lượt dùng/token theo ngày trên máy).",
   "forceUpdate": false,
