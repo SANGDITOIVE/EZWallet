@@ -1,9 +1,9 @@
 {
-  "versionCode": 2497,
-  "versionName": "5.25.6",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.6%2B2497/ezwallet-5.25.6%2B2497.apk",
-  "sha256": "5562ec3adf620b44b16fd120cb514fe73b1be35a1972e0019a2bee18f9cb1ac3",
-  "changelog": "Nâng cấp hiệu ứng ghi âm giao dịch Glyph Mound:\n- Áp dụng hiệu ứng Glyph Mound (đồi ký tự ASCII phát sáng, hạt bay theo quỹ đạo từ đỉnh đồi tới từng từ và tia hạt phản hồi âm lượng) cho trạng thái đang ghi âm trên Điện thoại (136px) và Máy tính bảng (120px).\n- Hỗ trợ đầy đủ cả giao diện tối (nền đen #0B0B0B, chữ/hạt trắng) và sáng (nền trắng #FFFFFF, chữ/hạt đen).\n- Giữ nguyên nút mic/stop màu đỏ tại đúng tọa độ cũ, không đứt cử chỉ giữ để nói (hold-to-talk) hay chạm để bật/tắt.\n- Tối ưu căn chỉnh vùng an toàn trên Tablet (sát mép trên/dưới, split-screen 600dp, List Mode) và giữ nguyên hiệu ứng xử lý AI hiện tại.",
+  "versionCode": 2498,
+  "versionName": "5.25.7",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.7%2B2498/ezwallet-5.25.7%2B2498.apk",
+  "sha256": "73af5f02533a36c8b462e02392721befcafbc290e9f351a7f3f38a260a84d101",
+  "changelog": "Cải thiện tốc độ và độ chính xác nhận diện giọng nói: - Tự động kích giọng nói nhỏ và lọc tạp âm tần số thấp (High-pass + Adaptive AGC + Soft-knee limiter). - Hiện chữ realtime dưới 0.5 giây khi đang nói (rolling decode + giữ âm đầu 240ms + hiệu ứng chữ cập nhật mượt tại chỗ). - Nâng độ nhạy VAD và chuyển Tiếng Việt sang modified_beam_search (fallback greedy_search an toàn). - Tùy chọn AI nghe lại khi có mạng (Groq/OpenAI/Gemini, timeout tối đa 2.5s, tự lọc câu bịa, mất mạng tự dùng bản trên máy).",
   "forceUpdate": false,
-  "publishedAt": "2026-12-26T09:24:19Z"
+  "publishedAt": "2026-12-26T09:53:53.743014Z"
 }
