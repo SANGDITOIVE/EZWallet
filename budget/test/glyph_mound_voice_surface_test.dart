@@ -168,4 +168,49 @@ void main() {
           reason: 'Expected zero overflow at size $size');
     }
   });
+
+  testWidgets('GlyphMoundVoiceSurface updates refined trailing words in-place smoothly',
+      (WidgetTester tester) async {
+    final ValueNotifier<double> amp = ValueNotifier<double>(0.35);
+    final ValueNotifier<String> transcript = ValueNotifier<String>('Ăn phơ');
+    addTearDown(amp.dispose);
+    addTearDown(transcript.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 360,
+              height: 136,
+              child: GlyphMoundVoiceSurface(
+                amplitude: amp,
+                partialTranscript: transcript,
+                elapsed: const Duration(seconds: 1),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    for (int i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Ăn'), findsOneWidget);
+    expect(find.text('phơ'), findsOneWidget);
+
+    // Simulate rolling live decode refining "phơ" -> "phở" and extending phrase
+    transcript.value = 'Ăn phở bò 50k';
+    for (int i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.takeException(), isNull);
+    expect(find.text('Ăn'), findsOneWidget);
+    expect(find.text('phở'), findsOneWidget);
+    expect(find.text('phơ'), findsNothing);
+    expect(find.text('bò'), findsOneWidget);
+    expect(find.text('50k'), findsOneWidget);
+  });
 }

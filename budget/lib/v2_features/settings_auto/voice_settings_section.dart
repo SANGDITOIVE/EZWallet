@@ -19,6 +19,7 @@ class VoiceSettingsSection extends StatefulWidget {
 class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
   VoiceLanguage _defaultLang = VoiceLanguage.vi;
   bool _autoApprove = false;
+  bool _onlineAudioRefine = true;
   bool _wifiOnly = WifiOnlyDownloadPrefs.defaultEnabled;
   final Map<VoiceLanguage, int> _sizes = <VoiceLanguage, int>{};
   final Map<VoiceLanguage, bool> _ready = <VoiceLanguage, bool>{};
@@ -34,6 +35,8 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
     final lang = await VoiceModelManager.instance.getDefaultLanguage();
     final autoApprove =
         await VoiceModelManager.instance.getOfflineAutoApprove();
+    final onlineAudioRefine =
+        await VoiceModelManager.instance.getOnlineAudioRefine();
     final wifiOnly =
         await WifiOnlyDownloadPrefs.isEnabledAsync(sharedPreferences);
     final viSize =
@@ -48,6 +51,7 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
     setState(() {
       _defaultLang = lang;
       _autoApprove = autoApprove;
+      _onlineAudioRefine = onlineAudioRefine;
       _wifiOnly = wifiOnly;
       _sizes[VoiceLanguage.vi] = viSize;
       _sizes[VoiceLanguage.en] = enSize;
@@ -230,6 +234,23 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
           ),
           subtitle: Text(
             'Áp dụng cho model giọng nói (~28–38 MB) và gói quy tắc OTA.',
+            style: TextStyle(fontSize: 12, color: muted),
+          ),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          value: _onlineAudioRefine,
+          onChanged: (val) async {
+            setState(() => _onlineAudioRefine = val);
+            await VoiceModelManager.instance.setOnlineAudioRefine(val);
+          },
+          title: const Text(
+            'Tăng cường độ chính xác khi có mạng',
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            'Tự động nhờ AI nghe lại để sửa từ khó, tên riêng & số tiền khi có mạng. Mất mạng tự dùng kết quả trên máy.',
             style: TextStyle(fontSize: 12, color: muted),
           ),
         ),

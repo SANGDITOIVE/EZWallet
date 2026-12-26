@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,8 @@ import 'package:flutter/widgets.dart';
 import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
+import 'voice_audio_dsp.dart';
+import 'voice_cloud_transcriber.dart';
 import 'voice_model_manager.dart';
 
 /// Pure helper used to detect silenced Android AudioRecord PCM16 buffers
@@ -52,7 +55,8 @@ class _WorkerInitCmd {
 
 class _WorkerAudioCmd {
   final Float32List samples;
-  _WorkerAudioCmd(this.samples);
+  final bool isLikelyVoice;
+  _WorkerAudioCmd(this.samples, this.isLikelyVoice);
 }
 
 class _WorkerFlushCmd {
@@ -75,19 +79,110 @@ void _sttWorkerMain(SendPort mainSendPort) {
   sherpa.OfflineRecognizer? recognizer;
   sherpa.VoiceActivityDetector? vad;
   bool bindingsInitialized = false;
-  final List<String> segments = <String>[];
+  final List<String> committedSegments = <String>[];
+  String lastEmittedPartial = '';
 
-  // Fallback raw PCM ring (capped at 20s @ 16kHz) in case Silero VAD misses
-  // a short/quiet utterance right after mic startup.
-  const int maxRawSamples = 320000;
-  final List<Float32List> rawChunks = <Float32List>[];
-  int rawSampleCount = 0;
-  double rawMaxAbs = 0.0;
+  // Pre-roll buffer (~240 ms @ 16 kHz) so the opening consonant is preserved
+  // when live speech starts.
+  const int maxPreRollSamples = 3840;
+  final List<Float32List> preRollChunks = <Float32List>[];
+  int preRollSampleCount = 0;
 
-  void clearRawBuffer() {
-    rawChunks.clear();
-    rawSampleCount = 0;
-    rawMaxAbs = 0.0;
+  // Rolling live window (capped at last 10 s @ 16 kHz) for fast <0.5 s updates
+  // before Silero VAD closes a segment.
+  const int maxLiveSamples = 160000;
+  final List<Float32List> liveChunks = <Float32List>[];
+  int liveSampleCount = 0;
+  int samplesSinceLiveDecode = 0;
+  bool speechSeenInLive = false;
+  bool liveDecodeScheduled = false;
+  final Stopwatch liveDecodeClock = Stopwatch()..start();
+
+  // Full session PCM ring (capped at 30 s @ 16 kHz) for offline fallback
+  // normalization and optional online AI audio refinement.
+  const int maxSessionSamples = 480000;
+  final List<Float32List> sessionChunks = <Float32List>[];
+  int sessionSampleCount = 0;
+  double sessionMaxAbs = 0.0;
+
+  Float32List mergeChunks(List<Float32List> chunks, int totalSamples) {
+    final merged = Float32List(totalSamples);
+    int offset = 0;
+    for (final chunk in chunks) {
+      final int copyLen = math.min(chunk.length, totalSamples - offset);
+      if (copyLen <= 0) break;
+      merged.setRange(offset, offset + copyLen, chunk);
+      offset += copyLen;
+    }
+    return merged;
+  }
+
+  Float32List padSilence(Float32List samples, {int padSamples = 1920}) {
+    final padded = Float32List(samples.length + padSamples * 2);
+    padded.setRange(padSamples, padSamples + samples.length, samples);
+    return padded;
+  }
+
+  void trimLiveChunks(int excess) {
+    int remaining = excess;
+    while (remaining > 0 && liveChunks.isNotEmpty) {
+      final first = liveChunks.first;
+      if (first.length <= remaining) {
+        liveChunks.removeAt(0);
+        liveSampleCount -= first.length;
+        remaining -= first.length;
+      } else {
+        liveChunks[0] = Float32List.fromList(first.sublist(remaining));
+        liveSampleCount -= remaining;
+        remaining = 0;
+      }
+    }
+  }
+
+  void appendPreRoll(Float32List samples) {
+    if (samples.isEmpty) return;
+    preRollChunks.add(samples);
+    preRollSampleCount += samples.length;
+    int excess = preRollSampleCount - maxPreRollSamples;
+    while (excess > 0 && preRollChunks.isNotEmpty) {
+      final first = preRollChunks.first;
+      if (first.length <= excess) {
+        preRollChunks.removeAt(0);
+        preRollSampleCount -= first.length;
+        excess -= first.length;
+      } else {
+        preRollChunks[0] = Float32List.fromList(first.sublist(excess));
+        preRollSampleCount -= excess;
+        excess = 0;
+      }
+    }
+  }
+
+  void clearLiveState() {
+    liveChunks.clear();
+    liveSampleCount = 0;
+    samplesSinceLiveDecode = 0;
+    speechSeenInLive = false;
+    preRollChunks.clear();
+    preRollSampleCount = 0;
+  }
+
+  void clearSessionBuffers() {
+    clearLiveState();
+    sessionChunks.clear();
+    sessionSampleCount = 0;
+    sessionMaxAbs = 0.0;
+    lastEmittedPartial = '';
+  }
+
+  void emitPartial(String combined) {
+    final trimmed = combined.trim();
+    if (trimmed.isEmpty || trimmed == lastEmittedPartial) return;
+    lastEmittedPartial = trimmed;
+    mainSendPort.send({
+      'type': 'partial',
+      'text': trimmed,
+    });
   }
 
   void releaseNative() {
@@ -99,8 +194,24 @@ void _sttWorkerMain(SendPort mainSendPort) {
       vad?.free();
     } catch (_) {}
     vad = null;
-    segments.clear();
-    clearRawBuffer();
+    committedSegments.clear();
+    clearSessionBuffers();
+  }
+
+  String decodeBuffer(Float32List samples, {bool normalize = false}) {
+    final activeRec = recognizer;
+    if (activeRec == null || samples.length < 1600) return '';
+    final Float32List prepared = normalize
+        ? VoiceAudioPreprocessor.normalizeAudioForAsr(samples, padSilence: true)
+        : padSilence(samples, padSamples: 1920);
+    final stream = activeRec.createStream();
+    try {
+      stream.acceptWaveform(samples: prepared, sampleRate: 16000);
+      activeRec.decode(stream);
+      return activeRec.getResult(stream).text.trim();
+    } finally {
+      stream.free();
+    }
   }
 
   void drainVadSegments() {
@@ -113,44 +224,62 @@ void _sttWorkerMain(SendPort mainSendPort) {
       activeVad.pop();
       if (seg.samples.isEmpty) continue;
 
-      final stream = activeRec.createStream();
-      try {
-        stream.acceptWaveform(samples: seg.samples, sampleRate: 16000);
-        activeRec.decode(stream);
-        final res = activeRec.getResult(stream);
-        final text = res.text.trim();
-        if (text.isNotEmpty) {
-          segments.add(text);
-          mainSendPort.send({
-            'type': 'partial',
-            'text': segments.join(' ').trim(),
-          });
-        }
-      } finally {
-        stream.free();
+      final text = decodeBuffer(seg.samples);
+      if (text.isNotEmpty) {
+        committedSegments.add(text);
+        clearLiveState();
+        emitPartial(committedSegments.join(' '));
+      } else {
+        clearLiveState();
       }
     }
   }
 
-  String decodeRawFallback() {
-    final activeRec = recognizer;
-    if (activeRec == null || rawSampleCount < 3200 || rawMaxAbs < 0.008) {
-      return '';
+  void runLiveDecodeIfDue() {
+    liveDecodeScheduled = false;
+    if (!speechSeenInLive || liveSampleCount < 4480 || recognizer == null) {
+      return;
     }
-    final merged = Float32List(rawSampleCount);
-    int offset = 0;
-    for (final chunk in rawChunks) {
-      merged.setRange(offset, offset + chunk.length, chunk);
-      offset += chunk.length;
-    }
-    final stream = activeRec.createStream();
     try {
-      stream.acceptWaveform(samples: merged, sampleRate: 16000);
-      activeRec.decode(stream);
-      return activeRec.getResult(stream).text.trim();
-    } finally {
-      stream.free();
+      final mergedLive = mergeChunks(liveChunks, liveSampleCount);
+      final liveText = decodeBuffer(mergedLive);
+      samplesSinceLiveDecode = 0;
+      liveDecodeClock.reset();
+      if (liveText.isNotEmpty) {
+        final combined = <String>[
+          ...committedSegments,
+          liveText,
+        ].join(' ');
+        emitPartial(combined);
+      }
+    } catch (_) {}
+  }
+
+  void scheduleLiveDecode() {
+    if (liveDecodeScheduled) return;
+    if (!speechSeenInLive ||
+        liveSampleCount < 4480 ||
+        samplesSinceLiveDecode < 4800 ||
+        liveDecodeClock.elapsedMilliseconds < 300) {
+      return;
     }
+    liveDecodeScheduled = true;
+    Future<void>.microtask(runLiveDecodeIfDue);
+  }
+
+  sherpa.OfflineRecognizer buildRecognizer(
+    sherpa.OfflineModelConfig modelConfig, {
+    required String decodingMethod,
+    int maxActivePaths = 4,
+  }) {
+    return sherpa.OfflineRecognizer(
+      sherpa.OfflineRecognizerConfig(
+        feat: const sherpa.FeatureConfig(sampleRate: 16000, featureDim: 80),
+        model: modelConfig,
+        decodingMethod: decodingMethod,
+        maxActivePaths: maxActivePaths,
+      ),
+    );
   }
 
   receivePort.listen((dynamic message) {
@@ -168,9 +297,9 @@ void _sttWorkerMain(SendPort mainSendPort) {
         final vadConfig = sherpa.VadModelConfig(
           sileroVad: sherpa.SileroVadModelConfig(
             model: mp.vadModelPath,
-            threshold: 0.45,
-            minSilenceDuration: 0.45,
-            minSpeechDuration: 0.18,
+            threshold: 0.22,
+            minSilenceDuration: 0.30,
+            minSpeechDuration: 0.10,
             maxSpeechDuration: 15.0,
             windowSize: 512,
           ),
@@ -197,6 +326,20 @@ void _sttWorkerMain(SendPort mainSendPort) {
             provider: 'cpu',
             debug: false,
           );
+          try {
+            // Do NOT pass hotwordsFile or bpeVocab: the shipped VI archive only
+            // includes bpe.model (not bpe.vocab).
+            recognizer = buildRecognizer(
+              modelConfig,
+              decodingMethod: 'modified_beam_search',
+              maxActivePaths: 4,
+            );
+          } catch (_) {
+            recognizer = buildRecognizer(
+              modelConfig,
+              decodingMethod: 'greedy_search',
+            );
+          }
         } else {
           modelConfig = sherpa.OfflineModelConfig(
             moonshine: sherpa.OfflineMoonshineModelConfig(
@@ -211,15 +354,11 @@ void _sttWorkerMain(SendPort mainSendPort) {
             provider: 'cpu',
             debug: false,
           );
-        }
-
-        recognizer = sherpa.OfflineRecognizer(
-          sherpa.OfflineRecognizerConfig(
-            feat: const sherpa.FeatureConfig(sampleRate: 16000, featureDim: 80),
-            model: modelConfig,
+          recognizer = buildRecognizer(
+            modelConfig,
             decodingMethod: 'greedy_search',
-          ),
-        );
+          );
+        }
 
         mainSendPort.send({
           'type': 'reply',
@@ -239,8 +378,9 @@ void _sttWorkerMain(SendPort mainSendPort) {
     }
 
     if (message is _WorkerResetCmd) {
-      segments.clear();
-      clearRawBuffer();
+      committedSegments.clear();
+      clearSessionBuffers();
+      liveDecodeClock.reset();
       try {
         vad?.reset();
       } catch (_) {}
@@ -252,20 +392,46 @@ void _sttWorkerMain(SendPort mainSendPort) {
       if (activeVad == null) return;
       try {
         final samples = message.samples;
-        if (rawSampleCount < maxRawSamples && samples.isNotEmpty) {
-          final remaining = maxRawSamples - rawSampleCount;
+        if (sessionSampleCount < maxSessionSamples && samples.isNotEmpty) {
+          final remaining = maxSessionSamples - sessionSampleCount;
           final slice = samples.length <= remaining
               ? samples
-              : Float32List.sublistView(samples, 0, remaining);
-          rawChunks.add(slice);
-          rawSampleCount += slice.length;
+              : Float32List.fromList(samples.sublist(0, remaining));
+          sessionChunks.add(slice);
+          sessionSampleCount += slice.length;
           for (int i = 0; i < slice.length; i++) {
             final absVal = slice[i].abs();
-            if (absVal > rawMaxAbs) rawMaxAbs = absVal;
+            if (absVal > sessionMaxAbs) sessionMaxAbs = absVal;
           }
         }
+
         activeVad.acceptWaveform(samples);
+        final bool vadDetected = activeVad.isDetected();
         drainVadSegments();
+
+        if (vadDetected || message.isLikelyVoice) {
+          if (!speechSeenInLive) {
+            if (preRollChunks.isNotEmpty) {
+              liveChunks.addAll(preRollChunks);
+              liveSampleCount += preRollSampleCount;
+              preRollChunks.clear();
+              preRollSampleCount = 0;
+            }
+            speechSeenInLive = true;
+          }
+        }
+
+        if (speechSeenInLive) {
+          liveChunks.add(samples);
+          liveSampleCount += samples.length;
+          if (liveSampleCount > maxLiveSamples) {
+            trimLiveChunks(liveSampleCount - maxLiveSamples);
+          }
+          samplesSinceLiveDecode += samples.length;
+          scheduleLiveDecode();
+        } else {
+          appendPreRoll(samples);
+        }
       } catch (_) {}
       return;
     }
@@ -274,23 +440,55 @@ void _sttWorkerMain(SendPort mainSendPort) {
       try {
         vad?.flush();
         drainVadSegments();
-        String fullText = segments.join(' ').trim();
-        if (fullText.isEmpty) {
+        String fullText = committedSegments.join(' ').trim();
+
+        // Recover any trailing quiet speech left uncommitted after VAD flush.
+        if (fullText.isNotEmpty && speechSeenInLive && liveSampleCount >= 2400) {
           try {
-            fullText = decodeRawFallback();
+            final mergedLive = mergeChunks(liveChunks, liveSampleCount);
+            final tailText = decodeBuffer(mergedLive, normalize: true);
+            if (tailText.isNotEmpty) {
+              final normFull = fullText.toLowerCase();
+              final normTail = tailText.toLowerCase();
+              if (!normFull.endsWith(normTail) && !normFull.contains(normTail)) {
+                fullText = '$fullText $tailText'.trim();
+              }
+            }
           } catch (_) {}
         }
-        segments.clear();
-        clearRawBuffer();
+
+        // Full-session normalized fallback when VAD yielded nothing.
+        if (fullText.isEmpty && sessionSampleCount >= 2400 && sessionMaxAbs >= 0.002) {
+          try {
+            final mergedSession = mergeChunks(sessionChunks, sessionSampleCount);
+            fullText = decodeBuffer(mergedSession, normalize: true);
+          } catch (_) {}
+        }
+
+        TransferableTypedData? audioTransfer;
+        if (sessionSampleCount >= 2400 && sessionMaxAbs >= 0.002) {
+          final mergedSession = mergeChunks(sessionChunks, sessionSampleCount);
+          final normalized = VoiceAudioPreprocessor.normalizeAudioForAsr(
+            mergedSession,
+            padSilence: false,
+          );
+          audioTransfer = TransferableTypedData.fromList(<TypedData>[normalized]);
+        }
+
+        committedSegments.clear();
+        clearSessionBuffers();
+        liveDecodeClock.reset();
         vad?.reset();
         mainSendPort.send({
           'type': 'reply',
           'id': message.replyId,
           'ok': true,
           'text': fullText,
+          if (audioTransfer != null) 'audio': audioTransfer,
         });
       } catch (e) {
-        clearRawBuffer();
+        committedSegments.clear();
+        clearSessionBuffers();
         mainSendPort.send({
           'type': 'reply',
           'id': message.replyId,
@@ -345,6 +543,7 @@ class VoiceSttController {
   bool _isRecording = false;
   final Uint8List _pcmResidual = Uint8List(1);
   bool _hasResidualByte = false;
+  final VoiceAudioPreprocessor _preprocessor = VoiceAudioPreprocessor();
 
   int _sessionToken = 0;
   int _receivedChunks = 0;
@@ -627,6 +826,7 @@ class VoiceSttController {
     partialTranscriptNotifier.value = '';
     amplitudeNotifier.value = 0.0;
     _hasResidualByte = false;
+    _preprocessor.reset();
     _receivedChunks = 0;
     _receivedSamples = 0;
     _nonZeroSamples = 0;
@@ -750,6 +950,7 @@ class VoiceSttController {
       if (!_isRecording || sessionToken != _sessionToken) return;
 
       _hasResidualByte = false;
+      _preprocessor.reset();
       _receivedChunks = 0;
       _receivedSamples = 0;
       _nonZeroSamples = 0;
@@ -808,16 +1009,13 @@ class VoiceSttController {
 
     final sampleCount = usableLen ~/ 2;
     final byteData = ByteData.sublistView(bytes, 0, usableLen);
-    final floats = Float32List(sampleCount);
-    double sumSq = 0.0;
+    final rawFloats = Float32List(sampleCount);
     int chunkNonZero = 0;
 
     for (int i = 0; i < sampleCount; i++) {
       final rawSample = byteData.getInt16(i * 2, Endian.little);
       if (rawSample != 0) chunkNonZero++;
-      final s = rawSample / 32768.0;
-      floats[i] = s;
-      sumSq += s * s;
+      rawFloats[i] = rawSample / 32768.0;
     }
 
     _receivedSamples += sampleCount;
@@ -832,13 +1030,13 @@ class VoiceSttController {
       return;
     }
 
-    // Smooth RMS energy mapped into [0.0, 1.0] for the 60fps SwiftMemo waveform
-    final rms = math.sqrt(sumSq / sampleCount);
-    final normalized = (rms * 6.5).clamp(0.0, 1.0);
+    final processed = _preprocessor.processChunk(rawFloats);
     amplitudeNotifier.value =
-        amplitudeNotifier.value * 0.35 + normalized * 0.65;
+        amplitudeNotifier.value * 0.30 + processed.uiAmplitude * 0.70;
 
-    _workerSendPort?.send(_WorkerAudioCmd(floats));
+    _workerSendPort?.send(
+      _WorkerAudioCmd(processed.samples, processed.isLikelyVoice),
+    );
   }
 
   Future<void> _stopRecorderSafely() async {
@@ -861,7 +1059,10 @@ class VoiceSttController {
     }
   }
 
-  Future<String> stopAndFinalize() async {
+  Future<String> stopAndFinalize({
+    bool allowCloudRefine = true,
+    List<String> contextHints = const <String>[],
+  }) async {
     _sessionToken++;
     _isRecording = false;
     amplitudeNotifier.value = 0.0;
@@ -877,23 +1078,52 @@ class VoiceSttController {
       return partialTranscriptNotifier.value.trim();
     }
 
+    String offlineText = partialTranscriptNotifier.value.trim();
+    Float32List? audioSamples;
     try {
       final res = await _sendAndWait(
         (id) => _WorkerFlushCmd(id),
         timeout: const Duration(seconds: 15),
       );
       if (res['ok'] == true) {
-        final text = (res['text'] ?? '').toString().trim();
-        partialTranscriptNotifier.value = text;
-        return text;
+        offlineText = (res['text'] ?? '').toString().trim();
+        if (offlineText.isNotEmpty) {
+          partialTranscriptNotifier.value = offlineText;
+        }
+        final dynamic transfer = res['audio'];
+        if (transfer is TransferableTypedData) {
+          audioSamples = transfer.materialize().asFloat32List();
+        }
       }
     } catch (_) {}
-    return partialTranscriptNotifier.value.trim();
+
+    if (allowCloudRefine &&
+        audioSamples != null &&
+        audioSamples.length >= 2400) {
+      try {
+        final bool refineEnabled =
+            await VoiceModelManager.instance.getOnlineAudioRefine();
+        if (refineEnabled) {
+          final String? refined = await VoiceCloudTranscriber.transcribe(
+            pcmSamples: audioSamples,
+            language: _loadedLanguage ?? VoiceLanguage.vi,
+            contextHints: contextHints,
+          );
+          if (refined != null && refined.isNotEmpty) {
+            partialTranscriptNotifier.value = refined;
+            return refined;
+          }
+        }
+      } catch (_) {}
+    }
+
+    return offlineText;
   }
 
   Future<void> cancelRecording() async {
     _sessionToken++;
     _isRecording = false;
+    _preprocessor.reset();
     amplitudeNotifier.value = 0.0;
     partialTranscriptNotifier.value = '';
     final fc = _firstChunkCompleter;

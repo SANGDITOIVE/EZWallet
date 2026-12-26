@@ -175,8 +175,8 @@ class _GlyphMoundVoiceSurfaceState extends State<GlyphMoundVoiceSurface>
   bool _spawnMeasureScheduled = false;
 
   static const int _kMaxParticles = 110;
-  static const double _kFlightDur = 0.50;
-  static const double _kResolveDur = 0.45;
+  static const double _kFlightDur = 0.26;
+  static const double _kResolveDur = 0.24;
   static const int _kMaxCacheEntries = 512;
 
   @override
@@ -236,33 +236,47 @@ class _GlyphMoundVoiceSurfaceState extends State<GlyphMoundVoiceSurface>
         .where((String w) => w.isNotEmpty)
         .toList(growable: false);
 
+    final int oldLen = _words.length;
     int common = 0;
-    final int minLen = math.min(_words.length, tokens.length);
+    final int minLen = math.min(oldLen, tokens.length);
     while (common < minLen && _words[common].text == tokens[common]) {
       common++;
     }
 
-    final bool changed = common != _words.length || common != tokens.length;
+    final bool changed = common != oldLen || common != tokens.length;
     if (!changed) return;
 
-    if (common < _words.length) {
-      _words.removeRange(common, _words.length);
+    if (common < oldLen) {
+      _words.removeRange(common, oldLen);
     }
 
     int staggerIdx = 0;
     for (int i = common; i < tokens.length; i++) {
-      final double born = _engine.reduced
-          ? _engine.clock
-          : (_engine.clock + staggerIdx * 0.09);
-      _words.add(
-        _WordEntry(
-          text: tokens[i],
-          key: GlobalKey(),
-          born: born,
-          spawned: _engine.reduced,
-        ),
-      );
-      staggerIdx++;
+      final bool isInPlaceRefinement = i < oldLen;
+      if (isInPlaceRefinement) {
+        // Refined trailing word from rolling decode updates crisply in-place
+        // without re-blurring or firing another particle burst.
+        _words.add(
+          _WordEntry(
+            text: tokens[i],
+            key: GlobalKey(),
+            born: _engine.clock - _kFlightDur,
+            spawned: true,
+          ),
+        );
+      } else {
+        final double stagger =
+            _engine.reduced ? 0.0 : math.min(0.18, staggerIdx * 0.045);
+        _words.add(
+          _WordEntry(
+            text: tokens[i],
+            key: GlobalKey(),
+            born: _engine.clock + stagger,
+            spawned: _engine.reduced,
+          ),
+        );
+        staggerIdx++;
+      }
     }
 
     if (_words.isNotEmpty && _engine.wordsStartedAt == null) {
@@ -385,7 +399,7 @@ class _GlyphMoundVoiceSurfaceState extends State<GlyphMoundVoiceSurface>
     if (!_engine.reduced && _engine.width > 0 && _engine.height > 0) {
       final double interval =
           (0.14 - 0.08 * _engine.smoothedAmp).clamp(0.05, 0.14);
-      if (_engine.smoothedAmp > 0.18 &&
+      if (_engine.smoothedAmp > 0.10 &&
           (_engine.clock - _engine.lastAmbientAt) >= interval &&
           _engine.particles.length < 105) {
         _engine.lastAmbientAt = _engine.clock;

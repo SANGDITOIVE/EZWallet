@@ -111,6 +111,7 @@ class VoiceModelManager {
 
   static const String prefDefaultLanguage = 'voice_default_language';
   static const String prefOfflineAutoApprove = 'voice_offline_auto_approve';
+  static const String prefOnlineAudioRefine = 'voice_online_audio_refine';
   static const String prefOnboardingPrompted = 'voice_onboarding_prompted';
 
   static const String _vadFileName = 'silero_vad.onnx';
@@ -149,6 +150,19 @@ class VoiceModelManager {
   ]) async {
     final sp = prefs ?? await SharedPreferences.getInstance();
     await sp.setBool(prefOfflineAutoApprove, value);
+  }
+
+  Future<bool> getOnlineAudioRefine([SharedPreferences? prefs]) async {
+    final sp = prefs ?? await SharedPreferences.getInstance();
+    return sp.getBool(prefOnlineAudioRefine) ?? true;
+  }
+
+  Future<void> setOnlineAudioRefine(
+    bool value, [
+    SharedPreferences? prefs,
+  ]) async {
+    final sp = prefs ?? await SharedPreferences.getInstance();
+    await sp.setBool(prefOnlineAudioRefine, value);
   }
 
   Future<bool> hasPromptedOnboarding([SharedPreferences? prefs]) async {
