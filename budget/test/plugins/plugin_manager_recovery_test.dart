@@ -213,4 +213,42 @@ void main() {
     expect(row!.installState, 'missing_files');
     expect(await db.getPluginStorageValue('demo-note', 'note'), '"keep-me"');
   });
+
+  test('enforces anti-exfiltration for unsigned combined network+ledger and clears receipts on uninstall', () async {
+    final comboManifest = jsonEncode({
+      'id': 'combo-plugin',
+      'name': 'Combo',
+      'version': '1.0.0',
+      'entry': 'index.html',
+      'permissions': ['storage.own', 'network.public', 'ledger.summary.read'],
+      'networkDomains': ['api.binance.com'],
+    });
+    final archive = Archive()
+      ..addFile(ArchiveFile('manifest.json', utf8.encode(comboManifest).length, utf8.encode(comboManifest)))
+      ..addFile(ArchiveFile('index.html', utf8.encode('<html></html>').length, utf8.encode('<html></html>')));
+    final comboBytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
+
+    await expectLater(
+      () => manager.installFromBytes(comboBytes, isOfficialSigned: false),
+      throwsA(
+        isA<PluginInstallException>()
+            .having((e) => e.code, 'code', 'COMBINED_NETWORK_LEDGER_FORBIDDEN'),
+      ),
+    );
+
+    final installed =
+        await manager.installFromBytes(comboBytes, isOfficialSigned: true);
+    expect(installed.isOfficialSigned, isTrue);
+
+    await db.insertPluginProposalReceipt(
+      PluginProposalReceiptsCompanion.insert(
+        pluginId: 'combo-plugin',
+        idempotencyKey: 'rec-1',
+        targetType: 'transaction',
+        targetId: 'tx-1',
+      ),
+    );
+    await manager.uninstall('combo-plugin', deleteData: true);
+    expect(await db.getPluginProposalReceipt('combo-plugin', 'rec-1'), isNull);
+  });
 }

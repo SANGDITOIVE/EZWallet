@@ -1,10 +1,17 @@
 {
   "id": "offline-sandbox-demo",
   "name": "Sổ tay Offline",
-  "version": "1.1.0",
-  "description": "Ghi chú và danh sách việc cần làm cá nhân lưu cục bộ hoàn toàn offline, không đọc sổ tài chính.",
+  "version": "1.2.0",
+  "description": "Ghi chú cá nhân cục bộ kèm tab kiểm thử cầu nối Giai đoạn 2 (chỉ đọc sổ, đề xuất có xác nhận và AI proxy).",
   "entry": "index.html",
-  "permissions": ["storage.own", "theme.read"],
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.summary.read",
+    "ledger.transactions.read",
+    "ledger.draft.create",
+    "ai.invoke"
+  ],
   "networkDomains": [],
   "author": "EZWallet"
 }

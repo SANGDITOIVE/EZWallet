@@ -52,9 +52,19 @@ void main() {
       final pkg = PluginPackageValidator.validateZipBytes(bytes);
 
       expect(pkg.manifest.id, 'offline-sandbox-demo');
-      expect(pkg.manifest.version, '1.1.0');
+      expect(pkg.manifest.version, '1.2.0');
       expect(pkg.manifest.entry, 'index.html');
-      expect(pkg.manifest.permissions, containsAll(['storage.own', 'theme.read']));
+      expect(
+        pkg.manifest.permissions,
+        containsAll([
+          'storage.own',
+          'theme.read',
+          'ledger.summary.read',
+          'ledger.transactions.read',
+          'ledger.draft.create',
+          'ai.invoke',
+        ]),
+      );
       expect(pkg.manifest.networkDomains, isEmpty);
       expect(pkg.packageSha256, hasLength(64));
     });
@@ -156,6 +166,23 @@ void main() {
     });
 
     test('validates Phase 1 network permissions and domain allowlist rules', () {
+      final p2Pkg = PluginPackageValidator.validateZipBytes(
+        _buildZip(_validFiles(
+          permissions: [
+            'storage.own',
+            'theme.read',
+            'ledger.summary.read',
+            'ledger.transactions.read',
+            'ledger.draft.create',
+            'ai.invoke',
+          ],
+        )),
+      );
+      expect(p2Pkg.manifest.hasLedgerReadAccess, isTrue);
+      expect(p2Pkg.manifest.hasLedgerDraftAccess, isTrue);
+      expect(p2Pkg.manifest.hasAiAccess, isTrue);
+      expect(p2Pkg.manifest.combinesNetworkAndLedgerRead, isFalse);
+
       final badPerm = _buildZip(_validFiles(permissions: ['transactions.read']));
       expect(
         () => PluginPackageValidator.validateZipBytes(badPerm),

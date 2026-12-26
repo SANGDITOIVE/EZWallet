@@ -5,6 +5,7 @@ import 'package:budget/features/settings/components/settings_tokens.dart';
 import 'package:budget/pages/onboarding/feature_scene_media.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
+import 'package:budget/v2_core/ai/ai_quota_service.dart';
 import 'package:budget/v2_core/ai/multi_ai_client.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
@@ -588,6 +589,9 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
   String _statusMessage = '';
   bool _statusIsError = false;
   final Set<String> _testingIds = <String>{};
+  final Set<String> _checkingQuotaIds = <String>{};
+  final Map<String, AiQuotaSnapshot> _quotaBySlotId =
+      <String, AiQuotaSnapshot>{};
 
   @override
   void initState() {
@@ -726,7 +730,7 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
           'settings_v3.ai.msg_testing'.tr(args: <String>[slot.effectiveLabel]);
       _statusIsError = false;
     });
-    final res = await MultiAiClient(slots: <AiApiSlot>[slot]).testSlot(slot);
+    final res = await MultiAiClient(slots: <AiApiSlot>[slot], usagePrefs: sharedPreferences).testSlot(slot);
     if (res.ok &&
         res.usedAutoFallback &&
         res.model != null &&
@@ -744,6 +748,18 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
       if (res.ok && res.usedAutoFallback) _reloadSlots();
       _statusMessage = res.message;
       _statusIsError = !res.ok;
+    });
+  }
+
+  Future<void> _checkSlotQuota(AiApiSlot slot) async {
+    if (_checkingQuotaIds.contains(slot.id)) return;
+    setState(() => _checkingQuotaIds.add(slot.id));
+    final snap = await const AiQuotaService()
+        .checkSlotQuota(slot, prefs: sharedPreferences);
+    if (!mounted) return;
+    setState(() {
+      _checkingQuotaIds.remove(slot.id);
+      _quotaBySlotId[slot.id] = snap;
     });
   }
 
@@ -921,6 +937,13 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
                             onPressed: () => _testSlot(slot),
                           ),
                           SettingsButton(
+                            label: isVi ? 'Hạn mức' : 'Quota',
+                            icon: Icons.speed_rounded,
+                            role: SettingsButtonRole.secondary,
+                            isBusy: _checkingQuotaIds.contains(slot.id),
+                            onPressed: () => _checkSlotQuota(slot),
+                          ),
+                          SettingsButton(
                             label: 'edit'.tr(),
                             icon: Icons.edit_outlined,
                             role: SettingsButtonRole.text,
@@ -935,6 +958,15 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
                           ),
                         ],
                       ),
+                      if (_quotaBySlotId[slot.id] != null) ...<Widget>[
+                        const SizedBox(height: 10),
+                        _buildQuotaCard(
+                          context,
+                          t,
+                          _quotaBySlotId[slot.id]!,
+                          isVi,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1056,6 +1088,190 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildQuotaCard(
+    BuildContext context,
+    SettingsVisualTokens t,
+    AiQuotaSnapshot snap,
+    bool isVi,
+  ) {
+    final String chipLabel;
+    final SettingChipTone chipTone;
+    switch (snap.status) {
+      case AiQuotaStatus.ok:
+        chipLabel = isVi ? 'Còn hạn mức' : 'Healthy';
+        chipTone = SettingChipTone.healthy;
+        break;
+      case AiQuotaStatus.rateLimited:
+        chipLabel = isVi ? 'Chạm giới hạn' : 'Rate limited';
+        chipTone = SettingChipTone.warning;
+        break;
+      case AiQuotaStatus.quotaExceeded:
+        chipLabel = isVi ? 'Hết hạn mức' : 'Quota exceeded';
+        chipTone = SettingChipTone.danger;
+        break;
+      case AiQuotaStatus.authError:
+        chipLabel = isVi ? 'Key lỗi' : 'Auth error';
+        chipTone = SettingChipTone.danger;
+        break;
+      case AiQuotaStatus.demoMode:
+        chipLabel = 'Demo';
+        chipTone = SettingChipTone.neutral;
+        break;
+      case AiQuotaStatus.error:
+        chipLabel = isVi ? 'Không rõ' : 'Error';
+        chipTone = SettingChipTone.warning;
+        break;
+    }
+
+    final timeStr =
+        '${snap.checkedAt.hour.toString().padLeft(2, '0')}:${snap.checkedAt.minute.toString().padLeft(2, '0')}';
+
+    Widget progressRow(String label, int rem, int limit, String? reset) {
+      final double ratio =
+          limit > 0 ? (rem / limit).clamp(0.0, 1.0) : 0.0;
+      final Color barColor = ratio < 0.15
+          ? t.danger
+          : (ratio < 0.35 ? t.warning : t.healthy);
+      return Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 12, color: t.textSecondary),
+                ),
+                Text(
+                  reset != null
+                      ? '$rem / $limit ($reset)'
+                      : '$rem / $limit',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: t.textPrimary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 4,
+                backgroundColor: t.borderSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(barColor),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: t.surfaceElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SettingStatusChip(label: chipLabel, tone: chipTone),
+              const SizedBox(width: 8),
+              if (snap.modelUsed != null && snap.modelUsed!.isNotEmpty)
+                Expanded(
+                  child: Text(
+                    snap.modelUsed!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+                  ),
+                )
+              else
+                const Spacer(),
+              Text(
+                timeStr,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: t.textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            snap.summaryMessage,
+            style: TextStyle(fontSize: 12.5, color: t.textPrimary),
+          ),
+          if (snap.creditLimitUsd != null && snap.creditLimitUsd! > 0) ...[
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: ((snap.creditRemainingUsd ?? 0) / snap.creditLimitUsd!)
+                    .clamp(0.0, 1.0),
+                minHeight: 4,
+                backgroundColor: t.borderSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  (snap.creditRemainingUsd ?? 0) <= 0 ? t.danger : t.healthy,
+                ),
+              ),
+            ),
+          ],
+          if (snap.requestsLimit != null && snap.requestsRemaining != null)
+            progressRow(
+              isVi ? 'Requests còn' : 'Requests left',
+              snap.requestsRemaining!,
+              snap.requestsLimit!,
+              snap.requestsReset,
+            ),
+          if (snap.tokensLimit != null && snap.tokensRemaining != null)
+            progressRow(
+              isVi ? 'Tokens còn' : 'Tokens left',
+              snap.tokensRemaining!,
+              snap.tokensLimit!,
+              snap.tokensReset,
+            ),
+          if (snap.retryAfter != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              isVi
+                  ? 'Thử lại sau: ${snap.retryAfter}'
+                  : 'Retry after: ${snap.retryAfter}',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: t.warning,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text(
+            isVi
+                ? 'EZWallet hôm nay: ${snap.localTodayRequests} lượt · ${snap.localTodayTokens} token'
+                : 'EZWallet today: ${snap.localTodayRequests} req · ${snap.localTodayTokens} tokens',
+            style: TextStyle(
+              fontSize: 11.5,
+              color: t.textSecondary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

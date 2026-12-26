@@ -1,15 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:budget/core/motion/motion_navigation.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
+import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
+import 'package:budget/v2_features/plugins/services/plugin_ai_bridge_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
 import 'package:budget/v2_features/plugins/services/plugin_js_bridge.dart';
+import 'package:budget/v2_features/plugins/services/plugin_ledger_read_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_network_proxy.dart';
+import 'package:budget/v2_features/plugins/services/plugin_proposal_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:budget/v2_features/plugins/widgets/plugin_proposal_sheets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -31,6 +37,7 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
   late final PluginManager _manager;
   late final PluginManifest _manifest;
   late InstalledPlugin _plugin;
+  PluginAiBridgeService? _aiBridgeService;
   MethodChannel? _bridgeChannel;
   Timer? _startupTimer;
 
@@ -91,12 +98,110 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
         ? PluginNetworkProxy(allowedDomains: _manifest.networkDomains)
         : null;
 
+    final ledgerReadService = _manifest.hasLedgerReadAccess
+        ? PluginLedgerReadService(database)
+        : null;
+
+    final proposalService = _manifest.hasLedgerDraftAccess
+        ? PluginProposalService(database)
+        : null;
+
+    final aiBridgeService = _manifest.hasAiAccess
+        ? (_aiBridgeService ??= PluginAiBridgeService(
+            prefs: sharedPreferences,
+            consentRequester: ({
+              required String providerLabel,
+              required String purpose,
+            }) {
+              return showPluginAiConsentSheet(
+                context,
+                pluginName: _plugin.name,
+                providerLabel: providerLabel,
+                purpose: purpose,
+              );
+            },
+          ))
+        : null;
+
     final bridge = PluginJsBridge(
       pluginId: _plugin.pluginId,
+      pluginName: _plugin.name,
       version: _plugin.activeVersion,
+      isOfficialSigned: _plugin.isOfficialSigned,
       permissions: _manifest.permissions,
       db: database,
       networkProxy: networkProxy,
+      ledgerReadService: ledgerReadService,
+      proposalService: proposalService,
+      aiBridgeService: aiBridgeService,
+      singleProposalConfirmer: (proposal) async {
+        final wallets = await database.getAllWallets();
+        final categories = await database.getAllCategories();
+        if (!mounted) return null;
+        return showPluginSingleProposalSheet(
+          context,
+          pluginName: _plugin.name,
+          proposal: proposal,
+          wallets: wallets,
+          categories: categories,
+        );
+      },
+      batchProposalConfirmer: (items, dupCount) async {
+        if (!mounted) return false;
+        return showPluginBatchProposalSheet(
+          context,
+          pluginName: _plugin.name,
+          proposals: items,
+          duplicateCount: dupCount,
+        );
+      },
+      onBatchQueued: (insertedCount) {
+        if (!mounted) return;
+        final t = PluginThemeBridge.fromContext(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Đã gửi $insertedCount giao dịch vào Inbox chờ duyệt.',
+              style: TextStyle(color: t.textPrimary),
+            ),
+            backgroundColor: t.bgElevated2,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: t.borderSubtle),
+            ),
+            action: SnackBarAction(
+              label: 'Mở Inbox duyệt ngay',
+              textColor: t.income,
+              onPressed: () {
+                if (!mounted) return;
+                Navigator.of(context).push(
+                  ProPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      backgroundColor: t.bgBase,
+                      appBar: AppBar(
+                        backgroundColor: t.bgBase,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 0,
+                        iconTheme: IconThemeData(color: t.textPrimary),
+                        title: Text(
+                          'Duyệt giao dịch',
+                          style: TextStyle(
+                            color: t.textPrimary,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      body: const InboxSwipePage(showTitle: false),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
       themeContextProvider: () =>
           PluginThemeBridge.fromContext(context).toContextMap(),
       onReady: () async {
@@ -171,6 +276,14 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
         return 'Đồng bộ giao diện sáng/tối và màu Pro của ứng dụng';
       case 'network.public':
         return 'Gọi dữ liệu công khai qua cổng kiểm soát tên miền của app';
+      case 'ledger.summary.read':
+        return 'Đọc tổng quan thu chi, ví, danh mục, ngân sách, mục tiêu & khoản vay (chỉ đọc)';
+      case 'ledger.transactions.read':
+        return 'Đọc danh sách giao dịch chi tiết (chỉ đọc, không được sửa/xóa)';
+      case 'ledger.draft.create':
+        return 'Đề xuất giao dịch mới (luôn cần bạn xác nhận trước khi lưu)';
+      case 'ai.invoke':
+        return 'Gọi trợ lý AI qua API key bạn đã cấu hình (plugin không thấy key)';
       default:
         return perm;
     }
@@ -208,6 +321,46 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
                     color: t.textSecondary,
                   ),
                 ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _plugin.isOfficialSigned ? t.incomeSoft : t.warningSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    _plugin.isOfficialSigned
+                        ? 'Đã ký chính thức EZWallet'
+                        : 'Gói cài cục bộ / chưa ký chính thức',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _plugin.isOfficialSigned ? t.income : t.warning,
+                    ),
+                  ),
+                ),
+                if (_manifest.combinesNetworkAndLedgerRead) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: t.expenseSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: t.expense.withOpacity(0.5)),
+                    ),
+                    child: Text(
+                      'Cảnh báo: Plugin này vừa đọc dữ liệu sổ tài chính vừa có quyền truy cập tên miền công khai đã khai báo.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: t.expense,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Container(
                   width: double.infinity,
@@ -314,6 +467,39 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
                     ),
                   ),
                 ),
+                if (_manifest.hasAiAccess &&
+                    (_aiBridgeService?.isSessionApproved ?? false)) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 44,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: t.expense,
+                        side: BorderSide(color: t.expense.withOpacity(0.45)),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: () {
+                        _aiBridgeService?.revokeSessionApproval();
+                        Navigator.of(ctx).pop();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Đã thu hồi quyền AI trong phiên của "${_plugin.name}".',
+                              style: TextStyle(color: t.textPrimary),
+                            ),
+                            backgroundColor: t.bgElevated2,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Thu hồi quyền AI trong phiên',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 6),
                 Text(
                   'Mã định danh: ${_plugin.pluginId}',

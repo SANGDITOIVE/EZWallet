@@ -19,6 +19,10 @@ class InstalledPlugins extends Table {
   BoolColumn get activeVerified =>
       boolean().withDefault(const Constant(false))();
 
+  /// True only for packages verified against EZWallet's official ECDSA P-256 key.
+  BoolColumn get isOfficialSigned =>
+      boolean().withDefault(const Constant(false))();
+
   BoolColumn get enabled => boolean().withDefault(const Constant(true))();
   TextColumn get manifestJson => text()();
   TextColumn get packageSha256 => text()();
@@ -40,4 +44,18 @@ class PluginStorageEntries extends Table {
 
   @override
   Set<Column> get primaryKey => {pluginId, storageKey};
+}
+
+/// Host-side tamper-proof receipts for deduplicating plugin transaction proposals.
+class PluginProposalReceipts extends Table {
+  TextColumn get pluginId => text()();
+  TextColumn get idempotencyKey => text()();
+
+  /// One of: 'transaction', 'pending_inbox'.
+  TextColumn get targetType => text()();
+  TextColumn get targetId => text()();
+  DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  @override
+  Set<Column> get primaryKey => {pluginId, idempotencyKey};
 }

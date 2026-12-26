@@ -104,3 +104,38 @@ Khi JS gọi `window.ezwallet.invoke('context.get', {})` (cần quyền `theme.r
 - [ ] Chạy `python budget/scripts/sign_official_plugins.py` để đóng gói và ký lại `plugins/registry.json`.
 - [ ] Nếu là `offline-sandbox-demo`, sao chép file `.ezplugin` mới vào `budget/assets/plugins/offline_sandbox_demo.ezplugin`.
 - [ ] Chạy `flutter test test/plugins/` và `flutter analyze --no-pub lib/v2_features/plugins/ test/plugins/`.
+
+---
+
+## 5. Hợp đồng Bridge Giai đoạn 2 (Phase 2 Bridge Contract & AI Fallback)
+
+Các quyền hợp lệ hiện tại:
+- `storage.own`, `theme.read`, `network.public` (Phase 0–1)
+- `ledger.summary.read`, `ledger.transactions.read`, `ledger.draft.create`, `ai.invoke` (Phase 2)
+
+### Quy tắc chống rò rỉ dữ liệu (Anti-Exfiltration)
+- Plugin **chưa ký chính thức** (`isOfficialSigned == false`) **bị cấm tuyệt đối** kết hợp `network.public` với `ledger.summary.read` hoặc `ledger.transactions.read` (chặn ở cả lúc cài `COMBINED_NETWORK_LEDGER_FORBIDDEN` lẫn runtime `ANTI_EXFILTRATION_BLOCKED`).
+- Plugin **chính thức đã ký ECDSA P-256** (`isOfficialSigned == true`) được phép kết hợp khi cần, kèm hộp cảnh báo màu đỏ rõ ràng trên Bottom Sheet cấp quyền và màn hình `Thông tin & Quyền`.
+
+### Nhóm API đọc sổ (chỉ đọc — không có thêm/sửa/xóa trực tiếp)
+- Quyền `ledger.summary.read`:
+  - `ledger.summary.get({ from?, to? })`
+  - `ledger.wallets.list()`
+  - `ledger.categories.list()`
+  - `ledger.budgets.list()`
+  - `ledger.goals.list()`
+  - `ledger.loans.list()`
+  - `ledger.subscriptions.list()`
+- Quyền `ledger.transactions.read`:
+  - `ledger.transactions.query({ from?, to?, walletId?, categoryId?, direction?, search?, limit=50, offset=0 })`
+  - Giới hạn: `limit` tối đa `200`, payload JSON tối đa `120 KB` (dưới trần bridge `128 KB`, tự cắt và gắn `truncated: true, hasMore: true`).
+
+### Nhóm API đề xuất giao dịch có người dùng duyệt (Human-in-the-Loop)
+- Quyền `ledger.draft.create`:
+  - `ledger.draft.create({ idempotencyKey, title, amount, direction, occurredAt?, walletId?, categoryId?, categoryHint?, note?, specialType?, objectiveId? })` → mở Bottom Sheet cho người dùng chỉnh/xác nhận, chống trùng qua bảng `plugin_proposal_receipts`. Trả `{ status: 'saved' | 'cancelled' | 'duplicate', transactionPk? }`.
+  - `ledger.draft.createBatch({ items: [...] })` (1–20 mục) → mở Bottom Sheet xác nhận, đẩy vào Inbox (`pending_transactions`, `source = 'plugin'`, `dedupeHash = sha256('plugin|<pluginId>|<idempotencyKey>')`) kèm nút **Mở Inbox duyệt ngay**. Trả `{ status: 'queued' | 'cancelled' | 'duplicate', insertedCount, duplicateCount, pendingIds }`.
+
+### Nhóm API AI proxy (`ai.invoke`) & Fallback Offline
+- `ai.status()` → `{ available, providerLabel?, activeSlotCount, sessionApproved }` (không bao giờ lộ API key hoặc endpoint).
+- `ai.completeJson({ systemPrompt, userPrompt, temperature?, maxTokens?, purpose? })` → giới hạn prompt `<= 12 KB` UTF-8, `10 lượt/phút/phiên`, hiện Bottom Sheet xin phép lần đầu trong phiên (`Cho phép trong phiên này` / `Chỉ lần này` / `Từ chối`), có nút thu hồi quyền AI trong `⋮ → Thông tin & Quyền`.
+- **Bắt buộc graceful fallback:** Mọi plugin có `ai.invoke` phải gọi `ai.status()` trước; khi `available == false`, ẩn hoặc tắt gọn nút AI và giữ 100% tính năng tính toán cục bộ hoạt động bình thường.

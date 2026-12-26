@@ -31,7 +31,7 @@ import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 49;
+int schemaVersionGlobal = 50;
 
 // To update and migrate the database, check the README
 
@@ -708,6 +708,7 @@ class CategoryWithTotal {
   PortfolioDailySnapshots,
   InstalledPlugins,
   PluginStorageEntries,
+  PluginProposalReceipts,
 ])
 class FinanceDatabase extends _$FinanceDatabase {
   // FinanceDatabase() : super(_openConnection());
@@ -1201,6 +1202,13 @@ class FinanceDatabase extends _$FinanceDatabase {
             from48To49: (m, schema) async {
               await m.createTable(schema.installedPlugins);
               await m.createTable(schema.pluginStorageEntries);
+            },
+            from49To50: (m, schema) async {
+              await m.addColumn(
+                schema.installedPlugins,
+                schema.installedPlugins.isOfficialSigned,
+              );
+              await m.createTable(schema.pluginProposalReceipts);
             },
           ),
         );

@@ -34,7 +34,7 @@ PUBLIC_KEY_FILE = SCRIPT_DIR / "official_plugin_public_key.spki.b64"
 SAMPLES_DIR = BUDGET_DIR / "plugin_samples"
 OFFICIAL_PLUGIN_DIRS = [
     ("crypto_price_tracker", "2026-12-25"),
-    ("offline_sandbox_demo", "2026-12-25"),
+    ("offline_sandbox_demo", "2026-12-27"),
 ]
 
 OUTPUT_DIR = REPO_ROOT / "plugins"

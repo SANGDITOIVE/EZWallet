@@ -11872,6 +11872,16 @@ class $InstalledPluginsTable extends InstalledPlugins
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("active_verified" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _isOfficialSignedMeta =
+      const VerificationMeta('isOfficialSigned');
+  @override
+  late final GeneratedColumn<bool> isOfficialSigned = GeneratedColumn<bool>(
+      'is_official_signed', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_official_signed" IN (0, 1))'),
+      defaultValue: const Constant(false));
   static const VerificationMeta _enabledMeta =
       const VerificationMeta('enabled');
   @override
@@ -11919,6 +11929,7 @@ class $InstalledPluginsTable extends InstalledPlugins
         pendingVersion,
         installState,
         activeVerified,
+        isOfficialSigned,
         enabled,
         manifestJson,
         packageSha256,
@@ -11979,6 +11990,12 @@ class $InstalledPluginsTable extends InstalledPlugins
           activeVerified.isAcceptableOrUnknown(
               data['active_verified']!, _activeVerifiedMeta));
     }
+    if (data.containsKey('is_official_signed')) {
+      context.handle(
+          _isOfficialSignedMeta,
+          isOfficialSigned.isAcceptableOrUnknown(
+              data['is_official_signed']!, _isOfficialSignedMeta));
+    }
     if (data.containsKey('enabled')) {
       context.handle(_enabledMeta,
           enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta));
@@ -12032,6 +12049,8 @@ class $InstalledPluginsTable extends InstalledPlugins
           .read(DriftSqlType.string, data['${effectivePrefix}install_state'])!,
       activeVerified: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}active_verified'])!,
+      isOfficialSigned: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}is_official_signed'])!,
       enabled: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}enabled'])!,
       manifestJson: attachedDatabase.typeMapping
@@ -12063,6 +12082,9 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
 
   /// True only after `activeVersion` has launched and signaled `bridge.ready`.
   final bool activeVerified;
+
+  /// True only for packages verified against EZWallet's official ECDSA P-256 key.
+  final bool isOfficialSigned;
   final bool enabled;
   final String manifestJson;
   final String packageSha256;
@@ -12076,6 +12098,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
       this.pendingVersion,
       required this.installState,
       required this.activeVerified,
+      required this.isOfficialSigned,
       required this.enabled,
       required this.manifestJson,
       required this.packageSha256,
@@ -12095,6 +12118,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
     }
     map['install_state'] = Variable<String>(installState);
     map['active_verified'] = Variable<bool>(activeVerified);
+    map['is_official_signed'] = Variable<bool>(isOfficialSigned);
     map['enabled'] = Variable<bool>(enabled);
     map['manifest_json'] = Variable<String>(manifestJson);
     map['package_sha256'] = Variable<String>(packageSha256);
@@ -12116,6 +12140,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
           : Value(pendingVersion),
       installState: Value(installState),
       activeVerified: Value(activeVerified),
+      isOfficialSigned: Value(isOfficialSigned),
       enabled: Value(enabled),
       manifestJson: Value(manifestJson),
       packageSha256: Value(packageSha256),
@@ -12135,6 +12160,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
       pendingVersion: serializer.fromJson<String?>(json['pendingVersion']),
       installState: serializer.fromJson<String>(json['installState']),
       activeVerified: serializer.fromJson<bool>(json['activeVerified']),
+      isOfficialSigned: serializer.fromJson<bool>(json['isOfficialSigned']),
       enabled: serializer.fromJson<bool>(json['enabled']),
       manifestJson: serializer.fromJson<String>(json['manifestJson']),
       packageSha256: serializer.fromJson<String>(json['packageSha256']),
@@ -12153,6 +12179,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
       'pendingVersion': serializer.toJson<String?>(pendingVersion),
       'installState': serializer.toJson<String>(installState),
       'activeVerified': serializer.toJson<bool>(activeVerified),
+      'isOfficialSigned': serializer.toJson<bool>(isOfficialSigned),
       'enabled': serializer.toJson<bool>(enabled),
       'manifestJson': serializer.toJson<String>(manifestJson),
       'packageSha256': serializer.toJson<String>(packageSha256),
@@ -12169,6 +12196,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
           Value<String?> pendingVersion = const Value.absent(),
           String? installState,
           bool? activeVerified,
+          bool? isOfficialSigned,
           bool? enabled,
           String? manifestJson,
           String? packageSha256,
@@ -12185,6 +12213,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
             pendingVersion.present ? pendingVersion.value : this.pendingVersion,
         installState: installState ?? this.installState,
         activeVerified: activeVerified ?? this.activeVerified,
+        isOfficialSigned: isOfficialSigned ?? this.isOfficialSigned,
         enabled: enabled ?? this.enabled,
         manifestJson: manifestJson ?? this.manifestJson,
         packageSha256: packageSha256 ?? this.packageSha256,
@@ -12201,6 +12230,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
           ..write('pendingVersion: $pendingVersion, ')
           ..write('installState: $installState, ')
           ..write('activeVerified: $activeVerified, ')
+          ..write('isOfficialSigned: $isOfficialSigned, ')
           ..write('enabled: $enabled, ')
           ..write('manifestJson: $manifestJson, ')
           ..write('packageSha256: $packageSha256, ')
@@ -12219,6 +12249,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
       pendingVersion,
       installState,
       activeVerified,
+      isOfficialSigned,
       enabled,
       manifestJson,
       packageSha256,
@@ -12235,6 +12266,7 @@ class InstalledPlugin extends DataClass implements Insertable<InstalledPlugin> {
           other.pendingVersion == this.pendingVersion &&
           other.installState == this.installState &&
           other.activeVerified == this.activeVerified &&
+          other.isOfficialSigned == this.isOfficialSigned &&
           other.enabled == this.enabled &&
           other.manifestJson == this.manifestJson &&
           other.packageSha256 == this.packageSha256 &&
@@ -12250,6 +12282,7 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
   final Value<String?> pendingVersion;
   final Value<String> installState;
   final Value<bool> activeVerified;
+  final Value<bool> isOfficialSigned;
   final Value<bool> enabled;
   final Value<String> manifestJson;
   final Value<String> packageSha256;
@@ -12264,6 +12297,7 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
     this.pendingVersion = const Value.absent(),
     this.installState = const Value.absent(),
     this.activeVerified = const Value.absent(),
+    this.isOfficialSigned = const Value.absent(),
     this.enabled = const Value.absent(),
     this.manifestJson = const Value.absent(),
     this.packageSha256 = const Value.absent(),
@@ -12279,6 +12313,7 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
     this.pendingVersion = const Value.absent(),
     this.installState = const Value.absent(),
     this.activeVerified = const Value.absent(),
+    this.isOfficialSigned = const Value.absent(),
     this.enabled = const Value.absent(),
     required String manifestJson,
     required String packageSha256,
@@ -12298,6 +12333,7 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
     Expression<String>? pendingVersion,
     Expression<String>? installState,
     Expression<bool>? activeVerified,
+    Expression<bool>? isOfficialSigned,
     Expression<bool>? enabled,
     Expression<String>? manifestJson,
     Expression<String>? packageSha256,
@@ -12313,6 +12349,7 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
       if (pendingVersion != null) 'pending_version': pendingVersion,
       if (installState != null) 'install_state': installState,
       if (activeVerified != null) 'active_verified': activeVerified,
+      if (isOfficialSigned != null) 'is_official_signed': isOfficialSigned,
       if (enabled != null) 'enabled': enabled,
       if (manifestJson != null) 'manifest_json': manifestJson,
       if (packageSha256 != null) 'package_sha256': packageSha256,
@@ -12330,6 +12367,7 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
       Value<String?>? pendingVersion,
       Value<String>? installState,
       Value<bool>? activeVerified,
+      Value<bool>? isOfficialSigned,
       Value<bool>? enabled,
       Value<String>? manifestJson,
       Value<String>? packageSha256,
@@ -12344,6 +12382,7 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
       pendingVersion: pendingVersion ?? this.pendingVersion,
       installState: installState ?? this.installState,
       activeVerified: activeVerified ?? this.activeVerified,
+      isOfficialSigned: isOfficialSigned ?? this.isOfficialSigned,
       enabled: enabled ?? this.enabled,
       manifestJson: manifestJson ?? this.manifestJson,
       packageSha256: packageSha256 ?? this.packageSha256,
@@ -12377,6 +12416,9 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
     if (activeVerified.present) {
       map['active_verified'] = Variable<bool>(activeVerified.value);
     }
+    if (isOfficialSigned.present) {
+      map['is_official_signed'] = Variable<bool>(isOfficialSigned.value);
+    }
     if (enabled.present) {
       map['enabled'] = Variable<bool>(enabled.value);
     }
@@ -12408,6 +12450,7 @@ class InstalledPluginsCompanion extends UpdateCompanion<InstalledPlugin> {
           ..write('pendingVersion: $pendingVersion, ')
           ..write('installState: $installState, ')
           ..write('activeVerified: $activeVerified, ')
+          ..write('isOfficialSigned: $isOfficialSigned, ')
           ..write('enabled: $enabled, ')
           ..write('manifestJson: $manifestJson, ')
           ..write('packageSha256: $packageSha256, ')
@@ -12724,6 +12767,316 @@ class PluginStorageEntriesCompanion
   }
 }
 
+class $PluginProposalReceiptsTable extends PluginProposalReceipts
+    with TableInfo<$PluginProposalReceiptsTable, PluginProposalReceipt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PluginProposalReceiptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pluginIdMeta =
+      const VerificationMeta('pluginId');
+  @override
+  late final GeneratedColumn<String> pluginId = GeneratedColumn<String>(
+      'plugin_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _idempotencyKeyMeta =
+      const VerificationMeta('idempotencyKey');
+  @override
+  late final GeneratedColumn<String> idempotencyKey = GeneratedColumn<String>(
+      'idempotency_key', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _targetTypeMeta =
+      const VerificationMeta('targetType');
+  @override
+  late final GeneratedColumn<String> targetType = GeneratedColumn<String>(
+      'target_type', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _targetIdMeta =
+      const VerificationMeta('targetId');
+  @override
+  late final GeneratedColumn<String> targetId = GeneratedColumn<String>(
+      'target_id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [pluginId, idempotencyKey, targetType, targetId, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'plugin_proposal_receipts';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<PluginProposalReceipt> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('plugin_id')) {
+      context.handle(_pluginIdMeta,
+          pluginId.isAcceptableOrUnknown(data['plugin_id']!, _pluginIdMeta));
+    } else if (isInserting) {
+      context.missing(_pluginIdMeta);
+    }
+    if (data.containsKey('idempotency_key')) {
+      context.handle(
+          _idempotencyKeyMeta,
+          idempotencyKey.isAcceptableOrUnknown(
+              data['idempotency_key']!, _idempotencyKeyMeta));
+    } else if (isInserting) {
+      context.missing(_idempotencyKeyMeta);
+    }
+    if (data.containsKey('target_type')) {
+      context.handle(
+          _targetTypeMeta,
+          targetType.isAcceptableOrUnknown(
+              data['target_type']!, _targetTypeMeta));
+    } else if (isInserting) {
+      context.missing(_targetTypeMeta);
+    }
+    if (data.containsKey('target_id')) {
+      context.handle(_targetIdMeta,
+          targetId.isAcceptableOrUnknown(data['target_id']!, _targetIdMeta));
+    } else if (isInserting) {
+      context.missing(_targetIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {pluginId, idempotencyKey};
+  @override
+  PluginProposalReceipt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PluginProposalReceipt(
+      pluginId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}plugin_id'])!,
+      idempotencyKey: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}idempotency_key'])!,
+      targetType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}target_type'])!,
+      targetId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}target_id'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $PluginProposalReceiptsTable createAlias(String alias) {
+    return $PluginProposalReceiptsTable(attachedDatabase, alias);
+  }
+}
+
+class PluginProposalReceipt extends DataClass
+    implements Insertable<PluginProposalReceipt> {
+  final String pluginId;
+  final String idempotencyKey;
+
+  /// One of: 'transaction', 'pending_inbox'.
+  final String targetType;
+  final String targetId;
+  final DateTime createdAt;
+  const PluginProposalReceipt(
+      {required this.pluginId,
+      required this.idempotencyKey,
+      required this.targetType,
+      required this.targetId,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['plugin_id'] = Variable<String>(pluginId);
+    map['idempotency_key'] = Variable<String>(idempotencyKey);
+    map['target_type'] = Variable<String>(targetType);
+    map['target_id'] = Variable<String>(targetId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  PluginProposalReceiptsCompanion toCompanion(bool nullToAbsent) {
+    return PluginProposalReceiptsCompanion(
+      pluginId: Value(pluginId),
+      idempotencyKey: Value(idempotencyKey),
+      targetType: Value(targetType),
+      targetId: Value(targetId),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory PluginProposalReceipt.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PluginProposalReceipt(
+      pluginId: serializer.fromJson<String>(json['pluginId']),
+      idempotencyKey: serializer.fromJson<String>(json['idempotencyKey']),
+      targetType: serializer.fromJson<String>(json['targetType']),
+      targetId: serializer.fromJson<String>(json['targetId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'pluginId': serializer.toJson<String>(pluginId),
+      'idempotencyKey': serializer.toJson<String>(idempotencyKey),
+      'targetType': serializer.toJson<String>(targetType),
+      'targetId': serializer.toJson<String>(targetId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  PluginProposalReceipt copyWith(
+          {String? pluginId,
+          String? idempotencyKey,
+          String? targetType,
+          String? targetId,
+          DateTime? createdAt}) =>
+      PluginProposalReceipt(
+        pluginId: pluginId ?? this.pluginId,
+        idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+        targetType: targetType ?? this.targetType,
+        targetId: targetId ?? this.targetId,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  @override
+  String toString() {
+    return (StringBuffer('PluginProposalReceipt(')
+          ..write('pluginId: $pluginId, ')
+          ..write('idempotencyKey: $idempotencyKey, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(pluginId, idempotencyKey, targetType, targetId, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PluginProposalReceipt &&
+          other.pluginId == this.pluginId &&
+          other.idempotencyKey == this.idempotencyKey &&
+          other.targetType == this.targetType &&
+          other.targetId == this.targetId &&
+          other.createdAt == this.createdAt);
+}
+
+class PluginProposalReceiptsCompanion
+    extends UpdateCompanion<PluginProposalReceipt> {
+  final Value<String> pluginId;
+  final Value<String> idempotencyKey;
+  final Value<String> targetType;
+  final Value<String> targetId;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const PluginProposalReceiptsCompanion({
+    this.pluginId = const Value.absent(),
+    this.idempotencyKey = const Value.absent(),
+    this.targetType = const Value.absent(),
+    this.targetId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PluginProposalReceiptsCompanion.insert({
+    required String pluginId,
+    required String idempotencyKey,
+    required String targetType,
+    required String targetId,
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : pluginId = Value(pluginId),
+        idempotencyKey = Value(idempotencyKey),
+        targetType = Value(targetType),
+        targetId = Value(targetId);
+  static Insertable<PluginProposalReceipt> custom({
+    Expression<String>? pluginId,
+    Expression<String>? idempotencyKey,
+    Expression<String>? targetType,
+    Expression<String>? targetId,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (pluginId != null) 'plugin_id': pluginId,
+      if (idempotencyKey != null) 'idempotency_key': idempotencyKey,
+      if (targetType != null) 'target_type': targetType,
+      if (targetId != null) 'target_id': targetId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PluginProposalReceiptsCompanion copyWith(
+      {Value<String>? pluginId,
+      Value<String>? idempotencyKey,
+      Value<String>? targetType,
+      Value<String>? targetId,
+      Value<DateTime>? createdAt,
+      Value<int>? rowid}) {
+    return PluginProposalReceiptsCompanion(
+      pluginId: pluginId ?? this.pluginId,
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      targetType: targetType ?? this.targetType,
+      targetId: targetId ?? this.targetId,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (pluginId.present) {
+      map['plugin_id'] = Variable<String>(pluginId.value);
+    }
+    if (idempotencyKey.present) {
+      map['idempotency_key'] = Variable<String>(idempotencyKey.value);
+    }
+    if (targetType.present) {
+      map['target_type'] = Variable<String>(targetType.value);
+    }
+    if (targetId.present) {
+      map['target_id'] = Variable<String>(targetId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PluginProposalReceiptsCompanion(')
+          ..write('pluginId: $pluginId, ')
+          ..write('idempotencyKey: $idempotencyKey, ')
+          ..write('targetType: $targetType, ')
+          ..write('targetId: $targetId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$FinanceDatabase extends GeneratedDatabase {
   _$FinanceDatabase(QueryExecutor e) : super(e);
   _$FinanceDatabaseManager get managers => _$FinanceDatabaseManager(this);
@@ -12761,6 +13114,8 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
       $InstalledPluginsTable(this);
   late final $PluginStorageEntriesTable pluginStorageEntries =
       $PluginStorageEntriesTable(this);
+  late final $PluginProposalReceiptsTable pluginProposalReceipts =
+      $PluginProposalReceiptsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -12787,7 +13142,8 @@ abstract class _$FinanceDatabase extends GeneratedDatabase {
         stockOhlcvCache,
         portfolioDailySnapshots,
         installedPlugins,
-        pluginStorageEntries
+        pluginStorageEntries,
+        pluginProposalReceipts
       ];
 }
 
@@ -18162,6 +18518,7 @@ typedef $$InstalledPluginsTableInsertCompanionBuilder
   Value<String?> pendingVersion,
   Value<String> installState,
   Value<bool> activeVerified,
+  Value<bool> isOfficialSigned,
   Value<bool> enabled,
   required String manifestJson,
   required String packageSha256,
@@ -18178,6 +18535,7 @@ typedef $$InstalledPluginsTableUpdateCompanionBuilder
   Value<String?> pendingVersion,
   Value<String> installState,
   Value<bool> activeVerified,
+  Value<bool> isOfficialSigned,
   Value<bool> enabled,
   Value<String> manifestJson,
   Value<String> packageSha256,
@@ -18214,6 +18572,7 @@ class $$InstalledPluginsTableTableManager extends RootTableManager<
             Value<String?> pendingVersion = const Value.absent(),
             Value<String> installState = const Value.absent(),
             Value<bool> activeVerified = const Value.absent(),
+            Value<bool> isOfficialSigned = const Value.absent(),
             Value<bool> enabled = const Value.absent(),
             Value<String> manifestJson = const Value.absent(),
             Value<String> packageSha256 = const Value.absent(),
@@ -18229,6 +18588,7 @@ class $$InstalledPluginsTableTableManager extends RootTableManager<
             pendingVersion: pendingVersion,
             installState: installState,
             activeVerified: activeVerified,
+            isOfficialSigned: isOfficialSigned,
             enabled: enabled,
             manifestJson: manifestJson,
             packageSha256: packageSha256,
@@ -18244,6 +18604,7 @@ class $$InstalledPluginsTableTableManager extends RootTableManager<
             Value<String?> pendingVersion = const Value.absent(),
             Value<String> installState = const Value.absent(),
             Value<bool> activeVerified = const Value.absent(),
+            Value<bool> isOfficialSigned = const Value.absent(),
             Value<bool> enabled = const Value.absent(),
             required String manifestJson,
             required String packageSha256,
@@ -18259,6 +18620,7 @@ class $$InstalledPluginsTableTableManager extends RootTableManager<
             pendingVersion: pendingVersion,
             installState: installState,
             activeVerified: activeVerified,
+            isOfficialSigned: isOfficialSigned,
             enabled: enabled,
             manifestJson: manifestJson,
             packageSha256: packageSha256,
@@ -18317,6 +18679,11 @@ class $$InstalledPluginsTableFilterComposer
 
   ColumnFilters<bool> get activeVerified => $state.composableBuilder(
       column: $state.table.activeVerified,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<bool> get isOfficialSigned => $state.composableBuilder(
+      column: $state.table.isOfficialSigned,
       builder: (column, joinBuilders) =>
           ColumnFilters(column, joinBuilders: joinBuilders));
 
@@ -18381,6 +18748,11 @@ class $$InstalledPluginsTableOrderingComposer
 
   ColumnOrderings<bool> get activeVerified => $state.composableBuilder(
       column: $state.table.activeVerified,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<bool> get isOfficialSigned => $state.composableBuilder(
+      column: $state.table.isOfficialSigned,
       builder: (column, joinBuilders) =>
           ColumnOrderings(column, joinBuilders: joinBuilders));
 
@@ -18555,6 +18927,151 @@ class $$PluginStorageEntriesTableOrderingComposer
           ColumnOrderings(column, joinBuilders: joinBuilders));
 }
 
+typedef $$PluginProposalReceiptsTableInsertCompanionBuilder
+    = PluginProposalReceiptsCompanion Function({
+  required String pluginId,
+  required String idempotencyKey,
+  required String targetType,
+  required String targetId,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+typedef $$PluginProposalReceiptsTableUpdateCompanionBuilder
+    = PluginProposalReceiptsCompanion Function({
+  Value<String> pluginId,
+  Value<String> idempotencyKey,
+  Value<String> targetType,
+  Value<String> targetId,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$PluginProposalReceiptsTableTableManager extends RootTableManager<
+    _$FinanceDatabase,
+    $PluginProposalReceiptsTable,
+    PluginProposalReceipt,
+    $$PluginProposalReceiptsTableFilterComposer,
+    $$PluginProposalReceiptsTableOrderingComposer,
+    $$PluginProposalReceiptsTableProcessedTableManager,
+    $$PluginProposalReceiptsTableInsertCompanionBuilder,
+    $$PluginProposalReceiptsTableUpdateCompanionBuilder> {
+  $$PluginProposalReceiptsTableTableManager(
+      _$FinanceDatabase db, $PluginProposalReceiptsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          filteringComposer: $$PluginProposalReceiptsTableFilterComposer(
+              ComposerState(db, table)),
+          orderingComposer: $$PluginProposalReceiptsTableOrderingComposer(
+              ComposerState(db, table)),
+          getChildManagerBuilder: (p) =>
+              $$PluginProposalReceiptsTableProcessedTableManager(p),
+          getUpdateCompanionBuilder: ({
+            Value<String> pluginId = const Value.absent(),
+            Value<String> idempotencyKey = const Value.absent(),
+            Value<String> targetType = const Value.absent(),
+            Value<String> targetId = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PluginProposalReceiptsCompanion(
+            pluginId: pluginId,
+            idempotencyKey: idempotencyKey,
+            targetType: targetType,
+            targetId: targetId,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          getInsertCompanionBuilder: ({
+            required String pluginId,
+            required String idempotencyKey,
+            required String targetType,
+            required String targetId,
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              PluginProposalReceiptsCompanion.insert(
+            pluginId: pluginId,
+            idempotencyKey: idempotencyKey,
+            targetType: targetType,
+            targetId: targetId,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+        ));
+}
+
+class $$PluginProposalReceiptsTableProcessedTableManager
+    extends ProcessedTableManager<
+        _$FinanceDatabase,
+        $PluginProposalReceiptsTable,
+        PluginProposalReceipt,
+        $$PluginProposalReceiptsTableFilterComposer,
+        $$PluginProposalReceiptsTableOrderingComposer,
+        $$PluginProposalReceiptsTableProcessedTableManager,
+        $$PluginProposalReceiptsTableInsertCompanionBuilder,
+        $$PluginProposalReceiptsTableUpdateCompanionBuilder> {
+  $$PluginProposalReceiptsTableProcessedTableManager(super.$state);
+}
+
+class $$PluginProposalReceiptsTableFilterComposer
+    extends FilterComposer<_$FinanceDatabase, $PluginProposalReceiptsTable> {
+  $$PluginProposalReceiptsTableFilterComposer(super.$state);
+  ColumnFilters<String> get pluginId => $state.composableBuilder(
+      column: $state.table.pluginId,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get idempotencyKey => $state.composableBuilder(
+      column: $state.table.idempotencyKey,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get targetType => $state.composableBuilder(
+      column: $state.table.targetType,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<String> get targetId => $state.composableBuilder(
+      column: $state.table.targetId,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+
+  ColumnFilters<DateTime> get createdAt => $state.composableBuilder(
+      column: $state.table.createdAt,
+      builder: (column, joinBuilders) =>
+          ColumnFilters(column, joinBuilders: joinBuilders));
+}
+
+class $$PluginProposalReceiptsTableOrderingComposer
+    extends OrderingComposer<_$FinanceDatabase, $PluginProposalReceiptsTable> {
+  $$PluginProposalReceiptsTableOrderingComposer(super.$state);
+  ColumnOrderings<String> get pluginId => $state.composableBuilder(
+      column: $state.table.pluginId,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get idempotencyKey => $state.composableBuilder(
+      column: $state.table.idempotencyKey,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get targetType => $state.composableBuilder(
+      column: $state.table.targetType,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<String> get targetId => $state.composableBuilder(
+      column: $state.table.targetId,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+
+  ColumnOrderings<DateTime> get createdAt => $state.composableBuilder(
+      column: $state.table.createdAt,
+      builder: (column, joinBuilders) =>
+          ColumnOrderings(column, joinBuilders: joinBuilders));
+}
+
 class _$FinanceDatabaseManager {
   final _$FinanceDatabase _db;
   _$FinanceDatabaseManager(this._db);
@@ -18603,4 +19120,7 @@ class _$FinanceDatabaseManager {
       $$InstalledPluginsTableTableManager(_db, _db.installedPlugins);
   $$PluginStorageEntriesTableTableManager get pluginStorageEntries =>
       $$PluginStorageEntriesTableTableManager(_db, _db.pluginStorageEntries);
+  $$PluginProposalReceiptsTableTableManager get pluginProposalReceipts =>
+      $$PluginProposalReceiptsTableTableManager(
+          _db, _db.pluginProposalReceipts);
 }

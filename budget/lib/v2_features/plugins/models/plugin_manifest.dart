@@ -34,6 +34,16 @@ class PluginManifest {
     'network.public',
   };
 
+  static const Set<String> phase2AllowedPermissions = {
+    'storage.own',
+    'theme.read',
+    'network.public',
+    'ledger.summary.read',
+    'ledger.transactions.read',
+    'ledger.draft.create',
+    'ai.invoke',
+  };
+
   static const List<String> _blockedDomainSuffixes = [
     '.local',
     '.internal',
@@ -65,6 +75,17 @@ class PluginManifest {
 
   bool get hasNetworkAccess =>
       permissions.contains('network.public') && networkDomains.isNotEmpty;
+
+  bool get hasLedgerReadAccess =>
+      permissions.contains('ledger.summary.read') ||
+      permissions.contains('ledger.transactions.read');
+
+  bool get hasLedgerDraftAccess => permissions.contains('ledger.draft.create');
+
+  bool get hasAiAccess => permissions.contains('ai.invoke');
+
+  bool get combinesNetworkAndLedgerRead =>
+      hasNetworkAccess && hasLedgerReadAccess;
 
   factory PluginManifest.fromJsonString(String rawJson) {
     final Object? decoded;
@@ -141,10 +162,10 @@ class PluginManifest {
           );
         }
         final trimmed = p.trim();
-        if (!phase1AllowedPermissions.contains(trimmed)) {
+        if (!phase2AllowedPermissions.contains(trimmed)) {
           throw PluginValidationException(
             'UNSUPPORTED_PERMISSION',
-            'Quyền "$trimmed" không được hỗ trợ (chỉ cho phép storage.own, theme.read, network.public).',
+            'Quyền "$trimmed" không được hỗ trợ.',
           );
         }
         if (!permissions.contains(trimmed)) {

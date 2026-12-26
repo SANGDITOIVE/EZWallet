@@ -50,6 +50,8 @@ class InboxCardItem {
         return 'v2.inbox.source_ocr'.tr();
       case 'mcp':
         return 'v2.inbox.source_mcp'.tr();
+      case 'plugin':
+        return 'Plugin';
       case 'voice':
         return 'Giọng nói';
       case 'voice_pending_ai':

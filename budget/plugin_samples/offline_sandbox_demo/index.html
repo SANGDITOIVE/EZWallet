@@ -121,40 +121,180 @@
       color: var(--ez-text-3);
       padding: 2px 8px 4px;
     }
+    .tab-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .tab-panel.is-hidden {
+      display: none;
+    }
+    .test-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 52px;
+      padding: 12px 14px;
+      border-bottom: 0.75px solid var(--ez-border);
+    }
+    .test-row:last-child {
+      border-bottom: 0;
+    }
+    .test-meta {
+      flex: 1;
+      min-width: 0;
+    }
+    .test-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ez-text);
+    }
+    .test-desc {
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--ez-text-3);
+    }
+    .test-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .btn-compact {
+      height: 36px;
+      padding: 0 12px;
+      font-size: 12.5px;
+      white-space: nowrap;
+    }
+    .result-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: var(--ez-text-2);
+      background: var(--ez-bg-elevated);
+      border: 0.75px solid var(--ez-border);
+      border-radius: var(--ez-radius-sm);
+      padding: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 280px;
+      overflow-y: auto;
+    }
   </style>
 </head>
 <body>
   <main class="ez-page">
-    <section class="ez-hero">
-      <div class="hero-top">
-        <div>
-          <div class="hero-label">Tiến độ ghi chú</div>
-          <div id="metric" class="hero-metric ez-num">0 / 0</div>
-        </div>
-        <span id="statusBadge" class="ez-badge ez-badge-muted">Offline</span>
-      </div>
-      <div class="progress-track">
-        <div id="progressFill" class="progress-fill"></div>
-      </div>
-      <div class="add-row">
-        <input id="noteInput" class="ez-input" type="text" maxlength="160" placeholder="Thêm ghi chú hoặc việc cần làm..." />
-        <button id="addBtn" class="ez-btn ez-btn-primary" type="button" style="height:42px;padding:0 18px;">Thêm</button>
-      </div>
-    </section>
-
-    <div class="filter-bar">
-      <div class="filter-pills">
-        <button class="ez-pill is-active" data-filter="all" type="button">Tất cả</button>
-        <button class="ez-pill" data-filter="open" type="button">Chưa xong</button>
-        <button class="ez-pill" data-filter="done" type="button">Đã xong</button>
-      </div>
-      <button id="clearDoneBtn" class="ez-btn-ghost" type="button" style="font-size:12.5px;display:none;">Dọn mục xong</button>
+    <div class="ez-segmented" role="tablist" aria-label="Chế độ plugin">
+      <button id="tabNotesBtn" class="ez-seg-btn is-active" type="button" role="tab" aria-selected="true">Ghi chú</button>
+      <button id="tabTestBtn" class="ez-seg-btn" type="button" role="tab" aria-selected="false">Kiểm thử P2</button>
     </div>
 
-    <section id="list" class="ez-list"></section>
+    <div id="tabNotesPanel" class="tab-panel">
+      <section class="ez-hero">
+        <div class="hero-top">
+          <div>
+            <div class="hero-label">Tiến độ ghi chú</div>
+            <div id="metric" class="hero-metric ez-num">0 / 0</div>
+          </div>
+          <span id="statusBadge" class="ez-badge ez-badge-muted">Offline</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <div class="add-row">
+          <input id="noteInput" class="ez-input" type="text" maxlength="160" placeholder="Thêm ghi chú hoặc việc cần làm..." />
+          <button id="addBtn" class="ez-btn ez-btn-primary" type="button" style="height:42px;padding:0 18px;">Thêm</button>
+        </div>
+      </section>
 
-    <div class="foot-note">
-      Dữ liệu lưu cục bộ trong vùng riêng của plugin · Không truy cập mạng và không đọc sổ EZWallet.
+      <div class="filter-bar">
+        <div class="filter-pills">
+          <button class="ez-pill is-active" data-filter="all" type="button">Tất cả</button>
+          <button class="ez-pill" data-filter="open" type="button">Chưa xong</button>
+          <button class="ez-pill" data-filter="done" type="button">Đã xong</button>
+        </div>
+        <button id="clearDoneBtn" class="ez-btn-ghost" type="button" style="font-size:12.5px;display:none;">Dọn mục xong</button>
+      </div>
+
+      <section id="list" class="ez-list"></section>
+
+      <div class="foot-note">
+        Dữ liệu ghi chú lưu cục bộ trong vùng riêng của plugin.
+      </div>
+    </div>
+
+    <div id="tabTestPanel" class="tab-panel is-hidden">
+      <section class="ez-card">
+        <div class="hero-top">
+          <div>
+            <div class="hero-label">Trạng thái cầu nối</div>
+            <div id="p2StatusText" style="margin-top:4px;font-size:15px;font-weight:700;color:var(--ez-text);">Sẵn sàng kiểm thử</div>
+          </div>
+          <span id="p2Badge" class="ez-badge ez-badge-muted">Chờ</span>
+        </div>
+      </section>
+
+      <section class="ez-list">
+        <div class="test-row">
+          <div class="test-meta">
+            <div class="test-title">Tóm tắt sổ</div>
+            <div class="test-desc">Summary, ví, danh mục, ngân sách, mục tiêu, vay &amp; định kỳ</div>
+          </div>
+          <button id="btnTestSummary" class="ez-btn ez-btn-primary btn-compact" type="button">Chạy</button>
+        </div>
+
+        <div class="test-row">
+          <div class="test-meta">
+            <div class="test-title">Truy vấn giao dịch</div>
+            <div class="test-desc">Lấy tối đa 5 giao dịch mới nhất (chỉ đọc)</div>
+          </div>
+          <button id="btnTestQuery" class="ez-btn ez-btn-primary btn-compact" type="button">Chạy</button>
+        </div>
+
+        <div class="test-row">
+          <div class="test-meta">
+            <div class="test-title">Đề xuất 1 giao dịch</div>
+            <div class="test-desc">Mở Bottom Sheet xác nhận &amp; thử chống trùng khóa</div>
+          </div>
+          <div class="test-actions">
+            <button id="btnTestSingle" class="ez-btn ez-btn-primary btn-compact" type="button">Gửi</button>
+            <button id="btnTestSingleDup" class="ez-btn ez-btn-ghost btn-compact" type="button">Gửi lại</button>
+          </div>
+        </div>
+
+        <div class="test-row">
+          <div class="test-meta">
+            <div class="test-title">Đề xuất hàng loạt</div>
+            <div class="test-desc">Gửi 2 giao dịch vào Inbox chờ duyệt</div>
+          </div>
+          <button id="btnTestBatch" class="ez-btn ez-btn-primary btn-compact" type="button">Gửi 2</button>
+        </div>
+
+        <div class="test-row">
+          <div class="test-meta">
+            <div class="test-title">AI Proxy</div>
+            <div class="test-desc">Kiểm tra trạng thái key và thử sinh JSON</div>
+          </div>
+          <div class="test-actions">
+            <button id="btnTestAiStatus" class="ez-btn ez-btn-ghost btn-compact" type="button">Trạng thái</button>
+            <button id="btnTestAiCall" class="ez-btn ez-btn-primary btn-compact" type="button">Gọi AI</button>
+          </div>
+        </div>
+
+        <div class="test-row">
+          <div class="test-meta">
+            <div class="test-title">Chặn bảo mật</div>
+            <div class="test-desc">Xác nhận http.get &amp; transactions.delete bị từ chối</div>
+          </div>
+          <button id="btnTestSecurity" class="ez-btn ez-btn-danger btn-compact" type="button">Kiểm tra</button>
+        </div>
+      </section>
+
+      <section class="ez-card" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="hero-label">Kết quả kiểm thử</div>
+        <pre id="p2Output" class="result-box ez-num">Chọn một mục phía trên để chạy kiểm thử cầu nối Giai đoạn 2.</pre>
+      </section>
     </div>
   </main>
 
@@ -163,6 +303,12 @@
       var STORAGE_KEY = 'notes_v1';
       var notes = [];
       var activeFilter = 'all';
+      var lastSingleKey = 'p2-single-' + Date.now();
+
+      var tabNotesBtn = document.getElementById('tabNotesBtn');
+      var tabTestBtn = document.getElementById('tabTestBtn');
+      var tabNotesPanel = document.getElementById('tabNotesPanel');
+      var tabTestPanel = document.getElementById('tabTestPanel');
 
       var metricEl = document.getElementById('metric');
       var progressFill = document.getElementById('progressFill');
@@ -173,8 +319,36 @@
       var clearDoneBtn = document.getElementById('clearDoneBtn');
       var filterButtons = document.querySelectorAll('[data-filter]');
 
+      var p2StatusText = document.getElementById('p2StatusText');
+      var p2Badge = document.getElementById('p2Badge');
+      var p2Output = document.getElementById('p2Output');
+
+      function switchTab(tab) {
+        var isNotes = tab === 'notes';
+        tabNotesBtn.className = 'ez-seg-btn' + (isNotes ? ' is-active' : '');
+        tabTestBtn.className = 'ez-seg-btn' + (!isNotes ? ' is-active' : '');
+        tabNotesBtn.setAttribute('aria-selected', isNotes ? 'true' : 'false');
+        tabTestBtn.setAttribute('aria-selected', !isNotes ? 'true' : 'false');
+        tabNotesPanel.className = 'tab-panel' + (isNotes ? '' : ' is-hidden');
+        tabTestPanel.className = 'tab-panel' + (!isNotes ? '' : ' is-hidden');
+      }
+
+      tabNotesBtn.addEventListener('click', function () { switchTab('notes'); });
+      tabTestBtn.addEventListener('click', function () { switchTab('test'); });
+
       function setStatus(msg) {
         statusBadge.textContent = msg;
+      }
+
+      function showP2Result(label, ok, data) {
+        p2StatusText.textContent = label;
+        p2Badge.textContent = ok ? 'Đạt' : 'Lỗi';
+        p2Badge.className = 'ez-badge ' + (ok ? 'ez-badge-up' : 'ez-badge-down');
+        try {
+          p2Output.textContent = JSON.stringify(data, null, 2);
+        } catch (e) {
+          p2Output.textContent = String(data);
+        }
       }
 
       function render() {
@@ -294,6 +468,145 @@
           saveNotes();
         }
         render();
+      });
+
+      document.getElementById('btnTestSummary').addEventListener('click', function () {
+        Promise.all([
+          window.ezwallet.invoke('ledger.summary.get', {}),
+          window.ezwallet.invoke('ledger.wallets.list', {}),
+          window.ezwallet.invoke('ledger.categories.list', {}),
+          window.ezwallet.invoke('ledger.budgets.list', {}),
+          window.ezwallet.invoke('ledger.goals.list', {}),
+          window.ezwallet.invoke('ledger.loans.list', {}),
+          window.ezwallet.invoke('ledger.subscriptions.list', {})
+        ]).then(function (results) {
+          showP2Result('Tóm tắt sổ OK', true, {
+            totals: results[0].totals,
+            walletCount: (results[1].wallets || []).length,
+            categoryCount: (results[2].categories || []).length,
+            budgetCount: (results[3].budgets || []).length,
+            goalCount: (results[4].goals || []).length,
+            loanObjectiveCount: (results[5].loanObjectives || []).length,
+            subscriptionCount: (results[6].subscriptions || []).length
+          });
+        }).catch(function (err) {
+          showP2Result('Lỗi tóm tắt sổ', false, err);
+        });
+      });
+
+      document.getElementById('btnTestQuery').addEventListener('click', function () {
+        window.ezwallet.invoke('ledger.transactions.query', { limit: 5, offset: 0 })
+          .then(function (res) {
+            showP2Result('Truy vấn giao dịch OK', true, {
+              totalCount: res.totalCount,
+              hasMore: res.hasMore,
+              truncated: res.truncated,
+              items: res.items
+            });
+          })
+          .catch(function (err) {
+            showP2Result('Lỗi truy vấn giao dịch', false, err);
+          });
+      });
+
+      function sendSingleProposal(key) {
+        return window.ezwallet.invoke('ledger.draft.create', {
+          idempotencyKey: key,
+          title: 'Kiểm thử Plugin P2 (1 mục)',
+          amount: 15000,
+          direction: 'expense',
+          categoryHint: 'ăn uống',
+          note: 'Đề xuất thử nghiệm từ tab Kiểm thử P2'
+        });
+      }
+
+      document.getElementById('btnTestSingle').addEventListener('click', function () {
+        lastSingleKey = 'p2-single-' + Date.now();
+        sendSingleProposal(lastSingleKey)
+          .then(function (res) {
+            showP2Result('Đề xuất 1 giao dịch', true, { idempotencyKey: lastSingleKey, response: res });
+          })
+          .catch(function (err) {
+            showP2Result('Lỗi đề xuất 1 mục', false, err);
+          });
+      });
+
+      document.getElementById('btnTestSingleDup').addEventListener('click', function () {
+        sendSingleProposal(lastSingleKey)
+          .then(function (res) {
+            showP2Result('Test chống trùng khóa', res && res.status === 'duplicate', { idempotencyKey: lastSingleKey, response: res });
+          })
+          .catch(function (err) {
+            showP2Result('Lỗi test trùng khóa', false, err);
+          });
+      });
+
+      document.getElementById('btnTestBatch').addEventListener('click', function () {
+        var stamp = Date.now();
+        window.ezwallet.invoke('ledger.draft.createBatch', {
+          items: [
+            {
+              idempotencyKey: 'p2-batch-a-' + stamp,
+              title: 'Thử lô P2: Cà phê sáng',
+              amount: 25000,
+              direction: 'expense',
+              categoryHint: 'ăn uống'
+            },
+            {
+              idempotencyKey: 'p2-batch-b-' + stamp,
+              title: 'Thử lô P2: Hoàn tiền mặt',
+              amount: 10000,
+              direction: 'income',
+              categoryHint: 'khác'
+            }
+          ]
+        }).then(function (res) {
+          showP2Result('Đề xuất hàng loạt', true, res);
+        }).catch(function (err) {
+          showP2Result('Lỗi đề xuất hàng loạt', false, err);
+        });
+      });
+
+      document.getElementById('btnTestAiStatus').addEventListener('click', function () {
+        window.ezwallet.invoke('ai.status', {})
+          .then(function (res) {
+            showP2Result('Trạng thái AI', true, res);
+          })
+          .catch(function (err) {
+            showP2Result('Lỗi trạng thái AI', false, err);
+          });
+      });
+
+      document.getElementById('btnTestAiCall').addEventListener('click', function () {
+        window.ezwallet.invoke('ai.completeJson', {
+          systemPrompt: 'Trả lời JSON {"tip":"..."} ngắn gọn dưới 18 từ tiếng Việt.',
+          userPrompt: 'Gợi ý 1 mẹo tiết kiệm tiền cà phê.',
+          purpose: 'Kiểm thử cầu nối AI Giai đoạn 2',
+          maxTokens: 160
+        }).then(function (res) {
+          showP2Result('Gọi AI OK', true, res);
+        }).catch(function (err) {
+          showP2Result('Kết quả gọi AI', false, err);
+        });
+      });
+
+      document.getElementById('btnTestSecurity').addEventListener('click', function () {
+        var checks = {};
+        Promise.resolve()
+          .then(function () {
+            return window.ezwallet.invoke('http.get', { url: 'https://api.binance.com/api/v3/ping' })
+              .then(function () { checks.httpGet = 'UNEXPECTED_ALLOW'; })
+              .catch(function (e) { checks.httpGet = (e && e.code) ? e.code : String(e); });
+          })
+          .then(function () {
+            return window.ezwallet.invoke('transactions.delete', { id: 'any' })
+              .then(function () { checks.transactionsDelete = 'UNEXPECTED_ALLOW'; })
+              .catch(function (e) { checks.transactionsDelete = (e && e.code) ? e.code : String(e); });
+          })
+          .then(function () {
+            var ok = checks.httpGet === 'PERMISSION_DENIED' && checks.transactionsDelete === 'PERMISSION_DENIED';
+            showP2Result(ok ? 'Chặn bảo mật ĐẠT' : 'Chặn bảo mật LỖI', ok, checks);
+          });
       });
 
       function boot() {

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_features/plugins/services/plugin_js_bridge.dart';
+import 'package:budget/v2_features/plugins/services/plugin_ledger_read_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_network_proxy.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -224,5 +225,52 @@ void main() {
             .having((e) => e.code, 'code', 'KEY_LIMIT_EXCEEDED'),
       ),
     );
+  });
+
+  test('blocks unsigned network+ledger combination at runtime and denies direct mutations', () async {
+    final proxy = PluginNetworkProxy(
+      allowedDomains: const ['api.binance.com'],
+      dnsLookup: (_) async => [InternetAddress('8.8.8.8')],
+    );
+    final unsafeBridge = PluginJsBridge(
+      pluginId: 'unsigned-combo',
+      version: '1.0.0',
+      isOfficialSigned: false,
+      permissions: const ['network.public', 'ledger.summary.read'],
+      db: db,
+      themeContextProvider: () => const {},
+      networkProxy: proxy,
+      ledgerReadService: PluginLedgerReadService(db),
+    );
+
+    final netRes = await callBridge(
+      unsafeBridge,
+      '1',
+      'http.get',
+      {'url': 'https://api.binance.com/api/v3/ping'},
+    );
+    expect(netRes['ok'], isFalse);
+    expect((netRes['error'] as Map)['code'], 'ANTI_EXFILTRATION_BLOCKED');
+
+    final ledgerRes = await callBridge(unsafeBridge, '2', 'ledger.summary.get');
+    expect(ledgerRes['ok'], isFalse);
+    expect((ledgerRes['error'] as Map)['code'], 'ANTI_EXFILTRATION_BLOCKED');
+
+    final delRes = await callBridge(unsafeBridge, '3', 'transactions.delete');
+    expect(delRes['ok'], isFalse);
+    expect((delRes['error'] as Map)['code'], 'PERMISSION_DENIED');
+
+    final signedBridge = PluginJsBridge(
+      pluginId: 'signed-combo',
+      version: '1.0.0',
+      isOfficialSigned: true,
+      permissions: const ['network.public', 'ledger.summary.read'],
+      db: db,
+      themeContextProvider: () => const {},
+      networkProxy: proxy,
+      ledgerReadService: PluginLedgerReadService(db),
+    );
+    final signedSummary = await callBridge(signedBridge, '4', 'ledger.summary.get');
+    expect(signedSummary['ok'], isTrue);
   });
 }

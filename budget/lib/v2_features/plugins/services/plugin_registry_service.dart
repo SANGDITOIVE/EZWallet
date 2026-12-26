@@ -56,6 +56,17 @@ class OfficialPluginEntry {
   bool get hasNetworkAccess =>
       permissions.contains('network.public') && networkDomains.isNotEmpty;
 
+  bool get hasLedgerReadAccess =>
+      permissions.contains('ledger.summary.read') ||
+      permissions.contains('ledger.transactions.read');
+
+  bool get hasLedgerDraftAccess => permissions.contains('ledger.draft.create');
+
+  bool get hasAiAccess => permissions.contains('ai.invoke');
+
+  bool get combinesNetworkAndLedgerRead =>
+      hasNetworkAccess && hasLedgerReadAccess;
+
   factory OfficialPluginEntry.fromJson(Map<String, dynamic> json) {
     final id = _str(json, 'id');
     final version = _str(json, 'version');

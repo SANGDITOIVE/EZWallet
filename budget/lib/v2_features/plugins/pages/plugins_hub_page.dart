@@ -188,6 +188,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         bytes,
         allowReinstallMissing:
             existing != null && existing.installState == 'missing_files',
+        isOfficialSigned: true,
       );
       if (!mounted) return;
       _showToast(
@@ -356,6 +357,40 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     ),
                   ),
                 ],
+                if (entry.combinesNetworkAndLedgerRead) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: t.expenseSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: t.expense.withOpacity(0.55)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Cảnh báo bảo mật: Kết hợp đọc sổ & mạng',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: t.expense,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Plugin chính thức đã ký này vừa có quyền đọc dữ liệu sổ tài chính vừa truy cập các tên miền công khai bên dưới. Chỉ cài đặt nếu bạn tin tưởng mục đích của plugin.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: t.expense,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   'QUYỀN TRUY CẬP',
@@ -441,9 +476,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                 ],
                 const SizedBox(height: 12),
                 Text(
-                  entry.networkDomains.isNotEmpty
-                      ? 'Plugin không thể đọc hay tạo giao dịch trong sổ thu chi EZWallet.'
-                      : 'Hoàn toàn offline — không truy cập mạng và không đọc hay tạo giao dịch trong sổ EZWallet.',
+                  _buildConsentSummary(entry),
                   style: TextStyle(
                     fontSize: 12.5,
                     color: t.textTertiary,
@@ -678,6 +711,46 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   '${manifest?.author ?? 'EZWallet'} · v${plugin.activeVersion}',
                   style: TextStyle(fontSize: 13, color: t.textSecondary),
                 ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: plugin.isOfficialSigned ? t.incomeSoft : t.warningSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    plugin.isOfficialSigned
+                        ? 'Đã ký chính thức EZWallet'
+                        : 'Gói cài cục bộ / chưa ký chính thức',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: plugin.isOfficialSigned ? t.income : t.warning,
+                    ),
+                  ),
+                ),
+                if (manifest != null && manifest.combinesNetworkAndLedgerRead) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: t.expenseSoft,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: t.expense.withOpacity(0.5)),
+                    ),
+                    child: Text(
+                      'Cảnh báo: Plugin này kết hợp quyền đọc sổ tài chính và truy cập tên miền công khai.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: t.expense,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 if (manifest != null && manifest.description.isNotEmpty) ...[
                   Text(
@@ -730,6 +803,26 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     );
   }
 
+  String _buildConsentSummary(OfficialPluginEntry entry) {
+    final parts = <String>[];
+    if (entry.hasLedgerReadAccess) {
+      parts.add('chỉ đọc dữ liệu sổ tài chính');
+    } else {
+      parts.add('không đọc sổ tài chính');
+    }
+    if (entry.hasLedgerDraftAccess) {
+      parts.add('chỉ tạo đề xuất cần bạn xác nhận');
+    }
+    parts.add('không thể tự sửa hoặc xóa giao dịch');
+    if (entry.hasAiAccess) {
+      parts.add('không thấy API key AI của bạn');
+    }
+    final prefix = entry.hasNetworkAccess
+        ? 'Truy cập mạng có kiểm soát: '
+        : 'Hoàn toàn offline: ';
+    return '$prefix${parts.join(', ')}.';
+  }
+
   String _permissionLabel(String perm) {
     switch (perm) {
       case 'storage.own':
@@ -738,6 +831,14 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         return 'Đồng bộ giao diện sáng/tối và màu Pro của ứng dụng';
       case 'network.public':
         return 'Gọi dữ liệu công khai qua cổng kiểm soát tên miền của app';
+      case 'ledger.summary.read':
+        return 'Đọc tổng quan thu chi, ví, danh mục, ngân sách, mục tiêu & khoản vay (chỉ đọc)';
+      case 'ledger.transactions.read':
+        return 'Đọc danh sách giao dịch chi tiết (chỉ đọc, không được sửa/xóa)';
+      case 'ledger.draft.create':
+        return 'Đề xuất giao dịch mới (luôn cần bạn xác nhận trước khi lưu)';
+      case 'ai.invoke':
+        return 'Gọi trợ lý AI qua API key bạn đã cấu hình (plugin không thấy key)';
       default:
         return perm;
     }

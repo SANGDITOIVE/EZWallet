@@ -224,4 +224,27 @@ extension PluginDao on FinanceDatabase {
     summaries.sort((a, b) => a.pluginId.compareTo(b.pluginId));
     return summaries;
   }
+
+  Future<PluginProposalReceipt?> getPluginProposalReceipt(
+    String pluginId,
+    String idempotencyKey,
+  ) {
+    return (select(pluginProposalReceipts)
+          ..where((t) =>
+              t.pluginId.equals(pluginId) &
+              t.idempotencyKey.equals(idempotencyKey)))
+        .getSingleOrNull();
+  }
+
+  Future<void> insertPluginProposalReceipt(
+    PluginProposalReceiptsCompanion entry,
+  ) {
+    return into(pluginProposalReceipts).insertOnConflictUpdate(entry);
+  }
+
+  Future<int> clearPluginProposalReceipts(String pluginId) {
+    return (delete(pluginProposalReceipts)
+          ..where((t) => t.pluginId.equals(pluginId)))
+        .go();
+  }
 }

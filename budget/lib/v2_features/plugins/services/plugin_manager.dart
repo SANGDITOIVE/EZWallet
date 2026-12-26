@@ -291,9 +291,16 @@ class PluginManager {
   Future<InstalledPlugin> installFromBytes(
     Uint8List zipBytes, {
     bool allowReinstallMissing = false,
+    bool isOfficialSigned = false,
   }) async {
     final pkg = PluginPackageValidator.validateZipBytes(zipBytes);
     final manifest = pkg.manifest;
+    if (manifest.combinesNetworkAndLedgerRead && !isOfficialSigned) {
+      throw const PluginInstallException(
+        'COMBINED_NETWORK_LEDGER_FORBIDDEN',
+        'Plugin chưa được ký chính thức không được phép kết hợp quyền đọc sổ tài chính với truy cập mạng.',
+      );
+    }
     final existing = await db.getInstalledPlugin(manifest.id);
 
     if (existing != null &&
@@ -359,6 +366,7 @@ class PluginManager {
         pendingVersion: const Value(null),
         installState: const Value('active'),
         activeVerified: const Value(false),
+        isOfficialSigned: Value(isOfficialSigned),
         enabled: Value(existing?.enabled ?? true),
         manifestJson: Value(manifest.toJsonString()),
         packageSha256: Value(pkg.packageSha256),
@@ -391,6 +399,7 @@ class PluginManager {
     return installFromBytes(
       bytes,
       allowReinstallMissing: allowReinstallMissing,
+      isOfficialSigned: true,
     );
   }
 
@@ -408,6 +417,7 @@ class PluginManager {
     await _deleteIfExists(pluginDir);
     if (deleteData) {
       await db.clearPluginStorage(pluginId);
+      await db.clearPluginProposalReceipts(pluginId);
     }
   }
 

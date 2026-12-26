@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../database/demoModeManager.dart';
 import 'ai_provider_config.dart';
+import 'ai_quota_service.dart';
 
 /// Clean exception type for AI API errors (avoids `Bad state: Bad state:` prefixes).
 class AiProviderException implements Exception {
@@ -143,11 +144,13 @@ class MultiAiClient {
   final List<AiApiSlot> slots;
   final http.Client? client;
   final Duration timeout;
+  final SharedPreferences? usagePrefs;
 
   const MultiAiClient({
     required this.slots,
     this.client,
     this.timeout = const Duration(seconds: 20),
+    this.usagePrefs,
   });
 
   factory MultiAiClient.fromPrefs(
@@ -159,6 +162,7 @@ class MultiAiClient {
       slots: AiProviderConfig.activeSlots(prefs),
       client: client,
       timeout: timeout,
+      usagePrefs: prefs,
     );
   }
 
@@ -868,6 +872,16 @@ class MultiAiClient {
 
     final decoded = _safeDecodeBody(response);
     if (decoded is Map<String, dynamic>) {
+      final usage = decoded['usage'];
+      final totalTokens =
+          usage is Map ? ((usage['total_tokens'] as num?)?.toInt() ?? 0) : 0;
+      unawaited(
+        AiLocalUsageTracker.recordUsage(
+          usagePrefs,
+          slotId: slot.id,
+          tokens: totalTokens,
+        ),
+      );
       final choices = decoded['choices'];
       if (choices is List && choices.isNotEmpty) {
         final first = choices.first;
@@ -996,6 +1010,17 @@ class MultiAiClient {
 
     final decoded = _safeDecodeBody(response);
     if (decoded is Map<String, dynamic>) {
+      final usageMeta = decoded['usageMetadata'];
+      final totalTokens = usageMeta is Map
+          ? ((usageMeta['totalTokenCount'] as num?)?.toInt() ?? 0)
+          : 0;
+      unawaited(
+        AiLocalUsageTracker.recordUsage(
+          usagePrefs,
+          slotId: slot.id,
+          tokens: totalTokens,
+        ),
+      );
       final candidates = decoded['candidates'];
       if (candidates is List && candidates.isNotEmpty) {
         final first = candidates.first;
@@ -1104,6 +1129,18 @@ class MultiAiClient {
 
     final decoded = _safeDecodeBody(response);
     if (decoded is Map<String, dynamic>) {
+      final usage = decoded['usage'];
+      final totalTokens = usage is Map
+          ? (((usage['input_tokens'] as num?)?.toInt() ?? 0) +
+              ((usage['output_tokens'] as num?)?.toInt() ?? 0))
+          : 0;
+      unawaited(
+        AiLocalUsageTracker.recordUsage(
+          usagePrefs,
+          slotId: slot.id,
+          tokens: totalTokens,
+        ),
+      );
       final content = decoded['content'];
       if (content is List && content.isNotEmpty) {
         final text = content
