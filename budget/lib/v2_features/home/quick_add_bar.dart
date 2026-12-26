@@ -31,6 +31,7 @@ import 'package:budget/v2_core/voice/voice_model_manager.dart';
 import 'package:budget/v2_core/voice/voice_offline_sync_service.dart';
 import 'package:budget/v2_core/voice/voice_stt_isolate.dart';
 import 'package:budget/v2_core/voice/voice_transaction_parser.dart';
+import 'package:budget/v2_features/home/glyph_mound_voice_surface.dart';
 import 'package:budget/v2_features/home/quick_categories_service.dart';
 import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
@@ -919,18 +920,20 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                       final ProTokens? pro = context.maybePro;
                                       return AnimatedContainer(
                                         duration:
-                                            const Duration(milliseconds: 200),
+                                            const Duration(milliseconds: 220),
                                         curve: Curves.easeOutCubic,
-                                        height: isRecording ? 76 : 64,
+                                        height: isRecording ? 136 : 64,
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(
-                                              NotionMetrics.radiusCard),
+                                              isRecording
+                                                  ? 22
+                                                  : NotionMetrics.radiusCard),
                                           gradient: isRecording
                                               ? null
                                               : pro?.gradCard,
                                           color: isRecording
                                               ? (isDark
-                                                  ? const Color(0xFF0A0A0A)
+                                                  ? const Color(0xFF0B0B0B)
                                                   : const Color(0xFFFFFFFF))
                                               : (pro != null
                                                   ? null
@@ -939,11 +942,13 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                       : NotionColors
                                                           .pureWhite)),
                                           border: Border.all(
-                                            width: isRecording ? 1.25 : 1,
+                                            width: 1,
                                             color: isRecording
-                                                ? VoiceRecordingBlock
-                                                    .swiftMemoRed
-                                                    .withOpacity(0.55)
+                                                ? (isDark
+                                                    ? Colors.white
+                                                        .withOpacity(0.11)
+                                                    : Colors.black
+                                                        .withOpacity(0.10))
                                                 : (pro != null
                                                     ? pro.borderSubtle
                                                     : (isDark
@@ -955,13 +960,12 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                           boxShadow: isRecording
                                               ? [
                                                   BoxShadow(
-                                                    color: VoiceRecordingBlock
-                                                        .swiftMemoRed
+                                                    color: Colors.black
                                                         .withOpacity(isDark
-                                                            ? 0.24
+                                                            ? 0.55
                                                             : 0.14),
-                                                    blurRadius: 18,
-                                                    offset: const Offset(0, 6),
+                                                    blurRadius: 24,
+                                                    offset: const Offset(0, 10),
                                                   ),
                                                 ]
                                               : (pro != null
@@ -993,17 +997,254 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                         ),
                                         child: ClipRRect(
                                           borderRadius: BorderRadius.circular(
-                                              NotionMetrics.radiusCard),
-                                          child: Row(
+                                              isRecording
+                                                  ? 21
+                                                  : NotionMetrics.radiusCard),
+                                          child: Stack(
                                             children: [
-                                              if (isRecording && isTablet) ...[
-                                                // Explicit cancel button while recording (Tablet only)
-                                                SizedBox(
-                                                  width: 48,
-                                                  height: double.infinity,
+                                              // Full-bleed content layer: Glyph Mound spans the whole card while recording
+                                              Positioned.fill(
+                                                child: AnimatedSwitcher(
+                                                  duration: const Duration(
+                                                      milliseconds: 180),
+                                                  switchInCurve:
+                                                      Curves.easeOutCubic,
+                                                  switchOutCurve:
+                                                      Curves.easeInCubic,
+                                                  child: isRecording
+                                                      ? GlyphMoundVoiceSurface(
+                                                          key: const ValueKey(
+                                                              'inline_glyph_mound'),
+                                                          amplitude: _stt
+                                                              .amplitudeNotifier,
+                                                          partialTranscript: _stt
+                                                              .partialTranscriptNotifier,
+                                                          elapsed: _elapsed,
+                                                          listeningLabel:
+                                                              isVietnameseLocale(
+                                                                      context)
+                                                                  ? 'Đang nghe…'
+                                                                  : 'Listening…',
+                                                          textLeftInset:
+                                                              isTablet
+                                                                  ? 56.0
+                                                                  : 18.0,
+                                                          textRightInset: 78.0,
+                                                          timerRightInset: 18.0,
+                                                          moundCenterXFraction:
+                                                              0.45,
+                                                        )
+                                                      : Padding(
+                                                          key: const ValueKey(
+                                                              'idle_actions'),
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .only(
+                                                                  right: 58),
+                                                          child: Row(
+                                                            children: [
+                                                              Expanded(
+                                                                child:
+                                                                    _QuickClusterButton(
+                                                                  icon: pro !=
+                                                                          null
+                                                                      ? LucideIcons
+                                                                          .trendingDown
+                                                                      : Icons
+                                                                          .trending_down_rounded,
+                                                                  label: 'expense'
+                                                                      .tr(),
+                                                                  accent: pro
+                                                                          ?.expense ??
+                                                                      NotionColors
+                                                                          .coral,
+                                                                  onTap: () {
+                                                                    HapticService
+                                                                        .instance
+                                                                        .play(Haptic
+                                                                            .tap);
+                                                                    Navigator.of(
+                                                                            context)
+                                                                        .pop();
+                                                                    showCategoryFirstPickerAndForm(
+                                                                      widget
+                                                                          .parentContext,
+                                                                      isIncome:
+                                                                          false,
+                                                                      initialWalletPk:
+                                                                          widget
+                                                                              .initialWalletPk,
+                                                                    );
+                                                                  },
+                                                                ),
+                                                              ),
+                                                              _ClusterDivider(
+                                                                  isDark:
+                                                                      isDark),
+                                                              Expanded(
+                                                                child:
+                                                                    _QuickClusterButton(
+                                                                  icon: pro !=
+                                                                          null
+                                                                      ? LucideIcons
+                                                                          .trendingUp
+                                                                      : Icons
+                                                                          .trending_up_rounded,
+                                                                  label:
+                                                                      'income'
+                                                                          .tr(),
+                                                                  accent: pro
+                                                                          ?.income ??
+                                                                      NotionColors
+                                                                          .incomeGreen,
+                                                                  onTap: () {
+                                                                    HapticService
+                                                                        .instance
+                                                                        .play(Haptic
+                                                                            .tap);
+                                                                    Navigator.of(
+                                                                            context)
+                                                                        .pop();
+                                                                    showCategoryFirstPickerAndForm(
+                                                                      widget
+                                                                          .parentContext,
+                                                                      isIncome:
+                                                                          true,
+                                                                      initialWalletPk:
+                                                                          widget
+                                                                              .initialWalletPk,
+                                                                    );
+                                                                  },
+                                                                ),
+                                                              ),
+                                                              _ClusterDivider(
+                                                                  isDark:
+                                                                      isDark),
+                                                              Expanded(
+                                                                child:
+                                                                    DemoTourTarget(
+                                                                  id: DemoTourTargetIds
+                                                                      .quickAddTransfer,
+                                                                  borderRadius:
+                                                                      12,
+                                                                  child:
+                                                                      _QuickClusterButton(
+                                                                    icon: pro !=
+                                                                            null
+                                                                        ? LucideIcons
+                                                                            .arrowLeftRight
+                                                                        : Icons
+                                                                            .swap_horiz_rounded,
+                                                                    label: 'transfer'
+                                                                        .tr(),
+                                                                    accent: pro
+                                                                            ?.info ??
+                                                                        NotionColors
+                                                                            .notionBlue,
+                                                                    onTap: () {
+                                                                      HapticService
+                                                                          .instance
+                                                                          .play(Haptic
+                                                                              .tap);
+                                                                      Navigator.of(
+                                                                              context)
+                                                                          .pop();
+                                                                      _openTransferSheet(
+                                                                          widget
+                                                                              .parentContext);
+                                                                    },
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                              _ClusterDivider(
+                                                                  isDark:
+                                                                      isDark),
+                                                              SizedBox(
+                                                                width: 54,
+                                                                height: 64,
+                                                                child:
+                                                                    DemoTourTarget(
+                                                                  id: DemoTourTargetIds
+                                                                      .quickAddReceipt,
+                                                                  borderRadius:
+                                                                      12,
+                                                                  child:
+                                                                      InkWell(
+                                                                    onTap: () {
+                                                                      HapticService
+                                                                          .instance
+                                                                          .play(Haptic
+                                                                              .tap);
+                                                                      Navigator.of(
+                                                                              context)
+                                                                          .pop();
+                                                                      _runReceiptScan(
+                                                                        widget
+                                                                            .parentContext,
+                                                                        onScanCompleted:
+                                                                            widget
+                                                                                .onScanCompleted,
+                                                                      );
+                                                                    },
+                                                                    child:
+                                                                        Center(
+                                                                      child:
+                                                                          Container(
+                                                                        width:
+                                                                            42,
+                                                                        height:
+                                                                            42,
+                                                                        decoration:
+                                                                            BoxDecoration(
+                                                                          borderRadius:
+                                                                              BorderRadius.circular(NotionMetrics.radiusButton),
+                                                                          color: pro != null
+                                                                              ? (pro.isDark ? pro.brandLimeSoft : pro.bgElevated)
+                                                                              : (isDark ? primary.withOpacity(0.18) : NotionColors.skyTint),
+                                                                          border:
+                                                                              Border.all(
+                                                                            color: pro != null
+                                                                                ? (pro.isDark ? pro.brandLime.withOpacity(0.32) : pro.borderSubtle)
+                                                                                : (isDark ? primary.withOpacity(0.32) : NotionColors.hairlineBorder),
+                                                                          ),
+                                                                        ),
+                                                                        child:
+                                                                            Icon(
+                                                                          pro != null
+                                                                              ? LucideIcons.camera
+                                                                              : Icons.camera_alt_rounded,
+                                                                          size:
+                                                                              20,
+                                                                          color: pro != null
+                                                                              ? proIconColor(context)
+                                                                              : (isDark ? primary : NotionColors.notionBlue),
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                              _ClusterDivider(
+                                                                  isDark:
+                                                                      isDark),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                ),
+                                              ),
+                                              // Tablet fallback cancel button while recording
+                                              if (isRecording && isTablet)
+                                                Positioned(
+                                                  left: 8,
+                                                  bottom: 10,
+                                                  width: 40,
+                                                  height: 40,
                                                   child: Material(
                                                     color: Colors.transparent,
                                                     child: InkWell(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              20),
                                                       onTap: () {
                                                         HapticService.instance
                                                             .play(Haptic.tap);
@@ -1024,7 +1265,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                       child: Center(
                                                         child: Icon(
                                                           Icons.close_rounded,
-                                                          size: 21,
+                                                          size: 20,
                                                           color: isDark
                                                               ? Colors.white70
                                                               : Colors.black54,
@@ -1033,264 +1274,70 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                     ),
                                                   ),
                                                 ),
-                                                _ClusterDivider(isDark: isDark),
-                                              ],
-                                              Expanded(
-                                                child: AnimatedSwitcher(
-                                                  duration: const Duration(
-                                                      milliseconds: 180),
-                                                  switchInCurve:
-                                                      Curves.easeOutCubic,
-                                                  switchOutCurve:
-                                                      Curves.easeInCubic,
-                                                  child: isRecording
-                                                      ? VoiceInlineWaveformStrip(
-                                                          key: const ValueKey(
-                                                              'inline_wave'),
-                                                          amplitude: _stt
-                                                              .amplitudeNotifier,
-                                                          partialTranscript: _stt
-                                                              .partialTranscriptNotifier,
-                                                          elapsed: _elapsed,
-                                                        )
-                                                      : Row(
-                                                          key: const ValueKey(
-                                                              'idle_actions'),
-                                                          children: [
-                                                            Expanded(
-                                                              child:
-                                                                  _QuickClusterButton(
-                                                                icon: pro != null
-                                                                    ? LucideIcons
-                                                                        .trendingDown
-                                                                    : Icons
-                                                                        .trending_down_rounded,
-                                                                label: 'expense'
-                                                                    .tr(),
-                                                                accent: pro
-                                                                        ?.expense ??
-                                                                    NotionColors
-                                                                        .coral,
-                                                                onTap: () {
-                                                                  HapticService
-                                                                      .instance
-                                                                      .play(Haptic
-                                                                          .tap);
-                                                                  Navigator.of(
-                                                                          context)
-                                                                      .pop();
-                                                                  showCategoryFirstPickerAndForm(
-                                                                    widget
-                                                                        .parentContext,
-                                                                    isIncome:
-                                                                        false,
-                                                                    initialWalletPk:
-                                                                        widget
-                                                                            .initialWalletPk,
-                                                                  );
-                                                                },
-                                                              ),
-                                                            ),
-                                                            _ClusterDivider(
-                                                                isDark: isDark),
-                                                            Expanded(
-                                                              child:
-                                                                  _QuickClusterButton(
-                                                                icon: pro != null
-                                                                    ? LucideIcons
-                                                                        .trendingUp
-                                                                    : Icons
-                                                                        .trending_up_rounded,
-                                                                label: 'income'
-                                                                    .tr(),
-                                                                accent: pro
-                                                                        ?.income ??
-                                                                    NotionColors
-                                                                        .incomeGreen,
-                                                                onTap: () {
-                                                                  HapticService
-                                                                      .instance
-                                                                      .play(Haptic
-                                                                          .tap);
-                                                                  Navigator.of(
-                                                                          context)
-                                                                      .pop();
-                                                                  showCategoryFirstPickerAndForm(
-                                                                    widget
-                                                                        .parentContext,
-                                                                    isIncome:
-                                                                        true,
-                                                                    initialWalletPk:
-                                                                        widget
-                                                                            .initialWalletPk,
-                                                                  );
-                                                                },
-                                                              ),
-                                                            ),
-                                                            _ClusterDivider(
-                                                                isDark: isDark),
-                                                            Expanded(
-                                                              child:
-                                                                  DemoTourTarget(
-                                                                id: DemoTourTargetIds
-                                                                    .quickAddTransfer,
-                                                                borderRadius:
-                                                                    12,
-                                                                child:
-                                                                    _QuickClusterButton(
-                                                                  icon: pro !=
-                                                                          null
-                                                                      ? LucideIcons
-                                                                          .arrowLeftRight
-                                                                      : Icons
-                                                                          .swap_horiz_rounded,
-                                                                  label:
-                                                                      'transfer'
-                                                                          .tr(),
-                                                                  accent: pro
-                                                                          ?.info ??
-                                                                      NotionColors
-                                                                          .notionBlue,
-                                                                  onTap: () {
-                                                                    HapticService
-                                                                        .instance
-                                                                        .play(Haptic
-                                                                            .tap);
-                                                                    Navigator.of(
-                                                                            context)
-                                                                        .pop();
-                                                                    _openTransferSheet(
-                                                                        widget
-                                                                            .parentContext);
-                                                                  },
+                                              // Persistent Red Mic / Stop button pinned to exact bottom-right coordinates
+                                              // using a single Listener so hold-to-talk never loses pointer tracking across
+                                              // the idle -> recording morph.
+                                              Positioned(
+                                                right: 0,
+                                                bottom: 0,
+                                                width: 58,
+                                                height: 64,
+                                                child: Listener(
+                                                  key: const ValueKey(
+                                                      'quick_add_mic_listener'),
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
+                                                  onPointerDown:
+                                                      _onMicPointerDown,
+                                                  onPointerUp: _onMicPointerUp,
+                                                  onPointerCancel:
+                                                      _onMicPointerCancel,
+                                                  child: DemoTourTarget(
+                                                    id: isRecording
+                                                        ? DemoTourTargetIds
+                                                            .voiceStopButton
+                                                        : DemoTourTargetIds
+                                                            .quickAddMic,
+                                                    borderRadius: 12,
+                                                    child: Center(
+                                                      child: AnimatedContainer(
+                                                        duration:
+                                                            const Duration(
+                                                                milliseconds:
+                                                                    160),
+                                                        curve:
+                                                            Curves.easeOutCubic,
+                                                        width: isRecording
+                                                            ? 46
+                                                            : 42,
+                                                        height: isRecording
+                                                            ? 46
+                                                            : 42,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                  NotionMetrics
+                                                                      .radiusButton),
+                                                          color: isRecording
+                                                              ? VoiceRecordingBlock
+                                                                  .swiftMemoRed
+                                                              : VoiceRecordingBlock
+                                                                  .swiftMemoRed
+                                                                  .withOpacity(
+                                                                      isDark
+                                                                          ? 0.22
+                                                                          : 0.12),
+                                                          border: isRecording
+                                                              ? null
+                                                              : Border.all(
+                                                                  color: VoiceRecordingBlock
+                                                                      .swiftMemoRed
+                                                                      .withOpacity(
+                                                                          0.42),
                                                                 ),
-                                                              ),
-                                                            ),
-                                                            _ClusterDivider(
-                                                                isDark: isDark),
-                                                            SizedBox(
-                                                              width: 54,
-                                                              height: 64,
-                                                              child:
-                                                                  DemoTourTarget(
-                                                                id: DemoTourTargetIds
-                                                                    .quickAddReceipt,
-                                                                borderRadius:
-                                                                    12,
-                                                                child: InkWell(
-                                                                  onTap: () {
-                                                                    HapticService
-                                                                        .instance
-                                                                        .play(Haptic
-                                                                            .tap);
-                                                                    Navigator.of(
-                                                                            context)
-                                                                        .pop();
-                                                                    _runReceiptScan(
-                                                                      widget
-                                                                          .parentContext,
-                                                                      onScanCompleted:
-                                                                          widget
-                                                                              .onScanCompleted,
-                                                                    );
-                                                                  },
-                                                                  child: Center(
-                                                                  child:
-                                                                      Container(
-                                                                    width: 42,
-                                                                    height: 42,
-                                                                    decoration:
-                                                                        BoxDecoration(
-                                                                      borderRadius:
-                                                                          BorderRadius.circular(
-                                                                              NotionMetrics.radiusButton),
-                                                                      color: pro !=
-                                                                              null
-                                                                          ? (pro.isDark
-                                                                              ? pro.brandLimeSoft
-                                                                              : pro.bgElevated)
-                                                                          : (isDark
-                                                                              ? primary.withOpacity(0.18)
-                                                                              : NotionColors.skyTint),
-                                                                      border: Border
-                                                                          .all(
-                                                                        color: pro !=
-                                                                                null
-                                                                            ? (pro.isDark
-                                                                                ? pro.brandLime.withOpacity(0.32)
-                                                                                : pro.borderSubtle)
-                                                                            : (isDark
-                                                                                ? primary.withOpacity(0.32)
-                                                                                : NotionColors.hairlineBorder),
-                                                                      ),
-                                                                    ),
-                                                                    child: Icon(
-                                                                      pro != null
-                                                                          ? LucideIcons
-                                                                              .camera
-                                                                          : Icons
-                                                                              .camera_alt_rounded,
-                                                                      size: 20,
-                                                                      color: pro !=
-                                                                              null
-                                                                          ? proIconColor(
-                                                                              context)
-                                                                          : (isDark
-                                                                              ? primary
-                                                                              : NotionColors.notionBlue),
-                                                                    ),
-                                                                  ),
-                                                                ),
-                                                              ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                ),
-                                              ),
-                                              _ClusterDivider(isDark: isDark),
-                                              // Persistent Mic / Stop cell:
-                                              // - When recording: crisp dedicated InkWell Stop button (never stuck on pointer state).
-                                              // - When idle: zero-delay Listener for both Hold and Tap modes.
-                                              SizedBox(
-                                                width: isRecording && isTablet
-                                                    ? 64
-                                                    : 58,
-                                                height: double.infinity,
-                                                child: isRecording
-                                                    ? DemoTourTarget(
-                                                        id: DemoTourTargetIds
-                                                            .voiceStopButton,
-                                                        borderRadius: 12,
-                                                        child: Material(
-                                                        color: Colors.transparent,
-                                                        child: InkWell(
-                                                          onTap: () {
-                                                            _activePointerId =
-                                                                null;
-                                                            _stopOnPointerUp =
-                                                                false;
-                                                            if (_isStartingRecording) {
-                                                              _pendingStopAfterStart =
-                                                                  true;
-                                                            } else {
-                                                              unawaited(
-                                                                  _finalizeAndProcessVoice());
-                                                            }
-                                                          },
-                                                          child: Center(
-                                                            child: Container(
-                                                              width: 46,
-                                                              height: 46,
-                                                              decoration:
-                                                                  BoxDecoration(
-                                                                borderRadius:
-                                                                    BorderRadius.circular(
-                                                                        NotionMetrics
-                                                                            .radiusButton),
-                                                                color: VoiceRecordingBlock
-                                                                    .swiftMemoRed,
-                                                                boxShadow: [
+                                                          boxShadow: isRecording
+                                                              ? [
                                                                   BoxShadow(
                                                                     color: VoiceRecordingBlock
                                                                         .swiftMemoRed
@@ -1299,79 +1346,32 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                     blurRadius:
                                                                         12,
                                                                   ),
-                                                                ],
-                                                              ),
-                                                              child: Icon(
-                                                                Icons
-                                                                    .stop_rounded,
-                                                                size: isTablet
-                                                                    ? 26
-                                                                    : 24,
-                                                                color: Colors
-                                                                    .white,
-                                                              ),
-                                                            ),
-                                                          ),
+                                                                ]
+                                                              : null,
                                                         ),
-                                                      ),
-                                                      )
-                                                    : DemoTourTarget(
-                                                        id: DemoTourTargetIds
-                                                            .quickAddMic,
-                                                        borderRadius: 12,
-                                                        child: Listener(
-                                                        behavior: HitTestBehavior
-                                                            .opaque,
-                                                        onPointerDown:
-                                                            _onMicPointerDown,
-                                                        onPointerUp:
-                                                            _onMicPointerUp,
-                                                        onPointerCancel:
-                                                            _onMicPointerCancel,
-                                                        child: Center(
-                                                          child:
-                                                              AnimatedContainer(
-                                                            duration:
-                                                                const Duration(
-                                                                    milliseconds:
-                                                                        160),
-                                                            curve: Curves
-                                                                .easeOutCubic,
-                                                            width: 42,
-                                                            height: 42,
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              borderRadius:
-                                                                  BorderRadius.circular(
-                                                                      NotionMetrics
-                                                                          .radiusButton),
-                                                              color: VoiceRecordingBlock
-                                                                  .swiftMemoRed
-                                                                  .withOpacity(
-                                                                      isDark
-                                                                          ? 0.22
-                                                                          : 0.12),
-                                                              border: Border.all(
-                                                                color: VoiceRecordingBlock
-                                                                    .swiftMemoRed
-                                                                    .withOpacity(
-                                                                        0.42),
-                                                              ),
-                                                            ),
-                                                            child: Icon(
-                                                              pro != null
+                                                        child: Icon(
+                                                          isRecording
+                                                              ? Icons
+                                                                  .stop_rounded
+                                                              : (pro != null
                                                                   ? LucideIcons
                                                                       .mic
                                                                   : Icons
-                                                                      .mic_rounded,
-                                                              size: 21,
-                                                              color: VoiceRecordingBlock
+                                                                      .mic_rounded),
+                                                          size: isRecording
+                                                              ? (isTablet
+                                                                  ? 26
+                                                                  : 24)
+                                                              : 21,
+                                                          color: isRecording
+                                                              ? Colors.white
+                                                              : VoiceRecordingBlock
                                                                   .swiftMemoRed,
-                                                            ),
-                                                          ),
                                                         ),
                                                       ),
-                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
                                             ],
                                           ),

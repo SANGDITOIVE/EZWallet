@@ -59,6 +59,8 @@ class BubbleItem extends StatefulWidget {
     required this.semanticPositionLabel,
     required this.onSelect,
     this.focusNode,
+    this.circleTopOffset,
+    this.chipTopOffset,
   });
 
   final BubbleItemData data;
@@ -69,6 +71,8 @@ class BubbleItem extends StatefulWidget {
   final String semanticPositionLabel;
   final VoidCallback onSelect;
   final FocusNode? focusNode;
+  final double? circleTopOffset;
+  final double? chipTopOffset;
 
   @override
   State<BubbleItem> createState() => _BubbleItemState();
@@ -300,21 +304,49 @@ class _BubbleItemState extends State<BubbleItem> {
               ),
             ],
           )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: widget.labelOnLeft
-                ? <Widget>[
-                    chip,
-                    const SizedBox(width: DockTokens.labelChipGap),
-                    circle,
-                  ]
-                : <Widget>[
-                    circle,
-                    const SizedBox(width: DockTokens.labelChipGap),
-                    chip,
-                  ],
-          );
+        : (widget.circleTopOffset != null && widget.chipTopOffset != null
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: widget.labelOnLeft
+                    ? <Widget>[
+                        Padding(
+                          padding: EdgeInsets.only(top: widget.chipTopOffset!),
+                          child: chip,
+                        ),
+                        const SizedBox(width: DockTokens.labelChipGap),
+                        Padding(
+                          padding: EdgeInsets.only(top: widget.circleTopOffset!),
+                          child: circle,
+                        ),
+                      ]
+                    : <Widget>[
+                        Padding(
+                          padding: EdgeInsets.only(top: widget.circleTopOffset!),
+                          child: circle,
+                        ),
+                        const SizedBox(width: DockTokens.labelChipGap),
+                        Padding(
+                          padding: EdgeInsets.only(top: widget.chipTopOffset!),
+                          child: chip,
+                        ),
+                      ],
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: widget.labelOnLeft
+                    ? <Widget>[
+                        chip,
+                        const SizedBox(width: DockTokens.labelChipGap),
+                        circle,
+                      ]
+                    : <Widget>[
+                        circle,
+                        const SizedBox(width: DockTokens.labelChipGap),
+                        chip,
+                      ],
+              ));
 
     return Semantics(
       button: true,
@@ -614,23 +646,41 @@ class _BubbleMenuState extends State<BubbleMenu>
               ? (curX - half - DockTokens.labelChipGap - safe.left - 8.0)
               : (safe.right - 8.0 - (curX + half + DockTokens.labelChipGap));
           final double inlinePanelMaxW =
-              math.max(160.0, math.min(296.0, availInlineW));
+              math.max(120.0, math.min(312.0, availInlineW));
           final double effectiveLabelMaxW =
               isActiveInline ? inlinePanelMaxW : p.labelMaxWidth;
           final double estimatedChipW =
               effectiveLabelMaxW + DockTokens.labelChipGap;
-          final double boxHeight = isActiveInline ? 76.0 : p.diameter;
+          final double pillHeight = isActiveInline
+              ? (data.morphToStopSquare ? 120.0 : 76.0)
+              : p.diameter;
+          final double minPillTop = safe.top + 8.0;
+          final double maxPillTop =
+              math.max(minPillTop, safe.bottom - 8.0 - pillHeight);
+          final double pillTop = isActiveInline
+              ? (curY - pillHeight / 2.0).clamp(minPillTop, maxPillTop)
+              : (curY - half);
+          final double boxTop = isActiveInline
+              ? math.min(curY - half, pillTop)
+              : (curY - half);
+          final double boxBottom = isActiveInline
+              ? math.max(curY + half, pillTop + pillHeight)
+              : (curY + half);
+          final double boxHeight = boxBottom - boxTop;
+          final double? circleTopOffset =
+              isActiveInline ? ((curY - half) - boxTop) : null;
+          final double? chipTopOffset =
+              isActiveInline ? (pillTop - boxTop) : null;
           final double left = p.labelOnLeft
               ? (curX - half - estimatedChipW)
               : (curX - half);
-          final double top = curY - boxHeight / 2.0;
           final bool dimThis = hasActiveItem && !data.isActive;
 
           children.add(
             Positioned(
               key: ValueKey<String>('bubble_pos_${data.id}'),
               left: left,
-              top: top,
+              top: boxTop,
               width: p.diameter + estimatedChipW,
               height: boxHeight,
               child: IgnorePointer(
@@ -643,9 +693,13 @@ class _BubbleMenuState extends State<BubbleMenu>
                       ? 0.0
                       : (raw.clamp(0.0, 1.0) * (dimThis ? 0.14 : 1.0)),
                   child: Align(
-                    alignment: p.labelOnLeft
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
+                    alignment: isActiveInline
+                        ? (p.labelOnLeft
+                            ? Alignment.topRight
+                            : Alignment.topLeft)
+                        : (p.labelOnLeft
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft),
                     child: BubbleItem(
                       key: ValueKey<String>('bubble_item_${data.id}'),
                       data: data,
@@ -653,6 +707,8 @@ class _BubbleMenuState extends State<BubbleMenu>
                       diameter: p.diameter,
                       labelOnLeft: p.labelOnLeft,
                       labelMaxWidth: effectiveLabelMaxW,
+                      circleTopOffset: circleTopOffset,
+                      chipTopOffset: chipTopOffset,
                       semanticPositionLabel:
                           widget.positionLabelBuilder(i + 1, totalSemantic),
                       focusNode: _focusNodes[i],

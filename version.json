@@ -1,9 +1,9 @@
 {
-  "versionCode": 2496,
-  "versionName": "5.25.5",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.5%2B2496/ezwallet-5.25.5%2B2496.apk",
-  "sha256": "fac1e40c6904893bc540c42e0d47b6f7f6465cab15f71617a579183de2b241bc",
-  "changelog": "Cập nhật mặc định và sửa lỗi nhận diện giọng nói lần đầu:\n- Mặc định bật phản hồi rung (haptic feedback) ở mức Nhẹ (light) trên toàn ứng dụng và native Android.\n- Sửa lỗi cốt lõi khi cấp quyền Micro lần đầu trong ứng dụng khiến STT không nhận diện được giọng nói: tách bước xin quyền khỏi hiệu ứng ghi âm, chờ Activity resume + AudioPolicyService ổn định, chống kẹt semaphore của AudioRecorder, tự động thử lại luồng PCM khi bị câm/0 và thêm fallback giải mã trực tiếp khi Silero VAD bỏ sót.\n- Đặt đơn vị tiền tệ mặc định là VNĐ (0 chữ số thập phân) trên toàn bộ ví và màn hình khởi tạo.",
+  "versionCode": 2497,
+  "versionName": "5.25.6",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.25.6%2B2497/ezwallet-5.25.6.2497.apk",
+  "sha256": "5562ec3adf620b44b16fd120cb514fe73b1be35a1972e0019a2bee18f9cb1ac3",
+  "changelog": "Nâng cấp hiệu ứng ghi âm giao dịch Glyph Mound:\n- Áp dụng hiệu ứng Glyph Mound (đồi ký tự ASCII phát sáng, hạt bay theo quỹ đạo từ đỉnh đồi tới từng từ và tia hạt phản hồi âm lượng) cho trạng thái đang ghi âm trên Điện thoại (136px) và Máy tính bảng (120px).\n- Hỗ trợ đầy đủ cả giao diện tối (nền đen #0B0B0B, chữ/hạt trắng) và sáng (nền trắng #FFFFFF, chữ/hạt đen).\n- Giữ nguyên nút mic/stop màu đỏ tại đúng tọa độ cũ, không đứt cử chỉ giữ để nói (hold-to-talk) hay chạm để bật/tắt.\n- Tối ưu căn chỉnh vùng an toàn trên Tablet (sát mép trên/dưới, split-screen 600dp, List Mode) và giữ nguyên hiệu ứng xử lý AI hiện tại.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-25T18:00:00Z"
+  "publishedAt": "2026-12-26T09:24:19Z"
 }

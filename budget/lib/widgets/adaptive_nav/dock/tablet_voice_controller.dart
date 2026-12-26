@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/v2_core/voice/voice_model_manager.dart';
 import 'package:budget/v2_core/voice/voice_stt_isolate.dart';
+import 'package:budget/v2_features/home/glyph_mound_voice_surface.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
 import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/widgets/adaptive_nav/dock/dock_tokens.dart';
@@ -412,41 +413,45 @@ class TabletInlineVoicePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final double targetWidth = math.min(296.0, math.max(176.0, maxWidth));
+    final double targetWidth = math.min(312.0, math.max(120.0, maxWidth));
 
     if (controller.isRecording) {
-      return ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: math.min(220.0, targetWidth),
-          maxWidth: targetWidth,
-          minHeight: 56.0,
-          maxHeight: 74.0,
-        ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xF212141A) : const Color(0xF8FFFFFF),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: VoiceRecordingBlock.swiftMemoRed.withOpacity(0.55),
-              width: 1.25,
-            ),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: VoiceRecordingBlock.swiftMemoRed
-                    .withOpacity(isDark ? 0.28 : 0.16),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-              ...skin.shadow,
-            ],
+      const double targetHeight = 120.0;
+      return Container(
+        width: targetWidth,
+        height: targetHeight,
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF0B0B0B) : const Color(0xFFFFFFFF),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withOpacity(0.11)
+                : Colors.black.withOpacity(0.10),
+            width: 1.0,
           ),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.50 : 0.14),
+              blurRadius: 22,
+              offset: const Offset(0, 8),
+            ),
+            ...skin.shadow,
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(21),
           child: ValueListenableBuilder<Duration>(
             valueListenable: controller.elapsedNotifier,
             builder: (_, Duration elapsed, __) {
-              return VoiceInlineWaveformStrip(
+              return GlyphMoundVoiceSurface(
                 amplitude: controller.stt.amplitudeNotifier,
                 partialTranscript: controller.stt.partialTranscriptNotifier,
                 elapsed: elapsed,
+                listeningLabel: isVi ? 'Đang nghe…' : 'Listening…',
+                textLeftInset: 16.0,
+                textRightInset: 64.0,
+                timerRightInset: 14.0,
+                moundCenterXFraction: 0.50,
               );
             },
           ),
