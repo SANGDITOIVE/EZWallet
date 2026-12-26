@@ -1,0 +1,16 @@
+{
+  "id": "loan-installment-lab",
+  "name": "So sánh vay & Trả góp",
+  "version": "1.0.0",
+  "description": "Tính lãi thực trả góp 0%, dư nợ giảm dần và kế hoạch trả nợ sớm.",
+  "entry": "index.html",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.summary.read",
+    "ledger.draft.create",
+    "ai.invoke"
+  ],
+  "networkDomains": [],
+  "author": "EZWallet"
+}

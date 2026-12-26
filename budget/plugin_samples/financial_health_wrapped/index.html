@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Sức khỏe Tài chính</title>
+  <style>
+    .art-head { display: flex; align-items: center; gap: 12px; }
+    .art-thumb {
+      width: 52px; height: 52px; border-radius: 14px; object-fit: cover;
+      border: 1px solid var(--ez-border); background: var(--ez-bg-elevated); flex-shrink: 0;
+    }
+    .art-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .art-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ez-text-2); }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack-md { display: flex; flex-direction: column; gap: 12px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .gauge-wrap { display: flex; align-items: center; gap: 16px; }
+    .gauge-svg { width: 108px; height: 108px; flex-shrink: 0; }
+    .pillar-row { padding: 12px 14px; border-bottom: 0.75px solid var(--ez-border); }
+    .pillar-row:last-child { border-bottom: 0; }
+    .track { height: 6px; border-radius: 999px; background: var(--ez-bg-elevated); overflow: hidden; margin-top: 6px; }
+    .fill { height: 100%; border-radius: 999px; background: var(--ez-income); }
+    .fill.is-warn { background: var(--ez-warning); }
+    .fill.is-low { background: var(--ez-expense); }
+    .stat-tile {
+      padding: 12px 14px; border-radius: var(--ez-radius-sm);
+      border: 1px solid var(--ez-border); background: var(--ez-surface);
+    }
+    .stat-label { font-size: 11.5px; color: var(--ez-text-3); font-weight: 600; }
+    .stat-val { font-size: 16px; font-weight: 700; margin-top: 3px; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; left: 16px; right: 16px; bottom: 18px; padding: 11px 14px;
+      border-radius: 12px; border: 1px solid var(--ez-border-strong);
+      background: var(--ez-bg-elevated-2); color: var(--ez-text); font-size: 13px;
+      text-align: center; opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 160ms ease, transform 160ms ease; z-index: 60;
+    }
+    .toast.is-show { opacity: 1; transform: translateY(0); }
+    .ez-btn:focus-visible { outline: 2px solid var(--ez-accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="ez-page">
+    <section class="ez-card art-head">
+      <img src="art.webp" alt="Sức khỏe tài chính" class="art-thumb" />
+      <div style="min-width:0;flex:1">
+        <h1 class="art-title">Sức khỏe Tài chính</h1>
+        <p class="art-sub">Chấm điểm và tổng kết thói quen chi tiêu tháng này.</p>
+      </div>
+      <button type="button" class="ez-btn" id="btnRefresh" style="min-height:36px;padding:0 12px;font-size:12.5px">Tính lại</button>
+    </section>
+
+    <section class="ez-hero">
+      <div class="gauge-wrap">
+        <svg class="gauge-svg" viewBox="0 0 120 120" role="img" aria-label="Điểm sức khỏe tài chính">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="var(--ez-border)" stroke-width="10" />
+          <circle id="gaugeArc" cx="60" cy="60" r="50" fill="none" stroke="var(--ez-income)" stroke-width="10"
+            stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" transform="rotate(-90 60 60)" />
+          <text x="60" y="62" text-anchor="middle" font-size="30" font-weight="700" fill="var(--ez-text)" class="ez-num" id="scoreNum">—</text>
+          <text x="60" y="80" text-anchor="middle" font-size="11" fill="var(--ez-text-3)">/ 100 điểm</text>
+        </svg>
+        <div style="min-width:0;flex:1">
+          <div style="font-size:17px;font-weight:700" id="scoreGrade">Đang tổng hợp...</div>
+          <div class="ez-subtle" style="font-size:12.5px;margin-top:4px;line-height:1.4" id="scoreSummary">Đọc số liệu thu chi, ngân sách, mục tiêu và nợ hiện có.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stack-sm">
+      <div class="ez-section-title">4 trụ cột tài chính</div>
+      <div class="ez-list" id="pillarsWrap"></div>
+    </section>
+
+    <section class="stack-sm">
+      <div class="ez-section-title">Tổng kết tháng này</div>
+      <div class="grid-2" id="wrappedGrid"></div>
+    </section>
+
+    <section class="ez-card stack-sm hidden" id="aiCard">
+      <div class="row-between">
+        <span style="font-size:14px;font-weight:700">Nhận xét cá nhân (AI)</span>
+        <button type="button" class="ez-btn ez-btn-primary" id="btnAskAi" style="min-height:34px;padding:0 12px;font-size:12.5px">Phân tích</button>
+      </div>
+      <div id="aiResult" class="ez-notice hidden" style="white-space:pre-wrap;line-height:1.5"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var aiAvailable = false;
+      var lastSnapshot = null;
+      var toastTimer = null;
+
+      function fmtVnd(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' đ'; }
+      function fmtShort(n) {
+        var abs = Math.abs(n);
+        if (abs >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + ' tỷ';
+        if (abs >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' tr';
+        return Math.round(n).toLocaleString('vi-VN') + ' đ';
+      }
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        el.textContent = msg; el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2200);
+      }
+      async function invoke(method, params) {
+        if (!window.ezwallet || typeof window.ezwallet.invoke !== 'function') throw new Error('BRIDGE_UNAVAILABLE');
+        return window.ezwallet.invoke(method, params || {});
+      }
+
+      function computeScore(cur, prev, budgets, loans, txs) {
+        var inc = Math.max(0, Number(cur.totals && cur.totals.incomeMinor) || 0);
+        var exp = Math.max(0, Number(cur.totals && cur.totals.expenseMinor) || 0);
+        var bal = Math.max(0, Number(cur.totalBalanceMinor) || 0);
+
+        // 1. Tỷ lệ tiết kiệm (30 điểm)
+        var savRate = inc > 0 ? Math.max(0, (inc - exp) / inc) : 0;
+        var pSave = Math.min(30, Math.round(savRate * 100)); // 30% savings = full 30 pts
+
+        // 2. Kỷ luật ngân sách (25 điểm)
+        var activeB = (budgets.budgets || []).filter(function (b) { return !b.archived && !b.income && b.limitMinor > 0; });
+        var pBudget = 18;
+        if (activeB.length) {
+          var ok = activeB.filter(function (b) { return b.spentMinor <= b.limitMinor; }).length;
+          pBudget = Math.round((ok / activeB.length) * 25);
+        }
+
+        // 3. Quỹ dự phòng (25 điểm) -> 6 tháng chi tiêu = 25 điểm
+        var runway = exp > 0 ? (bal / exp) : (bal > 0 ? 6 : 0);
+        var pRunway = Math.min(25, Math.round((runway / 6) * 25));
+
+        // 4. An toàn nợ (20 điểm)
+        var debtTotal = Math.max(0, Number(loans.debtTotalMinor) || 0);
+        var debtRatio = bal > 0 ? (debtTotal / Math.max(bal, inc * 3 || 1)) : (debtTotal > 0 ? 1 : 0);
+        var pDebt = Math.max(0, Math.min(20, Math.round(20 - debtRatio * 20)));
+
+        var total = pSave + pBudget + pRunway + pDebt;
+
+        // Wrapped stats from transactions
+        var now = new Date();
+        var daysElapsed = now.getDate();
+        var spendDays = Object.create(null);
+        var maxTx = null;
+        var weekendSpend = 0, weekdaySpend = 0;
+        (txs.transactions || []).forEach(function (tx) {
+          if (tx.income) return;
+          var amt = Math.abs(Number(tx.amountMinor) || 0);
+          var d = new Date(tx.dateCreated || tx.occurredAt || Date.now());
+          spendDays[d.getDate()] = true;
+          if (!maxTx || amt > maxTx.amt) maxTx = { name: tx.name || 'Chi tiêu', amt: amt };
+          var dow = d.getDay();
+          if (dow === 0 || dow === 6) weekendSpend += amt; else weekdaySpend += amt;
+        });
+        var noSpendDays = Math.max(0, daysElapsed - Object.keys(spendDays).length);
+        var topCat = (cur.topExpenseCategories && cur.topExpenseCategories[0]) || null;
+        var prevExp = Math.max(0, Number(prev.totals && prev.totals.expenseMinor) || 0);
+        var momPct = prevExp > 0 ? Math.round(((exp - prevExp) / prevExp) * 100) : null;
+
+        return {
+          total: total,
+          savRatePct: Math.round(savRate * 100),
+          runwayMonths: Number(runway.toFixed(1)),
+          pillars: [
+            { name: 'Tỷ lệ tiết kiệm', score: pSave, max: 30, note: inc > 0 ? ('Đang giữ ' + Math.round(savRate * 100) + '% thu nhập') : 'Chưa có thu nhập tháng này' },
+            { name: 'Kỷ luật ngân sách', score: pBudget, max: 25, note: activeB.length ? (activeB.filter(function (b) { return b.spentMinor <= b.limitMinor; }).length + '/' + activeB.length + ' ngân sách trong hạn mức') : 'Chưa lập ngân sách chi' },
+            { name: 'Quỹ dự phòng', score: pRunway, max: 25, note: 'Đủ sống khoảng ' + runway.toFixed(1).replace('.', ',') + ' tháng' },
+            { name: 'Mức độ an toàn nợ', score: pDebt, max: 20, note: debtTotal > 0 ? ('Đang nợ ' + fmtShort(debtTotal)) : 'Không có nợ ghi nhận' }
+          ],
+          wrapped: {
+            inc: inc, exp: exp, net: inc - exp,
+            topCat: topCat ? (topCat.name + ' (' + Math.round(topCat.sharePct) + '%)') : 'Chưa có',
+            maxTx: maxTx ? (maxTx.name + ' · ' + fmtShort(maxTx.amt)) : 'Chưa có',
+            noSpendDays: noSpendDays + ' ngày',
+            momText: momPct === null ? 'Chưa có kỳ trước' : ((momPct > 0 ? '+' : '') + momPct + '% so với tháng trước'),
+            weekendShare: exp > 0 ? Math.round((weekendSpend / Math.max(1, weekendSpend + weekdaySpend)) * 100) + '%' : '0%'
+          }
+        };
+      }
+
+      function render(data) {
+        var arc = document.getElementById('gaugeArc');
+        var circum = 314.16;
+        arc.setAttribute('stroke-dashoffset', String(circum * (1 - data.total / 100)));
+        var strokeVar = data.total >= 75 ? 'var(--ez-income)' : (data.total >= 50 ? 'var(--ez-warning)' : 'var(--ez-expense)');
+        arc.setAttribute('stroke', strokeVar);
+        document.getElementById('scoreNum').textContent = String(data.total);
+        var grade = data.total >= 80 ? 'Rất vững vàng' : (data.total >= 65 ? 'Khá ổn định' : (data.total >= 45 ? 'Cần cân đối thêm' : 'Cần ưu tiên kiểm soát chi'));
+        document.getElementById('scoreGrade').textContent = grade;
+        document.getElementById('scoreSummary').textContent = 'Thu ròng tháng này: ' + fmtShort(data.wrapped.net) + ' · ' + data.wrapped.momText;
+
+        document.getElementById('pillarsWrap').innerHTML = data.pillars.map(function (p) {
+          var pct = Math.round((p.score / p.max) * 100);
+          var cls = pct >= 70 ? '' : (pct >= 45 ? 'is-warn' : 'is-low');
+          return '<div class="pillar-row">' +
+            '<div class="row-between"><span style="font-weight:600">' + escapeHtml(p.name) + '</span>' +
+            '<span class="ez-num" style="font-weight:700">' + p.score + '/' + p.max + '</span></div>' +
+            '<div class="ez-subtle" style="font-size:12px;margin-top:2px">' + escapeHtml(p.note) + '</div>' +
+            '<div class="track"><div class="fill ' + cls + '" style="width:' + pct + '%"></div></div>' +
+            '</div>';
+        }).join('');
+
+        var tiles = [
+          ['Danh mục chi nhiều nhất', data.wrapped.topCat],
+          ['Khoản chi lớn nhất', data.wrapped.maxTx],
+          ['Ngày không tiêu tiền', data.wrapped.noSpendDays],
+          ['Tỷ trọng chi cuối tuần', data.wrapped.weekendShare],
+          ['Tổng thu tháng', fmtShort(data.wrapped.inc)],
+          ['Tổng chi tháng', fmtShort(data.wrapped.exp)]
+        ];
+        document.getElementById('wrappedGrid').innerHTML = tiles.map(function (t) {
+          return '<div class="stat-tile"><div class="stat-label">' + escapeHtml(t[0]) +
+            '</div><div class="stat-val ez-num">' + escapeHtml(t[1]) + '</div></div>';
+        }).join('');
+      }
+
+      async function loadAll() {
+        var now = new Date();
+        var curFrom = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+        var curTo = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999).toISOString();
+        var prevFrom = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
+        var prevTo = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999).toISOString();
+
+        try {
+          var cur = await invoke('ledger.summary.get', { from: curFrom, to: curTo });
+          var prev = await invoke('ledger.summary.get', { from: prevFrom, to: prevTo });
+          var budgets = await invoke('ledger.budgets.list', {});
+          var loans = await invoke('ledger.loans.list', {});
+          var txs = await invoke('ledger.transactions.query', { from: curFrom, to: curTo, limit: 200 });
+          lastSnapshot = computeScore(cur || {}, prev || {}, budgets || {}, loans || {}, txs || {});
+          render(lastSnapshot);
+        } catch (err) {
+          document.getElementById('scoreGrade').textContent = 'Chưa đọc được sổ';
+          document.getElementById('scoreSummary').textContent = err.message || 'Thử lại sau.';
+        }
+      }
+
+      document.getElementById('btnRefresh').addEventListener('click', loadAll);
+
+      document.getElementById('btnAskAi').addEventListener('click', async function () {
+        if (!aiAvailable || !lastSnapshot) return;
+        var btn = document.getElementById('btnAskAi');
+        var box = document.getElementById('aiResult');
+        btn.disabled = true; btn.textContent = 'Đang phân tích...';
+        try {
+          var res = await invoke('ai.completeJson', {
+            purpose: 'Nhận xét điểm sức khỏe tài chính và 3 việc nên làm tháng tới',
+            systemPrompt: 'Trả JSON {"actions":["việc 1","việc 2","việc 3"]}. Tiếng Việt, ngắn gọn, cụ thể theo số liệu.',
+            userPrompt: JSON.stringify({
+              score: lastSnapshot.total,
+              savingsRatePct: lastSnapshot.savRatePct,
+              runwayMonths: lastSnapshot.runwayMonths,
+              topCategory: lastSnapshot.wrapped.topCat,
+              mom: lastSnapshot.wrapped.momText
+            }),
+            temperature: 0.3, maxTokens: 450
+          });
+          var p = res && (res.json || res.data || res);
+          if (p && Array.isArray(p.actions)) {
+            box.textContent = p.actions.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n');
+            box.classList.remove('hidden');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không gọi được AI');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Phân tích';
+        }
+      });
+
+      async function boot() {
+        await loadAll();
+        try {
+          var st = await invoke('ai.status', {});
+          aiAvailable = Boolean(st && st.available);
+          document.getElementById('aiCard').classList.toggle('hidden', !aiAvailable);
+        } catch (_) {}
+        try { await invoke('bridge.ready', {}); } catch (_) {}
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

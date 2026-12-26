@@ -1,16 +1,187 @@
 {
   "payload": {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-26T18:02:44Z",
+    "generatedAt": "2026-12-26T18:49:00Z",
     "revokedPlugins": [],
     "plugins": [
       {
+        "id": "split-bill-group",
+        "name": "Chia tiền & Quỹ nhóm",
+        "version": "1.0.0",
+        "description": "Chia hóa đơn đi ăn và quyết toán chuyến đi nhiều người chi.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [
+          "ai.invoke",
+          "ledger.draft.create",
+          "ledger.summary.read",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/split-bill-group-1.0.0.ezplugin",
+        "archiveSha256": "21a1d19cd0752ee855760f18f30d62047742ea9a7506eed9d05ff761a9da2cb0",
+        "packageSha256": "a8137c14d0808a3001cb62969d0cfce2c1ab0f9124274f6215e2767e06fe94ed",
+        "sizeBytes": 14012,
+        "signature": "MEQCIAFqBjEidI5pKnnbSKJwfxlWrOKXQltw0tztgU8vX5T/AiB4HfT7fvMHaM9OO/e1BZqrEA2YIExVoKnQr6Ecoaw4rQ=="
+      },
+      {
+        "id": "compound-fire-planner",
+        "name": "Lãi kép & Tự do Tài chính",
+        "version": "1.0.0",
+        "description": "Mô phỏng lãi kép và tính mốc tự do tài chính từ sổ của bạn.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [
+          "ai.invoke",
+          "ledger.summary.read",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/compound-fire-planner-1.0.0.ezplugin",
+        "archiveSha256": "d3d0d55956ffd6984ebc8428b0e86816582b3b4ca53d9a741f618473db6da073",
+        "packageSha256": "2abbb807c3d44f790a8add9ae848868aa47e28aaee97e43b8be7e412263bebe2",
+        "sizeBytes": 9733,
+        "signature": "MEYCIQCJ1txNQIWFBdoAKWlrw3SHmap2sEd+mg6TTpW6IuJ6hQIhAMSKz4v9wRTivt0X2tN5mXzJkhqRd50mEMq97cT65Whh"
+      },
+      {
+        "id": "impulse-buy-blocker",
+        "name": "Chặn mua sắm cảm tính",
+        "version": "1.0.0",
+        "description": "Đổi giá món đồ ra giờ làm việc và tạo khoảng nghỉ 48 giờ trước khi mua.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [
+          "ai.invoke",
+          "ledger.draft.create",
+          "ledger.summary.read",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/impulse-buy-blocker-1.0.0.ezplugin",
+        "archiveSha256": "cb2ce9c4bf697da47ca8e3e1fd57738b47565ee32a2bf6832e565e28bc289506",
+        "packageSha256": "8fb5de624bd63194b97f7fd7ac8ea67913c3702bae7699064bc9390cdda4957c",
+        "sizeBytes": 9106,
+        "signature": "MEUCIQCMZ9sCDKI/qAPtBrP8JsIQb7op+5YnXA5kdk3o3+2P6wIgI6t5M8NvP8Z4kJ1+8Qh4wui0GXd8tGS4hr/HGPDYkuk="
+      },
+      {
+        "id": "loan-installment-lab",
+        "name": "So sánh vay & Trả góp",
+        "version": "1.0.0",
+        "description": "Tính lãi thực trả góp 0%, dư nợ giảm dần và kế hoạch trả nợ sớm.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [
+          "ai.invoke",
+          "ledger.draft.create",
+          "ledger.summary.read",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/loan-installment-lab-1.0.0.ezplugin",
+        "archiveSha256": "6ee0e1d7eebf18e0bc34552e874c9c90dffe6506f4f182f16788264d6bba461f",
+        "packageSha256": "18c071bf64667a47e246d20333b129d7f190c33571f3af6e4c5db8c36f9b79c4",
+        "sizeBytes": 12216,
+        "signature": "MEYCIQDCFoQM31Q47Mzc0pn0dTjdHQuzZpfxc7yIwANxJyfbagIhAN+SLv4h/sILOWyqA7pV02JxwVJnOmdm3DtFK9wcLfkC"
+      },
+      {
+        "id": "vn-salary-tax-calc",
+        "name": "Tính lương Gross–Net & Thuế",
+        "version": "1.0.0",
+        "description": "Quy đổi lương Gross–Net chuẩn Việt Nam, tính bảo hiểm và thuế TNCN.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [
+          "ai.invoke",
+          "ledger.draft.create",
+          "ledger.summary.read",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/vn-salary-tax-calc-1.0.0.ezplugin",
+        "archiveSha256": "3e1b683efe67f5dcb0da4edf5c2318c9337816e63367f204d35a1fc876e2280d",
+        "packageSha256": "1d5d80007e0b8af77782395d9bc88b0b2a497d21020a5b5a3f6cf0c9c8715ef0",
+        "sizeBytes": 9304,
+        "signature": "MEQCID8WqThXg0orYQXbyBYD5DKC93yRa6Apdp4kJw6tQAz3AiAeV8D8uB4NblQ24hJ2u6p1f0WIJWEDftySt09xmx1Ukg=="
+      },
+      {
+        "id": "financial-health-wrapped",
+        "name": "Sức khỏe Tài chính",
+        "version": "1.0.0",
+        "description": "Chấm điểm tài chính 0–100 và tổng kết thói quen chi tiêu từng tháng.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [
+          "ai.invoke",
+          "ledger.summary.read",
+          "ledger.transactions.read",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/financial-health-wrapped-1.0.0.ezplugin",
+        "archiveSha256": "cb668d434c0d5d0961f27799949d11616b94ec56f37caf8e3209aaa694541676",
+        "packageSha256": "c3e08a52cd642cc7a23678aa24d1e49f11fd96f1ae3c517b3b2467a8b2d64ea2",
+        "sizeBytes": 10760,
+        "signature": "MEYCIQDlaskd+0uBgv9um5f93d9j5Dw/9lrNfeze3/vztbUiyAIhAPPS+SVNWxqN6x0MRK/dSISPAfS1XZgmEJn92AzjEQpC"
+      },
+      {
+        "id": "vehicle-utility-tracker",
+        "name": "Xăng xe & Tiền điện EVN",
+        "version": "1.0.0",
+        "description": "Theo dõi mức tiêu hao xăng theo ODO và tính tiền điện 6 bậc EVN.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [
+          "ai.invoke",
+          "ledger.draft.create",
+          "ledger.summary.read",
+          "ledger.transactions.read",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/vehicle-utility-tracker-1.0.0.ezplugin",
+        "archiveSha256": "4e363ded8e93da709ad9fb7f451f86c473c4c4e6aa9ad211d11b45cd20c44515",
+        "packageSha256": "8bb3f3f47b81880c7e78a6f6383ce17501321f8cab649a1f3881c5838363846b",
+        "sizeBytes": 9359,
+        "signature": "MEYCIQC67QUhwBvkeN0h7SzEphreLF8Lh4UtE6ZLaEhSCE7+SQIhAJZTyMvFyD2iog41PBceE8mRIgOAQMIhnlnzX9OqvVuT"
+      },
+      {
+        "id": "gold-savings-vault",
+        "name": "Sổ Vàng & Tiết Kiệm",
+        "version": "1.0.0",
+        "description": "Theo dõi vàng SJC/9999 theo giá thị trường và lãi sổ tiết kiệm.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [
+          "ai.invoke",
+          "ledger.draft.create",
+          "ledger.summary.read",
+          "network.public",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [
+          "www.vang.today"
+        ],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/gold-savings-vault-1.0.0.ezplugin",
+        "archiveSha256": "8ad77cd49c944858bcd684858fe03ffb3bc13415126a97350ba147d6fd7d186a",
+        "packageSha256": "4b27d21b3d0e0ff92a23dbe3c14ee2fc933aa147acc5cdb456f576ff458c7a63",
+        "sizeBytes": 12691,
+        "signature": "MEUCIQCnZ2zdmDnosarEx+Bxwl9ItUYIoWIfL7o2PcrFA0HFtAIgT7vE+7HmMmm5VRrAGqUjpRyRXUDVGQYY6LLX3FJDC1Y="
+      },
+      {
         "id": "crypto-price-tracker",
         "name": "Theo dõi giá Crypto",
-        "version": "1.1.0",
-        "description": "Xem giá crypto công khai (USD/VND), biến động 24h và danh sách theo dõi cá nhân. Không đọc hay tạo giao dịch trong sổ EZWallet.",
+        "version": "1.2.0",
+        "description": "Xem giá crypto USD/VND, biến động 24h và danh sách yêu thích.",
         "author": "EZWallet Official",
-        "reviewedAt": "2026-12-25",
+        "reviewedAt": "2026-12-27",
         "permissions": [
           "network.public",
           "storage.own",
@@ -20,11 +191,11 @@
           "api.binance.com",
           "api.coingecko.com"
         ],
-        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/crypto-price-tracker-1.1.0.ezplugin",
-        "archiveSha256": "9fcca31322859be0d7e874db68bea72fe241a4e3492d54afc6201e2db4a7e52a",
-        "packageSha256": "706f0fee84a0eabe81929b826a993ce7587759948f5c011d4067b21e393110be",
-        "sizeBytes": 7289,
-        "signature": "MEUCIHeBU57Wf2p9TB2dWISKcWiVTXTso79x8uCplTEfxZCAAiEAsNMAjmNfROgzvg9+CFRclPwtSHyKhWYt2I26PrgAbz8="
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/crypto-price-tracker-1.2.0.ezplugin",
+        "archiveSha256": "6e30d6dd2ecd1d087b3a9d424d32c0f727aba574be600d4a75a7e3151f4ed524",
+        "packageSha256": "0d8b0a66e0845563cc5c1424897584d0eb222f8305d8029190a6437d48194aed",
+        "sizeBytes": 12893,
+        "signature": "MEUCIQDW45Eh3DQQ7GK00luUO1OZdA19sWBQqYZIKa5BvwJ1kQIgAJQSXkxnlgICv8iILB0CTb9qPJfS6NK6ZRusEWD4lnY="
       },
       {
         "id": "offline-sandbox-demo",
@@ -46,9 +217,9 @@
         "archiveSha256": "09bfd77d5fd1679a46b8a1aa355604c397e13a6780fcda81c9c3f83f72c9284e",
         "packageSha256": "bdd2b9b52f2ca77324123f5c1dd0f35c5e0757753b9c1b083b8b25c686270afe",
         "sizeBytes": 6117,
-        "signature": "MEUCIDFl8gTdpmuyJeIbmKtUxrNmX7wDWkL4XSY9Eo9p85yjAiEA8wOCtkyH5CAO5S3ImnagkQVjDO5b+PAxVpkUEJacdD4="
+        "signature": "MEUCIQCWhGo2pBIeaadet+lTPEa9fkfjyRsmzRp9S+84EbHcTAIgd9KF9Xfj7a8cxaoV9N+Adk00LiIXWD8bThELdbTmu8Y="
       }
     ]
   },
-  "signature": "MEQCIHOMTipis4iJQYf4FdQSZ5fyAU4+/Ql1xQUdQ5sgTeNlAiB7o98QsOfKloN/qsWVimxeLYZKR76ayUI6OLO5y2pwmg=="
+  "signature": "MEUCIDH2mITw/3sE3odQ71EFvIFXHIH2GvFlwEWiRgI4TE3wAiEAhCv2KDCwjtT34FHcBjULqvsiEhtVWiAVMpljdHxqN2s="
 }

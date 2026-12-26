@@ -1,0 +1,16 @@
+{
+  "id": "split-bill-group",
+  "name": "Chia tiền & Quỹ nhóm",
+  "version": "1.0.0",
+  "description": "Chia hóa đơn đi ăn và quyết toán chuyến đi nhiều người chi.",
+  "entry": "index.html",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.summary.read",
+    "ledger.draft.create",
+    "ai.invoke"
+  ],
+  "networkDomains": [],
+  "author": "EZWallet"
+}

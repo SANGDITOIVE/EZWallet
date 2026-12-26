@@ -1,0 +1,16 @@
+{
+  "id": "impulse-buy-blocker",
+  "name": "Chặn mua sắm cảm tính",
+  "version": "1.0.0",
+  "description": "Đổi giá món đồ ra giờ làm việc và tạo khoảng nghỉ 48 giờ trước khi mua.",
+  "entry": "index.html",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.summary.read",
+    "ledger.draft.create",
+    "ai.invoke"
+  ],
+  "networkDomains": [],
+  "author": "EZWallet"
+}

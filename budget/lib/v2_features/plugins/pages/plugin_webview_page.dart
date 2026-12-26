@@ -271,19 +271,19 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
   String _permissionLabel(String perm) {
     switch (perm) {
       case 'storage.own':
-        return 'Lưu dữ liệu riêng trong vùng cô lập của plugin';
+        return 'Lưu ghi chú và thiết lập riêng trên máy';
       case 'theme.read':
-        return 'Đồng bộ giao diện sáng/tối và màu Pro của ứng dụng';
+        return 'Theo màu sáng/tối của EZWallet';
       case 'network.public':
-        return 'Gọi dữ liệu công khai qua cổng kiểm soát tên miền của app';
+        return 'Cập nhật dữ liệu giá công khai qua mạng';
       case 'ledger.summary.read':
-        return 'Đọc tổng quan thu chi, ví, danh mục, ngân sách, mục tiêu & khoản vay (chỉ đọc)';
+        return 'Xem tổng thu chi, ví, ngân sách và mục tiêu (không sửa)';
       case 'ledger.transactions.read':
-        return 'Đọc danh sách giao dịch chi tiết (chỉ đọc, không được sửa/xóa)';
+        return 'Xem lịch sử giao dịch để thống kê (không sửa hoặc xóa)';
       case 'ledger.draft.create':
-        return 'Đề xuất giao dịch mới (luôn cần bạn xác nhận trước khi lưu)';
+        return 'Gợi ý tạo giao dịch (chỉ lưu khi bạn đồng ý)';
       case 'ai.invoke':
-        return 'Gọi trợ lý AI qua API key bạn đã cấu hình (plugin không thấy key)';
+        return 'Dùng AI từ khóa bạn đã cài (không xem được khóa)';
       default:
         return perm;
     }
@@ -384,8 +384,8 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
                       const SizedBox(height: 4),
                       Text(
                         _manifest.hasNetworkAccess
-                            ? 'Trực tuyến qua cổng kiểm soát tên miền'
-                            : 'Hoàn toàn offline (không truy cập mạng)',
+                            ? 'Có cập nhật dữ liệu từ mạng'
+                            : 'Chạy ngoại tuyến trên máy',
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,

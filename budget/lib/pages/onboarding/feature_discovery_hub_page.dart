@@ -128,7 +128,7 @@ final List<_DiscoveryFeatureSpec> _kDiscoveryFeatures = [
     titleVi: 'Cần gì cài nấy.',
     titleEn: 'Add what you need.',
     detailVi:
-        'Cài thêm tiện ích từ kho chính thức đã xác minh; dữ liệu sổ thu chi luôn cô lập.',
+        'Cài thêm công cụ chia tiền, tính lãi kép, lương net và sổ vàng ngay trong ứng dụng.',
     detailEn:
         'Install verified extras from the official catalog while keeping your ledger isolated.',
     noteVi: 'Chỉ hỗ trợ trên Android.',

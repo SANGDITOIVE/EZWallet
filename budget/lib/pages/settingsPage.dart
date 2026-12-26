@@ -9,7 +9,6 @@ import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/addTransactionPage.dart';
-import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/budgetsListPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editHomePage.dart';
@@ -206,28 +205,11 @@ class MorePages extends StatelessWidget {
             ],
           ),
           if (kEnableLegacyCashewSync ||
-              (hasSideNavigation == false &&
-                  (appStateSettings["showBillSplitterShortcut"] == true ||
-                      notificationsGlobalEnabled)))
+              (hasSideNavigation == false && notificationsGlobalEnabled))
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (appStateSettings["showBillSplitterShortcut"] == true &&
-                    hasSideNavigation == false)
-                  Expanded(
-                    child: SettingsContainerOpenPage(
-                      openPage: BillSplitter(),
-                      title: "bill-splitter".tr(),
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.summarize_outlined
-                          : Icons.summarize_rounded,
-                      isOutlined: true,
-                    ),
-                  ),
-                if (notificationsGlobalEnabled &&
-                    (appStateSettings["showBillSplitterShortcut"] != true ||
-                        (!kEnableLegacyCashewSync &&
-                            hasSideNavigation == false)))
+                if (notificationsGlobalEnabled)
                   Expanded(
                     child: SettingsContainerOpenPage(
                       openPage: NotificationsPage(),

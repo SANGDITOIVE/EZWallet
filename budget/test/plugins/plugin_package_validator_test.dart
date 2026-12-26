@@ -147,13 +147,13 @@ void main() {
 
     test('accepts Phase 1 crypto_price_tracker plugin package', () {
       final zipFile =
-          File('../plugins/packages/crypto-price-tracker-1.1.0.ezplugin');
+          File('../plugins/packages/crypto-price-tracker-1.2.0.ezplugin');
       expect(zipFile.existsSync(), isTrue);
       final bytes = zipFile.readAsBytesSync();
       final pkg = PluginPackageValidator.validateZipBytes(bytes);
 
       expect(pkg.manifest.id, 'crypto-price-tracker');
-      expect(pkg.manifest.version, '1.1.0');
+      expect(pkg.manifest.version, '1.2.0');
       expect(pkg.manifest.hasNetworkAccess, isTrue);
       expect(
         pkg.manifest.permissions,
@@ -162,6 +162,34 @@ void main() {
       expect(
         pkg.manifest.networkDomains,
         containsAll(['api.binance.com', 'api.coingecko.com']),
+      );
+    });
+
+    test('accepts all 8 new hybrid official plugins and matching art assets', () {
+      const expected = <String>[
+        'split-bill-group',
+        'compound-fire-planner',
+        'impulse-buy-blocker',
+        'loan-installment-lab',
+        'vn-salary-tax-calc',
+        'financial-health-wrapped',
+        'vehicle-utility-tracker',
+        'gold-savings-vault',
+      ];
+      for (final id in expected) {
+        final zipFile = File('../plugins/packages/$id-1.0.0.ezplugin');
+        expect(zipFile.existsSync(), isTrue, reason: 'Missing package for $id');
+        final pkg =
+            PluginPackageValidator.validateZipBytes(zipFile.readAsBytesSync());
+        expect(pkg.manifest.id, id);
+        expect(pkg.files.containsKey('art.webp'), isTrue,
+            reason: 'Missing embedded art.webp in $id');
+        expect(File('assets/plugins/art/$id.webp').existsSync(), isTrue,
+            reason: 'Missing native store art asset for $id');
+      }
+      expect(
+        File('assets/plugins/art/crypto-price-tracker.webp').existsSync(),
+        isTrue,
       );
     });
 

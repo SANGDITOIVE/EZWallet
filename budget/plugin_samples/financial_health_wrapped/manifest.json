@@ -1,0 +1,16 @@
+{
+  "id": "financial-health-wrapped",
+  "name": "Sức khỏe Tài chính",
+  "version": "1.0.0",
+  "description": "Chấm điểm tài chính 0–100 và tổng kết thói quen chi tiêu từng tháng.",
+  "entry": "index.html",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.summary.read",
+    "ledger.transactions.read",
+    "ai.invoke"
+  ],
+  "networkDomains": [],
+  "author": "EZWallet"
+}

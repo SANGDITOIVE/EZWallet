@@ -12,7 +12,6 @@ import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/onboarding/feature_discovery_hub_page.dart';
-import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/budgetsListPage.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
@@ -493,59 +492,21 @@ class ExtendedUtilitiesView extends StatelessWidget {
                     const SizedBox(height: 22),
                   ],
 
-                  // Section 2.5: CÔNG CỤ / TOOLS (Bill Splitter)
-                  _SectionHeading(
-                    text: isVi ? 'CÔNG CỤ' : 'TOOLS',
-                    color: sectionLabelColor,
-                  ),
-                  const SizedBox(height: 10),
-                  _SettingsSystemCard(
-                    title: isVi ? 'Chia hóa đơn' : 'Bill Splitter',
-                    chips: isVi
-                        ? const ['Chia nhóm', 'Tính nhanh', 'Tự động chia đều']
-                        : const ['Group split', 'Quick math', 'Auto split'],
-                    isDark: isDark,
-                    textColor: cardTitleColor,
-                    leadingIcon: pro != null
-                        ? _Pro3DIconTile(
-                            icon: Icons.receipt_long_rounded,
-                            pro: pro,
-                            size: 38,
-                          )
-                        : Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: scheme.secondaryContainer,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: scheme.outlineVariant,
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.receipt_long_rounded,
-                              size: 20,
-                              color: scheme.onSecondaryContainer,
-                            ),
-                          ),
-                    onTap: () => _openPage(
-                      context,
-                      const BillSplitter(),
-                    ),
-                  ),
                   if (PluginHostChannel.isSupportedPlatform ||
                       DemoModeManager.isActive) ...[
+                    _SectionHeading(
+                      text: isVi ? 'CÔNG CỤ' : 'TOOLS',
+                      color: sectionLabelColor,
+                    ),
                     const SizedBox(height: 10),
                     DemoTourTarget(
                       id: DemoTourTargetIds.morePluginsCard,
                       borderRadius: 16,
                       child: _SettingsSystemCard(
-                        title: isVi
-                            ? 'Tiện ích mở rộng (Plugins)'
-                            : 'Extensions (Plugins)',
+                        title: isVi ? 'Tiện ích mở rộng' : 'Extensions',
                         chips: isVi
-                            ? const ['Offline', 'Cô lập dữ liệu', 'Android']
-                            : const ['Offline', 'Sandboxed', 'Android'],
+                            ? const ['Chia tiền', 'Lãi kép', 'Sổ vàng']
+                            : const ['Split bill', 'Compound', 'Gold vault'],
                         isDark: isDark,
                         textColor: cardTitleColor,
                         leadingIcon: pro != null

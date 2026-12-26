@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Sổ Vàng &amp; Tiết Kiệm</title>
+  <style>
+    .art-head { display: flex; align-items: center; gap: 12px; }
+    .art-thumb {
+      width: 52px; height: 52px; border-radius: 14px; object-fit: cover;
+      border: 1px solid var(--ez-border); background: var(--ez-bg-elevated); flex-shrink: 0;
+    }
+    .art-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .art-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ez-text-2); }
+    .tab-bar { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack-md { display: flex; flex-direction: column; gap: 12px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .kpi-big { font-size: 26px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
+    .label-sm { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ez-text-2); }
+    .lot-row {
+      padding: 12px 14px; border-bottom: 0.75px solid var(--ez-border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .lot-row:last-child { border-bottom: 0; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; left: 16px; right: 16px; bottom: 18px; padding: 11px 14px;
+      border-radius: 12px; border: 1px solid var(--ez-border-strong);
+      background: var(--ez-bg-elevated-2); color: var(--ez-text); font-size: 13px;
+      text-align: center; opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 160ms ease, transform 160ms ease; z-index: 60;
+    }
+    .toast.is-show { opacity: 1; transform: translateY(0); }
+    .ez-btn:focus-visible, .ez-input:focus-visible, .ez-seg-btn:focus-visible {
+      outline: 2px solid var(--ez-accent); outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="ez-page">
+    <section class="ez-card art-head">
+      <img src="art.webp" alt="Sổ vàng và tiết kiệm" class="art-thumb" />
+      <div style="min-width:0;flex:1">
+        <h1 class="art-title">Sổ Vàng &amp; Tiết Kiệm</h1>
+        <p class="art-sub">Theo dõi giá vàng thực tế và lãi sổ có kỳ hạn.</p>
+      </div>
+    </section>
+
+    <div class="ez-segmented tab-bar" role="tablist" aria-label="Loại tài sản">
+      <button type="button" class="ez-seg-btn is-active" role="tab" aria-selected="true" data-tab="gold">Danh mục vàng</button>
+      <button type="button" class="ez-seg-btn" role="tab" aria-selected="false" data-tab="saving">Sổ tiết kiệm</button>
+    </div>
+
+    <!-- TAB 1: VÀNG -->
+    <div id="panelGold" class="stack-md" role="tabpanel">
+      <section class="ez-hero stack-sm">
+        <div class="row-between">
+          <div>
+            <div class="ez-subtle" style="font-size:12px;font-weight:600">Giá trị vàng hiện tại</div>
+            <div class="kpi-big ez-num" id="goldMarketVal">0 đ</div>
+          </div>
+          <span class="ez-badge ez-badge-muted ez-num" id="goldPnlBadge">0 đ</span>
+        </div>
+        <div class="grid-2" style="margin-top:4px">
+          <div>
+            <div class="ez-subtle" style="font-size:11.5px">Tổng vốn mua</div>
+            <div class="ez-num" id="goldCostVal" style="font-size:14.5px;font-weight:700">0 đ</div>
+          </div>
+          <div style="text-align:right">
+            <div class="ez-subtle" style="font-size:11.5px">Tỷ trọng / tài sản sổ</div>
+            <div class="ez-num" id="goldShareVal" style="font-size:14.5px;font-weight:700">—</div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <button type="button" class="ez-btn ez-btn-primary" id="btnFetchGold">Cập nhật giá vàng</button>
+          <button type="button" class="ez-btn" id="btnManualPrice">Sửa giá tay</button>
+        </div>
+        <div class="ez-subtle" id="goldPriceMeta" style="font-size:11.5px">Chưa cập nhật giá hôm nay</div>
+      </section>
+
+      <section class="ez-card stack-sm">
+        <span style="font-size:14px;font-weight:700">Bảng giá tham khảo (VND / lượng)</span>
+        <div class="ez-list" id="goldPricesWrap"></div>
+      </section>
+
+      <section class="ez-card stack-sm">
+        <span style="font-size:14px;font-weight:700">Thêm lô vàng</span>
+        <div class="grid-3">
+          <div>
+            <label class="label-sm" for="selGoldType">Loại</label>
+            <select class="ez-input" id="selGoldType">
+              <option value="SJL1L10">SJC 9999</option>
+              <option value="SJ9999">Nhẫn SJC</option>
+              <option value="BT9999NTT">Bảo Tín 9999</option>
+              <option value="PQHN24NTT">PNJ 24K</option>
+            </select>
+          </div>
+          <div>
+            <label class="label-sm" for="inpGoldChi">Số chỉ</label>
+            <input type="number" inputmode="decimal" step="0.5" min="0.1" class="ez-input ez-num" id="inpGoldChi" placeholder="1" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpBuyPrice">Giá mua/chỉ</label>
+            <input type="number" inputmode="numeric" step="100000" class="ez-input ez-num" id="inpBuyPrice" placeholder="13200000" />
+          </div>
+        </div>
+        <button type="button" class="ez-btn ez-btn-primary" id="btnAddGoldLot">Lưu lô vàng</button>
+      </section>
+
+      <section class="stack-sm">
+        <div class="ez-section-title">Các lô đang giữ</div>
+        <div class="ez-list" id="goldLotsWrap"></div>
+      </section>
+    </div>
+
+    <!-- TAB 2: TIẾT KIỆM -->
+    <div id="panelSaving" class="stack-md hidden" role="tabpanel">
+      <section class="ez-hero stack-sm">
+        <div class="row-between">
+          <div>
+            <div class="ez-subtle" style="font-size:12px;font-weight:600">Tổng tiền gửi gốc</div>
+            <div class="kpi-big ez-num" id="savingTotalPrincipal">0 đ</div>
+          </div>
+          <span class="ez-badge ez-badge-up ez-num" id="savingTotalInterest">+0 đ</span>
+        </div>
+      </section>
+
+      <section class="ez-card stack-sm">
+        <span style="font-size:14px;font-weight:700">Thêm sổ tiết kiệm</span>
+        <div class="grid-2">
+          <div>
+            <label class="label-sm" for="inpBankName">Ngân hàng / Tên sổ</label>
+            <input type="text" class="ez-input" id="inpBankName" maxlength="40" placeholder="Vietcombank 6T" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpSaveAmt">Số tiền gốc (đ)</label>
+            <input type="number" inputmode="numeric" step="1000000" class="ez-input ez-num" id="inpSaveAmt" placeholder="50000000" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="label-sm" for="inpSaveMonths">Kỳ hạn (tháng)</label>
+            <input type="number" inputmode="numeric" min="1" max="60" class="ez-input ez-num" id="inpSaveMonths" value="6" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpSaveRate">Lãi suất (%/năm)</label>
+            <input type="number" inputmode="decimal" step="0.1" class="ez-input ez-num" id="inpSaveRate" value="5.2" />
+          </div>
+        </div>
+        <button type="button" class="ez-btn ez-btn-primary" id="btnAddSaving">Lưu sổ tiết kiệm</button>
+      </section>
+
+      <section class="stack-sm">
+        <div class="ez-section-title">Danh sách sổ tiết kiệm</div>
+        <div class="ez-list" id="savingLotsWrap"></div>
+      </section>
+    </div>
+
+    <section class="ez-card stack-sm hidden" id="aiCard">
+      <div class="row-between">
+        <span style="font-size:14px;font-weight:700">Gợi ý phân bổ (AI)</span>
+        <button type="button" class="ez-btn" id="btnAskAi" style="min-height:34px;padding:0 12px;font-size:12.5px">Phân tích</button>
+      </div>
+      <div id="aiResult" class="ez-notice hidden" style="white-space:pre-wrap;line-height:1.45"></div>
+    </section>
+  </main>
+
+  <div class="ez-modal-backdrop" id="priceModal" role="dialog" aria-modal="true" aria-labelledby="priceModalTitle">
+    <div class="ez-modal stack-md">
+      <h2 id="priceModalTitle" style="margin:0;font-size:16.5px;font-weight:700">Sửa giá mua vào (đ/lượng)</h2>
+      <div class="stack-sm">
+        <div>
+          <label class="label-sm" for="manSjc">SJC 9999</label>
+          <input type="number" inputmode="numeric" step="100000" class="ez-input ez-num" id="manSjc" />
+        </div>
+        <div>
+          <label class="label-sm" for="manRing">Nhẫn SJC 9999</label>
+          <input type="number" inputmode="numeric" step="100000" class="ez-input ez-num" id="manRing" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <button type="button" class="ez-btn" id="btnCancelPrice">Hủy</button>
+        <button type="button" class="ez-btn ez-btn-primary" id="btnSavePrice">Lưu giá</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var STORAGE_KEY = 'gold_savings_v1';
+      var PRICE_NAMES = {
+        SJL1L10: 'SJC 9999',
+        SJ9999: 'Nhẫn SJC',
+        BT9999NTT: 'Bảo Tín 9999',
+        PQHN24NTT: 'PNJ 24K',
+        DOHCML: 'DOJI HCM'
+      };
+      var aiAvailable = false;
+      var ledgerBalance = 0;
+      var toastTimer = null;
+
+      var state = {
+        tab: 'gold',
+        prices: {
+          SJL1L10: { name: 'SJC 9999', buy: 131500000, sell: 135500000 },
+          SJ9999: { name: 'Nhẫn SJC', buy: 131300000, sell: 135300000 },
+          BT9999NTT: { name: 'Bảo Tín 9999', buy: 130400000, sell: 134400000 },
+          PQHN24NTT: { name: 'PNJ 24K', buy: 130500000, sell: 134000000 }
+        },
+        priceUpdatedAt: '',
+        goldLots: [],
+        savings: []
+      };
+
+      function fmtVnd(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' đ'; }
+      function fmtM(n) { return ((Number(n) || 0) / 1e6).toFixed(2).replace('.', ',') + ' tr'; }
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        el.textContent = msg; el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2200);
+      }
+      async function invoke(method, params) {
+        if (!window.ezwallet || typeof window.ezwallet.invoke !== 'function') throw new Error('BRIDGE_UNAVAILABLE');
+        return window.ezwallet.invoke(method, params || {});
+      }
+      async function persist() {
+        try { await invoke('storage.set', { key: STORAGE_KEY, value: state }); } catch (_) {}
+      }
+
+      function renderGold() {
+        var pw = document.getElementById('goldPricesWrap');
+        var keys = Object.keys(PRICE_NAMES).filter(function (k) { return state.prices[k]; });
+        pw.innerHTML = keys.map(function (k) {
+          var p = state.prices[k];
+          return '<div class="lot-row"><span style="font-weight:600">' + escapeHtml(PRICE_NAMES[k]) + '</span>' +
+            '<span class="ez-num" style="font-size:12.5px;color:var(--ez-text-2)">Mua ' + fmtM(p.buy) + ' · Bán <strong style="color:var(--ez-text)">' + fmtM(p.sell) + '</strong></span></div>';
+        }).join('');
+
+        var totalCost = 0, totalMarket = 0;
+        var lw = document.getElementById('goldLotsWrap');
+        if (!state.goldLots.length) {
+          lw.innerHTML = '<div class="ez-empty" style="border:0;border-radius:0;padding:16px">Chưa có lô vàng nào.</div>';
+        } else {
+          lw.innerHTML = state.goldLots.map(function (lot) {
+            var p = state.prices[lot.type] || state.prices.SJL1L10;
+            var curPerChi = (p ? p.buy : 0) / 10; // 1 lượng = 10 chỉ
+            var cost = lot.chi * lot.buyPricePerChi;
+            var market = lot.chi * curPerChi;
+            var pnl = market - cost;
+            totalCost += cost;
+            totalMarket += market;
+            return '<div class="lot-row">' +
+              '<div style="min-width:0;flex:1"><div style="font-weight:600">' + escapeHtml(PRICE_NAMES[lot.type] || lot.type) + ' · ' + lot.chi + ' chỉ</div>' +
+              '<div class="ez-subtle ez-num" style="font-size:12px">Vốn ' + fmtM(cost) + ' · ' + escapeHtml(lot.date) + '</div></div>' +
+              '<div style="text-align:right;display:flex;align-items:center;gap:8px">' +
+              '<div><div class="ez-num" style="font-weight:700">' + fmtM(market) + '</div>' +
+              '<div class="ez-num" style="font-size:11.5px;color:' + (pnl >= 0 ? 'var(--ez-income)' : 'var(--ez-expense)') + '">' + (pnl >= 0 ? '+' : '') + fmtM(pnl) + '</div></div>' +
+              '<button type="button" class="ez-btn ez-btn-danger" data-del-lot="' + escapeHtml(lot.id) + '" style="min-height:28px;font-size:12px;padding:0 6px">Xóa</button>' +
+              '</div></div>';
+          }).join('');
+        }
+
+        var pnlTotal = totalMarket - totalCost;
+        document.getElementById('goldMarketVal').textContent = fmtVnd(totalMarket);
+        document.getElementById('goldCostVal').textContent = fmtVnd(totalCost);
+        var badge = document.getElementById('goldPnlBadge');
+        badge.textContent = (pnlTotal >= 0 ? '+' : '') + fmtM(pnlTotal);
+        badge.className = 'ez-badge ez-num ' + (pnlTotal > 0 ? 'ez-badge-up' : (pnlTotal < 0 ? 'ez-badge-down' : 'ez-badge-muted'));
+        var shareText = '—';
+        if (ledgerBalance + totalMarket > 0 && totalMarket > 0) {
+          shareText = Math.round((totalMarket / (ledgerBalance + totalMarket)) * 100) + '%';
+        }
+        document.getElementById('goldShareVal').textContent = shareText;
+        document.getElementById('goldPriceMeta').textContent = state.priceUpdatedAt
+          ? ('Cập nhật: ' + state.priceUpdatedAt)
+          : 'Giá mặc định tham khảo — bấm Cập nhật hoặc Sửa giá tay';
+      }
+
+      function renderSavings() {
+        var totalP = 0, totalI = 0;
+        var sw = document.getElementById('savingLotsWrap');
+        if (!state.savings.length) {
+          sw.innerHTML = '<div class="ez-empty" style="border:0;border-radius:0;padding:16px">Chưa có sổ tiết kiệm nào.</div>';
+        } else {
+          sw.innerHTML = state.savings.map(function (s) {
+            var interest = s.amount * (s.rate / 100) * (s.months / 12);
+            totalP += s.amount; totalI += interest;
+            var daysLeft = Math.max(0, Math.ceil((s.maturityAt - Date.now()) / 86400000));
+            return '<div class="lot-row">' +
+              '<div style="min-width:0;flex:1"><div style="font-weight:600">' + escapeHtml(s.bank) + '</div>' +
+              '<div class="ez-subtle ez-num" style="font-size:12px">' + s.months + 'T · ' + s.rate + '%/năm · Còn ' + daysLeft + ' ngày</div></div>' +
+              '<div style="text-align:right;display:flex;align-items:center;gap:6px">' +
+              '<div><div class="ez-num" style="font-weight:700">' + fmtM(s.amount) + '</div>' +
+              '<div class="ez-num" style="font-size:11.5px;color:var(--ez-income)">+' + fmtM(interest) + '</div></div>' +
+              '<button type="button" class="ez-btn ez-btn-ghost" data-settle-sav="' + escapeHtml(s.id) + '" style="min-height:28px;font-size:11.5px;padding:0 6px">Lãi</button>' +
+              '<button type="button" class="ez-btn ez-btn-danger" data-del-sav="' + escapeHtml(s.id) + '" style="min-height:28px;font-size:11.5px;padding:0 6px">Xóa</button>' +
+              '</div></div>';
+          }).join('');
+        }
+        document.getElementById('savingTotalPrincipal').textContent = fmtVnd(totalP);
+        document.getElementById('savingTotalInterest').textContent = '+' + fmtM(totalI);
+      }
+
+      function renderTabs() {
+        document.querySelectorAll('[data-tab]').forEach(function (b) {
+          var active = b.getAttribute('data-tab') === state.tab;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        document.getElementById('panelGold').classList.toggle('hidden', state.tab !== 'gold');
+        document.getElementById('panelSaving').classList.toggle('hidden', state.tab !== 'saving');
+      }
+
+      document.querySelectorAll('[data-tab]').forEach(function (b) {
+        b.addEventListener('click', function () { state.tab = b.getAttribute('data-tab'); renderTabs(); persist(); });
+      });
+
+      document.getElementById('btnFetchGold').addEventListener('click', async function () {
+        var btn = document.getElementById('btnFetchGold');
+        btn.disabled = true; btn.textContent = 'Đang tải...';
+        try {
+          var resp = await invoke('http.get', { url: 'https://www.vang.today/api/prices' });
+          var body = resp && resp.body;
+          var json = typeof body === 'string' ? JSON.parse(body) : body;
+          var map = json && json.prices;
+          if (map && typeof map === 'object') {
+            Object.keys(PRICE_NAMES).forEach(function (k) {
+              if (map[k] && Number(map[k].buy) > 0) {
+                state.prices[k] = {
+                  name: PRICE_NAMES[k],
+                  buy: Number(map[k].buy),
+                  sell: Number(map[k].sell) || Number(map[k].buy)
+                };
+              }
+            });
+            state.priceUpdatedAt = (json.time ? (json.time + ' ') : '') + (json.date || new Date().toLocaleDateString('vi-VN'));
+            renderGold(); persist();
+            showToast('Đã cập nhật giá vàng mới nhất');
+          } else {
+            showToast('Dữ liệu giá tạm thời chưa sẵn sàng');
+          }
+        } catch (err) {
+          showToast('Chưa tải được giá online — bạn có thể sửa giá tay');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Cập nhật giá vàng';
+        }
+      });
+
+      document.getElementById('btnManualPrice').addEventListener('click', function () {
+        document.getElementById('manSjc').value = (state.prices.SJL1L10 && state.prices.SJL1L10.buy) || 0;
+        document.getElementById('manRing').value = (state.prices.SJ9999 && state.prices.SJ9999.buy) || 0;
+        document.getElementById('priceModal').classList.add('is-open');
+      });
+      document.getElementById('btnCancelPrice').addEventListener('click', function () {
+        document.getElementById('priceModal').classList.remove('is-open');
+      });
+      document.getElementById('btnSavePrice').addEventListener('click', function () {
+        var sjc = Number(document.getElementById('manSjc').value) || 0;
+        var ring = Number(document.getElementById('manRing').value) || 0;
+        if (sjc > 0) state.prices.SJL1L10 = { name: 'SJC 9999', buy: sjc, sell: sjc };
+        if (ring > 0) state.prices.SJ9999 = { name: 'Nhẫn SJC', buy: ring, sell: ring };
+        state.priceUpdatedAt = 'Sửa tay ' + new Date().toLocaleDateString('vi-VN');
+        document.getElementById('priceModal').classList.remove('is-open');
+        renderGold(); persist();
+      });
+
+      document.getElementById('btnAddGoldLot').addEventListener('click', async function () {
+        var type = document.getElementById('selGoldType').value;
+        var chi = Number(document.getElementById('inpGoldChi').value) || 0;
+        var buyPricePerChi = Number(document.getElementById('inpBuyPrice').value) || 0;
+        if (chi <= 0 || buyPricePerChi <= 0) { showToast('Nhập số chỉ và giá mua mỗi chỉ'); return; }
+        var id = 'gold_' + Date.now().toString(36);
+        state.goldLots.unshift({ id: id, type: type, chi: chi, buyPricePerChi: buyPricePerChi, date: new Date().toLocaleDateString('vi-VN') });
+        document.getElementById('inpGoldChi').value = '';
+        document.getElementById('inpBuyPrice').value = '';
+        renderGold(); persist();
+        try {
+          await invoke('ledger.draft.create', {
+            idempotencyKey: id,
+            title: 'Mua vàng ' + (PRICE_NAMES[type] || type) + ' (' + chi + ' chỉ)',
+            amount: Math.round(chi * buyPricePerChi),
+            direction: 'expense',
+            note: 'Giá ' + fmtVnd(buyPricePerChi) + '/chỉ'
+          });
+        } catch (_) {}
+      });
+
+      document.getElementById('goldLotsWrap').addEventListener('click', function (e) {
+        var del = e.target.closest('[data-del-lot]');
+        if (!del) return;
+        var id = del.getAttribute('data-del-lot');
+        state.goldLots = state.goldLots.filter(function (x) { return x.id !== id; });
+        renderGold(); persist();
+      });
+
+      document.getElementById('btnAddSaving').addEventListener('click', function () {
+        var bank = document.getElementById('inpBankName').value.trim();
+        var amt = Number(document.getElementById('inpSaveAmt').value) || 0;
+        var months = Math.max(1, Number(document.getElementById('inpSaveMonths').value) || 6);
+        var rate = Math.max(0.1, Number(document.getElementById('inpSaveRate').value) || 5);
+        if (!bank || amt <= 0) { showToast('Nhập tên sổ và số tiền gửi'); return; }
+        var now = Date.now();
+        state.savings.unshift({
+          id: 'sav_' + now.toString(36), bank: bank, amount: amt, months: months, rate: rate,
+          maturityAt: now + months * 30 * 86400000
+        });
+        document.getElementById('inpBankName').value = '';
+        document.getElementById('inpSaveAmt').value = '';
+        renderSavings(); persist();
+        showToast('Đã lưu sổ tiết kiệm');
+      });
+
+      document.getElementById('savingLotsWrap').addEventListener('click', async function (e) {
+        var del = e.target.closest('[data-del-sav]');
+        if (del) {
+          var did = del.getAttribute('data-del-sav');
+          state.savings = state.savings.filter(function (x) { return x.id !== did; });
+          renderSavings(); persist();
+          return;
+        }
+        var settle = e.target.closest('[data-settle-sav]');
+        if (settle) {
+          var sid = settle.getAttribute('data-settle-sav');
+          var s = state.savings.find(function (x) { return x.id === sid; });
+          if (!s) return;
+          var interest = Math.round(s.amount * (s.rate / 100) * (s.months / 12));
+          try {
+            var res = await invoke('ledger.draft.create', {
+              idempotencyKey: 'sav_int_' + s.id,
+              title: 'Lãi tiết kiệm ' + s.bank,
+              amount: interest,
+              direction: 'income',
+              note: 'Kỳ hạn ' + s.months + ' tháng · ' + s.rate + '%/năm'
+            });
+            showToast(res && res.status === 'saved' ? 'Đã ghi nhận tiền lãi' : 'Đã hủy');
+          } catch (err) {
+            showToast(err.message || 'Không ghi được lãi');
+          }
+        }
+      });
+
+      document.getElementById('btnAskAi').addEventListener('click', async function () {
+        if (!aiAvailable) return;
+        var btn = document.getElementById('btnAskAi');
+        var box = document.getElementById('aiResult');
+        btn.disabled = true; btn.textContent = 'Đang phân tích...';
+        try {
+          var goldVal = state.goldLots.reduce(function (sum, l) {
+            var p = state.prices[l.type] || state.prices.SJL1L10;
+            return sum + (l.chi * ((p ? p.buy : 0) / 10));
+          }, 0);
+          var savVal = state.savings.reduce(function (sum, s) { return sum + s.amount; }, 0);
+          var res = await invoke('ai.completeJson', {
+            purpose: 'Nhận xét tỷ trọng vàng, tiền gửi và tiền mặt',
+            systemPrompt: 'Trả JSON {"note":"nhận xét ngắn 2-3 câu về cân đối tài sản"}. Tiếng Việt.',
+            userPrompt: JSON.stringify({ goldVnd: Math.round(goldVal), savingVnd: Math.round(savVal), walletBalanceVnd: Math.round(ledgerBalance) }),
+            temperature: 0.3, maxTokens: 350
+          });
+          var p = res && (res.json || res.data || res);
+          if (p && p.note) { box.textContent = p.note; box.classList.remove('hidden'); }
+        } catch (err) {
+          showToast(err.message || 'Không gọi được AI');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Phân tích';
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') document.getElementById('priceModal').classList.remove('is-open');
+      });
+
+      async function boot() {
+        try {
+          var saved = await invoke('storage.get', { key: STORAGE_KEY });
+          if (saved && saved.value && typeof saved.value === 'object') {
+            state = Object.assign(state, saved.value);
+            if (!Array.isArray(state.goldLots)) state.goldLots = [];
+            if (!Array.isArray(state.savings)) state.savings = [];
+          }
+        } catch (_) {}
+        try {
+          var sum = await invoke('ledger.summary.get', {});
+          ledgerBalance = Math.max(0, Number(sum && sum.totalBalanceMinor) || 0);
+        } catch (_) {}
+        renderTabs(); renderGold(); renderSavings();
+        try {
+          var st = await invoke('ai.status', {});
+          aiAvailable = Boolean(st && st.available);
+          document.getElementById('aiCard').classList.toggle('hidden', !aiAvailable);
+        } catch (_) {}
+        try { await invoke('bridge.ready', {}); } catch (_) {}
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

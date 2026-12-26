@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>So sánh vay &amp; Trả góp</title>
+  <style>
+    .art-head { display: flex; align-items: center; gap: 12px; }
+    .art-thumb {
+      width: 52px; height: 52px; border-radius: 14px; object-fit: cover;
+      border: 1px solid var(--ez-border); background: var(--ez-bg-elevated); flex-shrink: 0;
+    }
+    .art-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .art-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ez-text-2); }
+    .tab-bar { display: grid; grid-template-columns: 1fr 1fr 1fr; width: 100%; }
+    .tab-bar .ez-seg-btn { min-height: 36px; font-size: 12px; padding: 4px 6px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack-md { display: flex; flex-direction: column; gap: 12px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kpi-big { font-size: 26px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
+    .label-sm { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ez-text-2); }
+    .bar-track { height: 10px; border-radius: 999px; background: var(--ez-bg-elevated); overflow: hidden; display: flex; }
+    .bar-principal { background: var(--ez-pill-bg); height: 100%; }
+    .bar-interest { background: var(--ez-expense); height: 100%; }
+    .sched-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .sched-table th, .sched-table td {
+      padding: 8px 6px; text-align: right; border-bottom: 0.75px solid var(--ez-border);
+    }
+    .sched-table th:first-child, .sched-table td:first-child { text-align: left; }
+    .sched-table th { color: var(--ez-text-3); font-weight: 600; }
+    .sched-table tr:last-child td { border-bottom: 0; }
+    .loan-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; border-bottom: 0.75px solid var(--ez-border);
+    }
+    .loan-row:last-child { border-bottom: 0; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; left: 16px; right: 16px; bottom: 18px; padding: 11px 14px;
+      border-radius: 12px; border: 1px solid var(--ez-border-strong);
+      background: var(--ez-bg-elevated-2); color: var(--ez-text); font-size: 13px;
+      text-align: center; opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 160ms ease, transform 160ms ease; z-index: 60;
+    }
+    .toast.is-show { opacity: 1; transform: translateY(0); }
+    .ez-btn:focus-visible, .ez-input:focus-visible, .ez-seg-btn:focus-visible {
+      outline: 2px solid var(--ez-accent); outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="ez-page">
+    <section class="ez-card art-head">
+      <img src="art.webp" alt="So sánh vay và trả góp" class="art-thumb" />
+      <div style="min-width:0;flex:1">
+        <h1 class="art-title">So sánh vay &amp; Trả góp</h1>
+        <p class="art-sub">Biết rõ lãi suất thực trước khi ký vay hoặc trả góp.</p>
+      </div>
+    </section>
+
+    <div class="ez-segmented tab-bar" role="tablist" aria-label="Công cụ vay và trả góp">
+      <button type="button" class="ez-seg-btn is-active" role="tab" aria-selected="true" data-tab="loan">Tính vay</button>
+      <button type="button" class="ez-seg-btn" role="tab" aria-selected="false" data-tab="install">Trả góp 0%</button>
+      <button type="button" class="ez-seg-btn" role="tab" aria-selected="false" data-tab="payoff">Trả sớm</button>
+    </div>
+
+    <!-- TAB 1: TÍNH KHOẢN VAY -->
+    <div id="panelLoan" class="stack-md" role="tabpanel">
+      <section class="ez-hero stack-sm">
+        <div class="row-between">
+          <div>
+            <div class="ez-subtle" style="font-size:12px;font-weight:600">Trả tháng đầu (dự kiến)</div>
+            <div class="kpi-big ez-num" id="loanMonthlyVal">0 đ</div>
+          </div>
+          <span class="ez-badge ez-badge-muted ez-num" id="loanMethodBadge">Giảm dần</span>
+        </div>
+        <div class="bar-track" aria-label="Tỷ lệ gốc và lãi">
+          <div class="bar-principal" id="barPrin" style="width:80%"></div>
+          <div class="bar-interest" id="barInt" style="width:20%"></div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <div class="ez-subtle" style="font-size:11.5px">Tổng tiền lãi</div>
+            <div class="ez-num" id="loanTotalInt" style="font-size:15px;font-weight:700;color:var(--ez-expense)">0 đ</div>
+          </div>
+          <div style="text-align:right">
+            <div class="ez-subtle" style="font-size:11.5px">Tổng phải trả</div>
+            <div class="ez-num" id="loanTotalPay" style="font-size:15px;font-weight:700">0 đ</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ez-card stack-sm">
+        <div class="grid-2">
+          <div>
+            <label class="label-sm" for="inpLoanAmt">Số tiền vay (đ)</label>
+            <input type="number" inputmode="numeric" step="1000000" class="ez-input ez-num" id="inpLoanAmt" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpLoanMonths">Kỳ hạn (tháng)</label>
+            <input type="number" inputmode="numeric" min="1" max="360" class="ez-input ez-num" id="inpLoanMonths" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="label-sm" for="inpLoanRate">Lãi suất (%/năm)</label>
+            <input type="number" inputmode="decimal" step="0.1" class="ez-input ez-num" id="inpLoanRate" />
+          </div>
+          <div>
+            <label class="label-sm" for="selLoanType">Cách tính</label>
+            <select class="ez-input" id="selLoanType">
+              <option value="annuity">Góp đều hàng tháng</option>
+              <option value="reducing">Gốc đều, lãi giảm dần</option>
+              <option value="flat">Lãi phẳng trên gốc ban đầu</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <button type="button" class="ez-btn ez-btn-primary" id="btnRecordLoanPay">Ghi kỳ trả tháng này</button>
+          <button type="button" class="ez-btn hidden" id="btnLoanAi">Đánh giá an toàn (AI)</button>
+        </div>
+        <div id="loanAiBox" class="ez-notice hidden" style="white-space:pre-wrap;line-height:1.45"></div>
+      </section>
+
+      <section class="stack-sm">
+        <div class="ez-section-title">Lịch trả 12 kỳ đầu</div>
+        <div class="ez-list" style="padding:4px 10px">
+          <table class="sched-table" id="schedTable">
+            <thead>
+              <tr><th>Kỳ</th><th>Gốc</th><th>Lãi</th><th>Dư nợ</th></tr>
+            </thead>
+            <tbody id="schedBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: SOI TRẢ GÓP 0% -->
+    <div id="panelInstall" class="stack-md hidden" role="tabpanel">
+      <section class="ez-hero stack-sm">
+        <div class="ez-subtle" style="font-size:12px;font-weight:600">Lãi suất thực tế (quy năm)</div>
+        <div class="kpi-big ez-num" id="trueAprVal" style="color:var(--ez-warning)">0%/năm</div>
+        <div class="grid-2" style="margin-top:4px">
+          <div>
+            <div class="ez-subtle" style="font-size:11.5px">Tổng phí phải chịu</div>
+            <div class="ez-num" id="instTotalFee" style="font-size:15px;font-weight:700;color:var(--ez-expense)">0 đ</div>
+          </div>
+          <div style="text-align:right">
+            <div class="ez-subtle" style="font-size:11.5px">Trả mỗi tháng</div>
+            <div class="ez-num" id="instMonthly" style="font-size:15px;font-weight:700">0 đ</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ez-card stack-sm">
+        <div class="grid-2">
+          <div>
+            <label class="label-sm" for="inpInstPrice">Giá món đồ (đ)</label>
+            <input type="number" inputmode="numeric" step="100000" class="ez-input ez-num" id="inpInstPrice" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpInstMonths">Số tháng góp</label>
+            <input type="number" inputmode="numeric" min="3" max="36" class="ez-input ez-num" id="inpInstMonths" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="label-sm" for="inpConvFee">Phí chuyển đổi (%)</label>
+            <input type="number" inputmode="decimal" step="0.1" class="ez-input ez-num" id="inpConvFee" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpMonthFee">Phí thu hộ/tháng (đ)</label>
+            <input type="number" inputmode="numeric" step="5000" class="ez-input ez-num" id="inpMonthFee" />
+          </div>
+        </div>
+        <div id="instVerdict" class="ez-notice"></div>
+      </section>
+    </div>
+
+    <!-- TAB 3: TRẢ NỢ SỚM -->
+    <div id="panelPayoff" class="stack-md hidden" role="tabpanel">
+      <section class="ez-card stack-sm">
+        <div class="row-between">
+          <span style="font-size:14px;font-weight:700">Khoản nợ từ sổ của bạn</span>
+          <button type="button" class="ez-btn ez-btn-primary" id="btnSyncLoans" style="min-height:34px;padding:0 12px;font-size:12.5px">Đồng bộ sổ nợ</button>
+        </div>
+        <div id="ledgerLoansList" class="ez-list"></div>
+      </section>
+      <section class="ez-card stack-sm">
+        <span style="font-size:14px;font-weight:700">Mô phỏng trả thêm mỗi tháng</span>
+        <div>
+          <label class="label-sm" for="inpExtraPay">Số tiền trả thêm/tháng (đ)</label>
+          <input type="number" inputmode="numeric" step="500000" class="ez-input ez-num" id="inpExtraPay" />
+        </div>
+        <div id="payoffResult" class="ez-notice ez-num"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var STORAGE_KEY = 'loan_installment_v1';
+      var aiAvailable = false;
+      var toastTimer = null;
+      var ledgerLoans = [];
+
+      var state = {
+        tab: 'loan',
+        amount: 100000000,
+        months: 24,
+        rate: 10.5,
+        method: 'annuity',
+        instPrice: 20000000,
+        instMonths: 12,
+        convFeePct: 4.5,
+        monthFee: 15000,
+        extraPay: 2000000
+      };
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function fmtVnd(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' đ'; }
+      function fmtShort(n) {
+        var abs = Math.abs(n);
+        if (abs >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + 'tỷ';
+        if (abs >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + 'tr';
+        return Math.round(n / 1000) + 'k';
+      }
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        el.textContent = msg; el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2200);
+      }
+      async function invoke(method, params) {
+        if (!window.ezwallet || typeof window.ezwallet.invoke !== 'function') throw new Error('BRIDGE_UNAVAILABLE');
+        return window.ezwallet.invoke(method, params || {});
+      }
+      async function persist() {
+        try { await invoke('storage.set', { key: STORAGE_KEY, value: state }); } catch (_) {}
+      }
+
+      function computeLoan() {
+        var P = Math.max(0, Number(state.amount) || 0);
+        var n = Math.max(1, Math.min(360, Math.round(Number(state.months) || 12)));
+        var r = Math.max(0, Number(state.rate) || 0) / 100 / 12;
+        var rows = [];
+        var bal = P;
+        var totalInt = 0;
+        var firstPay = 0;
+
+        if (state.method === 'flat') {
+          var mPrin = P / n;
+          var mInt = P * r;
+          firstPay = mPrin + mInt;
+          for (var i = 1; i <= n; i++) {
+            bal = Math.max(0, bal - mPrin);
+            totalInt += mInt;
+            if (i <= 12) rows.push({ k: i, prin: mPrin, interest: mInt, bal: bal });
+          }
+        } else if (state.method === 'reducing') {
+          var rPrin = P / n;
+          for (var j = 1; j <= n; j++) {
+            var rInt = bal * r;
+            if (j === 1) firstPay = rPrin + rInt;
+            bal = Math.max(0, bal - rPrin);
+            totalInt += rInt;
+            if (j <= 12) rows.push({ k: j, prin: rPrin, interest: rInt, bal: bal });
+          }
+        } else {
+          var pmt = r === 0 ? P / n : (P * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+          firstPay = pmt;
+          for (var k = 1; k <= n; k++) {
+            var aInt = bal * r;
+            var aPrin = Math.min(bal, pmt - aInt);
+            bal = Math.max(0, bal - aPrin);
+            totalInt += aInt;
+            if (k <= 12) rows.push({ k: k, prin: aPrin, interest: aInt, bal: bal });
+          }
+        }
+
+        return { firstPay: firstPay, totalInt: totalInt, totalPay: P + totalInt, principal: P, rows: rows };
+      }
+
+      function solveIrrMonthly(principal, pmt, n) {
+        if (pmt * n <= principal || principal <= 0 || n <= 0) return 0;
+        var lo = 0, hi = 0.5;
+        for (var iter = 0; iter < 50; iter++) {
+          var mid = (lo + hi) / 2;
+          var pv = 0;
+          for (var t = 1; t <= n; t++) pv += pmt / Math.pow(1 + mid, t);
+          if (pv > principal) lo = mid; else hi = mid;
+        }
+        return (lo + hi) / 2;
+      }
+
+      function renderLoan() {
+        var res = computeLoan();
+        document.getElementById('loanMonthlyVal').textContent = fmtVnd(res.firstPay);
+        document.getElementById('loanTotalInt').textContent = fmtVnd(res.totalInt);
+        document.getElementById('loanTotalPay').textContent = fmtVnd(res.totalPay);
+        var labelMap = { annuity: 'Góp đều', reducing: 'Giảm dần', flat: 'Lãi phẳng' };
+        document.getElementById('loanMethodBadge').textContent = labelMap[state.method] || 'Góp đều';
+        var tot = Math.max(1, res.totalPay);
+        document.getElementById('barPrin').style.width = Math.round((res.principal / tot) * 100) + '%';
+        document.getElementById('barInt').style.width = Math.round((res.totalInt / tot) * 100) + '%';
+        document.getElementById('schedBody').innerHTML = res.rows.map(function (r) {
+          return '<tr><td class="ez-num">' + r.k + '</td><td class="ez-num">' + fmtShort(r.prin) +
+            '</td><td class="ez-num" style="color:var(--ez-expense)">' + fmtShort(r.interest) +
+            '</td><td class="ez-num">' + fmtShort(r.bal) + '</td></tr>';
+        }).join('');
+      }
+
+      function renderInstallment() {
+        var price = Math.max(0, Number(state.instPrice) || 0);
+        var n = Math.max(1, Math.round(Number(state.instMonths) || 12));
+        var convFee = price * (Math.max(0, Number(state.convFeePct) || 0) / 100);
+        var monthlyFee = Math.max(0, Number(state.monthFee) || 0);
+        var totalFee = convFee + monthlyFee * n;
+        var pmt = (price / n) + monthlyFee;
+        var netReceived = Math.max(1, price - convFee);
+        var irrM = solveIrrMonthly(netReceived, pmt, n);
+        var effApr = (Math.pow(1 + irrM, 12) - 1) * 100;
+
+        document.getElementById('trueAprVal').textContent = effApr.toFixed(1).replace('.', ',') + '%/năm';
+        document.getElementById('instTotalFee').textContent = fmtVnd(totalFee);
+        document.getElementById('instMonthly').textContent = fmtVnd(pmt);
+
+        var verdict = document.getElementById('instVerdict');
+        if (effApr <= 1) {
+          verdict.textContent = 'Trả góp thực sự 0% (không tốn thêm phí đáng kể).';
+        } else if (effApr <= 10) {
+          verdict.textContent = 'Chi phí thực tương đương vay lãi suất thấp (' + effApr.toFixed(1).replace('.', ',') + '%/năm).';
+        } else {
+          verdict.textContent = 'Chi phí ẩn khá cao! Dù gọi là 0%, tổng phí quy đổi ngang lãi ' + effApr.toFixed(1).replace('.', ',') + '%/năm.';
+        }
+      }
+
+      function renderPayoff() {
+        var wrap = document.getElementById('ledgerLoansList');
+        if (!ledgerLoans.length) {
+          wrap.innerHTML = '<div class="ez-empty" style="border:0;border-radius:0;padding:16px">Bấm "Đồng bộ sổ nợ" để lấy các khoản bạn đang nợ từ EZWallet.</div>';
+          var demoBal = Math.max(0, Number(state.amount) || 0);
+          var basePay = computeLoan().firstPay;
+          var extra = Math.max(0, Number(state.extraPay) || 0);
+          var monthsWithExtra = basePay + extra > 0 ? Math.ceil(demoBal / (basePay + extra)) : 0;
+          document.getElementById('payoffResult').textContent =
+            'Với khoản vay ở tab Tính vay (' + fmtShort(demoBal) + '), nếu trả thêm ' + fmtVnd(extra) +
+            '/tháng bạn có thể rút xuống khoảng ' + monthsWithExtra + ' tháng.';
+          return;
+        }
+        var totalDebt = 0;
+        wrap.innerHTML = ledgerLoans.map(function (ln) {
+          totalDebt += Math.max(0, Number(ln.remainingMinor) || 0);
+          return '<div class="loan-row">' +
+            '<span style="font-weight:600">' + escapeHtml(ln.name) + '</span>' +
+            '<span class="ez-num" style="font-weight:700;color:var(--ez-expense)">' + fmtVnd(ln.remainingMinor) + '</span>' +
+            '</div>';
+        }).join('');
+        var extraAmt = Math.max(0, Number(state.extraPay) || 0);
+        var estMonths = extraAmt > 0 ? Math.ceil(totalDebt / extraAmt) : 0;
+        document.getElementById('payoffResult').textContent =
+          'Tổng dư nợ hiện tại: ' + fmtVnd(totalDebt) +
+          (extraAmt > 0 ? (' · Dành ' + fmtVnd(extraAmt) + '/tháng để trả sạch trong khoảng ' + estMonths + ' tháng.') : '');
+      }
+
+      function renderTabs() {
+        document.querySelectorAll('[data-tab]').forEach(function (b) {
+          var active = b.getAttribute('data-tab') === state.tab;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        document.getElementById('panelLoan').classList.toggle('hidden', state.tab !== 'loan');
+        document.getElementById('panelInstall').classList.toggle('hidden', state.tab !== 'install');
+        document.getElementById('panelPayoff').classList.toggle('hidden', state.tab !== 'payoff');
+      }
+
+      document.querySelectorAll('[data-tab]').forEach(function (b) {
+        b.addEventListener('click', function () { state.tab = b.getAttribute('data-tab'); renderTabs(); persist(); });
+      });
+
+      function bindInputs() {
+        ['inpLoanAmt', 'inpLoanMonths', 'inpLoanRate', 'selLoanType', 'inpInstPrice', 'inpInstMonths', 'inpConvFee', 'inpMonthFee', 'inpExtraPay'].forEach(function (id) {
+          document.getElementById(id).addEventListener('input', function () {
+            state.amount = Number(document.getElementById('inpLoanAmt').value) || 0;
+            state.months = Number(document.getElementById('inpLoanMonths').value) || 12;
+            state.rate = Number(document.getElementById('inpLoanRate').value) || 0;
+            state.method = document.getElementById('selLoanType').value;
+            state.instPrice = Number(document.getElementById('inpInstPrice').value) || 0;
+            state.instMonths = Number(document.getElementById('inpInstMonths').value) || 12;
+            state.convFeePct = Number(document.getElementById('inpConvFee').value) || 0;
+            state.monthFee = Number(document.getElementById('inpMonthFee').value) || 0;
+            state.extraPay = Number(document.getElementById('inpExtraPay').value) || 0;
+            renderLoan(); renderInstallment(); renderPayoff(); persist();
+          });
+        });
+      }
+
+      function fillInputs() {
+        document.getElementById('inpLoanAmt').value = state.amount;
+        document.getElementById('inpLoanMonths').value = state.months;
+        document.getElementById('inpLoanRate').value = state.rate;
+        document.getElementById('selLoanType').value = state.method;
+        document.getElementById('inpInstPrice').value = state.instPrice;
+        document.getElementById('inpInstMonths').value = state.instMonths;
+        document.getElementById('inpConvFee').value = state.convFeePct;
+        document.getElementById('inpMonthFee').value = state.monthFee;
+        document.getElementById('inpExtraPay').value = state.extraPay;
+      }
+
+      document.getElementById('btnRecordLoanPay').addEventListener('click', async function () {
+        var res = computeLoan();
+        if (res.firstPay <= 0) return;
+        try {
+          var r = await invoke('ledger.draft.create', {
+            idempotencyKey: 'loan_pay_' + new Date().toISOString().slice(0, 7) + '_' + Math.round(res.firstPay),
+            title: 'Trả nợ vay định kỳ',
+            amount: Math.round(res.firstPay),
+            direction: 'expense',
+            specialType: 'debt',
+            note: 'Khoản vay ' + fmtShort(state.amount) + ' · ' + state.rate + '%/năm'
+          });
+          showToast(r && r.status === 'saved' ? 'Đã ghi kỳ trả nợ' : 'Đã hủy');
+        } catch (err) {
+          showToast(err.message || 'Không ghi được vào sổ');
+        }
+      });
+
+      document.getElementById('btnSyncLoans').addEventListener('click', async function () {
+        try {
+          var res = await invoke('ledger.loans.list', {});
+          var all = (res && Array.isArray(res.loans)) ? res.loans : [];
+          ledgerLoans = all.filter(function (x) { return !x.isCredit && (Number(x.remainingMinor) || 0) > 0; });
+          renderPayoff();
+          showToast(ledgerLoans.length ? ('Đã tải ' + ledgerLoans.length + ' khoản nợ') : 'Không có khoản nợ nào đang mở');
+        } catch (err) {
+          showToast(err.message || 'Không đọc được sổ nợ');
+        }
+      });
+
+      document.getElementById('btnLoanAi').addEventListener('click', async function () {
+        if (!aiAvailable) return;
+        var loan = computeLoan();
+        var btn = document.getElementById('btnLoanAi');
+        var box = document.getElementById('loanAiBox');
+        btn.disabled = true; btn.textContent = 'Đang kiểm tra...';
+        try {
+          var sum = {};
+          try { sum = await invoke('ledger.summary.get', {}); } catch (_) {}
+          var res = await invoke('ai.completeJson', {
+            purpose: 'Kiểm tra tỷ lệ trả nợ so với thu chi thực tế',
+            systemPrompt: 'Trả JSON {"verdict":"1 câu kết luận","advice":"2 câu gợi ý ngắn"}. Tiếng Việt.',
+            userPrompt: JSON.stringify({
+              monthlyLoanPayVnd: Math.round(loan.firstPay),
+              totalInterestVnd: Math.round(loan.totalInt),
+              monthlyIncomeVnd: (sum.totals && sum.totals.incomeMinor) || 0,
+              monthlyExpenseVnd: (sum.totals && sum.totals.expenseMinor) || 0
+            }),
+            temperature: 0.2,
+            maxTokens: 400
+          });
+          var p = res && (res.json || res.data || res);
+          if (p && p.verdict) {
+            box.textContent = p.verdict + (p.advice ? ('\n' + p.advice) : '');
+            box.classList.remove('hidden');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không gọi được AI');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Đánh giá an toàn (AI)';
+        }
+      });
+
+      async function boot() {
+        try {
+          var saved = await invoke('storage.get', { key: STORAGE_KEY });
+          if (saved && saved.value && typeof saved.value === 'object') {
+            state = Object.assign(state, saved.value);
+          }
+        } catch (_) {}
+        fillInputs();
+        bindInputs();
+        renderTabs(); renderLoan(); renderInstallment(); renderPayoff();
+        try {
+          var st = await invoke('ai.status', {});
+          aiAvailable = Boolean(st && st.available);
+          document.getElementById('btnLoanAi').classList.toggle('hidden', !aiAvailable);
+        } catch (_) {}
+        try { await invoke('bridge.ready', {}); } catch (_) {}
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

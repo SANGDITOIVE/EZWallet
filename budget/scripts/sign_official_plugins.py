@@ -33,7 +33,15 @@ PUBLIC_KEY_FILE = SCRIPT_DIR / "official_plugin_public_key.spki.b64"
 
 SAMPLES_DIR = BUDGET_DIR / "plugin_samples"
 OFFICIAL_PLUGIN_DIRS = [
-    ("crypto_price_tracker", "2026-12-25"),
+    ("split_bill_group", "2026-12-27"),
+    ("compound_fire_planner", "2026-12-27"),
+    ("impulse_buy_blocker", "2026-12-27"),
+    ("loan_installment_lab", "2026-12-27"),
+    ("vn_salary_tax_calc", "2026-12-27"),
+    ("financial_health_wrapped", "2026-12-27"),
+    ("vehicle_utility_tracker", "2026-12-27"),
+    ("gold_savings_vault", "2026-12-27"),
+    ("crypto_price_tracker", "2026-12-27"),
     ("offline_sandbox_demo", "2026-12-27"),
 ]
 

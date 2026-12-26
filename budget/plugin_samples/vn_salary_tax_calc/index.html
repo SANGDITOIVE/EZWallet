@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Tính lương Gross–Net &amp; Thuế</title>
+  <style>
+    .art-head { display: flex; align-items: center; gap: 12px; }
+    .art-thumb {
+      width: 52px; height: 52px; border-radius: 14px; object-fit: cover;
+      border: 1px solid var(--ez-border); background: var(--ez-bg-elevated); flex-shrink: 0;
+    }
+    .art-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .art-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ez-text-2); }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack-md { display: flex; flex-direction: column; gap: 12px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kpi-big { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; color: var(--ez-income); }
+    .label-sm { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ez-text-2); }
+    .tab-bar { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .detail-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 14px; border-bottom: 0.75px solid var(--ez-border); font-size: 13.5px;
+    }
+    .detail-row:last-child { border-bottom: 0; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; left: 16px; right: 16px; bottom: 18px; padding: 11px 14px;
+      border-radius: 12px; border: 1px solid var(--ez-border-strong);
+      background: var(--ez-bg-elevated-2); color: var(--ez-text); font-size: 13px;
+      text-align: center; opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 160ms ease, transform 160ms ease; z-index: 60;
+    }
+    .toast.is-show { opacity: 1; transform: translateY(0); }
+    .ez-btn:focus-visible, .ez-input:focus-visible, .ez-seg-btn:focus-visible {
+      outline: 2px solid var(--ez-accent); outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="ez-page">
+    <section class="ez-card art-head">
+      <img src="art.webp" alt="Tính lương Gross Net và thuế thu nhập" class="art-thumb" />
+      <div style="min-width:0;flex:1">
+        <h1 class="art-title">Lương Gross–Net &amp; Thuế</h1>
+        <p class="art-sub">Quy đổi lương thực nhận, bảo hiểm và thuế TNCN.</p>
+      </div>
+    </section>
+
+    <div class="ez-segmented tab-bar" role="tablist" aria-label="Chiều quy đổi">
+      <button type="button" class="ez-seg-btn is-active" role="tab" aria-selected="true" data-dir="g2n">Gross sang Net</button>
+      <button type="button" class="ez-seg-btn" role="tab" aria-selected="false" data-dir="n2g">Net sang Gross</button>
+    </div>
+
+    <section class="ez-hero stack-sm">
+      <div class="row-between">
+        <div>
+          <div class="ez-subtle" style="font-size:12px;font-weight:600" id="resultLabel">Lương thực nhận (Net)</div>
+          <div class="kpi-big ez-num" id="resultMain">0 đ</div>
+        </div>
+        <button type="button" class="ez-btn" id="btnCompareSpend" style="min-height:34px;padding:0 12px;font-size:12px">So với chi tiêu</button>
+      </div>
+      <div class="grid-2" style="margin-top:4px">
+        <div>
+          <div class="ez-subtle" style="font-size:11.5px">Bảo hiểm (10,5%)</div>
+          <div class="ez-num" id="outIns" style="font-size:14.5px;font-weight:700">0 đ</div>
+        </div>
+        <div style="text-align:right">
+          <div class="ez-subtle" style="font-size:11.5px">Thuế TNCN</div>
+          <div class="ez-num" id="outTax" style="font-size:14.5px;font-weight:700;color:var(--ez-expense)">0 đ</div>
+        </div>
+      </div>
+      <div id="spendCompareBox" class="ez-notice hidden ez-num"></div>
+    </section>
+
+    <section class="ez-card stack-sm">
+      <div>
+        <label class="label-sm" for="inpSalary" id="inpSalaryLabel">Mức lương Gross (đ/tháng)</label>
+        <input type="number" inputmode="numeric" step="500000" class="ez-input ez-num" id="inpSalary" />
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="label-sm" for="inpDeps">Người phụ thuộc</label>
+          <input type="number" inputmode="numeric" min="0" max="20" class="ez-input ez-num" id="inpDeps" />
+        </div>
+        <div>
+          <label class="label-sm" for="selRegion">Vùng lương tối thiểu</label>
+          <select class="ez-input" id="selRegion">
+            <option value="4960000">Vùng I (4.960.000đ)</option>
+            <option value="4410000">Vùng II (4.410.000đ)</option>
+            <option value="3860000">Vùng III (3.860.000đ)</option>
+            <option value="3450000">Vùng IV (3.450.000đ)</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="label-sm" for="inpInsBase">Lương đóng BH (0 = full)</label>
+          <input type="number" inputmode="numeric" step="500000" class="ez-input ez-num" id="inpInsBase" />
+        </div>
+        <div>
+          <label class="label-sm" for="inpBonus">Thưởng Tết / tháng 13</label>
+          <input type="number" inputmode="numeric" step="1000000" class="ez-input ez-num" id="inpBonus" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="label-sm" for="inpSelfDed">Giảm trừ bản thân</label>
+          <input type="number" inputmode="numeric" step="100000" class="ez-input ez-num" id="inpSelfDed" />
+        </div>
+        <div>
+          <label class="label-sm" for="inpDepDed">Giảm trừ / người PT</label>
+          <input type="number" inputmode="numeric" step="100000" class="ez-input ez-num" id="inpDepDed" />
+        </div>
+      </div>
+      <div class="grid-2" style="margin-top:4px">
+        <button type="button" class="ez-btn ez-btn-primary" id="btnRecordSalary">Ghi nhận lương tháng</button>
+        <button type="button" class="ez-btn hidden" id="btnAskAi">Mẹo giảm trừ (AI)</button>
+      </div>
+      <div id="aiBox" class="ez-notice hidden" style="white-space:pre-wrap;line-height:1.45"></div>
+    </section>
+
+    <section class="stack-sm">
+      <div class="ez-section-title">Diễn giải chi tiết</div>
+      <div class="ez-list" id="detailWrap"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var STORAGE_KEY = 'vn_salary_tax_v1';
+      var BASE_SALARY_CAP = 2340000 * 20; // Trần BHXH/BHYT (46.8tr)
+      var aiAvailable = false;
+      var toastTimer = null;
+
+      var state = {
+        dir: 'g2n',
+        salary: 25000000,
+        deps: 0,
+        regionMin: 4960000,
+        insBase: 0,
+        bonus: 0,
+        selfDed: 11000000,
+        depDed: 4400000
+      };
+
+      function fmtVnd(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' đ'; }
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        el.textContent = msg; el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2200);
+      }
+      async function invoke(method, params) {
+        if (!window.ezwallet || typeof window.ezwallet.invoke !== 'function') throw new Error('BRIDGE_UNAVAILABLE');
+        return window.ezwallet.invoke(method, params || {});
+      }
+      async function persist() {
+        try { await invoke('storage.set', { key: STORAGE_KEY, value: state }); } catch (_) {}
+      }
+
+      function calcPit(taxable) {
+        if (taxable <= 0) return 0;
+        var brackets = [
+          [5000000, 0.05],
+          [10000000, 0.10],
+          [18000000, 0.15],
+          [32000000, 0.20],
+          [52000000, 0.25],
+          [80000000, 0.30],
+          [Infinity, 0.35]
+        ];
+        var tax = 0, prev = 0;
+        for (var i = 0; i < brackets.length; i++) {
+          var cap = brackets[i][0], rate = brackets[i][1];
+          if (taxable > prev) {
+            tax += (Math.min(taxable, cap) - prev) * rate;
+            prev = cap;
+          } else break;
+        }
+        return tax;
+      }
+
+      function grossToNet(gross) {
+        var base = state.insBase > 0 ? Math.min(state.insBase, gross) : gross;
+        var bhxhBase = Math.min(base, BASE_SALARY_CAP);
+        var bhtnBase = Math.min(base, state.regionMin * 20);
+        var bhxh = bhxhBase * 0.08;
+        var bhyt = bhxhBase * 0.015;
+        var bhtn = bhtnBase * 0.01;
+        var totalIns = bhxh + bhyt + bhtn;
+        var preTax = Math.max(0, gross - totalIns);
+        var totalDed = state.selfDed + state.deps * state.depDed;
+        var taxable = Math.max(0, preTax - totalDed);
+        var pit = calcPit(taxable);
+        var net = preTax - pit;
+
+        var bonusNet = 0, bonusTax = 0;
+        if (state.bonus > 0) {
+          bonusTax = calcPit(taxable + state.bonus) - pit;
+          bonusNet = state.bonus - bonusTax;
+        }
+
+        return { gross: gross, bhxh: bhxh, bhyt: bhyt, bhtn: bhtn, totalIns: totalIns, preTax: preTax, totalDed: totalDed, taxable: taxable, pit: pit, net: net, bonusTax: bonusTax, bonusNet: bonusNet };
+      }
+
+      function netToGross(targetNet) {
+        if (targetNet <= 0) return grossToNet(0);
+        var lo = targetNet, hi = targetNet * 2 + 20000000;
+        for (var i = 0; i < 60; i++) {
+          var mid = (lo + hi) / 2;
+          if (grossToNet(mid).net < targetNet) lo = mid; else hi = mid;
+        }
+        return grossToNet(Math.round((lo + hi) / 2));
+      }
+
+      function compute() {
+        return state.dir === 'g2n' ? grossToNet(Math.max(0, state.salary)) : netToGross(Math.max(0, state.salary));
+      }
+
+      function render() {
+        var r = compute();
+        var isG2N = state.dir === 'g2n';
+        document.querySelectorAll('[data-dir]').forEach(function (b) {
+          var active = b.getAttribute('data-dir') === state.dir;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        document.getElementById('inpSalaryLabel').textContent = isG2N ? 'Mức lương Gross (đ/tháng)' : 'Mức lương Net mong muốn (đ/tháng)';
+        document.getElementById('resultLabel').textContent = isG2N ? 'Lương thực nhận (Net)' : 'Lương Gross cần đề xuất';
+        document.getElementById('resultMain').textContent = fmtVnd(isG2N ? r.net : r.gross);
+        document.getElementById('outIns').textContent = fmtVnd(r.totalIns);
+        document.getElementById('outTax').textContent = fmtVnd(r.pit);
+
+        var rows = [
+          ['Lương Gross', fmtVnd(r.gross), ''],
+          ['BHXH (8%)', '-' + fmtVnd(r.bhxh), ''],
+          ['BHYT (1,5%)', '-' + fmtVnd(r.bhyt), ''],
+          ['BHTN (1%)', '-' + fmtVnd(r.bhtn), ''],
+          ['Thu nhập trước thuế', fmtVnd(r.preTax), ''],
+          ['Giảm trừ gia cảnh', '-' + fmtVnd(r.totalDed), ''],
+          ['Thu nhập chịu thuế', fmtVnd(r.taxable), ''],
+          ['Thuế TNCN', '-' + fmtVnd(r.pit), 'color:var(--ez-expense)'],
+          ['Lương Net thực nhận', fmtVnd(r.net), 'color:var(--ez-income);font-weight:700']
+        ];
+        if (state.bonus > 0) {
+          rows.push(['Thuế tạm tính phần thưởng', '-' + fmtVnd(r.bonusTax), 'color:var(--ez-expense)']);
+          rows.push(['Thưởng thực nhận', fmtVnd(r.bonusNet), 'color:var(--ez-income);font-weight:700']);
+        }
+        document.getElementById('detailWrap').innerHTML = rows.map(function (row) {
+          return '<div class="detail-row"><span style="color:var(--ez-text-2)">' + row[0] +
+            '</span><span class="ez-num" style="' + row[2] + '">' + row[1] + '</span></div>';
+        }).join('');
+      }
+
+      document.querySelectorAll('[data-dir]').forEach(function (b) {
+        b.addEventListener('click', function () { state.dir = b.getAttribute('data-dir'); render(); persist(); });
+      });
+
+      ['inpSalary', 'inpDeps', 'selRegion', 'inpInsBase', 'inpBonus', 'inpSelfDed', 'inpDepDed'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', function () {
+          state.salary = Math.max(0, Number(document.getElementById('inpSalary').value) || 0);
+          state.deps = Math.max(0, Math.min(20, Math.round(Number(document.getElementById('inpDeps').value) || 0)));
+          state.regionMin = Number(document.getElementById('selRegion').value) || 4960000;
+          state.insBase = Math.max(0, Number(document.getElementById('inpInsBase').value) || 0);
+          state.bonus = Math.max(0, Number(document.getElementById('inpBonus').value) || 0);
+          state.selfDed = Math.max(0, Number(document.getElementById('inpSelfDed').value) || 11000000);
+          state.depDed = Math.max(0, Number(document.getElementById('inpDepDed').value) || 4400000);
+          render(); persist();
+        });
+      });
+
+      document.getElementById('btnCompareSpend').addEventListener('click', async function () {
+        var box = document.getElementById('spendCompareBox');
+        try {
+          var sum = await invoke('ledger.summary.get', {});
+          var exp = Number(sum && sum.totals && sum.totals.expenseMinor) || 0;
+          var net = compute().net;
+          var diff = net - exp;
+          box.textContent = 'Chi tiêu tháng này: ' + fmtVnd(exp) + ' · Còn dư dự kiến: ' + fmtVnd(diff) +
+            (net > 0 ? (' (' + Math.round((diff / net) * 100) + '% lương Net).') : '');
+          box.classList.remove('hidden');
+        } catch (err) {
+          showToast(err.message || 'Không đọc được chi tiêu');
+        }
+      });
+
+      document.getElementById('btnRecordSalary').addEventListener('click', async function () {
+        var r = compute();
+        if (r.net <= 0) return;
+        try {
+          var ym = new Date().toISOString().slice(0, 7);
+          var res = await invoke('ledger.draft.create', {
+            idempotencyKey: 'vn_salary_' + ym,
+            title: 'Lương tháng ' + ym,
+            amount: Math.round(r.net),
+            direction: 'income',
+            note: 'Gross ' + fmtVnd(r.gross) + ' · Thuế ' + fmtVnd(r.pit)
+          });
+          showToast(res && res.status === 'saved' ? 'Đã ghi nhận lương' : (res && res.status === 'duplicate' ? 'Lương tháng này đã ghi trước đó' : 'Đã hủy'));
+        } catch (err) {
+          showToast(err.message || 'Không ghi được vào sổ');
+        }
+      });
+
+      document.getElementById('btnAskAi').addEventListener('click', async function () {
+        if (!aiAvailable) return;
+        var r = compute();
+        var btn = document.getElementById('btnAskAi');
+        var box = document.getElementById('aiBox');
+        btn.disabled = true; btn.textContent = 'Đang gợi ý...';
+        try {
+          var res = await invoke('ai.completeJson', {
+            purpose: 'Gợi ý các khoản giảm trừ thuế TNCN hợp pháp tại Việt Nam',
+            systemPrompt: 'Trả JSON {"items":["mục 1","mục 2","mục 3"]}. Ngắn gọn, tiếng Việt, thực tế.',
+            userPrompt: JSON.stringify({ grossVnd: Math.round(r.gross), pitVnd: Math.round(r.pit), dependents: state.deps }),
+            temperature: 0.2, maxTokens: 450
+          });
+          var p = res && (res.json || res.data || res);
+          if (p && Array.isArray(p.items)) {
+            box.textContent = p.items.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n');
+            box.classList.remove('hidden');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không gọi được AI');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Mẹo giảm trừ (AI)';
+        }
+      });
+
+      function fillInputs() {
+        document.getElementById('inpSalary').value = state.salary;
+        document.getElementById('inpDeps').value = state.deps;
+        document.getElementById('selRegion').value = String(state.regionMin);
+        document.getElementById('inpInsBase').value = state.insBase || '';
+        document.getElementById('inpBonus').value = state.bonus || '';
+        document.getElementById('inpSelfDed').value = state.selfDed;
+        document.getElementById('inpDepDed').value = state.depDed;
+      }
+
+      async function boot() {
+        try {
+          var saved = await invoke('storage.get', { key: STORAGE_KEY });
+          if (saved && saved.value && typeof saved.value === 'object') {
+            state = Object.assign(state, saved.value);
+          }
+        } catch (_) {}
+        fillInputs();
+        render();
+        try {
+          var st = await invoke('ai.status', {});
+          aiAvailable = Boolean(st && st.available);
+          document.getElementById('btnAskAi').classList.toggle('hidden', !aiAvailable);
+        } catch (_) {}
+        try { await invoke('bridge.ready', {}); } catch (_) {}
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

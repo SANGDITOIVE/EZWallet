@@ -5,7 +5,6 @@ import 'package:budget/features/settings/components/settings_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/autoTransactionsPageEmail.dart';
-import 'package:budget/pages/billSplitter.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editBudgetPage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
@@ -17,6 +16,8 @@ import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
 import 'package:budget/v2_core/update/in_app_update_models.dart';
+import 'package:budget/v2_features/plugins/pages/plugins_hub_page.dart';
+import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/ratingPopup.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -188,16 +189,17 @@ class ToolsHubPage extends StatelessWidget {
       children: <Widget>[
         SettingGroupCard(
           children: <Widget>[
-            SettingRow.nav(
-              title: 'bill-splitter'.tr(),
-              icon: Icons.summarize_outlined,
-              highlighted: highlightSettingId == 'tools.bill_splitter',
-              onTap: () {
-                Navigator.of(context).push(
-                  ProPageRoute<void>(builder: (_) => const BillSplitter()),
-                );
-              },
-            ),
+            if (PluginHostChannel.isSupportedPlatform)
+              SettingRow.nav(
+                title: 'Tiện ích mở rộng',
+                icon: Icons.extension_rounded,
+                highlighted: highlightSettingId == 'tools.bill_splitter',
+                onTap: () {
+                  Navigator.of(context).push(
+                    ProPageRoute<void>(builder: (_) => const PluginsHubPage()),
+                  );
+                },
+              ),
             if (!kZeroTokenLocalOnly && appStateSettings['emailScanning'] == true)
               SettingRow.nav(
                 title: 'auto-email-transactions'.tr(),

@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Xăng xe &amp; Tiền điện EVN</title>
+  <style>
+    .art-head { display: flex; align-items: center; gap: 12px; }
+    .art-thumb {
+      width: 52px; height: 52px; border-radius: 14px; object-fit: cover;
+      border: 1px solid var(--ez-border); background: var(--ez-bg-elevated); flex-shrink: 0;
+    }
+    .art-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .art-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ez-text-2); }
+    .tab-bar { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack-md { display: flex; flex-direction: column; gap: 12px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .kpi-big { font-size: 26px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
+    .label-sm { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ez-text-2); }
+    .track { height: 6px; border-radius: 999px; background: var(--ez-bg-elevated); overflow: hidden; margin-top: 6px; }
+    .fill { height: 100%; border-radius: 999px; background: var(--ez-pill-bg); }
+    .fill.is-warn { background: var(--ez-warning); }
+    .tier-row {
+      padding: 9px 14px; border-bottom: 0.75px solid var(--ez-border); font-size: 12.5px;
+    }
+    .tier-row:last-child { border-bottom: 0; }
+    .log-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 14px; border-bottom: 0.75px solid var(--ez-border);
+    }
+    .log-row:last-child { border-bottom: 0; }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; left: 16px; right: 16px; bottom: 18px; padding: 11px 14px;
+      border-radius: 12px; border: 1px solid var(--ez-border-strong);
+      background: var(--ez-bg-elevated-2); color: var(--ez-text); font-size: 13px;
+      text-align: center; opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 160ms ease, transform 160ms ease; z-index: 60;
+    }
+    .toast.is-show { opacity: 1; transform: translateY(0); }
+    .ez-btn:focus-visible, .ez-input:focus-visible, .ez-seg-btn:focus-visible {
+      outline: 2px solid var(--ez-accent); outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="ez-page">
+    <section class="ez-card art-head">
+      <img src="art.webp" alt="Theo dõi xăng xe và tiền điện EVN" class="art-thumb" />
+      <div style="min-width:0;flex:1">
+        <h1 class="art-title">Xăng xe &amp; Tiền điện</h1>
+        <p class="art-sub">Theo dõi tiêu hao xăng và hóa đơn điện 6 bậc EVN.</p>
+      </div>
+    </section>
+
+    <div class="ez-segmented tab-bar" role="tablist" aria-label="Tiện ích sinh hoạt">
+      <button type="button" class="ez-seg-btn is-active" role="tab" aria-selected="true" data-tab="fuel">Xăng &amp; ODO</button>
+      <button type="button" class="ez-seg-btn" role="tab" aria-selected="false" data-tab="evn">Điện 6 bậc</button>
+    </div>
+
+    <!-- TAB 1: XĂNG & BẢO DƯỠNG -->
+    <div id="panelFuel" class="stack-md" role="tabpanel">
+      <section class="ez-hero stack-sm">
+        <div class="grid-2">
+          <div>
+            <div class="ez-subtle" style="font-size:11.5px;font-weight:600">Tiêu hao TB</div>
+            <div class="kpi-big ez-num" id="fuelL100">—</div>
+          </div>
+          <div style="text-align:right">
+            <div class="ez-subtle" style="font-size:11.5px;font-weight:600">Chi phí / km</div>
+            <div class="kpi-big ez-num" id="fuelCostKm">—</div>
+          </div>
+        </div>
+        <div style="margin-top:4px">
+          <div class="row-between" style="font-size:12px">
+            <span class="ez-subtle">Nhắc thay nhớt định kỳ</span>
+            <span class="ez-num" id="oilRemainText">Còn — km</span>
+          </div>
+          <div class="track"><div class="fill" id="oilFill" style="width:0%"></div></div>
+        </div>
+      </section>
+
+      <section class="ez-card stack-sm">
+        <span style="font-size:14px;font-weight:700">Ghi lần đổ xăng mới</span>
+        <div class="grid-3">
+          <div>
+            <label class="label-sm" for="inpOdo">ODO (km)</label>
+            <input type="number" inputmode="numeric" class="ez-input ez-num" id="inpOdo" placeholder="12500" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpLiters">Số lít</label>
+            <input type="number" inputmode="decimal" step="0.1" class="ez-input ez-num" id="inpLiters" placeholder="3.5" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpFuelCost">Thành tiền</label>
+            <input type="number" inputmode="numeric" step="1000" class="ez-input ez-num" id="inpFuelCost" placeholder="80000" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <button type="button" class="ez-btn ez-btn-primary" id="btnAddFuel">Lưu lần đổ</button>
+          <button type="button" class="ez-btn" id="btnResetOil">Đã thay nhớt</button>
+        </div>
+      </section>
+
+      <section class="stack-sm">
+        <div class="ez-section-title">Lịch sử đổ xăng</div>
+        <div class="ez-list" id="fuelLogsWrap"></div>
+      </section>
+    </div>
+
+    <!-- TAB 2: ĐIỆN EVN 6 BẬC -->
+    <div id="panelEvn" class="stack-md hidden" role="tabpanel">
+      <section class="ez-hero stack-sm">
+        <div class="row-between">
+          <div>
+            <div class="ez-subtle" style="font-size:12px;font-weight:600">Tiền điện dự kiến (gồm VAT 8%)</div>
+            <div class="kpi-big ez-num" id="evnTotalVal">0 đ</div>
+          </div>
+          <span class="ez-badge ez-badge-muted ez-num" id="evnKwhBadge">0 kWh</span>
+        </div>
+        <div class="grid-2">
+          <button type="button" class="ez-btn ez-btn-primary" id="btnSaveEvn">Lưu tháng &amp; ghi sổ</button>
+          <button type="button" class="ez-btn hidden" id="btnEvnAi">Mẹo tiết kiệm (AI)</button>
+        </div>
+        <div id="evnAiBox" class="ez-notice hidden" style="white-space:pre-wrap;line-height:1.45"></div>
+      </section>
+
+      <section class="ez-card stack-sm">
+        <div class="grid-2">
+          <div>
+            <label class="label-sm" for="inpOldKwh">Chỉ số cũ (kWh)</label>
+            <input type="number" inputmode="numeric" class="ez-input ez-num" id="inpOldKwh" placeholder="1200" />
+          </div>
+          <div>
+            <label class="label-sm" for="inpNewKwh">Chỉ số mới (kWh)</label>
+            <input type="number" inputmode="numeric" class="ez-input ez-num" id="inpNewKwh" placeholder="1450" />
+          </div>
+        </div>
+        <div>
+          <label class="label-sm" for="inpDirectKwh">Hoặc nhập thẳng số điện tiêu thụ (kWh)</label>
+          <input type="number" inputmode="numeric" class="ez-input ez-num" id="inpDirectKwh" />
+        </div>
+      </section>
+
+      <section class="stack-sm">
+        <div class="ez-section-title">Chi tiết 6 bậc EVN</div>
+        <div class="ez-list" id="evnTiersWrap"></div>
+      </section>
+
+      <section class="stack-sm">
+        <div class="ez-section-title">Lịch sử các tháng đã lưu</div>
+        <div class="ez-list" id="evnHistoryWrap"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var STORAGE_KEY = 'vehicle_utility_v1';
+      var OIL_INTERVAL_KM = 2000;
+      var EVN_TIERS = [
+        { label: 'Bậc 1 (0–50 kWh)', limit: 50, price: 1893 },
+        { label: 'Bậc 2 (51–100 kWh)', limit: 50, price: 1956 },
+        { label: 'Bậc 3 (101–200 kWh)', limit: 100, price: 2271 },
+        { label: 'Bậc 4 (201–300 kWh)', limit: 100, price: 2860 },
+        { label: 'Bậc 5 (301–400 kWh)', limit: 100, price: 3197 },
+        { label: 'Bậc 6 (401+ kWh)', limit: Infinity, price: 3302 }
+      ];
+      var aiAvailable = false;
+      var toastTimer = null;
+
+      var state = {
+        tab: 'fuel',
+        fuelLogs: [],
+        lastOilOdo: 0,
+        oldKwh: 0,
+        newKwh: 0,
+        directKwh: 220,
+        evnHistory: []
+      };
+
+      function fmtVnd(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' đ'; }
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        el.textContent = msg; el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2200);
+      }
+      async function invoke(method, params) {
+        if (!window.ezwallet || typeof window.ezwallet.invoke !== 'function') throw new Error('BRIDGE_UNAVAILABLE');
+        return window.ezwallet.invoke(method, params || {});
+      }
+      async function persist() {
+        try { await invoke('storage.set', { key: STORAGE_KEY, value: state }); } catch (_) {}
+      }
+
+      function calcEvn(kwh) {
+        var rem = Math.max(0, Math.round(Number(kwh) || 0));
+        var subtotal = 0;
+        var rows = [];
+        EVN_TIERS.forEach(function (t) {
+          var used = Math.min(rem, t.limit);
+          var cost = used * t.price;
+          rem -= used;
+          subtotal += cost;
+          rows.push({ label: t.label, used: used, price: t.price, cost: cost });
+        });
+        var vat = subtotal * 0.08;
+        return { kwh: Math.max(0, Math.round(Number(kwh) || 0)), subtotal: subtotal, vat: vat, total: subtotal + vat, rows: rows };
+      }
+
+      function currentKwh() {
+        if (state.newKwh > state.oldKwh && state.newKwh > 0) return state.newKwh - state.oldKwh;
+        return Math.max(0, Number(state.directKwh) || 0);
+      }
+
+      function renderFuel() {
+        var sorted = state.fuelLogs.slice().sort(function (a, b) { return a.odo - b.odo; });
+        var l100 = '—', costKm = '—';
+        if (sorted.length >= 2) {
+          var dist = sorted[sorted.length - 1].odo - sorted[0].odo;
+          var sumLiters = 0, sumCost = 0;
+          for (var i = 1; i < sorted.length; i++) {
+            sumLiters += sorted[i].liters;
+            sumCost += sorted[i].cost;
+          }
+          if (dist > 0) {
+            l100 = ((sumLiters / dist) * 100).toFixed(2).replace('.', ',') + ' L';
+            costKm = Math.round(sumCost / dist).toLocaleString('vi-VN') + ' đ';
+          }
+        }
+        document.getElementById('fuelL100').textContent = l100;
+        document.getElementById('fuelCostKm').textContent = costKm;
+
+        var maxOdo = sorted.length ? sorted[sorted.length - 1].odo : state.lastOilOdo;
+        var sinceOil = Math.max(0, maxOdo - (state.lastOilOdo || 0));
+        var remain = OIL_INTERVAL_KM - sinceOil;
+        var pct = Math.min(100, Math.round((sinceOil / OIL_INTERVAL_KM) * 100));
+        document.getElementById('oilRemainText').textContent = remain > 0 ? ('Còn ' + remain + ' km') : ('Quá hạn ' + Math.abs(remain) + ' km');
+        var fill = document.getElementById('oilFill');
+        fill.style.width = pct + '%';
+        fill.classList.toggle('is-warn', remain <= 300);
+
+        var wrap = document.getElementById('fuelLogsWrap');
+        if (!sorted.length) {
+          wrap.innerHTML = '<div class="ez-empty" style="border:0;border-radius:0;padding:16px">Chưa có lần đổ xăng nào.</div>';
+          return;
+        }
+        wrap.innerHTML = sorted.slice().reverse().map(function (lg) {
+          return '<div class="log-row">' +
+            '<div><div style="font-weight:600" class="ez-num">' + lg.odo.toLocaleString('vi-VN') + ' km · ' + lg.liters + ' L</div>' +
+            '<div class="ez-subtle" style="font-size:12px">' + escapeHtml(lg.date) + '</div></div>' +
+            '<div style="display:flex;align-items:center;gap:8px">' +
+            '<span class="ez-num" style="font-weight:700">' + fmtVnd(lg.cost) + '</span>' +
+            '<button type="button" class="ez-btn ez-btn-danger" data-del-fuel="' + escapeHtml(lg.id) + '" style="min-height:28px;font-size:12px;padding:0 6px">Xóa</button>' +
+            '</div></div>';
+        }).join('');
+      }
+
+      function renderEvn() {
+        var r = calcEvn(currentKwh());
+        document.getElementById('evnTotalVal').textContent = fmtVnd(r.total);
+        document.getElementById('evnKwhBadge').textContent = r.kwh + ' kWh';
+        var maxCost = Math.max(1, r.rows.reduce(function (m, x) { return Math.max(m, x.cost); }, 0));
+        document.getElementById('evnTiersWrap').innerHTML = r.rows.map(function (row) {
+          var w = row.used > 0 ? Math.max(6, Math.round((row.cost / maxCost) * 100)) : 0;
+          return '<div class="tier-row">' +
+            '<div class="row-between"><span>' + escapeHtml(row.label) + '</span>' +
+            '<span class="ez-num" style="font-weight:600">' + row.used + ' kWh · ' + fmtVnd(row.cost) + '</span></div>' +
+            '<div class="track" style="height:4px;margin-top:4px"><div class="fill" style="width:' + w + '%"></div></div>' +
+            '</div>';
+        }).join('');
+
+        var hw = document.getElementById('evnHistoryWrap');
+        if (!state.evnHistory.length) {
+          hw.innerHTML = '<div class="ez-empty" style="border:0;border-radius:0;padding:16px">Chưa lưu kỳ hóa đơn điện nào.</div>';
+          return;
+        }
+        hw.innerHTML = state.evnHistory.map(function (h) {
+          return '<div class="log-row"><span style="font-weight:600">' + escapeHtml(h.month) + ' · ' + h.kwh + ' kWh</span>' +
+            '<span class="ez-num" style="font-weight:700">' + fmtVnd(h.total) + '</span></div>';
+        }).join('');
+      }
+
+      function renderTabs() {
+        document.querySelectorAll('[data-tab]').forEach(function (b) {
+          var active = b.getAttribute('data-tab') === state.tab;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        document.getElementById('panelFuel').classList.toggle('hidden', state.tab !== 'fuel');
+        document.getElementById('panelEvn').classList.toggle('hidden', state.tab !== 'evn');
+      }
+
+      document.querySelectorAll('[data-tab]').forEach(function (b) {
+        b.addEventListener('click', function () { state.tab = b.getAttribute('data-tab'); renderTabs(); persist(); });
+      });
+
+      document.getElementById('btnAddFuel').addEventListener('click', async function () {
+        var odo = Math.max(0, Number(document.getElementById('inpOdo').value) || 0);
+        var liters = Math.max(0, Number(document.getElementById('inpLiters').value) || 0);
+        var cost = Math.max(0, Number(document.getElementById('inpFuelCost').value) || 0);
+        if (odo <= 0 || liters <= 0 || cost <= 0) { showToast('Nhập đủ ODO, số lít và số tiền'); return; }
+        var id = 'fuel_' + Date.now().toString(36);
+        if (!state.lastOilOdo) state.lastOilOdo = odo;
+        state.fuelLogs.push({ id: id, odo: odo, liters: liters, cost: cost, date: new Date().toLocaleDateString('vi-VN') });
+        document.getElementById('inpOdo').value = '';
+        document.getElementById('inpLiters').value = '';
+        document.getElementById('inpFuelCost').value = '';
+        renderFuel(); persist();
+        try {
+          await invoke('ledger.draft.create', {
+            idempotencyKey: id, title: 'Đổ xăng (' + liters + 'L)', amount: cost,
+            direction: 'expense', note: 'ODO ' + odo + ' km'
+          });
+        } catch (_) {}
+      });
+
+      document.getElementById('btnResetOil').addEventListener('click', function () {
+        var sorted = state.fuelLogs.slice().sort(function (a, b) { return a.odo - b.odo; });
+        if (sorted.length) state.lastOilOdo = sorted[sorted.length - 1].odo;
+        renderFuel(); persist();
+        showToast('Đã đặt lại mốc thay nhớt');
+      });
+
+      document.getElementById('fuelLogsWrap').addEventListener('click', function (e) {
+        var del = e.target.closest('[data-del-fuel]');
+        if (!del) return;
+        var id = del.getAttribute('data-del-fuel');
+        state.fuelLogs = state.fuelLogs.filter(function (x) { return x.id !== id; });
+        renderFuel(); persist();
+      });
+
+      ['inpOldKwh', 'inpNewKwh', 'inpDirectKwh'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', function () {
+          state.oldKwh = Math.max(0, Number(document.getElementById('inpOldKwh').value) || 0);
+          state.newKwh = Math.max(0, Number(document.getElementById('inpNewKwh').value) || 0);
+          state.directKwh = Math.max(0, Number(document.getElementById('inpDirectKwh').value) || 0);
+          renderEvn(); persist();
+        });
+      });
+
+      document.getElementById('btnSaveEvn').addEventListener('click', async function () {
+        var r = calcEvn(currentKwh());
+        if (r.kwh <= 0) { showToast('Nhập số kWh tiêu thụ'); return; }
+        var ym = new Date().toISOString().slice(0, 7);
+        state.evnHistory = state.evnHistory.filter(function (x) { return x.month !== ym; });
+        state.evnHistory.unshift({ month: ym, kwh: r.kwh, total: Math.round(r.total) });
+        state.evnHistory = state.evnHistory.slice(0, 12);
+        renderEvn(); persist();
+        try {
+          var res = await invoke('ledger.draft.create', {
+            idempotencyKey: 'evn_' + ym,
+            title: 'Tiền điện tháng ' + ym,
+            amount: Math.round(r.total),
+            direction: 'expense',
+            note: r.kwh + ' kWh (gồm VAT 8%)'
+          });
+          showToast(res && res.status === 'saved' ? 'Đã lưu và ghi sổ hóa đơn điện' : 'Đã lưu lịch sử tháng');
+        } catch (err) {
+          showToast('Đã lưu lịch sử tháng');
+        }
+      });
+
+      document.getElementById('btnEvnAi').addEventListener('click', async function () {
+        if (!aiAvailable) return;
+        var r = calcEvn(currentKwh());
+        var btn = document.getElementById('btnEvnAi');
+        var box = document.getElementById('evnAiBox');
+        btn.disabled = true; btn.textContent = 'Đang gợi ý...';
+        try {
+          var res = await invoke('ai.completeJson', {
+            purpose: 'Gợi ý cách hạ bậc tiền điện sinh hoạt tại Việt Nam',
+            systemPrompt: 'Trả JSON {"tips":["mẹo 1","mẹo 2","mẹo 3"]}. Tiếng Việt, ngắn gọn, thiết thực.',
+            userPrompt: JSON.stringify({ kwh: r.kwh, totalVnd: Math.round(r.total) }),
+            temperature: 0.3, maxTokens: 400
+          });
+          var p = res && (res.json || res.data || res);
+          if (p && Array.isArray(p.tips)) {
+            box.textContent = p.tips.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n');
+            box.classList.remove('hidden');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không gọi được AI');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Mẹo tiết kiệm (AI)';
+        }
+      });
+
+      async function boot() {
+        try {
+          var saved = await invoke('storage.get', { key: STORAGE_KEY });
+          if (saved && saved.value && typeof saved.value === 'object') {
+            state = Object.assign(state, saved.value);
+            if (!Array.isArray(state.fuelLogs)) state.fuelLogs = [];
+            if (!Array.isArray(state.evnHistory)) state.evnHistory = [];
+          }
+        } catch (_) {}
+        document.getElementById('inpOldKwh').value = state.oldKwh || '';
+        document.getElementById('inpNewKwh').value = state.newKwh || '';
+        document.getElementById('inpDirectKwh').value = state.directKwh || '';
+        renderTabs(); renderFuel(); renderEvn();
+        try {
+          var st = await invoke('ai.status', {});
+          aiAvailable = Boolean(st && st.available);
+          document.getElementById('btnEvnAi').classList.toggle('hidden', !aiAvailable);
+        } catch (_) {}
+        try { await invoke('bridge.ready', {}); } catch (_) {}
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

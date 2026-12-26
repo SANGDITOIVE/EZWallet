@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Chặn mua sắm cảm tính</title>
+  <style>
+    .art-head { display: flex; align-items: center; gap: 12px; }
+    .art-thumb {
+      width: 52px; height: 52px; border-radius: 14px; object-fit: cover;
+      border: 1px solid var(--ez-border); background: var(--ez-bg-elevated); flex-shrink: 0;
+    }
+    .art-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .art-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ez-text-2); }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack-md { display: flex; flex-direction: column; gap: 12px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kpi-big { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; color: var(--ez-income); }
+    .label-sm { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ez-text-2); }
+    .item-card {
+      padding: 13px 14px; border-bottom: 0.75px solid var(--ez-border);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .item-card:last-child { border-bottom: 0; }
+    .track { height: 5px; border-radius: 999px; background: var(--ez-bg-elevated); overflow: hidden; }
+    .fill { height: 100%; background: var(--ez-pill-bg); border-radius: 999px; }
+    .fill.is-ready { background: var(--ez-income); }
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; left: 16px; right: 16px; bottom: 18px; padding: 11px 14px;
+      border-radius: 12px; border: 1px solid var(--ez-border-strong);
+      background: var(--ez-bg-elevated-2); color: var(--ez-text); font-size: 13px;
+      text-align: center; opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 160ms ease, transform 160ms ease; z-index: 60;
+    }
+    .toast.is-show { opacity: 1; transform: translateY(0); }
+    .ez-btn:focus-visible, .ez-input:focus-visible, .ez-pill:focus-visible {
+      outline: 2px solid var(--ez-accent); outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="ez-page">
+    <section class="ez-card art-head">
+      <img src="art.webp" alt="Chặn mua sắm cảm tính" class="art-thumb" />
+      <div style="min-width:0;flex:1">
+        <h1 class="art-title">Chặn mua sắm cảm tính</h1>
+        <p class="art-sub">Cho bản thân một khoảng nghỉ trước khi chốt đơn.</p>
+      </div>
+    </section>
+
+    <section class="ez-hero">
+      <div class="row-between">
+        <div>
+          <div class="ez-subtle" style="font-size:12px;font-weight:600">Tiền đã giữ lại được</div>
+          <div class="kpi-big ez-num" id="savedTotalVal">0 đ</div>
+        </div>
+        <div style="text-align:right">
+          <div class="ez-subtle" style="font-size:12px;font-weight:600">Đã bỏ qua</div>
+          <div class="ez-num" id="savedCountVal" style="font-size:18px;font-weight:700">0 món</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ez-card stack-sm">
+      <div class="row-between">
+        <span style="font-size:14px;font-weight:700">Giá trị giờ làm của bạn</span>
+        <button type="button" class="ez-btn ez-btn-ghost" id="btnSyncIncome" style="min-height:30px;font-size:12px">Lấy thu nhập</button>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="label-sm" for="inpMonthlyInc">Thu nhập tháng (đ)</label>
+          <input type="number" inputmode="numeric" min="0" step="500000" class="ez-input ez-num" id="inpMonthlyInc" />
+        </div>
+        <div>
+          <label class="label-sm" for="inpHours">Giờ làm / tháng</label>
+          <input type="number" inputmode="numeric" min="20" max="400" step="4" class="ez-input ez-num" id="inpHours" />
+        </div>
+      </div>
+      <div class="ez-subtle" style="font-size:12.5px">
+        Mỗi giờ làm tương đương <strong class="ez-num" id="hourlyWageVal" style="color:var(--ez-text)">0 đ</strong>
+      </div>
+    </section>
+
+    <section class="ez-card stack-sm">
+      <span style="font-size:14px;font-weight:700">Thêm món đang định mua</span>
+      <div class="grid-2">
+        <div>
+          <label class="label-sm" for="inpItemName">Tên món đồ</label>
+          <input type="text" class="ez-input" id="inpItemName" maxlength="60" placeholder="Tai nghe mới" />
+        </div>
+        <div>
+          <label class="label-sm" for="inpItemPrice">Giá tiền (đ)</label>
+          <input type="number" inputmode="numeric" min="0" step="10000" class="ez-input ez-num" id="inpItemPrice" placeholder="2500000" />
+        </div>
+      </div>
+      <div class="row-between" style="flex-wrap:wrap;gap:6px">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="ez-pill" data-wait="24">24 giờ</button>
+          <button type="button" class="ez-pill is-active" data-wait="48">48 giờ</button>
+          <button type="button" class="ez-pill" data-wait="72">72 giờ</button>
+          <button type="button" class="ez-pill" data-wait="168">7 ngày</button>
+        </div>
+      </div>
+      <div id="liveCostHint" class="ez-notice hidden"></div>
+      <div class="grid-2">
+        <button type="button" class="ez-btn ez-btn-primary" id="btnAddItem">Giữ lại để suy nghĩ</button>
+        <button type="button" class="ez-btn hidden" id="btnAskAi">Hỏi phản biện (AI)</button>
+      </div>
+      <div id="aiReflection" class="ez-notice hidden" style="white-space:pre-wrap;line-height:1.45"></div>
+    </section>
+
+    <section class="stack-sm">
+      <div class="ez-section-title">Danh sách chờ nguội</div>
+      <div class="ez-list" id="queueWrap"></div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var STORAGE_KEY = 'impulse_buy_v1';
+      var aiAvailable = false;
+      var toastTimer = null;
+      var waitHours = 48;
+
+      var state = {
+        monthlyIncome: 15000000,
+        hoursPerMonth: 176,
+        savedTotal: 0,
+        savedCount: 0,
+        queue: []
+      };
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      function fmtVnd(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' đ'; }
+      function hourlyWage() {
+        return state.hoursPerMonth > 0 ? (state.monthlyIncome / state.hoursPerMonth) : 0;
+      }
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        el.textContent = msg; el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2200);
+      }
+      async function invoke(method, params) {
+        if (!window.ezwallet || typeof window.ezwallet.invoke !== 'function') throw new Error('BRIDGE_UNAVAILABLE');
+        return window.ezwallet.invoke(method, params || {});
+      }
+      async function persist() {
+        try { await invoke('storage.set', { key: STORAGE_KEY, value: state }); } catch (_) {}
+      }
+
+      function formatRemain(ms) {
+        if (ms <= 0) return 'Đã hết thời gian chờ';
+        var hrs = Math.ceil(ms / 3600000);
+        if (hrs >= 24) return 'Còn ' + Math.floor(hrs / 24) + ' ngày ' + (hrs % 24) + ' giờ';
+        return 'Còn ' + hrs + ' giờ';
+      }
+
+      function updateLiveHint() {
+        var price = Number(document.getElementById('inpItemPrice').value) || 0;
+        var hint = document.getElementById('liveCostHint');
+        if (price <= 0 || hourlyWage() <= 0) { hint.classList.add('hidden'); return; }
+        var hrs = price / hourlyWage();
+        var pct = state.monthlyIncome > 0 ? (price * 100 / state.monthlyIncome) : 0;
+        hint.textContent = 'Món này tốn ' + hrs.toFixed(1).replace('.', ',') + ' giờ làm việc (' + pct.toFixed(1).replace('.', ',') + '% thu nhập tháng).';
+        hint.classList.remove('hidden');
+      }
+
+      function render() {
+        document.getElementById('savedTotalVal').textContent = fmtVnd(state.savedTotal);
+        document.getElementById('savedCountVal').textContent = state.savedCount + ' món';
+        document.getElementById('hourlyWageVal').textContent = fmtVnd(hourlyWage());
+
+        var qw = document.getElementById('queueWrap');
+        if (!state.queue.length) {
+          qw.innerHTML = '<div class="ez-empty" style="border:0;border-radius:0;padding:18px 12px">Chưa có món nào đang chờ cân nhắc.</div>';
+          return;
+        }
+        var now = Date.now();
+        qw.innerHTML = state.queue.map(function (it) {
+          var totalMs = Math.max(1, it.unlockAt - it.createdAt);
+          var elapsed = Math.max(0, Math.min(totalMs, now - it.createdAt));
+          var pct = Math.round((elapsed / totalMs) * 100);
+          var ready = now >= it.unlockAt;
+          var hrs = hourlyWage() > 0 ? (it.price / hourlyWage()).toFixed(1).replace('.', ',') : '—';
+          return '<div class="item-card">' +
+            '<div class="row-between">' +
+            '<div style="min-width:0;flex:1">' +
+            '<div style="font-size:14.5px;font-weight:700">' + escapeHtml(it.name) + '</div>' +
+            '<div class="ez-subtle ez-num" style="font-size:12px">' + hrs + ' giờ làm · ' + formatRemain(it.unlockAt - now) + '</div>' +
+            '</div>' +
+            '<div class="ez-num" style="font-size:15px;font-weight:700">' + fmtVnd(it.price) + '</div>' +
+            '</div>' +
+            '<div class="track"><div class="fill ' + (ready ? 'is-ready' : '') + '" style="width:' + pct + '%"></div></div>' +
+            '<div class="grid-2">' +
+            '<button type="button" class="ez-btn ez-btn-primary" data-skip="' + escapeHtml(it.id) + '" style="min-height:36px;font-size:12.5px">Bỏ qua (giữ tiền)</button>' +
+            '<button type="button" class="ez-btn" data-buy="' + escapeHtml(it.id) + '" style="min-height:36px;font-size:12.5px">' + (ready ? 'Vẫn mua & ghi sổ' : 'Mua sớm') + '</button>' +
+            '</div>' +
+            '</div>';
+        }).join('');
+      }
+
+      document.getElementById('inpMonthlyInc').addEventListener('input', function () {
+        state.monthlyIncome = Math.max(0, Number(this.value) || 0);
+        updateLiveHint(); render(); persist();
+      });
+      document.getElementById('inpHours').addEventListener('input', function () {
+        state.hoursPerMonth = Math.max(1, Number(this.value) || 176);
+        updateLiveHint(); render(); persist();
+      });
+      document.getElementById('inpItemPrice').addEventListener('input', updateLiveHint);
+
+      document.querySelectorAll('[data-wait]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          waitHours = Number(b.getAttribute('data-wait')) || 48;
+          document.querySelectorAll('[data-wait]').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+        });
+      });
+
+      document.getElementById('btnAddItem').addEventListener('click', function () {
+        var name = document.getElementById('inpItemName').value.trim();
+        var price = Math.max(0, Number(document.getElementById('inpItemPrice').value) || 0);
+        if (!name || price <= 0) { showToast('Nhập tên món và giá tiền'); return; }
+        var now = Date.now();
+        state.queue.unshift({
+          id: 'imp_' + now.toString(36),
+          name: name, price: price, createdAt: now, unlockAt: now + waitHours * 3600000
+        });
+        document.getElementById('inpItemName').value = '';
+        document.getElementById('inpItemPrice').value = '';
+        document.getElementById('aiReflection').classList.add('hidden');
+        updateLiveHint(); render(); persist();
+        showToast('Đã đưa vào danh sách chờ ' + waitHours + ' giờ');
+      });
+
+      document.getElementById('queueWrap').addEventListener('click', async function (e) {
+        var skip = e.target.closest('[data-skip]');
+        if (skip) {
+          var id = skip.getAttribute('data-skip');
+          var item = state.queue.find(function (x) { return x.id === id; });
+          if (!item) return;
+          state.savedTotal += item.price;
+          state.savedCount += 1;
+          state.queue = state.queue.filter(function (x) { return x.id !== id; });
+          render(); persist();
+          showToast('Đã giữ lại ' + fmtVnd(item.price));
+          return;
+        }
+        var buy = e.target.closest('[data-buy]');
+        if (buy) {
+          var bid = buy.getAttribute('data-buy');
+          var bit = state.queue.find(function (x) { return x.id === bid; });
+          if (!bit) return;
+          try {
+            var res = await invoke('ledger.draft.create', {
+              idempotencyKey: 'impulse_buy_' + bit.id,
+              title: bit.name,
+              amount: bit.price,
+              direction: 'expense',
+              note: 'Mua sau khi cân nhắc'
+            });
+            if (res && res.status === 'saved') {
+              state.queue = state.queue.filter(function (x) { return x.id !== bid; });
+              render(); persist();
+              showToast('Đã ghi vào sổ');
+            }
+          } catch (err) {
+            showToast(err.message || 'Không ghi được vào sổ');
+          }
+        }
+      });
+
+      document.getElementById('btnSyncIncome').addEventListener('click', async function () {
+        try {
+          var sum = await invoke('ledger.summary.get', {});
+          var inc = Number(sum && sum.totals && sum.totals.incomeMinor) || 0;
+          if (inc > 0) {
+            state.monthlyIncome = inc;
+            document.getElementById('inpMonthlyInc').value = inc;
+            updateLiveHint(); render(); persist();
+            showToast('Đã lấy thu nhập tháng này');
+          } else {
+            showToast('Chưa có khoản thu nào trong tháng này');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không đọc được thu nhập');
+        }
+      });
+
+      document.getElementById('btnAskAi').addEventListener('click', async function () {
+        var name = document.getElementById('inpItemName').value.trim();
+        var price = Number(document.getElementById('inpItemPrice').value) || 0;
+        if (!name || price <= 0 || !aiAvailable) { showToast('Nhập tên món và giá trước'); return; }
+        var btn = document.getElementById('btnAskAi');
+        var box = document.getElementById('aiReflection');
+        btn.disabled = true; btn.textContent = 'Đang nghĩ...';
+        try {
+          var res = await invoke('ai.completeJson', {
+            purpose: 'Đặt 3 câu hỏi tự vấn trước khi mua sắm',
+            systemPrompt: 'Trả JSON {"questions":["câu 1","câu 2","câu 3"],"alternative":"gợi ý tiết kiệm hơn"}. Tiếng Việt, thẳng thắn, ngắn.',
+            userPrompt: JSON.stringify({ item: name, priceVnd: price, monthlyIncomeVnd: state.monthlyIncome }),
+            temperature: 0.3,
+            maxTokens: 450
+          });
+          var p = res && (res.json || res.data || res);
+          if (p && Array.isArray(p.questions)) {
+            var lines = p.questions.map(function (q, i) { return (i + 1) + '. ' + q; });
+            if (p.alternative) lines.push('Gợi ý thay thế: ' + p.alternative);
+            box.textContent = lines.join('\n');
+            box.classList.remove('hidden');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không gọi được AI');
+        } finally {
+          btn.disabled = false; btn.textContent = 'Hỏi phản biện (AI)';
+        }
+      });
+
+      async function boot() {
+        try {
+          var saved = await invoke('storage.get', { key: STORAGE_KEY });
+          if (saved && saved.value && typeof saved.value === 'object') {
+            state = Object.assign(state, saved.value);
+            if (!Array.isArray(state.queue)) state.queue = [];
+          }
+        } catch (_) {}
+        document.getElementById('inpMonthlyInc').value = state.monthlyIncome;
+        document.getElementById('inpHours').value = state.hoursPerMonth;
+        render();
+        try {
+          var st = await invoke('ai.status', {});
+          aiAvailable = Boolean(st && st.available);
+          document.getElementById('btnAskAi').classList.toggle('hidden', !aiAvailable);
+        } catch (_) {}
+        try { await invoke('bridge.ready', {}); } catch (_) {}
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

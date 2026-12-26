@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Lãi kép &amp; Tự do Tài chính</title>
+  <style>
+    .art-head { display: flex; align-items: center; gap: 12px; }
+    .art-thumb {
+      width: 52px; height: 52px; border-radius: 14px; object-fit: cover;
+      border: 1px solid var(--ez-border); background: var(--ez-bg-elevated); flex-shrink: 0;
+    }
+    .art-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .art-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ez-text-2); }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack-md { display: flex; flex-direction: column; gap: 12px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi-big { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; margin-top: 2px; }
+    .kpi-sm-label { font-size: 11.5px; font-weight: 600; color: var(--ez-text-3); }
+    .kpi-sm-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .label-sm { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ez-text-2); }
+    .range-wrap { display: flex; flex-direction: column; gap: 4px; }
+    input[type="range"] {
+      width: 100%; accent-color: var(--ez-accent); height: 24px; background: transparent;
+    }
+    .chart-box {
+      width: 100%; height: 176px; display: block; margin-top: 8px;
+    }
+    .legend { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--ez-text-2); margin-top: 6px; }
+    .legend-dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; margin-right: 5px; }
+    .legend-dot.is-principal { background: var(--ez-border-strong); }
+    .legend-dot.is-interest { background: var(--ez-income); }
+    .hidden { display: none !important; }
+    .sc-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 14px; border-bottom: 0.75px solid var(--ez-border);
+    }
+    .sc-row:last-child { border-bottom: 0; }
+    .ez-btn:focus-visible, .ez-input:focus-visible, .ez-pill:focus-visible {
+      outline: 2px solid var(--ez-accent); outline-offset: 2px;
+    }
+    .toast {
+      position: fixed; left: 16px; right: 16px; bottom: 18px; padding: 11px 14px;
+      border-radius: 12px; border: 1px solid var(--ez-border-strong);
+      background: var(--ez-bg-elevated-2); color: var(--ez-text); font-size: 13px;
+      text-align: center; opacity: 0; pointer-events: none; transform: translateY(8px);
+      transition: opacity 160ms ease, transform 160ms ease; z-index: 60;
+    }
+    .toast.is-show { opacity: 1; transform: translateY(0); }
+    .ai-box { font-size: 13px; line-height: 1.5; color: var(--ez-text-2); white-space: pre-wrap; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="ez-page">
+    <section class="ez-card art-head">
+      <img src="art.webp" alt="Lãi kép và tự do tài chính" class="art-thumb" />
+      <div style="min-width:0;flex:1">
+        <h1 class="art-title">Lãi kép &amp; Tự do Tài chính</h1>
+        <p class="art-sub">Mô phỏng tài sản tương lai và mốc nghỉ hưu sớm.</p>
+      </div>
+    </section>
+
+    <section class="ez-hero stack-sm">
+      <div class="row-between">
+        <div>
+          <div class="kpi-sm-label" id="heroLabel">Tài sản dự kiến sau 15 năm</div>
+          <div class="kpi-big ez-num" id="heroTotal">0 đ</div>
+        </div>
+        <button type="button" class="ez-btn" id="btnSyncLedger" style="min-height:36px;padding:0 12px;font-size:12.5px">Lấy từ sổ</button>
+      </div>
+      <div class="grid-2" style="margin-top:4px">
+        <div>
+          <div class="kpi-sm-label">Tổng vốn tự góp</div>
+          <div class="kpi-sm-val ez-num" id="heroPrincipal">0 đ</div>
+        </div>
+        <div>
+          <div class="kpi-sm-label">Lãi kép sinh ra</div>
+          <div class="kpi-sm-val ez-num" id="heroInterest" style="color:var(--ez-income)">0 đ</div>
+        </div>
+      </div>
+      <div id="chartWrap"></div>
+      <div class="legend">
+        <span><span class="legend-dot is-principal"></span>Vốn gốc</span>
+        <span><span class="legend-dot is-interest"></span>Lãi kép</span>
+      </div>
+    </section>
+
+    <section class="ez-card stack-sm">
+      <div class="row-between">
+        <span style="font-size:14px;font-weight:700">Mốc tự do tài chính (FIRE)</span>
+        <span class="ez-badge ez-badge-up ez-num" id="fireYearBadge">Chưa đạt</span>
+      </div>
+      <div class="grid-2">
+        <div>
+          <div class="kpi-sm-label">Quỹ mục tiêu</div>
+          <div class="kpi-sm-val ez-num" id="fireTargetVal">0 đ</div>
+        </div>
+        <div>
+          <div class="kpi-sm-label">Chi tiêu tháng</div>
+          <div class="kpi-sm-val ez-num" id="fireExpVal">0 đ</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+        <span class="ez-subtle" style="font-size:12px;font-weight:600">Tỷ lệ rút/năm:</span>
+        <button type="button" class="ez-pill" data-swr="3.5">3,5%</button>
+        <button type="button" class="ez-pill is-active" data-swr="4">4%</button>
+        <button type="button" class="ez-pill" data-swr="4.5">4,5%</button>
+      </div>
+      <p class="ez-subtle" id="fireHint" style="margin:2px 0 0;font-size:12.5px"></p>
+    </section>
+
+    <section class="ez-card stack-md">
+      <span style="font-size:14px;font-weight:700">Thông số mô phỏng</span>
+      <div class="grid-2">
+        <div>
+          <label class="label-sm" for="inpInitial">Vốn ban đầu (đ)</label>
+          <input type="number" inputmode="numeric" min="0" step="1000000" class="ez-input ez-num" id="inpInitial" />
+        </div>
+        <div>
+          <label class="label-sm" for="inpMonthly">Góp mỗi tháng (đ)</label>
+          <input type="number" inputmode="numeric" min="0" step="500000" class="ez-input ez-num" id="inpMonthly" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="label-sm" for="inpExpense">Chi tiêu/tháng (đ)</label>
+          <input type="number" inputmode="numeric" min="0" step="500000" class="ez-input ez-num" id="inpExpense" />
+        </div>
+        <div>
+          <label class="label-sm" for="inpInflation">Lạm phát (%/năm)</label>
+          <input type="number" inputmode="decimal" min="0" max="20" step="0.5" class="ez-input ez-num" id="inpInflation" />
+        </div>
+      </div>
+      <div class="range-wrap">
+        <div class="row-between">
+          <label class="label-sm" for="rngRate" style="margin:0">Lợi suất kỳ vọng</label>
+          <span class="ez-num" id="lblRate" style="font-size:13px;font-weight:700;color:var(--ez-brand-text)">9%/năm</span>
+        </div>
+        <input type="range" id="rngRate" min="1" max="24" step="0.5" value="9" />
+      </div>
+      <div class="range-wrap">
+        <div class="row-between">
+          <label class="label-sm" for="rngYears" style="margin:0">Số năm tích lũy</label>
+          <span class="ez-num" id="lblYears" style="font-size:13px;font-weight:700">15 năm</span>
+        </div>
+        <input type="range" id="rngYears" min="1" max="40" step="1" value="15" />
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ez-text-2);cursor:pointer">
+        <input type="checkbox" id="chkRealReturn" />
+        Tính theo sức mua hiện tại (trừ lạm phát)
+      </label>
+      <div class="grid-2">
+        <button type="button" class="ez-btn ez-btn-primary" id="btnSaveScenario">Lưu kịch bản</button>
+        <button type="button" class="ez-btn hidden" id="btnAskAi">Gợi ý lộ trình (AI)</button>
+      </div>
+      <div id="aiResult" class="ez-notice ai-box hidden"></div>
+    </section>
+
+    <section class="stack-sm">
+      <div class="ez-section-title">Kịch bản đã lưu</div>
+      <div class="ez-list" id="scenariosList"></div>
+    </section>
+  </main>
+
+  <div class="ez-modal-backdrop" id="saveModal" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">
+    <div class="ez-modal stack-md">
+      <h2 id="saveModalTitle" style="margin:0;font-size:16.5px;font-weight:700">Đặt tên kịch bản</h2>
+      <input type="text" class="ez-input" id="scenarioNameInput" maxlength="40" placeholder="Ví dụ: Tiết kiệm an toàn" />
+      <div class="grid-2">
+        <button type="button" class="ez-btn" id="btnCancelSave">Hủy</button>
+        <button type="button" class="ez-btn ez-btn-primary" id="btnConfirmSave">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      var STORAGE_KEY = 'compound_fire_v1';
+      var aiAvailable = false;
+      var toastTimer = null;
+
+      var state = {
+        initial: 50000000,
+        monthly: 5000000,
+        expense: 10000000,
+        rate: 9,
+        inflation: 3.5,
+        years: 15,
+        swr: 4,
+        adjustInflation: false,
+        scenarios: []
+      };
+
+      function escapeHtml(s) {
+        return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function fmtShort(n) {
+        var abs = Math.abs(n);
+        if (abs >= 1e9) return (n / 1e9).toFixed(2).replace('.', ',') + ' tỷ';
+        if (abs >= 1e6) return (n / 1e6).toFixed(1).replace('.', ',') + ' tr';
+        return Math.round(n).toLocaleString('vi-VN') + ' đ';
+      }
+
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove('is-show'); }, 2200);
+      }
+
+      async function invoke(method, params) {
+        if (!window.ezwallet || typeof window.ezwallet.invoke !== 'function') throw new Error('BRIDGE_UNAVAILABLE');
+        return window.ezwallet.invoke(method, params || {});
+      }
+
+      async function persist() {
+        try { await invoke('storage.set', { key: STORAGE_KEY, value: state }); } catch (_) {}
+      }
+
+      function simulate() {
+        var effRate = state.adjustInflation
+          ? (((1 + state.rate / 100) / (1 + state.inflation / 100)) - 1)
+          : (state.rate / 100);
+        var mRate = effRate / 12;
+        var points = [];
+        var bal = Math.max(0, Number(state.initial) || 0);
+        var principal = bal;
+        var monthly = Math.max(0, Number(state.monthly) || 0);
+        var fireTarget = state.expense > 0 ? (state.expense * 12) / (state.swr / 100) : 0;
+        var fireYear = bal >= fireTarget && fireTarget > 0 ? 0 : null;
+
+        for (var y = 1; y <= state.years; y++) {
+          for (var m = 0; m < 12; m++) {
+            bal = bal * (1 + mRate) + monthly;
+            principal += monthly;
+          }
+          if (fireYear === null && fireTarget > 0 && bal >= fireTarget) {
+            fireYear = y;
+          }
+          points.push({ year: y, principal: principal, total: bal, interest: Math.max(0, bal - principal) });
+        }
+
+        // Extra projection up to 50 years just to estimate FIRE year if beyond slider
+        if (fireYear === null && fireTarget > 0) {
+          var projBal = bal;
+          for (var ey = state.years + 1; ey <= 50; ey++) {
+            for (var em = 0; em < 12; em++) {
+              projBal = projBal * (1 + mRate) + monthly;
+            }
+            if (projBal >= fireTarget) { fireYear = ey; break; }
+          }
+        }
+
+        return {
+          points: points,
+          finalTotal: bal,
+          finalPrincipal: principal,
+          finalInterest: Math.max(0, bal - principal),
+          fireTarget: fireTarget,
+          fireYear: fireYear
+        };
+      }
+
+      function renderChart(points) {
+        var wrap = document.getElementById('chartWrap');
+        if (!points.length) { wrap.innerHTML = ''; return; }
+        var w = 320, h = 156, padB = 22, padT = 8;
+        var maxV = Math.max(1, points[points.length - 1].total);
+        var usableH = h - padB - padT;
+        var gap = points.length > 20 ? 2 : 4;
+        var bw = Math.max(3, (w - gap * (points.length - 1)) / points.length);
+        var bars = points.map(function (pt, idx) {
+          var x = idx * (bw + gap);
+          var totH = Math.max(2, (pt.total / maxV) * usableH);
+          var prinH = Math.max(0, (pt.principal / maxV) * usableH);
+          var intH = Math.max(0, totH - prinH);
+          var yPrin = h - padB - prinH;
+          var yInt = yPrin - intH;
+          var label = (idx === 0 || idx === points.length - 1 || (points.length >= 6 && idx === Math.floor(points.length / 2)))
+            ? '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (h - 4) + '" text-anchor="middle" font-size="10" fill="var(--ez-text-3)">N' + pt.year + '</text>'
+            : '';
+          return '<rect x="' + x.toFixed(1) + '" y="' + yPrin.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + prinH.toFixed(1) + '" rx="2" fill="var(--ez-border-strong)" />' +
+            '<rect x="' + x.toFixed(1) + '" y="' + yInt.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + intH.toFixed(1) + '" rx="2" fill="var(--ez-income)" />' +
+            label;
+        }).join('');
+        wrap.innerHTML = '<svg class="chart-box" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" role="img" aria-label="Biểu đồ tăng trưởng vốn gốc và lãi kép">' + bars + '</svg>';
+      }
+
+      function renderScenarios() {
+        var list = document.getElementById('scenariosList');
+        if (!state.scenarios.length) {
+          list.innerHTML = '<div class="ez-empty" style="border:0;border-radius:0;padding:16px">Chưa lưu kịch bản nào.</div>';
+          return;
+        }
+        list.innerHTML = state.scenarios.map(function (sc, idx) {
+          return '<div class="sc-row">' +
+            '<div style="min-width:0;flex:1">' +
+            '<div style="font-size:14px;font-weight:600">' + escapeHtml(sc.name) + '</div>' +
+            '<div class="ez-subtle ez-num" style="font-size:12px">' + fmtShort(sc.monthly) + '/tháng · ' + sc.rate + '% · ' + sc.years + ' năm</div>' +
+            '</div>' +
+            '<div style="display:flex;gap:6px">' +
+            '<button type="button" class="ez-btn ez-btn-ghost" data-load-sc="' + idx + '" style="min-height:30px;font-size:12px">Dùng</button>' +
+            '<button type="button" class="ez-btn ez-btn-danger" data-del-sc="' + idx + '" style="min-height:30px;font-size:12px">Xóa</button>' +
+            '</div>' +
+            '</div>';
+        }).join('');
+      }
+
+      function render() {
+        var sim = simulate();
+        document.getElementById('heroLabel').textContent = 'Tài sản dự kiến sau ' + state.years + ' năm' + (state.adjustInflation ? ' (giá hôm nay)' : '');
+        document.getElementById('heroTotal').textContent = fmtShort(sim.finalTotal);
+        document.getElementById('heroPrincipal').textContent = fmtShort(sim.finalPrincipal);
+        document.getElementById('heroInterest').textContent = fmtShort(sim.finalInterest);
+        document.getElementById('fireTargetVal').textContent = fmtShort(sim.fireTarget);
+        document.getElementById('fireExpVal').textContent = fmtShort(state.expense);
+        document.getElementById('lblRate').textContent = String(state.rate).replace('.', ',') + '%/năm';
+        document.getElementById('lblYears').textContent = state.years + ' năm';
+
+        var badge = document.getElementById('fireYearBadge');
+        var hint = document.getElementById('fireHint');
+        if (sim.fireTarget <= 0) {
+          badge.textContent = 'Nhập chi tiêu';
+          hint.textContent = 'Nhập mức chi tiêu tháng hoặc bấm "Lấy từ sổ".';
+        } else if (sim.fireYear === 0) {
+          badge.textContent = 'Đã đạt';
+          hint.textContent = 'Tài sản hiện tại đã vượt mục tiêu rút ' + state.swr + '%/năm.';
+        } else if (sim.fireYear !== null) {
+          var targetYear = new Date().getFullYear() + sim.fireYear;
+          badge.textContent = 'Năm ' + targetYear;
+          hint.textContent = 'Còn khoảng ' + sim.fireYear + ' năm với mức góp ' + fmtShort(state.monthly) + '/tháng.';
+        } else {
+          badge.textContent = 'Trên 50 năm';
+          hint.textContent = 'Tăng mức góp hàng tháng hoặc giảm chi tiêu để rút ngắn.';
+        }
+
+        document.querySelectorAll('[data-swr]').forEach(function (b) {
+          b.classList.toggle('is-active', Number(b.getAttribute('data-swr')) === Number(state.swr));
+        });
+
+        renderChart(sim.points);
+        renderScenarios();
+      }
+
+      function syncInputsFromState() {
+        document.getElementById('inpInitial').value = state.initial;
+        document.getElementById('inpMonthly').value = state.monthly;
+        document.getElementById('inpExpense').value = state.expense;
+        document.getElementById('inpInflation').value = state.inflation;
+        document.getElementById('rngRate').value = state.rate;
+        document.getElementById('rngYears').value = state.years;
+        document.getElementById('chkRealReturn').checked = !!state.adjustInflation;
+      }
+
+      ['inpInitial', 'inpMonthly', 'inpExpense', 'inpInflation'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', function () {
+          state.initial = Math.max(0, Number(document.getElementById('inpInitial').value) || 0);
+          state.monthly = Math.max(0, Number(document.getElementById('inpMonthly').value) || 0);
+          state.expense = Math.max(0, Number(document.getElementById('inpExpense').value) || 0);
+          state.inflation = Math.max(0, Math.min(20, Number(document.getElementById('inpInflation').value) || 0));
+          render();
+          persist();
+        });
+      });
+
+      document.getElementById('rngRate').addEventListener('input', function (e) {
+        state.rate = Number(e.target.value) || 9;
+        render(); persist();
+      });
+      document.getElementById('rngYears').addEventListener('input', function (e) {
+        state.years = Number(e.target.value) || 15;
+        render(); persist();
+      });
+      document.getElementById('chkRealReturn').addEventListener('change', function (e) {
+        state.adjustInflation = !!e.target.checked;
+        render(); persist();
+      });
+      document.querySelectorAll('[data-swr]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.swr = Number(b.getAttribute('data-swr')) || 4;
+          render(); persist();
+        });
+      });
+
+      document.getElementById('btnSyncLedger').addEventListener('click', async function () {
+        try {
+          var sum = await invoke('ledger.summary.get', {});
+          if (sum) {
+            var bal = Math.max(0, Number(sum.totalBalanceMinor) || 0);
+            var inc = Math.max(0, Number(sum.totals && sum.totals.incomeMinor) || 0);
+            var exp = Math.max(0, Number(sum.totals && sum.totals.expenseMinor) || 0);
+            if (bal > 0) state.initial = bal;
+            if (exp > 0) state.expense = exp;
+            if (inc > exp) state.monthly = inc - exp;
+            syncInputsFromState();
+            render();
+            persist();
+            showToast('Đã đồng bộ từ sổ thu chi tháng này');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không đọc được sổ thu chi');
+        }
+      });
+
+      document.getElementById('btnSaveScenario').addEventListener('click', function () {
+        document.getElementById('scenarioNameInput').value = '';
+        document.getElementById('saveModal').classList.add('is-open');
+      });
+      document.getElementById('btnCancelSave').addEventListener('click', function () {
+        document.getElementById('saveModal').classList.remove('is-open');
+      });
+      document.getElementById('btnConfirmSave').addEventListener('click', function () {
+        var name = document.getElementById('scenarioNameInput').value.trim() || ('Kịch bản ' + (state.scenarios.length + 1));
+        state.scenarios.unshift({
+          name: name, initial: state.initial, monthly: state.monthly,
+          expense: state.expense, rate: state.rate, inflation: state.inflation,
+          years: state.years, swr: state.swr, adjustInflation: state.adjustInflation
+        });
+        state.scenarios = state.scenarios.slice(0, 8);
+        document.getElementById('saveModal').classList.remove('is-open');
+        renderScenarios();
+        persist();
+        showToast('Đã lưu kịch bản');
+      });
+
+      document.getElementById('scenariosList').addEventListener('click', function (e) {
+        var load = e.target.closest('[data-load-sc]');
+        if (load) {
+          var sc = state.scenarios[Number(load.getAttribute('data-load-sc'))];
+          if (!sc) return;
+          state.initial = sc.initial; state.monthly = sc.monthly; state.expense = sc.expense;
+          state.rate = sc.rate; state.inflation = sc.inflation; state.years = sc.years;
+          state.swr = sc.swr; state.adjustInflation = sc.adjustInflation;
+          syncInputsFromState(); render(); persist(); showToast('Đã áp dụng "' + sc.name + '"');
+          return;
+        }
+        var del = e.target.closest('[data-del-sc]');
+        if (del) {
+          state.scenarios.splice(Number(del.getAttribute('data-del-sc')), 1);
+          renderScenarios(); persist();
+        }
+      });
+
+      document.getElementById('btnAskAi').addEventListener('click', async function () {
+        if (!aiAvailable) return;
+        var sim = simulate();
+        var btn = document.getElementById('btnAskAi');
+        var box = document.getElementById('aiResult');
+        btn.disabled = true;
+        btn.textContent = 'Đang phân tích...';
+        try {
+          var res = await invoke('ai.completeJson', {
+            purpose: 'Gợi ý lộ trình tích lũy và rút ngắn thời gian đạt FIRE',
+            systemPrompt: 'Trả JSON {"tips":["gợi ý 1","gợi ý 2","gợi ý 3"]}. Ngắn gọn, tiếng Việt, thực tế.',
+            userPrompt: JSON.stringify({
+              initialVnd: state.initial, monthlySaveVnd: state.monthly, monthlyExpenseVnd: state.expense,
+              ratePct: state.rate, fireTargetVnd: Math.round(sim.fireTarget), fireYear: sim.fireYear
+            }),
+            temperature: 0.3,
+            maxTokens: 500
+          });
+          var parsed = res && (res.json || res.data || res);
+          var tips = parsed && Array.isArray(parsed.tips) ? parsed.tips : [];
+          if (tips.length) {
+            box.textContent = tips.map(function (t, i) { return (i + 1) + '. ' + t; }).join('\n');
+            box.classList.remove('hidden');
+          } else {
+            showToast('Chưa nhận được gợi ý phù hợp');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không gọi được AI');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Gợi ý lộ trình (AI)';
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') document.getElementById('saveModal').classList.remove('is-open');
+      });
+
+      async function boot() {
+        try {
+          var saved = await invoke('storage.get', { key: STORAGE_KEY });
+          if (saved && saved.value && typeof saved.value === 'object') {
+            state = Object.assign(state, saved.value);
+            if (!Array.isArray(state.scenarios)) state.scenarios = [];
+          }
+        } catch (_) {}
+        syncInputsFromState();
+        render();
+        try {
+          var st = await invoke('ai.status', {});
+          aiAvailable = Boolean(st && st.available);
+          document.getElementById('btnAskAi').classList.toggle('hidden', !aiAvailable);
+        } catch (_) {}
+        try { await invoke('bridge.ready', {}); } catch (_) {}
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

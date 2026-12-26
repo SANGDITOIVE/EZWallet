@@ -1,0 +1,19 @@
+{
+  "id": "gold-savings-vault",
+  "name": "Sổ Vàng & Tiết Kiệm",
+  "version": "1.0.0",
+  "description": "Theo dõi vàng SJC/9999 theo giá thị trường và lãi sổ tiết kiệm.",
+  "entry": "index.html",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "network.public",
+    "ledger.summary.read",
+    "ledger.draft.create",
+    "ai.invoke"
+  ],
+  "networkDomains": [
+    "www.vang.today"
+  ],
+  "author": "EZWallet"
+}

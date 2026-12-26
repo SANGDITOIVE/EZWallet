@@ -1,0 +1,17 @@
+{
+  "id": "vehicle-utility-tracker",
+  "name": "Xăng xe & Tiền điện EVN",
+  "version": "1.0.0",
+  "description": "Theo dõi mức tiêu hao xăng theo ODO và tính tiền điện 6 bậc EVN.",
+  "entry": "index.html",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.summary.read",
+    "ledger.transactions.read",
+    "ledger.draft.create",
+    "ai.invoke"
+  ],
+  "networkDomains": [],
+  "author": "EZWallet"
+}
