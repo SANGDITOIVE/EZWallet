@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
@@ -16,7 +17,6 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/app_icon_presets.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
-import 'package:budget/widgets/moreIcons.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -28,6 +28,7 @@ import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:budget/colors.dart';
 
 class AboutPage extends StatefulWidget {
@@ -38,8 +39,6 @@ class AboutPage extends StatefulWidget {
 }
 
 class AboutPageState extends State<AboutPage> {
-  static const String _repoUrl = "https://github.com/SANGDITOIVE/EZWallet";
-
   @override
   Widget build(BuildContext context) {
     final bool isVi = context.locale.languageCode == 'vi';
@@ -197,7 +196,7 @@ class AboutPageState extends State<AboutPage> {
             const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 7),
         child: Center(
           child: TextFont(
-            text: isVi ? "Tác giả & Phát triển" : "Author & Developer",
+            text: isVi ? "Phát triển bởi" : "Created by",
             fontSize: 20,
             fontWeight: FontWeight.bold,
             textAlign: TextAlign.center,
@@ -205,52 +204,9 @@ class AboutPageState extends State<AboutPage> {
           ),
         ),
       ),
-      Padding(
-        padding:
-            const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
-        child: Tappable(
-          onTap: () {
-            openUrl(_repoUrl);
-          },
-          onLongPress: () {
-            copyToClipboard(_repoUrl);
-          },
-          color: containerColor,
-          borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: 16, vertical: 18),
-            child: Column(
-              children: [
-                TextFont(
-                  text: isVi ? "Tác giả" : "Author",
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  textColor: getColor(context, "textLight"),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 4),
-                TextFont(
-                  text: "SANGDITOIVE",
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  textColor: Theme.of(context).colorScheme.onPrimaryContainer,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 6),
-                TextFont(
-                  text: "github.com/SANGDITOIVE/EZWallet",
-                  fontSize: 14,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  textColor: getColor(context, "textLight"),
-                ),
-              ],
-            ),
-          ),
-        ),
+      GingerLabAuthorCard(
+        containerColor: containerColor,
+        isVi: isVi,
       ),
     ];
 
@@ -717,14 +673,6 @@ class AboutLinks extends StatelessWidget {
           children: [
             _buildTappable(
               context: context,
-              isExternalLink: true,
-              onTap: () => openUrl("https://github.com/SANGDITOIVE/EZWallet"),
-              icon: MoreIcons.github,
-              text: "app-is-open-source".tr(namedArgs: {"app": globalAppName}),
-            ),
-            const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
-            _buildTappable(
-              context: context,
               isExternalLink: false,
               onTap: () => _openEZwalletFaqSheet(context),
               icon: appStateSettings["outlinedIcons"]
@@ -1092,4 +1040,370 @@ class _FaqTile extends StatelessWidget {
       ),
     );
   }
+}
+
+class GingerLabAuthorCard extends StatefulWidget {
+  const GingerLabAuthorCard({
+    super.key,
+    required this.containerColor,
+    required this.isVi,
+    this.onLongPressOverride,
+  });
+
+  static const String wordmarkLightAsset =
+      'assets/images/ginger_lab_wordmark_light.png';
+  static const String wordmarkDarkAsset =
+      'assets/images/ginger_lab_wordmark_dark.png';
+  static const String catAsset = 'assets/images/ginger_lab_cat.png';
+
+  final Color containerColor;
+  final bool isVi;
+  final VoidCallback? onLongPressOverride;
+
+  @override
+  State<GingerLabAuthorCard> createState() => _GingerLabAuthorCardState();
+}
+
+class _GingerLabAuthorCardState extends State<GingerLabAuthorCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _petController;
+  late final Animation<double> _scaleAnim;
+  Timer? _hideWhisperTimer;
+  int _petCount = 0;
+  String? _whisperText;
+
+  @override
+  void initState() {
+    super.initState();
+    _petController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    );
+    _scaleAnim = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.0, end: 0.93)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 22,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0.93, end: 1.06)
+            .chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 43,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1.06, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 35,
+      ),
+    ]).animate(_petController);
+  }
+
+  @override
+  void dispose() {
+    _hideWhisperTimer?.cancel();
+    _petController.dispose();
+    super.dispose();
+  }
+
+  String _messageForPetCount(int count, bool isVi) {
+    if (count == 1) {
+      return isVi
+          ? "Meow~ Cảm ơn bạn đã tin dùng EZwallet!"
+          : "Meow~ Thanks for using EZwallet!";
+    }
+    if (count == 2) {
+      return isVi
+          ? "Purr... Giữ ví luôn rủng rỉnh nhé!"
+          : "Purr... May your wallet stay full!";
+    }
+    if (count == 3 || count % 7 == 0) {
+      return isVi
+          ? "Gừ gừ~ Nhấn giữ thẻ để xem thông tin GINGER's Lab"
+          : "Purr~ Long-press to view GINGER's Lab info";
+    }
+    if (count % 5 == 0) {
+      return isVi
+          ? "Meow! Bạn đã vuốt ve mèo Gừng $count lần rồi đó"
+          : "Meow! You've petted the Ginger cat $count times";
+    }
+    final List<String> pool = isVi
+        ? const [
+            "Mèo Gừng chúc bạn chi tiêu thông minh mỗi ngày!",
+            "Purr~ Tối giản, riêng tư và gọn gàng.",
+            "Meow~ Một ngày tài chính thật nhẹ nhàng nhé!",
+          ]
+        : const [
+            "Ginger cat wishes you smart spending every day!",
+            "Purr~ Minimalist, private, and calm.",
+            "Meow~ Have a smooth financial day!",
+          ];
+    return pool[count % pool.length];
+  }
+
+  void _handlePetTap() {
+    final int nextCount = _petCount + 1;
+    if (nextCount % 5 == 0) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.lightImpact();
+    }
+    _petController.forward(from: 0);
+    _hideWhisperTimer?.cancel();
+    setState(() {
+      _petCount = nextCount;
+      _whisperText = _messageForPetCount(nextCount, widget.isVi);
+    });
+    _hideWhisperTimer = Timer(const Duration(milliseconds: 3800), () {
+      if (!mounted) return;
+      setState(() {
+        _whisperText = null;
+      });
+    });
+  }
+
+  void _handleOpenStudioSheet() {
+    HapticFeedback.mediumImpact();
+    if (widget.onLongPressOverride != null) {
+      widget.onLongPressOverride!();
+      return;
+    }
+    _openGingerLabSheet(
+      context,
+      containerColor: widget.containerColor,
+      isVi: widget.isVi,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final String wordmarkAsset = isDark
+        ? GingerLabAuthorCard.wordmarkDarkAsset
+        : GingerLabAuthorCard.wordmarkLightAsset;
+    final double tiltDirection = _petCount.isOdd ? 1.0 : -1.0;
+
+    return Padding(
+      padding:
+          const EdgeInsetsDirectional.symmetric(horizontal: 15, vertical: 5),
+      child: Semantics(
+        label: "GINGER's Lab",
+        hint: widget.isVi
+            ? "Chạm để vuốt ve mèo, nhấn giữ để xem thông tin GINGER's Lab"
+            : "Tap to pet the cat, long-press to view GINGER's Lab info",
+        button: true,
+        child: Tappable(
+          onTap: _handlePetTap,
+          onLongPress: _handleOpenStudioSheet,
+          color: widget.containerColor,
+          borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 20,
+              vertical: 16,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Image.asset(
+                  wordmarkAsset,
+                  height: 22,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
+                const SizedBox(height: 10),
+                AnimatedBuilder(
+                  animation: _petController,
+                  builder: (context, child) {
+                    final double tilt =
+                        sin(_petController.value * pi * 2) * 0.032 * tiltDirection;
+                    return Transform.rotate(
+                      angle: tilt,
+                      child: Transform.scale(
+                        scale: _scaleAnim.value,
+                        child: child,
+                      ),
+                    );
+                  },
+                  child: Image.asset(
+                    GingerLabAuthorCard.catAsset,
+                    height: 112,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                  ),
+                ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: _whisperText == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            child: Row(
+                              key: ValueKey<String>(_whisperText!),
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.pets_rounded,
+                                  size: 14,
+                                  color: Color(0xFFD9822B),
+                                ),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: TextFont(
+                                    text: _whisperText!,
+                                    fontSize: 12.5,
+                                    textColor: getColor(context, "textLight"),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void _openGingerLabSheet(
+  BuildContext context, {
+  required Color containerColor,
+  required bool isVi,
+}) {
+  final bool isDark = Theme.of(context).brightness == Brightness.dark;
+  final String wordmarkAsset = isDark
+      ? GingerLabAuthorCard.wordmarkDarkAsset
+      : GingerLabAuthorCard.wordmarkLightAsset;
+
+  openBottomSheet(
+    context,
+    PopupFramework(
+      title: "GINGER's Lab",
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: containerColor,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset(
+                  wordmarkAsset,
+                  height: 22,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
+                const SizedBox(height: 8),
+                Image.asset(
+                  GingerLabAuthorCard.catAsset,
+                  height: 92,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextFont(
+            text: isVi
+                ? "Studio phát triển ứng dụng độc lập tại ${EzWalletPublisherInfo.regionVi} — tập trung xây dựng những sản phẩm tối giản, ưu tiên quyền riêng tư và hữu ích mỗi ngày."
+                : "Independent app studio based in ${EzWalletPublisherInfo.regionEn} — crafting minimalist, privacy-first tools for everyday life.",
+            fontSize: 14,
+            textColor: getColor(context, "textLight"),
+            textAlign: TextAlign.center,
+            maxLines: 5,
+          ),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(
+              color: containerColor,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFont(
+                        text: isVi
+                            ? EzWalletPublisherInfo.regionVi
+                            : EzWalletPublisherInfo.regionEn,
+                        fontSize: 13.5,
+                        maxLines: 2,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.mail_outline_rounded,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: TextFont(
+                        text: EzWalletPublisherInfo.contactEmail,
+                        fontSize: 13.5,
+                        maxLines: 2,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Button(
+                  label: isVi ? "Sao chép Email" : "Copy Email",
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                  onTap: () {
+                    copyToClipboard(EzWalletPublisherInfo.contactEmail);
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Button(
+                  label: isVi ? "Gửi Email" : "Send Email",
+                  onTap: () {
+                    openUrl(
+                      "mailto:${EzWalletPublisherInfo.contactEmail}?subject=EZwallet%20Feedback",
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }

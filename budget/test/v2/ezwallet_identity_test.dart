@@ -37,10 +37,12 @@ void main() {
       expect(pbxproj, isNot(contains('INFOPLIST_KEY_CFBundleDisplayName = Cashew;')));
     });
 
-    test('AboutPage credits SANGDITOIVE and contains no Cashew / James / YuYing', () {
+    test("AboutPage credits GINGER's Lab, hides open-source row, and contains no Cashew / James / YuYing", () {
       final aboutSrc = File('lib/pages/aboutPage.dart').readAsStringSync();
-      expect(aboutSrc, contains('SANGDITOIVE'));
-      expect(aboutSrc, contains('https://github.com/SANGDITOIVE/EZWallet'));
+      expect(aboutSrc, contains("GINGER's Lab"));
+      expect(aboutSrc, contains('GingerLabAuthorCard'));
+      expect(aboutSrc, contains('EzWalletPublisherInfo'));
+      expect(aboutSrc, isNot(contains('app-is-open-source')));
       expect(aboutSrc.toLowerCase(), isNot(contains('cashew')));
       expect(aboutSrc, isNot(contains('dapperappdeveloper')));
       expect(aboutSrc, isNot(contains('James')));
