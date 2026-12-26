@@ -1,7 +1,7 @@
 {
   "versionCode": 2500,
   "versionName": "5.26.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.26.1%2B2500/ezwallet-5.26.1.2500.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.26.1%2B2500/ezwallet-5.26.1%2B2500.apk",
   "sha256": "f4d66abadaa4c8f878f83af77f53dab813d795a6a35d007bbd1cc953338291c7",
   "changelog": "Cập nhật trang Giới thiệu (About) với thương hiệu GINGER's Lab: - Thay thẻ tác giả bằng logo GINGER's Lab + chú mèo mosaic hỗ trợ tự chuyển nét chữ chuẩn Light/Dark mode. - Đổi tiêu đề mục thành \"Phát triển bởi\" / \"Created by\" và ẩn dòng \"EZwallet is Open Source!\". - Thêm tương tác chạm vuốt ve mèo (hiệu ứng nảy + rung nhẹ + câu thoại vui) và nhấn giữ để mở thẻ thông tin GINGER's Lab cùng nút Gửi / Sao chép Email liên hệ.",
   "forceUpdate": false,
