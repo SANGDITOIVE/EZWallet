@@ -1,16 +1,15 @@
 {
   "id": "decor-ginger-cat",
   "name": "Mèo GINGER",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "kind": "icon_pack",
-  "description": "Mèo GINGER đi dạo và nghịch lời chào trên màn hình Trang chủ.",
-  "author": "GINGER's Lab",
+  "description": "Gói trang trí ẩn với 6 tư thế PNG nền trong suốt của Mèo GINGER tương tác với lời chào ở màn hình Home.",
   "entry": "pack.json",
-  "permissions": [],
-  "networkDomains": [],
+  "author": "GINGER's Lab",
+  "minHostApi": 1,
   "pack": {
     "style": "images",
-    "assetDir": "clips",
+    "assetDir": "poses",
     "mappingFile": "pack.json"
   }
 }

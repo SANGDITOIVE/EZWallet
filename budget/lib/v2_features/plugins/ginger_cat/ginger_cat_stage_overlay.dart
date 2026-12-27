@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/v2_features/plugins/ginger_cat/ginger_cat_config.dart';
 import 'package:budget/v2_features/plugins/ginger_cat/ginger_cat_debug_controls.dart';
@@ -10,9 +11,13 @@ import 'package:budget/v2_features/plugins/ginger_cat/ginger_cat_effects_painter
 import 'package:budget/v2_features/plugins/ginger_cat/ginger_cat_sprite.dart';
 import 'package:budget/v2_features/plugins/ginger_cat/ginger_cat_state_machine.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
+import 'package:budget/v2_features/plugins/services/ginger_cat_unlock_service.dart';
+import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
+import 'package:budget/v2_features/plugins/services/plugin_registry_service.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -595,7 +600,29 @@ class _GingerCatStageOverlayState extends State<GingerCatStageOverlay>
                       _speedMultiplier = _speedMultiplier > 1.0 ? 1.0 : 2.0;
                     });
                   },
-                  onInstallLocalV110: widget.onInstallLocalV110,
+                  onInstallLocalV110: widget.onInstallLocalV110 ??
+                      (kDebugMode
+                          ? () async {
+                              final res = await GingerCatUnlockService(
+                                manager: PluginManager(database),
+                                registryService: PluginRegistryService(),
+                              ).installDebugBundledV110();
+                              if (mounted) {
+                                _lastPrecachedVersion = null;
+                                _precacheSpritesIfNeeded();
+                                setState(() {});
+                              }
+                              return res.message ??
+                                  (res.outcome ==
+                                              GingerCatUnlockOutcome
+                                                  .unlockedAndInstalled ||
+                                          res.outcome ==
+                                              GingerCatUnlockOutcome
+                                                  .alreadyInstalled
+                                      ? 'Đã cài và kích hoạt v1.1.0 cục bộ.'
+                                      : 'Không cài được gói cục bộ.');
+                            }
+                          : null),
                 );
               },
             ),

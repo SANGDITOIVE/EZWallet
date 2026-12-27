@@ -18,9 +18,11 @@ import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/pages/plugin_webview_page.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
+import 'package:budget/v2_features/plugins/services/ginger_cat_unlock_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_registry_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -2816,6 +2818,50 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                                       ),
                                     ),
                                   ),
+                                  if (kDebugMode)
+                                    TextButton(
+                                      onPressed: _busy
+                                          ? null
+                                          : () async {
+                                              setState(() => _busy = true);
+                                              try {
+                                                final res =
+                                                    await GingerCatUnlockService(
+                                                  manager: _manager,
+                                                  registryService:
+                                                      PluginRegistryService(),
+                                                ).installDebugBundledV110();
+                                                await _refresh(
+                                                  runReconcile: false,
+                                                  fetchCatalog: false,
+                                                );
+                                                if (mounted) {
+                                                  _showToast(
+                                                    res.message ??
+                                                        'Đã cài Mèo GINGER v1.1.0 cục bộ (Debug).',
+                                                  );
+                                                }
+                                              } finally {
+                                                if (mounted) {
+                                                  setState(() => _busy = false);
+                                                }
+                                              }
+                                            },
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: t.textSecondary,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        minimumSize: const Size(0, 36),
+                                      ),
+                                      child: const Text(
+                                        'Cài cục bộ',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),

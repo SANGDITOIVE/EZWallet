@@ -107,4 +107,20 @@ class PluginHostChannel {
       return false;
     }
   }
+
+  /// Reads a debug-only asset bundled under `android/app/src/debug/assets/`.
+  /// Always returns `null` in release builds or non-Android platforms.
+  static Future<Uint8List?> readDebugBundledAsset(String assetName) async {
+    if (!kDebugMode || !isSupportedPlatform) {
+      return null;
+    }
+    try {
+      return await _channel.invokeMethod<Uint8List>(
+        'readDebugBundledAsset',
+        <String, dynamic>{'assetName': assetName},
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 }

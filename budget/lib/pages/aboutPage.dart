@@ -1141,6 +1141,7 @@ class _GingerLabAuthorCardState extends State<GingerLabAuthorCard>
               : await GingerCatUnlockService(
                   manager: PluginManager(database),
                   registryService: PluginRegistryService(),
+                  allowDebugBundledFallback: kDebugMode,
                 ).unlockAndInstall();
       if (!mounted) return;
       _hideWhisperTimer?.cancel();

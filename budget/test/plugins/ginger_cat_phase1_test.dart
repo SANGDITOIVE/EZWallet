@@ -123,14 +123,14 @@ void main() {
     }
   });
 
-  group('decor-ginger-cat v1.0.0 package & catalog metadata', () {
-    test('real signed .ezplugin v1.0.0 validates and matches registry.json', () {
-      final zipFile = File('../plugins/packages/decor-ginger-cat-1.0.0.ezplugin');
+  group('decor-ginger-cat v1.1.0 package & catalog metadata', () {
+    test('real signed .ezplugin v1.1.0 validates and matches registry.json', () {
+      final zipFile = File('../plugins/packages/decor-ginger-cat-1.1.0.ezplugin');
       expect(zipFile.existsSync(), isTrue);
       final bytes = zipFile.readAsBytesSync();
       final validated = PluginPackageValidator.validateZipBytes(bytes);
       expect(validated.manifest.id, kPluginIdGingerCat);
-      expect(validated.manifest.version, '1.0.0');
+      expect(validated.manifest.version, '1.1.0');
       expect(validated.manifest.kind, PluginKind.iconPack);
       expect(validated.manifest.permissions, isEmpty);
 
@@ -141,7 +141,7 @@ void main() {
       final entry = plugins
           .cast<Map<String, dynamic>>()
           .firstWhere((e) => e['id'] == kPluginIdGingerCat);
-      expect(entry['version'], '1.0.0');
+      expect(entry['version'], '1.1.0');
       expect(entry['kind'], 'icon_pack');
       expect(
         entry['archiveSha256'],
@@ -348,10 +348,10 @@ void main() {
   });
 
   group('GingerCatUnlockService & v1.0.0 -> v1.1.0 update flow', () {
-    test('online unlock installs & activates v1.0.0; repeat call is idempotent', () async {
+    test('online unlock installs & activates v1.1.0; repeat call is idempotent', () async {
       final regRaw = File('../plugins/registry.json').readAsStringSync();
       final zipBytes =
-          File('../plugins/packages/decor-ginger-cat-1.0.0.ezplugin')
+          File('../plugins/packages/decor-ginger-cat-1.1.0.ezplugin')
               .readAsBytesSync();
       int downloads = 0;
       final client = MockClient((req) async {
@@ -377,7 +377,7 @@ void main() {
       expect(AssetPackRuntime.isGingerCatActive, isTrue);
       final row = await db.getInstalledPlugin(kPluginIdGingerCat);
       expect(row, isNotNull);
-      expect(row!.activeVersion, '1.0.0');
+      expect(row!.activeVersion, '1.1.0');
       expect(row.activeVerified, isTrue);
 
       final r2 = await service.unlockAndInstall();
@@ -405,7 +405,7 @@ void main() {
       // Now simulate online install & subsequent missing_files recovery
       final regRaw = File('../plugins/registry.json').readAsStringSync();
       final zipBytes =
-          File('../plugins/packages/decor-ginger-cat-1.0.0.ezplugin')
+          File('../plugins/packages/decor-ginger-cat-1.1.0.ezplugin')
               .readAsBytesSync();
       final onlineService = GingerCatUnlockService(
         manager: manager,
@@ -424,7 +424,7 @@ void main() {
       expect(rOnline.outcome, GingerCatUnlockOutcome.unlockedAndInstalled);
 
       // Delete files on disk -> reconcile marks missing_files -> service reinstalls cleanly
-      final dirV1 = Directory(p.join(tempRoot.path, kPluginIdGingerCat, '1.0.0'));
+      final dirV1 = Directory(p.join(tempRoot.path, kPluginIdGingerCat, '1.1.0'));
       await dirV1.delete(recursive: true);
       final report = await manager.reconcile();
       expect(report.markedMissingFiles, 1);

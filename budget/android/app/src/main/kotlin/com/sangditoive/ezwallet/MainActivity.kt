@@ -521,6 +521,25 @@ class MainActivity : FlutterFragmentActivity() {
                             )
                         )
                     }
+                    "readDebugBundledAsset" -> {
+                        val isDebuggable =
+                            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                        if (!isDebuggable) {
+                            result.success(null)
+                        } else {
+                            val assetName = call.argument<String>("assetName") ?: ""
+                            if (assetName.isEmpty() || assetName.contains("..") || assetName.contains("/")) {
+                                result.success(null)
+                            } else {
+                                try {
+                                    val bytes = applicationContext.assets.open(assetName).use { it.readBytes() }
+                                    result.success(bytes)
+                                } catch (_: Exception) {
+                                    result.success(null)
+                                }
+                            }
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
