@@ -313,9 +313,7 @@ class _ImportCSVState extends State<ImportCSV> {
             title: "csv-error".tr(),
             description: "consider-csv-template".tr() + "\n" + e.toString(),
             onCancelWithBoxContext: (BuildContext boxContext) async {
-              await importFromSheets
-                  ? getGoogleSheetTemplate(context)
-                  : saveSampleCSV(boxContext: boxContext);
+              await saveSampleCSV(boxContext: boxContext);
               popRoute(context);
             },
             onCancelLabel: "get-template".tr(),
@@ -496,9 +494,7 @@ class _ImportCSVState extends State<ImportCSV> {
                         onSubmitLabel: "ok".tr(),
                         onCancelWithBoxContext:
                             (BuildContext boxContext) async {
-                          await importFromSheets
-                              ? getGoogleSheetTemplate(context)
-                              : saveSampleCSV(boxContext: boxContext);
+                          await saveSampleCSV(boxContext: boxContext);
                           popRoute(context);
                         },
                         onCancelLabel: "get-template".tr(),
@@ -675,7 +671,7 @@ class _ImportCSVState extends State<ImportCSV> {
             }
           },
           placeholder:
-              "https://docs.google.com/spreadsheets/d/1Eiib2fiaC8SNdau8T8TBQql-wyWXVYOLJY-7Ycuky4I/edit?usp=sharing",
+              "https://docs.google.com/spreadsheets/d/SPREADSHEET_ID/edit",
           autoFocus: true,
         ),
       ),
@@ -737,20 +733,6 @@ class _ImportCSVState extends State<ImportCSV> {
           },
           title: "import-google-sheet".tr(),
           icon: Icons.table_chart_rounded,
-          afterWidget: LowKeyButton(
-            onTap: () async {
-              getGoogleSheetTemplate(context);
-            },
-            extraWidget: Padding(
-              padding: const EdgeInsetsDirectional.only(start: 4),
-              child: Icon(
-                Icons.open_in_new_rounded,
-                size: 18,
-                color: ProTokens.of(context).textPrimary.withOpacity(0.5),
-              ),
-            ),
-            text: "template".tr(),
-          ),
         ),
       ],
     );
@@ -876,26 +858,6 @@ class _CustomDateFormatInputState extends State<CustomDateFormatInput> {
       ],
     );
   }
-}
-
-getGoogleSheetTemplate(BuildContext context) {
-  openUrl(
-      "https://docs.google.com/spreadsheets/d/1Eiib2fiaC8SNdau8T8TBQql-wyWXVYOLJY-7Ycuky4I/edit?usp=sharing");
-  openPopup(
-    context,
-    icon: Icons.table_chart_rounded,
-    title: "create-template-copy".tr(),
-    description: "create-template-copy-description".tr(),
-    onSubmit: () {
-      popRoute(context);
-    },
-    onSubmitLabel: "ok".tr(),
-    onCancel: () {
-      openUrl(
-          "https://support.google.com/docs/answer/49114?hl=en&co=GENIE.Platform%3DDesktop#zippy=%2Cmake-a-copy-of-a-file#:~:text=Make%20a%20copy%20of%20a%20file");
-    },
-    onCancelLabel: "help".tr(),
-  );
 }
 
 Future saveSampleCSV({required BuildContext boxContext}) async {

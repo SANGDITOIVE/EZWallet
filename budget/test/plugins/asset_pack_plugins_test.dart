@@ -6,7 +6,7 @@ import 'package:budget/v2_features/plugins/services/plugin_package_validator.dar
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('Official .ezplugin archive validation (all 19 packages)', () {
+  group('Official .ezplugin archive validation (all 18 packages)', () {
     test('every .ezplugin in ../plugins/packages validates cleanly', () {
       final pkgDir = Directory('../plugins/packages');
       expect(pkgDir.existsSync(), isTrue);
@@ -18,7 +18,7 @@ void main() {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
 
-      expect(archives.length, 19);
+      expect(archives.length, 18);
 
       int apps = 0;
       int iconPacks = 0;
@@ -49,7 +49,7 @@ void main() {
 
       expect(apps, 10);
       expect(iconPacks, 5);
-      expect(fontPacks, 4);
+      expect(fontPacks, 3);
     });
   });
 
@@ -108,12 +108,12 @@ void main() {
 
       // Switching replaces previous pack exclusively.
       AssetPackRuntime.activeFontPack.value = const ActiveFontPackState(
-        pluginId: 'font-pack-avenir',
-        name: 'Font Avenir',
+        pluginId: 'font-pack-metropolis',
+        name: 'Font Metropolis',
         version: '1.0.0',
-        effectiveFontFamily: 'Avenir',
+        effectiveFontFamily: 'Metropolis',
       );
-      expect(AssetPackRuntime.effectiveFontFamily, 'Avenir');
+      expect(AssetPackRuntime.effectiveFontFamily, 'Metropolis');
 
       // Disabling reverts to Inter.
       AssetPackRuntime.activeFontPack.value = ActiveFontPackState.defaultInter;

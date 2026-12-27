@@ -1,18 +1,8 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
-import 'package:budget/pages/activityPage.dart';
-import 'package:budget/pages/addCategoryPage.dart';
-import 'package:budget/pages/creditDebtTransactionsPage.dart';
-import 'package:budget/pages/editCategoriesPage.dart';
-import 'package:budget/pages/editHomePage.dart';
-import 'package:budget/pages/objectivesListPage.dart';
-import 'package:budget/pages/settingsPage.dart';
-import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
-import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -20,16 +10,23 @@ import 'package:flutter/material.dart';
 import 'listItem.dart';
 
 // Device legend
-// Apple rejected app update because Android was referenced... We use code names now!
 // (i) = iOS
 // (A) = Android
 
 String getChangelogString() {
   return """
+    < 5.32.0
+    Làm mới toàn diện bản sắc EZwallet (GINGER's Lab)
+    Thay minh họa trạng thái trống và tìm kiếm bằng Mèo GINGER's Lab
+    Thay icon Quick Actions, iOS LaunchImage và preview Widget VND chuẩn EZwallet
+    Gỡ bỏ gói font thương mại Avenir, cập nhật trang Giới thiệu và giấy phép
+    Dọn sạch liên kết, cấu hình, mẫu CSV/Sheet và lịch sử phiên bản cũ
+    < 5.31.0
+    Ra mắt tiện ích trang trí ẩn Mèo GINGER (bấm 5 lần vào mèo GINGER's Lab trong Giới thiệu)
+    Hỗ trợ 6 tư thế PNG nền trong suốt, 12 nhịp hoạt cảnh vật lý và đồng bộ Google Drive
     < 5.28.0
     Đồng bộ toàn bộ giao diện, màu sắc, icon Lucide đơn sắc và font mặc định
-    Tối ưu dung lượng APK (arm64-v8a, nén thư viện gốc, R8)
-    Chuyển gói icon và font bổ sung sang Plugin có thể tải rời
+    Tối ưu dung lượng APK và chuyển gói icon/font bổ sung sang Plugin tải rời
     Nâng cấp đồng bộ Google Drive, Delta Sync, MCP Server và Widget
     < 5.27.1
     Bản phát hành ổn định trước đợt tối ưu hóa toàn diện
@@ -38,205 +35,7 @@ end""";
 
 // If they were not already seen by a user, they are shown at the top of the changelog
 Map<String, List<MajorChanges>> getMajorChanges() {
-  return {
-    "< 4.4.1": [
-      MajorChanges(
-        "major-change-1".tr(),
-        Icons.arrow_drop_up_rounded,
-        info: [
-          "major-change-1-1".tr(),
-        ],
-      ),
-      MajorChanges(
-        "major-change-2".tr(),
-        Icons.category_rounded,
-        info: [
-          "major-change-2-1".tr(),
-        ],
-      ),
-      MajorChanges(
-        "major-change-3".tr(),
-        Icons.savings_rounded,
-        info: [
-          "major-change-3-1".tr(),
-          "major-change-3-2".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(context, ObjectivesListPage(backButton: true));
-        },
-      ),
-      MajorChanges(
-        "major-change-4".tr(),
-        Icons.home_rounded,
-        info: [
-          "major-change-4-1".tr(),
-          "major-change-4-2".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(context, EditHomePage());
-        },
-      ),
-      MajorChanges(
-        "major-change-5".tr(),
-        Icons.emoji_emotions_rounded,
-        info: [
-          "major-change-5-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(context, EditCategoriesPage());
-        },
-      ),
-      // MajorChanges(
-      //   "major-change-6".tr(),
-      //   Icons.bug_report_rounded,
-      //   info: [
-      //     "major-change-6-1".tr(),
-      //   ],
-      // ),
-    ],
-    "< 4.4.6": [
-      MajorChanges(
-        "major-change-7".tr(),
-        Icons.timelapse_rounded,
-        info: [
-          "major-change-7-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(context, WalletDetailsPage(wallet: null));
-        },
-      ),
-      MajorChanges(
-        "major-change-8".tr(),
-        Icons.price_change_rounded,
-      ),
-    ],
-    "< 4.5.1": [
-      MajorChanges(
-        "major-change-9".tr(),
-        Icons.file_open_rounded,
-        info: [
-          "major-change-9-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(context, SettingsPageFramework());
-        },
-      ),
-      MajorChanges(
-        "major-change-10".tr(),
-        Icons.edit_rounded,
-        info: [
-          "major-change-10-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(context, EditHomePage());
-        },
-      ),
-    ],
-    "< 4.6.6": [
-      MajorChanges(
-        "major-change-11".tr(),
-        Icons.category_rounded,
-        info: [
-          "major-change-11-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(
-            context,
-            AddCategoryPage(
-              routesToPopAfterDelete: RoutesToPopAfterDelete.None,
-            ),
-          );
-        },
-      ),
-      MajorChanges(
-        "major-change-12".tr(),
-        Icons.list_rounded,
-        info: [
-          "major-change-12-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(context, EditHomePage());
-        },
-      ),
-      MajorChanges(
-        "major-change-6".tr(),
-        Icons.bug_report_rounded,
-        info: [
-          "major-change-6-1".tr(),
-        ],
-      ),
-    ],
-    "< 4.7.9": [
-      MajorChanges(
-        "major-change-14".tr(),
-        Icons.attach_file_rounded,
-        info: [
-          "major-change-14-1".tr(),
-        ],
-      ),
-    ],
-    "< 4.8.8": [
-      MajorChanges(
-        "major-change-15".tr(),
-        Icons.add_box_rounded,
-        info: [
-          "major-change-15-1".tr(),
-        ],
-        onTap: (context) {
-          openBottomSheet(
-            context,
-            PopupFramework(
-              child: AddMoreThingsPopup(),
-            ),
-          );
-        },
-      ),
-    ],
-    "< 4.8.9": [
-      MajorChanges(
-        "major-change-16".tr(),
-        Icons.receipt_long_rounded,
-        info: [
-          "major-change-16-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(context, WalletDetailsPage(wallet: null));
-        },
-      ),
-    ],
-    "< 5.0.3": [
-      MajorChanges(
-        "major-change-17".tr(),
-        Icons.av_timer_rounded,
-        info: [
-          "major-change-17-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(
-            context,
-            CreditDebtTransactions(
-              isCredit: null,
-            ),
-          );
-        },
-      ),
-    ],
-    "< 5.3.0": [
-      MajorChanges(
-        "major-change-18".tr(),
-        Icons.ballot_rounded,
-        info: [
-          "major-change-18-1".tr(),
-        ],
-        onTap: (context) {
-          pushRoute(
-            context,
-            ActivityPage(),
-          );
-        },
-      ),
-    ],
-  };
+  return const {};
 }
 
 bool showChangelog(
@@ -250,10 +49,7 @@ bool showChangelog(
   List<Widget>? changelogPoints = getChangelogPointsWidgets(
     context,
     forceShow: forceShow,
-    majorChangesOnly:
-        Localizations.localeOf(context).toString().toLowerCase() != "en"
-            ? true
-            : majorChangesOnly,
+    majorChangesOnly: majorChangesOnly,
   );
 
   updateSettings(
@@ -263,13 +59,10 @@ bool showChangelog(
     updateGlobalState: false,
   );
 
-  //Don't show changelog on first login and only show if english, unless forced
+  // Don't show changelog on first login unless forced
   if (changelogPoints != null &&
-      changelogPoints.length > 0 &&
-      (forceShow ||
-          (appStateSettings["numLogins"] > 1
-          //   &&  Localizations.localeOf(context).toString().toLowerCase() == "en"
-          ))) {
+      changelogPoints.isNotEmpty &&
+      (forceShow || (appStateSettings["numLogins"] > 1))) {
     openBottomSheet(
       context,
       PopupFramework(
@@ -277,7 +70,7 @@ bool showChangelog(
         subtitle: getVersionString(),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [(extraWidget ?? SizedBox.shrink()), ...changelogPoints],
+          children: [(extraWidget ?? const SizedBox.shrink()), ...changelogPoints],
         ),
         showCloseButton: true,
       ),
@@ -306,10 +99,10 @@ List<Widget>? getChangelogPointsWidgets(BuildContext context,
       string = string.replaceFirst("    ", ""); // remove the indent
 
       // Skip android changes on iOS, skip iOS changes on Android
-      if (getPlatform() == PlatformOS.isIOS && string.contains(("(A)"))) {
+      if (getPlatform() == PlatformOS.isIOS && string.contains("(A)")) {
         continue;
       } else if (getPlatform() == PlatformOS.isAndroid &&
-          string.contains(("(i)"))) {
+          string.contains("(i)")) {
         continue;
       }
       string = string.replaceAll("(A)", "Android");
@@ -356,10 +149,7 @@ List<Widget>? getChangelogPointsWidgets(BuildContext context,
       }
 
       if (string.trim() == "") {
-        // this is an empty line
-        changelogPoints.add(SizedBox(
-          height: 8,
-        ));
+        changelogPoints.add(const SizedBox(height: 8));
       } else if (string.trim() != "end") {
         changelogPoints.add(Padding(
           padding: const EdgeInsetsDirectional.only(bottom: 5.5),
@@ -371,10 +161,9 @@ List<Widget>? getChangelogPointsWidgets(BuildContext context,
         ));
       }
     }
-    if (changelogPoints.length > 0)
-      changelogPoints.add(
-        SizedBox(height: 10),
-      );
+    if (changelogPoints.isNotEmpty) {
+      changelogPoints.add(const SizedBox(height: 10));
+    }
 
     if (!forceShow) changelogPoints.insertAll(0, majorChangelogPointsAtTop);
     return changelogPoints;
@@ -416,13 +205,10 @@ List<Widget>? getAllMajorChangeWidgetsForVersion(BuildContext context,
     String version, Map<String, List<MajorChanges>> majorChanges) {
   if (majorChanges[version] == null) return null;
   return [
-    SizedBox(height: 5),
+    const SizedBox(height: 5),
     for (MajorChanges majorChange in (majorChanges[version] ?? []))
       Padding(
-        padding: const EdgeInsetsDirectional.only(
-          bottom: 5,
-          top: 5,
-        ),
+        padding: const EdgeInsetsDirectional.only(bottom: 5, top: 5),
         child: Row(
           children: [
             Expanded(
@@ -430,7 +216,7 @@ List<Widget>? getAllMajorChangeWidgetsForVersion(BuildContext context,
                 filled: false,
                 alignStart: true,
                 alignBeside: true,
-                padding: EdgeInsetsDirectional.symmetric(
+                padding: const EdgeInsetsDirectional.symmetric(
                     horizontal: 20, vertical: 20),
                 text: majorChange.title.tr(),
                 iconData: majorChange.icon,
@@ -444,9 +230,7 @@ List<Widget>? getAllMajorChangeWidgetsForVersion(BuildContext context,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           for (String info in majorChange.info ?? [])
-                            ListItem(
-                              info.tr(),
-                            ),
+                            ListItem(info.tr()),
                         ],
                       ),
               ),
@@ -454,6 +238,6 @@ List<Widget>? getAllMajorChangeWidgetsForVersion(BuildContext context,
           ],
         ),
       ),
-    SizedBox(height: 10),
+    const SizedBox(height: 10),
   ];
 }

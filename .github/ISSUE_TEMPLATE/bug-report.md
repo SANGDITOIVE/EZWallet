@@ -18,7 +18,7 @@ assignees: ''
 
 **Details**
  - Device: 
- - App Version: [e.g. 4.9.4+256]
+ - App Version: [e.g. 5.32.0+2507]
 
 **Additional notes**
 [Any additional information can go here]

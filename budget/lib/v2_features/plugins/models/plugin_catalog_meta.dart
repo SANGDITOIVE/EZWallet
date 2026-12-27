@@ -102,17 +102,6 @@ class PluginCatalogMeta {
       usageNote:
           'Là gói Trang trí độc lập — có thể bật kết hợp cùng gói Icon hoặc Đồ họa 3D ở tab Trạng thái.',
     ),
-    'font-pack-avenir': PluginCatalogMetaEntry(
-      category: PluginStoreCategory.fontPack,
-      fallbackIcon: Icons.text_fields_rounded,
-      shortTagline: 'Font chữ hình học thanh lịch (tải rời).',
-      whatChanges: [
-        'Áp dụng font Avenir cho toàn bộ giao diện, số tiền, thẻ và các tiện ích mở rộng.',
-        'Tự đồng bộ 2 chiều với mục Cài đặt > Phông chữ và sao lưu Google Drive.',
-      ],
-      usageNote:
-          'Lưu ý: Avenir tối ưu chữ số & ký tự Latin; dấu tiếng Việt tự động dự phòng bằng Inter.',
-    ),
     'font-pack-dm-sans': PluginCatalogMetaEntry(
       category: PluginStoreCategory.fontPack,
       fallbackIcon: Icons.text_fields_rounded,
@@ -325,7 +314,6 @@ class PluginCatalogMeta {
     'icon-pack-material-symbols',
     'icon-pack-pro-3d',
     'icon-pack-festive-fun',
-    'font-pack-avenir',
     'font-pack-dm-sans',
     'font-pack-metropolis',
     'font-pack-roboto-condensed',
@@ -343,7 +331,6 @@ class PluginCatalogMeta {
     'icon-pack-material-symbols',
     'icon-pack-pro-3d',
     'icon-pack-festive-fun',
-    'font-pack-avenir',
     'font-pack-dm-sans',
     'font-pack-metropolis',
     'font-pack-roboto-condensed',

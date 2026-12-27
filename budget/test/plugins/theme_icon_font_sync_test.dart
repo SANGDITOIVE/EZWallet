@@ -202,7 +202,7 @@ void main() {
       expect(classifyPackRole(kPluginIdMaterialSymbols, PluginKind.iconPack), AssetPackRole.categoryIcons);
       expect(classifyPackRole(kPluginIdPro3d, PluginKind.iconPack), AssetPackRole.pro3d);
       expect(classifyPackRole(kPluginIdFestiveFun, PluginKind.iconPack), AssetPackRole.festive);
-      expect(classifyPackRole('font-pack-avenir', PluginKind.fontPack), AssetPackRole.font);
+      expect(classifyPackRole('font-pack-dm-sans', PluginKind.fontPack), AssetPackRole.font);
 
       expect(AssetPackRuntime.hasCombinedVisualOverlays, isFalse);
 
@@ -316,13 +316,12 @@ void main() {
       expect(getResolvedFontFamily(), 'Inter');
     });
 
-    test('all 8 bundled thumbnails and 8 GitHub preview cards exist and stay lean', () {
+    test('all 7 bundled thumbnails and 7 GitHub preview cards exist and stay lean', () {
       const packIds = [
         'icon-pack-classic-color',
         'icon-pack-material-symbols',
         'icon-pack-pro-3d',
         'icon-pack-festive-fun',
-        'font-pack-avenir',
         'font-pack-dm-sans',
         'font-pack-metropolis',
         'font-pack-roboto-condensed',

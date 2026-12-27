@@ -1046,8 +1046,6 @@ String fontNameDisplayFilter(String value) {
     return "DM Sans";
   } else if (value == "RobotoCondensed") {
     return "Roboto Condensed";
-  } else if (value == "Avenir") {
-    return "Avenir";
   } else if (value == "Metropolis") {
     return "Metropolis";
   }

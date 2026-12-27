@@ -255,13 +255,6 @@ def gen_festive_fun():
 def gen_font_packs():
     specs = [
         (
-            "font-pack-avenir",
-            "Avenir",
-            SAMPLES / "font_pack_avenir" / "fonts" / "AvenirLTStd-Roman.otf",
-            SAMPLES / "font_pack_avenir" / "fonts" / "AvenirLTStd-Black.otf",
-            "Kiểu chữ hình học thanh lịch, thoáng mắt trên cả nền sáng và tối",
-        ),
-        (
             "font-pack-dm-sans",
             "DM Sans",
             SAMPLES / "font_pack_dm_sans" / "fonts" / "DMSans-Regular.ttf",
@@ -338,7 +331,6 @@ if __name__ == "__main__":
         "icon-pack-material-symbols",
         "icon-pack-pro-3d",
         "icon-pack-festive-fun",
-        "font-pack-avenir",
         "font-pack-dm-sans",
         "font-pack-metropolis",
         "font-pack-roboto-condensed",

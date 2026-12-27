@@ -159,7 +159,7 @@ Future<bool> initializeSettings() async {
     debugPrint('initializeSettings pro migration non-fatal: $e');
   }
 
-  // Avenir, DM Sans and Metropolis lack Vietnamese glyphs (ệ, ặ, ư, ơ, ₫ ...),
+  // Legacy fonts lack Vietnamese glyphs (ệ, ặ, ư, ơ, ₫ ...),
   // which caused mixed/broken fonts. Move users to Inconsolata Monospace.
   if (const ["Avenir", "DMSans", "Metropolis"]
       .contains(appStateSettings["font"])) {
@@ -174,13 +174,6 @@ Future<bool> initializeSettings() async {
   //   appStateSettings["syncEveryChange"] = false;
   // }
   // Instead we now check for web with the setting appStateSettings["syncEveryChange"]
-
-  // Load iOS font when iOS
-  // Disable iOS font for now... Avenir looks better
-  // if (getPlatform() == PlatformOS.isIOS) {
-  //   // appStateSettings["font"] = "SFProText";
-  //   appStateSettings["font"] = "Avenir";
-  // }
 
   if (appStateSettings["hasOnboarded"] == true) {
     final int prevLogins = (appStateSettings["numLogins"] as num?)?.toInt() ?? 0;

@@ -139,23 +139,23 @@ void main() {
           opId: 'op1',
           deviceId: 'devA',
           entityType: 'installed_plugin',
-          entityId: 'font-pack-avenir',
+          entityId: 'font-pack-dm-sans',
           opType: 'upsert',
-          payload: const {'plugin_id': 'font-pack-avenir', 'enabled': true},
+          payload: const {'plugin_id': 'font-pack-dm-sans', 'enabled': true},
           hlcTimestamp: t1,
         ),
         DeltaOp(
           opId: 'op2',
           deviceId: 'devB',
           entityType: 'installed_plugin',
-          entityId: 'font-pack-avenir',
+          entityId: 'font-pack-dm-sans',
           opType: 'upsert',
-          payload: const {'plugin_id': 'font-pack-avenir', 'enabled': false},
+          payload: const {'plugin_id': 'font-pack-dm-sans', 'enabled': false},
           hlcTimestamp: t2,
         ),
       ]);
 
-      expect(base.entities['installed_plugin:font-pack-avenir']?.data['enabled'], isFalse);
+      expect(base.entities['installed_plugin:font-pack-dm-sans']?.data['enabled'], isFalse);
 
       // Stale op must NOT win
       final afterStale = base.applyOps([
@@ -163,13 +163,13 @@ void main() {
           opId: 'op0',
           deviceId: 'devC',
           entityType: 'installed_plugin',
-          entityId: 'font-pack-avenir',
+          entityId: 'font-pack-dm-sans',
           opType: 'upsert',
-          payload: const {'plugin_id': 'font-pack-avenir', 'enabled': true},
+          payload: const {'plugin_id': 'font-pack-dm-sans', 'enabled': true},
           hlcTimestamp: t1,
         ),
       ]);
-      expect(afterStale.entities['installed_plugin:font-pack-avenir']?.data['enabled'], isFalse);
+      expect(afterStale.entities['installed_plugin:font-pack-dm-sans']?.data['enabled'], isFalse);
 
       // Newer tombstone deletes cleanly
       final afterDelete = afterStale.applyOps([
@@ -177,13 +177,13 @@ void main() {
           opId: 'op3',
           deviceId: 'devB',
           entityType: 'installed_plugin',
-          entityId: 'font-pack-avenir',
+          entityId: 'font-pack-dm-sans',
           opType: 'delete',
           payload: const {},
           hlcTimestamp: t3,
         ),
       ]);
-      expect(afterDelete.entities['installed_plugin:font-pack-avenir']?.deleted, isTrue);
+      expect(afterDelete.entities['installed_plugin:font-pack-dm-sans']?.deleted, isTrue);
     });
   });
 }

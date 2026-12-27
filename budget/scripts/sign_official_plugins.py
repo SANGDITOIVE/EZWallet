@@ -48,7 +48,6 @@ OFFICIAL_PLUGIN_DIRS = [
     ("icon_pack_festive_fun", "2026-12-27"),
     ("decor_ginger_cat", "2026-12-27"),
     ("icon_pack_material_symbols", "2026-12-27"),
-    ("font_pack_avenir", "2026-12-27"),
     ("font_pack_dm_sans", "2026-12-27"),
     ("font_pack_metropolis", "2026-12-27"),
     ("font_pack_roboto_condensed", "2026-12-27"),

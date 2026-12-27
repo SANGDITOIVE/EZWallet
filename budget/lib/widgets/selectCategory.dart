@@ -462,14 +462,8 @@ class _SelectCategoryState extends State<SelectCategory> {
                       TransactionCategory oldCategory =
                           categories[_intPrevious];
 
-                      if (_intNew > _intPrevious) {
-                        await database.moveCategory(
-                            oldCategory.categoryPk, _intNew, oldCategory.order);
-                      } else {
-                        await database.moveCategory(
-                            oldCategory.categoryPk, _intNew, oldCategory.order);
-                      }
-                      return true;
+                      await database.moveCategory(
+                          oldCategory.categoryPk, _intNew, oldCategory.order);
                     },
                     onDragStart: (_) {
                       database.fixOrderCategories();

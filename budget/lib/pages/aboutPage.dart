@@ -215,21 +215,6 @@ class AboutPageState extends State<AboutPage> {
       ),
     ];
 
-    List<Widget> graphics = [
-      AboutInfoBox(
-        title: "freepik-credit".tr(),
-        link: "https://www.flaticon.com/authors/freepik",
-      ),
-      AboutInfoBox(
-        title: "font-awesome-credit".tr(),
-        link: "https://fontawesome.com/",
-      ),
-      AboutInfoBox(
-        title: "pch-vector-credit".tr(),
-        link: "https://www.freepik.com/author/pch-vector",
-      ),
-    ];
-
     List<Widget> majorTools = [
       AboutInfoBox(
         title: "Flutter",
@@ -250,6 +235,14 @@ class AboutPageState extends State<AboutPage> {
       AboutInfoBox(
         title: "FL Charts",
         link: "https://github.com/imaNNeoFighT/fl_chart",
+        padding: fullScreenLayout
+            ? const EdgeInsetsDirectional.symmetric(
+                horizontal: 7.5, vertical: 5)
+            : null,
+      ),
+      AboutInfoBox(
+        title: "Lucide Icons",
+        link: "https://lucide.dev/",
         padding: fullScreenLayout
             ? const EdgeInsetsDirectional.symmetric(
                 horizontal: 7.5, vertical: 5)
@@ -319,13 +312,6 @@ class AboutPageState extends State<AboutPage> {
                           children: [
                             for (Widget item in authorSection)
                               Row(children: [Expanded(child: item)]),
-                            const HorizontalBreak(
-                                padding: EdgeInsetsDirectional.symmetric(
-                                    horizontal: 10, vertical: 20)),
-                            for (Widget graphicAcknowledge in graphics)
-                              Row(children: [
-                                Expanded(child: graphicAcknowledge)
-                              ]),
                           ],
                         ),
                       ),
@@ -401,21 +387,6 @@ class AboutPageState extends State<AboutPage> {
                 ),
               ),
               ...majorTools,
-              const SizedBox(height: 15),
-              Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 15, vertical: 7),
-                child: Center(
-                  child: TextFont(
-                    text: "graphics".tr(),
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                  ),
-                ),
-              ),
-              ...graphics,
               const SizedBox(height: 20),
               // Keep Delete All Data inside Danger Zone on tablet only; phone layout unchanged.
               if (MediaQuery.sizeOf(context).width >= 600)
@@ -532,7 +503,7 @@ void showChangelogForce(BuildContext context) {
   showChangelog(
     context,
     forceShow: true,
-    majorChangesOnly: true,
+    majorChangesOnly: false,
     extraWidget: Padding(
       padding: const EdgeInsetsDirectional.only(
         bottom: 10,
@@ -565,11 +536,10 @@ void openLicensesPage(BuildContext context) {
       applicationVersion: getVersionString(),
       applicationLegalese:
           "EZwallet — ${EzWalletPublisherInfo.brandLabel}\n"
-              "Email: ${EzWalletPublisherInfo.contactEmail}\n"
-              "Region: ${EzWalletPublisherInfo.regionEn}\n\n"
-              "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE." +
-              "\n\n" +
-              "exchange-rate-notice-description".tr());
+          "Copyright © 2026 SANGDITOIVE. All rights reserved.\n"
+          "Email: ${EzWalletPublisherInfo.contactEmail}\n"
+          "Region: ${EzWalletPublisherInfo.regionEn}\n\n"
+          "${"exchange-rate-notice-description".tr()}");
 }
 
 void deleteAllDataFlow(BuildContext context) {

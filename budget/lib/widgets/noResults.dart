@@ -1,9 +1,7 @@
-import 'package:budget/colors.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
 import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
-import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
@@ -24,60 +22,36 @@ class NoResults extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FadeIn(
-      duration: Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 200),
       child: Opacity(
-        opacity: Theme.of(context).brightness == Brightness.light ? 1 : 0.8,
+        opacity: Theme.of(context).brightness == Brightness.light ? 1 : 0.92,
         child: Center(
           child: Padding(
             padding: padding ??
                 EdgeInsetsDirectional.only(
-                  top: MediaQuery.sizeOf(context).height * 0.4 > 400 ? 100 : 35,
+                  top: MediaQuery.sizeOf(context).height * 0.4 > 400 ? 90 : 32,
                   end: 30,
                   start: 30,
                 ),
             child: Column(
               children: [
                 Builder(builder: (context) {
+                  final double screenH = MediaQuery.sizeOf(context).height;
+                  final double screenW = MediaQuery.sizeOf(context).width;
+                  final double maxWidth = screenH <= screenW
+                      ? (screenH * 0.4 > 260 ? 260 : screenH * 0.4)
+                      : 230;
                   final Widget illustration = Container(
                     constraints: BoxConstraints(
-                        maxWidth: MediaQuery.sizeOf(context).height <=
-                                MediaQuery.sizeOf(context).width
-                            ? MediaQuery.sizeOf(context).height * 0.4 > 400
-                                ? 400
-                                : MediaQuery.sizeOf(context).height * 0.4
-                            : 270),
-                    child: appStateSettings["materialYou"]
-                        ? ColorFiltered(
-                            colorFilter: ColorFilter.mode(
-                              !appStateSettings["materialYou"]
-                                  ? ProTokens.of(context).textPrimary.withOpacity(0.1)
-                                  : tintColor == null
-                                      ? Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withOpacity(0.7)
-                                      : tintColor!.withOpacity(0.7),
-                              BlendMode.srcATop,
-                            ),
-                            child: ColorFiltered(
-                              colorFilter: greyScale,
-                              child: Opacity(
-                                opacity: 1,
-                                child: Image(
-                                  image: noSearchResultsVariation
-                                      ? AssetImage(
-                                          "assets/images/no-search-filter.png")
-                                      : AssetImage(
-                                          "assets/images/empty-filter.png"),
-                                ),
-                              ),
-                            ),
-                          )
-                        : Image(
-                            image: noSearchResultsVariation
-                                ? AssetImage("assets/images/no-search.png")
-                                : AssetImage("assets/images/empty.png"),
-                          ),
+                      maxWidth: maxWidth,
+                      maxHeight: maxWidth,
+                    ),
+                    child: Image.asset(
+                      noSearchResultsVariation
+                          ? "assets/images/no_search_ginger.png"
+                          : "assets/images/empty_state_ginger.png",
+                      fit: BoxFit.contain,
+                    ),
                   );
                   if (context.maybePro != null) {
                     return ValueListenableBuilder<

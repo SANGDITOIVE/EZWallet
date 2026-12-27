@@ -88,15 +88,7 @@ class TextFont extends StatelessWidget {
         duration: Duration(milliseconds: 200),
         style: textStyle,
         child: Transform.translate(
-          offset: Offset(
-            0,
-            this.fontSize *
-                (fallbackFontLocales.contains(appStateSettings["locale"]) ==
-                            true ||
-                        resolvedFont != "Avenir"
-                    ? 0
-                    : 0.1),
-          ),
+          offset: Offset.zero,
           child: selectableText == true
               ? SelectableText(
                   textPassed,

@@ -301,7 +301,7 @@ class App extends StatelessWidget {
               ? Duration.zero
               : const Duration(milliseconds: 280),
       themeAnimationCurve: Curves.easeInOut,
-      key: ValueKey('CashewAppMain'),
+      key: ValueKey('EZwalletAppMain'),
       title: 'EZwallet',
       theme: getLightTheme(),
       darkTheme: getDarkTheme(),

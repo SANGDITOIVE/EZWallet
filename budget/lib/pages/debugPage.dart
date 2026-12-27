@@ -347,8 +347,7 @@ class DebugPage extends StatelessWidget {
           description: "Enables scroll behaviour and icons from iOS",
           onSwitched: (value) {
             if (value == true) {
-              // Disable iOS font for now... Avenir looks better
-              // updateSettings("font", "SFProText", updateGlobalState: false);
+              // Keep current font when emulating iOS
             } else {
               updateSettings("font", "Inter", updateGlobalState: false);
             }

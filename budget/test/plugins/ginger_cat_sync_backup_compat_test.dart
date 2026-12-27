@@ -189,7 +189,7 @@ void main() {
           opType: 'upsert',
           payload: const {
             'active_icon_pack_id': kPluginIdClassicColor,
-            'active_font_pack_id': 'font-pack-avenir',
+            'active_font_pack_id': 'font-pack-dm-sans',
             'active_decor_pack_ids': [kPluginIdGingerCat, kPluginIdPro3d],
             'ginger_cat_unlocked': true,
           },
@@ -201,7 +201,7 @@ void main() {
       // Legacy parser ignores unknown `ginger_cat_unlocked` without throwing
       final legacyParsed = _parseWithLegacyAppPrefsParser(newRec);
       expect(legacyParsed[kSettingActiveIconPackId], kPluginIdClassicColor);
-      expect(legacyParsed[kSettingActiveFontPackId], 'font-pack-avenir');
+      expect(legacyParsed[kSettingActiveFontPackId], 'font-pack-dm-sans');
       expect(
         legacyParsed[kSettingActiveDecorPackIds],
         '$kPluginIdGingerCat,$kPluginIdPro3d',
