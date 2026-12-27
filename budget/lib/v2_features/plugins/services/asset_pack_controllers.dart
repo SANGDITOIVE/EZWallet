@@ -18,6 +18,7 @@ import 'package:path/path.dart' as p;
 const String kSettingActiveIconPackId = 'activeIconPackPluginId';
 const String kSettingActiveFontPackId = 'activeFontPackPluginId';
 const String kSettingActiveDecorPackIds = 'activeDecorPackPluginIds';
+const String kSettingGingerCatUnlocked = 'gingerCatUnlocked';
 const String kDefaultFontFamily = 'Inter';
 const String kDefaultMonoFontFamily = 'Inconsolata';
 
@@ -25,19 +26,27 @@ const String kPluginIdPro3d = 'icon-pack-pro-3d';
 const String kPluginIdFestiveFun = 'icon-pack-festive-fun';
 const String kPluginIdClassicColor = 'icon-pack-classic-color';
 const String kPluginIdMaterialSymbols = 'icon-pack-material-symbols';
+const String kPluginIdGingerCat = 'decor-ginger-cat';
 
 /// Functional role of an asset pack plugin for mutual-exclusion rules.
 enum AssetPackRole {
   categoryIcons, // Hard max 1 active at a time
   pro3d, // Independent toggleable overlay
   festive, // Independent toggleable decoration
+  gingerCat, // Independent hidden decorative Easter egg
   font, // Max 1 active at a time
   other,
 }
 
+bool isDecorationPackRole(AssetPackRole role) =>
+    role == AssetPackRole.pro3d ||
+    role == AssetPackRole.festive ||
+    role == AssetPackRole.gingerCat;
+
 AssetPackRole classifyPackRole(String pluginId, PluginKind kind) {
   if (pluginId == kPluginIdPro3d) return AssetPackRole.pro3d;
   if (pluginId == kPluginIdFestiveFun) return AssetPackRole.festive;
+  if (pluginId == kPluginIdGingerCat) return AssetPackRole.gingerCat;
   if (kind == PluginKind.iconPack) return AssetPackRole.categoryIcons;
   if (kind == PluginKind.fontPack) return AssetPackRole.font;
   return AssetPackRole.other;
@@ -269,6 +278,9 @@ class AssetPackRuntime {
     const <String, ActiveDecorationPackState>{},
   );
 
+  static final ValueNotifier<bool> gingerCatUnlocked =
+      ValueNotifier<bool>(false);
+
   static final Set<String> _loadedFontFamilies = <String>{};
 
   static String get effectiveFontFamily =>
@@ -280,6 +292,13 @@ class AssetPackRuntime {
   static bool get isFestiveActive =>
       activeDecorations.value.containsKey(kPluginIdFestiveFun);
 
+  static bool get isGingerCatActive =>
+      activeDecorations.value.containsKey(kPluginIdGingerCat);
+
+  static bool get isGingerCatUnlocked =>
+      appStateSettings[kSettingGingerCatUnlocked] == true ||
+      gingerCatUnlocked.value;
+
   static bool isPluginActive(String pluginId) {
     if (activeIconPack.value.pluginId == pluginId) return true;
     if (activeFontPack.value.pluginId == pluginId) return true;
@@ -287,11 +306,35 @@ class AssetPackRuntime {
     return false;
   }
 
+  static int get _visualOverlayDecorCount => activeDecorations.value.keys
+      .where((id) => id != kPluginIdGingerCat)
+      .length;
+
   /// True when multiple decoration overlays are combined or a decoration overlay
   /// is merged on top of a custom category icon pack.
+  /// `decor-ginger-cat` is intentionally excluded from triggering this warning.
   static bool get hasCombinedVisualOverlays =>
-      activeDecorations.value.length >= 2 ||
-      (activeDecorations.value.isNotEmpty && activeIconPack.value.isActive);
+      _visualOverlayDecorCount >= 2 ||
+      (_visualOverlayDecorCount > 0 && activeIconPack.value.isActive);
+
+  static Future<void> markGingerCatUnlocked({
+    bool persistSetting = true,
+  }) async {
+    appStateSettings[kSettingGingerCatUnlocked] = true;
+    gingerCatUnlocked.value = true;
+    if (persistSetting) {
+      try {
+        await updateSettings(
+          kSettingGingerCatUnlocked,
+          true,
+          updateGlobalState: false,
+        );
+      } catch (_) {
+        // Safe in headless unit tests where SharedPreferences isn't initialized.
+      }
+      await _recordAssetPackPrefsSafe();
+    }
+  }
 
   static File? resolvePro3dImage(String rawName) {
     final pack = activeDecorations.value[kPluginIdPro3d];
@@ -325,6 +368,9 @@ class AssetPackRuntime {
     required FinanceDatabase db,
     required PluginManager manager,
   }) async {
+    gingerCatUnlocked.value =
+        appStateSettings[kSettingGingerCatUnlocked] == true;
+
     final List<String> decorIds =
         _parseDecorIds(appStateSettings[kSettingActiveDecorPackIds]).toList();
 
@@ -333,7 +379,7 @@ class AssetPackRuntime {
       final row = await db.getInstalledPlugin(iconId);
       if (row != null && row.enabled && row.installState != 'missing_files') {
         final role = classifyPackRole(row.pluginId, PluginKind.iconPack);
-        if (role == AssetPackRole.pro3d || role == AssetPackRole.festive) {
+        if (isDecorationPackRole(role)) {
           // Migrate legacy single-slot selection into independent decoration map.
           if (!decorIds.contains(row.pluginId)) {
             decorIds.add(row.pluginId);
@@ -504,7 +550,7 @@ class AssetPackRuntime {
       );
     }
     final role = classifyPackRole(plugin.pluginId, manifest.kind);
-    if (role == AssetPackRole.pro3d || role == AssetPackRole.festive) {
+    if (isDecorationPackRole(role)) {
       await toggleDecorationPack(
         plugin,
         enable: true,
@@ -712,6 +758,34 @@ class AssetPackRuntime {
       );
     } catch (_) {
       // Ignore in isolated unit tests without global database initialization.
+    }
+  }
+
+  static Future<void> reloadInstalledPackIfActive(
+    InstalledPlugin plugin, {
+    required PluginManager manager,
+  }) async {
+    final manifest = PluginManifest.fromJsonString(plugin.manifestJson);
+    final role = classifyPackRole(plugin.pluginId, manifest.kind);
+    if (isDecorationPackRole(role)) {
+      if (activeDecorations.value.containsKey(plugin.pluginId)) {
+        await toggleDecorationPack(
+          plugin,
+          enable: true,
+          manager: manager,
+          persistSetting: false,
+        );
+      }
+      return;
+    }
+    if (manifest.kind == PluginKind.iconPack &&
+        activeIconPack.value.pluginId == plugin.pluginId) {
+      await activateIconPack(plugin, manager: manager, persistSetting: false);
+      return;
+    }
+    if (manifest.kind == PluginKind.fontPack &&
+        activeFontPack.value.pluginId == plugin.pluginId) {
+      await activateFontPack(plugin, manager: manager, persistSetting: false);
     }
   }
 

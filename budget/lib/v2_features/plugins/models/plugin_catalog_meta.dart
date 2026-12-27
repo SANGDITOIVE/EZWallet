@@ -296,6 +296,19 @@ class PluginCatalogMeta {
         ],
       ),
     ),
+    'decor-ginger-cat': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.decor,
+      fallbackIcon: Icons.pets_rounded,
+      shortTagline: 'Mèo GINGER tương tác với lời chào trên Trang chủ.',
+      whatChanges: [
+        'Mèo GINGER xuất hiện và tương tác với lời chào trên màn hình Trang chủ.',
+        'Hoạt động kết hợp mượt mà cùng Trang Trí Lễ Hội và các bộ icon khác.',
+        'Có thể bật hoặc tắt bất kỳ lúc nào tại tab Trạng thái.',
+      ],
+      usageNote:
+          'Gói trang trí đặc biệt từ GINGER\'s Lab — không làm ảnh hưởng tới các bộ icon hoặc font đang dùng.',
+      hiddenInCatalog: true,
+    ),
   };
 
   static const Set<String> _artSupportedIds = {
@@ -322,6 +335,7 @@ class PluginCatalogMeta {
     'icon-pack-classic-color',
     'icon-pack-pro-3d',
     'icon-pack-festive-fun',
+    'decor-ginger-cat',
   };
 
   static const Set<String> _previewSupportedIds = {
@@ -356,6 +370,9 @@ class PluginCatalogMeta {
       _fullColorArtIds.contains(pluginId);
 
   static String? artAssetPathOf(String pluginId) {
+    if (pluginId == 'decor-ginger-cat') {
+      return 'assets/images/ginger_lab_cat.png';
+    }
     if (!_artSupportedIds.contains(pluginId)) return null;
     return 'assets/plugins/art/$pluginId.webp';
   }
@@ -366,7 +383,8 @@ class PluginCatalogMeta {
   }
 
   static bool isAssetPackId(String pluginId) =>
-      _previewSupportedIds.contains(pluginId);
+      _previewSupportedIds.contains(pluginId) ||
+      pluginId == 'decor-ginger-cat';
 
   static PluginUsageGuide guideFor(
     String pluginId, {

@@ -204,6 +204,22 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
             existing != null && existing.installState == 'missing_files',
         isOfficialSigned: true,
       );
+      if (PluginCatalogMeta.isAssetPackId(installed.pluginId)) {
+        await _manager.markLaunchVerified(installed.pluginId);
+        if (installed.pluginId == kPluginIdGingerCat &&
+            (existing == null || existing.installState == 'missing_files')) {
+          await AssetPackRuntime.toggleDecorationPack(
+            installed,
+            enable: true,
+            manager: _manager,
+          );
+        } else {
+          await AssetPackRuntime.reloadInstalledPackIfActive(
+            installed,
+            manager: _manager,
+          );
+        }
+      }
       if (!mounted) return;
       _showToast(
         isUpdate
@@ -223,6 +239,48 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     } catch (_) {
       if (!mounted) return;
       _showToast('Không tải được tiện ích. Hãy kiểm tra mạng và thử lại.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _downloadUnlockedGingerCat({
+    InstalledPlugin? existing,
+  }) async {
+    setState(() => _busy = true);
+    OfficialPluginRegistry? registry = _registry;
+    try {
+      if (registry == null) {
+        registry = await _registryService.fetchVerifiedRegistry();
+        if (mounted) {
+          setState(() {
+            _registry = registry;
+            _catalogError = null;
+          });
+        }
+      }
+      OfficialPluginEntry? entry;
+      for (final candidate in registry.plugins) {
+        if (candidate.id == kPluginIdGingerCat) {
+          entry = candidate;
+          break;
+        }
+      }
+      if (entry == null) {
+        if (mounted) {
+          _showToast('Chưa tìm thấy gói Mèo GINGER trên máy chủ lúc này.');
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _installFromCatalog(entry, existing: existing);
+    } on PluginRegistryException catch (e) {
+      if (mounted) _showToast(e.message);
+    } catch (_) {
+      if (mounted) {
+        _showToast('Không kết nối được mạng. Hãy thử lại khi trực tuyến.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -851,6 +909,8 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         _registry?.findRevocation(catalogEntry.id, catalogEntry.version) ==
             null;
 
+    final bool canUninstall = plugin.pluginId != kPluginIdGingerCat;
+
     final action = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: t.bgElevated2,
@@ -902,7 +962,8 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   ),
                 if (isMissing &&
                     !isRevoked &&
-                    plugin.pluginId == PluginManager.kSamplePluginId)
+                    (plugin.pluginId == PluginManager.kSamplePluginId ||
+                        catalogEntry != null))
                   _sheetActionTile(
                     t,
                     icon: Icons.download_rounded,
@@ -924,14 +985,16 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   label: 'plugins.info_permissions'.tr(),
                   onTap: () => Navigator.of(ctx).pop('info'),
                 ),
-                Divider(color: t.borderSubtle, height: 12),
-                _sheetActionTile(
-                  t,
-                  icon: Icons.delete_outline_rounded,
-                  label: 'plugins.uninstall'.tr(),
-                  color: t.expense,
-                  onTap: () => Navigator.of(ctx).pop('uninstall'),
-                ),
+                if (canUninstall) ...[
+                  Divider(color: t.borderSubtle, height: 12),
+                  _sheetActionTile(
+                    t,
+                    icon: Icons.delete_outline_rounded,
+                    label: 'plugins.uninstall'.tr(),
+                    color: t.expense,
+                    onTap: () => Navigator.of(ctx).pop('uninstall'),
+                  ),
+                ],
               ],
             ),
           ),
@@ -950,7 +1013,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         }
         break;
       case 'reinstall':
-        await _installSample(allowReinstallMissing: true);
+        if (plugin.pluginId == PluginManager.kSamplePluginId) {
+          await _installSample(allowReinstallMissing: true);
+        } else if (catalogEntry != null) {
+          await _installFromCatalog(catalogEntry, existing: plugin);
+        }
         break;
       case 'toggle':
         await _toggleEnabled(plugin, !plugin.enabled);
@@ -1202,6 +1269,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   }
 
   Future<void> _confirmUninstall(InstalledPlugin plugin) async {
+    if (plugin.pluginId == kPluginIdGingerCat) return;
     final t = PluginThemeBridge.fromContext(context);
     bool deleteData = false;
     final bool? confirmed = await showModalBottomSheet<bool>(
@@ -1403,7 +1471,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     try {
       final manifest = PluginManifest.fromJsonString(plugin.manifestJson);
       final role = classifyPackRole(plugin.pluginId, manifest.kind);
-      if (role == AssetPackRole.pro3d || role == AssetPackRole.festive) {
+      if (isDecorationPackRole(role)) {
         final bool nextEnable = !AssetPackRuntime.isPluginActive(plugin.pluginId);
         await AssetPackRuntime.toggleDecorationPack(
           plugin,
@@ -2012,11 +2080,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     } else if (!plugin.enabled) {
       statusNote = 'Đang tắt';
       statusColor = t.textTertiary;
-    } else if (isActivePack) {
-      statusNote = 'Đang dùng';
-      statusColor = t.income;
     } else if (hasUpdate) {
       statusNote = 'Bản mới';
+      statusColor = t.income;
+    } else if (isActivePack) {
+      statusNote = 'Đang dùng';
       statusColor = t.income;
     }
 
@@ -2189,7 +2257,8 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
 
     final visibleEntries = (_registry?.plugins ?? const <OfficialPluginEntry>[])
         .where((e) =>
-            DemoModeManager.isActive ||
+            (DemoModeManager.isActive &&
+                e.id == PluginManager.kSamplePluginId) ||
             !PluginCatalogMeta.isHiddenInCatalog(e.id))
         .where((e) =>
             _selectedCategory == PluginStoreCategory.all ||
@@ -2297,7 +2366,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         categoryIconPacks.add(plugin);
       } else if (role == AssetPackRole.font) {
         fontPacks.add(plugin);
-      } else if (role == AssetPackRole.pro3d || role == AssetPackRole.festive) {
+      } else if (isDecorationPackRole(role)) {
         decorPacks.add(plugin);
       }
     }
@@ -2378,12 +2447,20 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           AssetPackRuntime.activeIconPack,
           AssetPackRuntime.activeFontPack,
           AssetPackRuntime.activeDecorations,
+          AssetPackRuntime.gingerCatUnlocked,
         ]),
         builder: (context, _) {
           final activeIcon = AssetPackRuntime.activeIconPack.value;
           final activeFont = AssetPackRuntime.activeFontPack.value;
           final activeDecors = AssetPackRuntime.activeDecorations.value;
           final showMergeWarning = AssetPackRuntime.hasCombinedVisualOverlays;
+          final InstalledPlugin? installedGinger =
+              _findInstalled(kPluginIdGingerCat);
+          final bool showGingerDownloadRow =
+              (AssetPackRuntime.isGingerCatUnlocked &&
+                      installedGinger == null) ||
+                  (installedGinger != null &&
+                      installedGinger.installState == 'missing_files');
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2576,7 +2653,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
               _surfaceWrapper(
                 context: context,
                 t: t,
-                child: decorPacks.isEmpty
+                child: (decorPacks.isEmpty && !showGingerDownloadRow)
                     ? Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(
@@ -2591,6 +2668,18 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                               builder: (_) {
                                 final pack = decorPacks[i];
                                 final isOn = activeDecors.containsKey(pack.pluginId);
+                                final catalogEntry = _findCatalogEntry(pack.pluginId);
+                                final hasUpdate = catalogEntry != null &&
+                                    PluginRegistryService.compareSemver(
+                                          catalogEntry.version,
+                                          pack.activeVersion,
+                                        ) >
+                                        0 &&
+                                    _registry?.findRevocation(
+                                          catalogEntry.id,
+                                          catalogEntry.version,
+                                        ) ==
+                                        null;
                                 return Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 14,
@@ -2622,6 +2711,27 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                                           ],
                                         ),
                                       ),
+                                      if (hasUpdate)
+                                        TextButton(
+                                          onPressed: _busy
+                                              ? null
+                                              : () => _installFromCatalog(
+                                                    catalogEntry,
+                                                    existing: pack,
+                                                  ),
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: t.income,
+                                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                                            minimumSize: const Size(0, 36),
+                                          ),
+                                          child: const Text(
+                                            'Cập nhật',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
                                       Switch.adaptive(
                                         value: isOn,
                                         activeColor: t.accent,
@@ -2645,7 +2755,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                                 );
                               },
                             ),
-                            if (i < decorPacks.length - 1)
+                            if (i < decorPacks.length - 1 || showGingerDownloadRow)
                               Divider(
                                 height: 0.75,
                                 thickness: 0.75,
@@ -2653,6 +2763,62 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                                 color: t.borderSubtle,
                               ),
                           ],
+                          if (showGingerDownloadRow)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  _pluginArtwork(t, kPluginIdGingerCat, size: 40, radius: 11),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Mèo GINGER',
+                                          style: TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: t.textPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          installedGinger != null
+                                              ? 'Thiếu tệp trên máy — kết nối mạng để tải lại.'
+                                              : 'Đã mở khóa — kết nối mạng để tải gói về máy.',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 12, color: t.textTertiary),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _downloadUnlockedGingerCat(
+                                              existing: installedGinger,
+                                            ),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: t.accent,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      minimumSize: const Size(0, 36),
+                                    ),
+                                    child: Text(
+                                      installedGinger != null ? 'Tải lại' : 'Tải gói',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
               ),

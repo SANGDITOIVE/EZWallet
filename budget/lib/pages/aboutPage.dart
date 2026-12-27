@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
@@ -15,6 +16,10 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/app_icon_presets.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
+import 'package:budget/v2_features/plugins/services/ginger_cat_unlock_service.dart';
+import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
+import 'package:budget/v2_features/plugins/services/plugin_registry_service.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
@@ -1022,6 +1027,9 @@ class GingerLabAuthorCard extends StatefulWidget {
     required this.containerColor,
     required this.isVi,
     this.onLongPressOverride,
+    this.tapClockOverride,
+    this.onUnlockGingerCatOverride,
+    this.isAndroidOverride,
   });
 
   static const String wordmarkLightAsset =
@@ -1033,6 +1041,9 @@ class GingerLabAuthorCard extends StatefulWidget {
   final Color containerColor;
   final bool isVi;
   final VoidCallback? onLongPressOverride;
+  final DateTime Function()? tapClockOverride;
+  final Future<GingerCatUnlockResult> Function()? onUnlockGingerCatOverride;
+  final bool? isAndroidOverride;
 
   @override
   State<GingerLabAuthorCard> createState() => _GingerLabAuthorCardState();
@@ -1042,13 +1053,20 @@ class _GingerLabAuthorCardState extends State<GingerLabAuthorCard>
     with SingleTickerProviderStateMixin {
   late final AnimationController _petController;
   late final Animation<double> _scaleAnim;
+  late final ConsecutiveTapTracker _tapTracker;
   Timer? _hideWhisperTimer;
   int _petCount = 0;
+  bool _unlockInFlight = false;
   String? _whisperText;
 
   @override
   void initState() {
     super.initState();
+    _tapTracker = ConsecutiveTapTracker(
+      requiredTaps: 5,
+      maxGap: const Duration(seconds: 2),
+      clock: widget.tapClockOverride,
+    );
     _petController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 380),
@@ -1114,8 +1132,81 @@ class _GingerLabAuthorCardState extends State<GingerLabAuthorCard>
     return pool[count % pool.length];
   }
 
+  Future<void> _runGingerCatUnlock() async {
+    _unlockInFlight = true;
+    try {
+      final GingerCatUnlockResult result =
+          widget.onUnlockGingerCatOverride != null
+              ? await widget.onUnlockGingerCatOverride!()
+              : await GingerCatUnlockService(
+                  manager: PluginManager(database),
+                  registryService: PluginRegistryService(),
+                ).unlockAndInstall();
+      if (!mounted) return;
+      _hideWhisperTimer?.cancel();
+      final String message;
+      switch (result.outcome) {
+        case GingerCatUnlockOutcome.unlockedAndInstalled:
+        case GingerCatUnlockOutcome.alreadyInstalled:
+          message = widget.isVi
+              ? "Mèo GINGER đã sẵn sàng trên Trang chủ!"
+              : "GINGER Cat is ready on Home!";
+          break;
+        case GingerCatUnlockOutcome.unlockedOffline:
+          message = widget.isVi
+              ? "Đã mở khóa Mèo GINGER! Kết nối mạng rồi vào Tiện ích > Trạng thái để tải về."
+              : "GINGER Cat unlocked! Connect to the internet and download in Plugins > Status.";
+          break;
+        case GingerCatUnlockOutcome.unsupportedPlatform:
+        case GingerCatUnlockOutcome.error:
+          message = result.message ??
+              (widget.isVi
+                  ? "Chưa thể tải Mèo GINGER lúc này. Hãy thử lại trong Tiện ích > Trạng thái."
+                  : "Unable to download GINGER Cat right now. Retry in Plugins > Status.");
+          break;
+      }
+      setState(() {
+        _whisperText = message;
+      });
+      _hideWhisperTimer = Timer(const Duration(milliseconds: 4500), () {
+        if (!mounted) return;
+        setState(() {
+          _whisperText = null;
+        });
+      });
+    } finally {
+      _unlockInFlight = false;
+    }
+  }
+
   void _handlePetTap() {
     final int nextCount = _petCount + 1;
+    final int streak = _tapTracker.recordTap();
+    final bool canUsePlugin =
+        widget.isAndroidOverride ?? (!kIsWeb && Platform.isAndroid);
+    final bool alreadyUnlocked = AssetPackRuntime.isGingerCatUnlocked;
+
+    if (canUsePlugin && streak == 5 && !alreadyUnlocked && !_unlockInFlight) {
+      HapticFeedback.lightImpact();
+      _tapTracker.reset();
+      _petController.forward(from: 0);
+      _hideWhisperTimer?.cancel();
+      setState(() {
+        _petCount = nextCount;
+        _whisperText = widget.isVi
+            ? "Meow~ Bạn vừa mở khóa Mèo GINGER! Đang đón bé về Trang chủ..."
+            : "Meow~ You unlocked GINGER Cat! Bringing it to Home...";
+      });
+      _hideWhisperTimer = Timer(const Duration(milliseconds: 4500), () {
+        if (!mounted) return;
+        setState(() {
+          _whisperText = null;
+        });
+      });
+      unawaited(_runGingerCatUnlock());
+      return;
+    }
+
     if (nextCount % 5 == 0) {
       HapticFeedback.mediumImpact();
     } else {

@@ -1,0 +1,16 @@
+{
+  "id": "decor-ginger-cat",
+  "name": "Mèo GINGER",
+  "version": "1.0.0",
+  "kind": "icon_pack",
+  "description": "Mèo GINGER đi dạo và nghịch lời chào trên màn hình Trang chủ.",
+  "author": "GINGER's Lab",
+  "entry": "pack.json",
+  "permissions": [],
+  "networkDomains": [],
+  "pack": {
+    "style": "images",
+    "assetDir": "clips",
+    "mappingFile": "pack.json"
+  }
+}
