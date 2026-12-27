@@ -354,6 +354,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     // This key is used as a migration
     // "migratedSetLongTermLoansAmountTo0": false,
     "migratedMissingVectorIcons": false,
+    "gingerCatUnlocked": false,
   };
 }
 

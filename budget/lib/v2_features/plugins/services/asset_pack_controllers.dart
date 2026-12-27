@@ -755,6 +755,7 @@ class AssetPackRuntime {
         activeIconPackId: activeIconPack.value.pluginId ?? '',
         activeFontPackId: activeFontPack.value.pluginId ?? '',
         activeDecorPackIds: activeDecorations.value.keys.toList()..sort(),
+        gingerCatUnlocked: isGingerCatUnlocked,
       );
     } catch (_) {
       // Ignore in isolated unit tests without global database initialization.

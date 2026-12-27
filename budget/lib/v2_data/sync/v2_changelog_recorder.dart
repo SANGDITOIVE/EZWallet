@@ -862,6 +862,7 @@ class V2ChangelogRecorder {
     required String activeIconPackId,
     required String activeFontPackId,
     List<String> activeDecorPackIds = const <String>[],
+    bool? gingerCatUnlocked,
     bool notify = true,
   }) {
     return _appendOp(
@@ -873,6 +874,8 @@ class V2ChangelogRecorder {
         'active_icon_pack_id': activeIconPackId,
         'active_font_pack_id': activeFontPackId,
         'active_decor_pack_ids': activeDecorPackIds,
+        if (gingerCatUnlocked != null)
+          'ginger_cat_unlocked': gingerCatUnlocked,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       },
       notify: notify,

@@ -249,6 +249,8 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
               .where((e) => e.isNotEmpty)
               .toList()
             ..sort(),
+          'ginger_cat_unlocked':
+              appStateSettings[kSettingGingerCatUnlocked] == true,
         },
       );
     } catch (_) {}
@@ -640,6 +642,8 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             .where((e) => e.isNotEmpty)
             .toList()
           ..sort(),
+        'ginger_cat_unlocked':
+            appStateSettings[kSettingGingerCatUnlocked] == true,
       });
     } catch (_) {}
 
@@ -2341,6 +2345,16 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         decorIds.join(','),
         updateGlobalState: true,
       );
+      // Monotonic unlock: old payloads missing this key or remote `false`
+      // never revoke an already-unlocked local flag.
+      if (rec.data['ginger_cat_unlocked'] == true) {
+        await updateSettings(
+          kSettingGingerCatUnlocked,
+          true,
+          updateGlobalState: true,
+        );
+        AssetPackRuntime.gingerCatUnlocked.value = true;
+      }
     } catch (_) {
       // Ignore in headless unit tests where settings aren't initialized.
     }
