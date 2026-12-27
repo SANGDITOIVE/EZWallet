@@ -1,7 +1,7 @@
 {
   "id": "gold-savings-vault",
   "name": "Sổ Vàng & Tiết Kiệm",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Theo dõi vàng SJC/9999 theo giá thị trường và lãi sổ tiết kiệm.",
   "entry": "index.html",
   "permissions": [

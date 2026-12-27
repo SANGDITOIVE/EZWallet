@@ -103,6 +103,16 @@ class OnboardingMediaScene {
     fallbackAssetBuilder: _badgeFallback,
   );
 
+  static const OnboardingMediaScene pluginsBanner = OnboardingMediaScene(
+    id: 'v6_plugin_banner',
+    darkAssetStem: 'v6_plugin_banner_dark',
+    lightAssetStem: 'v6_plugin_banner_light',
+    darkFallbackPosterStem: 'v6_plugin_dark',
+    lightFallbackPosterStem: 'v6_plugin_light',
+    fallbackIcon: Icons.extension_rounded,
+    fallbackAssetBuilder: _badgeFallback,
+  );
+
   static const OnboardingMediaScene formHeader = OnboardingMediaScene(
     id: 'v7_header',
     darkAssetStem: 'v7_header_dark',

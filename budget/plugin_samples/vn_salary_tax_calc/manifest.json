@@ -1,7 +1,7 @@
 {
   "id": "vn-salary-tax-calc",
   "name": "Tính lương Gross–Net & Thuế",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Quy đổi lương Gross–Net chuẩn Việt Nam, tính bảo hiểm và thuế TNCN.",
   "entry": "index.html",
   "permissions": [

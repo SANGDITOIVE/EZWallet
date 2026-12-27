@@ -1,7 +1,7 @@
 {
   "id": "crypto-price-tracker",
   "name": "Theo dõi giá Crypto",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Xem giá crypto USD/VND, biến động 24h và danh sách yêu thích.",
   "entry": "index.html",
   "permissions": [

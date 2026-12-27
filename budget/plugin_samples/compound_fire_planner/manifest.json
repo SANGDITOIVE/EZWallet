@@ -1,7 +1,7 @@
 {
   "id": "compound-fire-planner",
   "name": "Lãi kép & Tự do Tài chính",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mô phỏng lãi kép và tính mốc tự do tài chính từ sổ của bạn.",
   "entry": "index.html",
   "permissions": [

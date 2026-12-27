@@ -1,7 +1,7 @@
 {
   "id": "loan-installment-lab",
   "name": "So sánh vay & Trả góp",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tính lãi thực trả góp 0%, dư nợ giảm dần và kế hoạch trả nợ sớm.",
   "entry": "index.html",
   "permissions": [

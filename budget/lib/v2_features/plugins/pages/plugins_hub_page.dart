@@ -235,24 +235,19 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   Widget _pluginArtwork(
     PluginThemeSnapshot t,
     String pluginId, {
-    double size = 56,
-    double radius = 15,
+    double size = 48,
+    double radius = 14,
     IconData? fallbackOverride,
   }) {
     final String? artPath = PluginCatalogMeta.artAssetPathOf(pluginId);
     final IconData fallbackIcon =
         fallbackOverride ?? PluginCatalogMeta.fallbackIconOf(pluginId);
+    final double glyphSize = (size * 0.62).clamp(24.0, 36.0);
 
-    Widget iconFallback() => Container(
-          width: size,
-          height: size,
-          color: t.bgElevated,
-          alignment: Alignment.center,
-          child: Icon(
-            fallbackIcon,
-            size: (size * 0.44).clamp(18.0, 28.0),
-            color: t.textPrimary,
-          ),
+    Widget iconFallback() => Icon(
+          fallbackIcon,
+          size: (size * 0.44).clamp(18.0, 26.0),
+          color: t.textPrimary,
         );
 
     return Container(
@@ -263,13 +258,15 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: t.borderSubtle, width: 0.75),
       ),
-      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
       child: artPath != null
           ? Image.asset(
               artPath,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
+              width: glyphSize,
+              height: glyphSize,
+              fit: BoxFit.contain,
+              color: t.textPrimary,
+              colorBlendMode: BlendMode.srcIn,
               filterQuality: FilterQuality.medium,
               errorBuilder: (_, __, ___) => iconFallback(),
             )
@@ -277,72 +274,22 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     );
   }
 
-  /// Centered 3D video showcase stage fixing the vertical offset of the 9:16
-  /// `v6_plugin` cube inside a compact horizontal frame.
+  /// Full-bleed 16:9 showcase banner using seamlessly extended plugin videos.
   Widget _buildHeroVideoStage(
     BuildContext context,
-    PluginThemeSnapshot t, {
-    double height = 196,
-  }) {
-    // Measured exact cube centers in v6_plugin posters:
-    // Dark: cy = 0.439 on #040706; Light: cy = 0.430 on #DFDAD6.
-    final Color backdropColor =
-        t.isDark ? const Color(0xFF040706) : const Color(0xFFDFDAD6);
-    final double subjectCenterY = t.isDark ? 0.439 : 0.430;
-    const double zoom = 1.86;
-
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 360),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          height: height,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: backdropColor,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: t.borderSubtle, width: 0.75),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final double h = constraints.maxHeight;
-              final double offsetY = (0.5 - subjectCenterY) * h * zoom;
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  Transform.translate(
-                    offset: Offset(0, offsetY),
-                    child: Transform.scale(
-                      scale: zoom,
-                      alignment: Alignment.center,
-                      child: const FeatureSceneMedia(
-                        scene: OnboardingMediaScene.plugins,
-                        fit: BoxFit.contain,
-                        alignment: Alignment.center,
-                        borderRadius: BorderRadius.zero,
-                        showBottomScrim: false,
-                      ),
-                    ),
-                  ),
-                  IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          center: Alignment.center,
-                          radius: 0.92,
-                          colors: [
-                            Colors.transparent,
-                            backdropColor.withOpacity(t.isDark ? 0.35 : 0.18),
-                          ],
-                          stops: const [0.58, 1.0],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
+    PluginThemeSnapshot t,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: FeatureSceneMedia(
+          scene: OnboardingMediaScene.pluginsBanner,
+          fit: BoxFit.cover,
+          alignment: Alignment.center,
+          borderRadius: BorderRadius.circular(18),
+          borderColor: t.borderSubtle,
+          showBottomScrim: false,
         ),
       ),
     );
@@ -377,7 +324,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
               children: [
                 Row(
                   children: [
-                    _pluginArtwork(t, entry.id, size: 60, radius: 16),
+                    _pluginArtwork(t, entry.id, size: 52, radius: 14),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -774,7 +721,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
               children: [
                 Row(
                   children: [
-                    _pluginArtwork(t, plugin.pluginId, size: 50, radius: 14),
+                    _pluginArtwork(t, plugin.pluginId, size: 48, radius: 13),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -1532,7 +1479,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 26),
           child: Column(
             children: [
-              _buildHeroVideoStage(context, t, height: 196),
+              _buildHeroVideoStage(context, t),
               const SizedBox(height: 18),
               Text(
                 'Thêm tiện ích bạn cần',
@@ -1609,7 +1556,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     Divider(
                       height: 0.75,
                       thickness: 0.75,
-                      indent: 74,
+                      indent: 72,
                       color: t.borderSubtle,
                     ),
                 ],
@@ -1703,7 +1650,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              _pluginArtwork(t, plugin.pluginId, size: 48, radius: 13),
+              _pluginArtwork(t, plugin.pluginId, size: 46, radius: 13),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1835,7 +1782,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     }
 
     final widgets = <Widget>[
-      _buildHeroVideoStage(context, t, height: 156),
+      _buildHeroVideoStage(context, t),
       const SizedBox(height: 16),
       _buildCategoryFilters(t),
       const SizedBox(height: 14),
@@ -1882,7 +1829,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     Divider(
                       height: 0.75,
                       thickness: 0.75,
-                      indent: 88,
+                      indent: 80,
                       color: t.borderSubtle,
                     ),
                 ],
@@ -1996,7 +1943,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(
           children: [
-            _pluginArtwork(t, entry.id, size: 60, radius: 16),
+            _pluginArtwork(t, entry.id, size: 52, radius: 14),
             const SizedBox(width: 14),
             Expanded(
               child: Column(

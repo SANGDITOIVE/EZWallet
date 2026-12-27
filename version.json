@@ -1,9 +1,9 @@
 {
-  "versionCode": 2501,
-  "versionName": "5.27.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.27.0%2B2501/ezwallet-5.27.0%2B2501.apk",
-  "sha256": "db7426d6708b9f4a496a00f9f0556ca75d7276013b52b52a9f4f3067786b060a",
-  "changelog": "Thiết kế lại tab Tiện ích (Plugins) và ra mắt 8 plugin mới kèm hình họa 3D:\n- Căn lại video 3D chính giữa khung hiển thị, tối giản mô tả và lược bỏ thuật ngữ kỹ thuật khó hiểu.\n- Thêm bộ lọc nhóm (Tất cả / Hằng ngày / Kế hoạch / Tài sản) và hình họa 3D riêng cho từng tiện ích.\n- Ra mắt 8 plugin mới: Chia tiền & Quỹ nhóm, Lãi kép & Tự do Tài chính, Chặn mua sắm cảm tính, So sánh vay & Trả góp, Tính lương Gross–Net & Thuế, Sức khỏe Tài chính, Xăng xe & Tiền điện EVN 6 bậc, Sổ Vàng SJC/9999 & Tiết kiệm.\n- Nâng cấp Theo dõi giá Crypto lên v1.2.0 với artwork mới; ẩn bản demo kỹ thuật khỏi kho chính thức.\n- Gỡ mục Chia hóa đơn cũ trùng lặp sau khi tích hợp trọn vẹn vào Chia tiền & Quỹ nhóm.",
+  "versionCode": 2502,
+  "versionName": "5.27.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.27.1%2B2502/ezwallet-5.27.1.2502.apk",
+  "sha256": "15153ab260304c5eb0ba2119c5087c6f9a94f885bf2d75280637d6f9ac33a428",
+  "changelog": "Cải tiến giao diện Tiện ích (Plugins):\n- Tạo banner video 16:9 tràn khung không còn viền hai bên.\n- Đổi toàn bộ 9 icon tiện ích sang dạng 2D đơn sắc nét thanh (tạo bằng Nano Banana 3), tự đổi màu theo chế độ sáng/tối.\n- Thêm mục Hướng dẫn sử dụng tối giản ngay trong menu ba chấm (⋮) khi mở từng tiện ích.\n- Ký lại toàn bộ gói tiện ích chính thức và cập nhật registry.json.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-26T18:55:00Z"
+  "publishedAt": "2026-12-27T04:15:11Z"
 }

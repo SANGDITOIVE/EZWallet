@@ -11,13 +11,21 @@
       gap: 12px;
     }
     .art-thumb {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      object-fit: cover;
-      border: 1px solid var(--ez-border);
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      border: 0.75px solid var(--ez-border);
       background: var(--ez-bg-elevated);
+      display: grid;
+      place-items: center;
       flex-shrink: 0;
+    }
+    .art-glyph {
+      width: 28px;
+      height: 28px;
+      background-color: var(--ez-text);
+      -webkit-mask: url("art.webp") center / contain no-repeat;
+      mask: url("art.webp") center / contain no-repeat;
     }
     .art-meta {
       min-width: 0;
@@ -211,7 +219,7 @@
 <body>
   <main class="ez-page">
     <section class="ez-card art-head">
-      <img src="art.webp" alt="Chia tiền và quỹ nhóm" class="art-thumb" />
+      <div class="art-thumb" aria-hidden="true"><span class="art-glyph"></span></div>
       <div class="art-meta">
         <h1 class="art-title">Chia tiền &amp; Quỹ nhóm</h1>
         <p class="art-sub">Chia nhanh một hóa đơn hoặc quyết toán chuyến đi.</p>

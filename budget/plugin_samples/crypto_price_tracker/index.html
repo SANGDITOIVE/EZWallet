@@ -218,12 +218,29 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; animation: none !important; }
     }
+      .art-thumb {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      border: 0.75px solid var(--ez-border);
+      background: var(--ez-bg-elevated);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .art-glyph {
+      width: 28px;
+      height: 28px;
+      background-color: var(--ez-text);
+      -webkit-mask: url("art.webp") center / contain no-repeat;
+      mask: url("art.webp") center / contain no-repeat;
+    }
   </style>
 </head>
 <body>
   <main class="ez-page">
     <section class="ez-card" style="display:flex;align-items:center;gap:12px;">
-      <img src="art.webp" alt="Theo dõi giá Crypto" style="width:48px;height:48px;border-radius:13px;object-fit:cover;border:1px solid var(--ez-border);background:var(--ez-bg-elevated);flex-shrink:0;" />
+      <div class="art-thumb" aria-hidden="true"><span class="art-glyph"></span></div>
       <div style="min-width:0;flex:1;">
         <h1 style="margin:0;font-size:17px;font-weight:700;letter-spacing:-0.02em;color:var(--ez-text);">Theo dõi giá Crypto</h1>
         <p style="margin:2px 0 0;font-size:12.5px;color:var(--ez-text-2);">Giá USD/VND trực tiếp và biến động 24 giờ.</p>

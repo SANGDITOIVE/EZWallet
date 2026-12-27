@@ -1,7 +1,7 @@
 {
   "id": "split-bill-group",
   "name": "Chia tiền & Quỹ nhóm",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Chia hóa đơn đi ăn và quyết toán chuyến đi nhiều người chi.",
   "entry": "index.html",
   "permissions": [

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/services/plugin_package_validator.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -147,13 +148,13 @@ void main() {
 
     test('accepts Phase 1 crypto_price_tracker plugin package', () {
       final zipFile =
-          File('../plugins/packages/crypto-price-tracker-1.2.0.ezplugin');
+          File('../plugins/packages/crypto-price-tracker-1.2.1.ezplugin');
       expect(zipFile.existsSync(), isTrue);
       final bytes = zipFile.readAsBytesSync();
       final pkg = PluginPackageValidator.validateZipBytes(bytes);
 
       expect(pkg.manifest.id, 'crypto-price-tracker');
-      expect(pkg.manifest.version, '1.2.0');
+      expect(pkg.manifest.version, '1.2.1');
       expect(pkg.manifest.hasNetworkAccess, isTrue);
       expect(
         pkg.manifest.permissions,
@@ -177,11 +178,12 @@ void main() {
         'gold-savings-vault',
       ];
       for (final id in expected) {
-        final zipFile = File('../plugins/packages/$id-1.0.0.ezplugin');
+        final zipFile = File('../plugins/packages/$id-1.0.1.ezplugin');
         expect(zipFile.existsSync(), isTrue, reason: 'Missing package for $id');
         final pkg =
             PluginPackageValidator.validateZipBytes(zipFile.readAsBytesSync());
         expect(pkg.manifest.id, id);
+        expect(pkg.manifest.version, '1.0.1');
         expect(pkg.files.containsKey('art.webp'), isTrue,
             reason: 'Missing embedded art.webp in $id');
         expect(File('assets/plugins/art/$id.webp').existsSync(), isTrue,
@@ -191,6 +193,46 @@ void main() {
         File('assets/plugins/art/crypto-price-tracker.webp').existsSync(),
         isTrue,
       );
+    });
+
+    test('provides concise usage guides for all official plugins and 16:9 banners', () {
+      const allIds = <String>[
+        'split-bill-group',
+        'compound-fire-planner',
+        'impulse-buy-blocker',
+        'loan-installment-lab',
+        'vn-salary-tax-calc',
+        'financial-health-wrapped',
+        'vehicle-utility-tracker',
+        'gold-savings-vault',
+        'crypto-price-tracker',
+        'offline-sandbox-demo',
+        'unknown-custom-plugin',
+      ];
+      for (final id in allIds) {
+        final guide = PluginCatalogMeta.guideFor(id, pluginName: id);
+        expect(guide.intro.trim(), isNotEmpty, reason: 'Empty intro for $id');
+        expect(
+          guide.intro.toLowerCase().contains('mục đích'),
+          isFalse,
+          reason: 'Intro for $id should not contain label "Mục đích"',
+        );
+        expect(guide.steps.length, greaterThanOrEqualTo(3),
+            reason: 'Expected >=3 steps for $id');
+      }
+
+      for (final name in [
+        'v6_plugin_banner_light.mp4',
+        'v6_plugin_banner_light_poster.webp',
+        'v6_plugin_banner_dark.mp4',
+        'v6_plugin_banner_dark_poster.webp',
+      ]) {
+        expect(
+          File('assets/onboarding/media/$name').existsSync(),
+          isTrue,
+          reason: 'Missing banner asset $name',
+        );
+      }
     });
 
     test('validates Phase 1 network permissions and domain allowlist rules', () {

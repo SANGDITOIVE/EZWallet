@@ -1,7 +1,7 @@
 {
   "id": "vehicle-utility-tracker",
   "name": "Xăng xe & Tiền điện EVN",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Theo dõi mức tiêu hao xăng theo ODO và tính tiền điện 6 bậc EVN.",
   "entry": "index.html",
   "permissions": [
