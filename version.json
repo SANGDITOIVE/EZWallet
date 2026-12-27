@@ -1,9 +1,9 @@
 {
-  "versionCode": 2505,
-  "versionName": "5.30.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.30.0%2B2505/ezwallet-5.30.0%2B2505.apk",
-  "sha256": "10b9bff5dc561d4c0450f8159f542e4a8e0ff739a3022ea3e6af50db8f180969",
-  "changelog": "Cập nhật v5.30.0+2505: Sửa gốc metric font EzLucide.ttf giúp toàn bộ 289 icon căn giữa hoàn hảo (kể cả icon Tiện ích mở rộng); khắc phục giật lag nặng ở tab Tổng quan chi tiêu (bỏ vòng lặp 45 lần setState biểu đồ tròn, chuyển danh sách danh mục sang SliverList lười, cache SQL stream & compute điểm biểu đồ đường, bỏ hiệu ứng SizeOut 1000px thừa khi mới vào tab, bọc RepaintBoundary); bổ sung đồng bộ icon tiêu đề mặc định (khung bo góc EzLucide, tự đổi sang 3D khi bật gói Pro 3D) cho tất cả widget trên tab Home.",
+  "versionCode": 2506,
+  "versionName": "5.31.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.31.0%2B2506/ezwallet-5.31.0.2506.apk",
+  "sha256": "7648fdcf9c672fe08f12a3d0231bfe5cc549e3caa5ca47b3724d4e2839619345",
+  "changelog": "Cập nhật v5.31.0+2506: Ra mắt tiện ích trang trí ẩn Mèo GINGER (bấm 5 lần vào mèo GINGER's Lab trong Giới thiệu để mở khóa) với 6 tư thế PNG nền trong suốt, 12 nhịp hoạt cảnh vật lý lò xo/nhảy parabol/bóng tiếp đất/bụi vi mô, tương tác Mũ lễ hội, tự rút gọn khi tên dài, hỗ trợ Giảm chuyển động hệ điều hành và đồng bộ qua Delta Sync / Google Drive Backup.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-27T10:56:49.6225937Z"
+  "publishedAt": "2026-12-27T15:03:29.700980Z"
 }
