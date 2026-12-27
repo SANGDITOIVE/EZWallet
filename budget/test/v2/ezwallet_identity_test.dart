@@ -102,6 +102,8 @@ void main() {
         'assets/images/empty-filter.png',
         'assets/images/no-search.png',
         'assets/images/no-search-filter.png',
+        'assets/images/empty_state_ginger.png',
+        'assets/images/no_search_ginger.png',
         'plugin_samples/font_pack_avenir',
         'assets/plugins/art/font-pack-avenir.webp',
         '../plugins/packages/font-pack-avenir-1.0.0.ezplugin',
@@ -122,8 +124,22 @@ void main() {
         );
       }
 
-      expect(File('assets/images/empty_state_ginger.png').existsSync(), isTrue);
-      expect(File('assets/images/no_search_ginger.png').existsSync(), isTrue);
+      const expectedEmptyWebps = [
+        'assets/images/empty_tx_web3_dark.webp',
+        'assets/images/empty_tx_web3_light.webp',
+        'assets/images/empty_tx_pocket_light.webp',
+        'assets/images/empty_tx_pocket_dark.webp',
+        'assets/images/empty_search_web3_dark.webp',
+        'assets/images/empty_search_web3_light.webp',
+        'assets/images/empty_search_pocket_light.webp',
+        'assets/images/empty_search_pocket_dark.webp',
+      ];
+      for (final rel in expectedEmptyWebps) {
+        final f = File(rel);
+        expect(f.existsSync(), isTrue, reason: 'Missing empty-state WebP: $rel');
+        expect(f.lengthSync(), greaterThan(1024), reason: 'Empty-state WebP too small: $rel');
+      }
+      expect(File('assets/images/ginger_lab_cat.png').existsSync(), isTrue);
 
       final registry = File('../plugins/registry.json').readAsStringSync();
       expect(registry, isNot(contains('font-pack-avenir')));

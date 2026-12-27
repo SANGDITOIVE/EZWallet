@@ -1,9 +1,9 @@
 {
-  "versionCode": 2507,
-  "versionName": "5.32.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.32.0%2B2507/ezwallet-5.32.0%2B2507.apk",
-  "sha256": "94d88b6ef248e2a7f0c8c84ae0218de517bc5394b291be0c8d55a502cf759ad0",
-  "changelog": "Cập nhật v5.32.0+2507: Làm mới toàn diện bản sắc EZwallet (GINGER's Lab) — thay minh họa trạng thái trống bằng Mèo GINGER's Lab, thay icon Quick Actions/LaunchImage và preview Widget VND chuẩn EZwallet, gỡ gói font thương mại Avenir và ký lại registry, dọn sạch cấu hình/liên kết/giấy phép cũ và cập nhật trang Giới thiệu.",
+  "versionCode": 2508,
+  "versionName": "5.32.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.32.1%2B2508/ezwallet-5.32.1%2B2508.apk",
+  "sha256": "6770e9349546677e0672721055796f98b077bcd434ef6d917f012a332cdbadd0",
+  "changelog": "Cập nhật v5.32.1+2508: Thay bộ ảnh trạng thái trống bằng 8 ảnh 3D kính mờ & kim loại tự thích ứng theo 4 chế độ (Web3 Sáng/Tối & Pocket Glass Sáng/Tối), nhẹ hơn gần 8 lần (~103 KB) và thêm hiệu ứng chuyển động thở nhẹ.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-27T16:02:59.7335031Z"
+  "publishedAt": "2026-12-27T16:38:23.734294Z"
 }

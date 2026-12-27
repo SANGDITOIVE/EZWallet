@@ -19,12 +19,27 @@ class NoResults extends StatelessWidget {
   final EdgeInsetsDirectional? padding;
   final bool noSearchResultsVariation;
 
+  static String resolveAssetPath({
+    required bool noSearchResultsVariation,
+    required bool isPocket,
+    required bool isDark,
+  }) {
+    final String kind = noSearchResultsVariation ? 'empty_search' : 'empty_tx';
+    final String style = isPocket ? 'pocket' : 'web3';
+    final String tone = isDark ? 'dark' : 'light';
+    return 'assets/images/${kind}_${style}_$tone.webp';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ProTokens? proTokens = context.maybePro;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool isPocket = proTokens?.isPocket ?? false;
+
     return FadeIn(
       duration: const Duration(milliseconds: 200),
       child: Opacity(
-        opacity: Theme.of(context).brightness == Brightness.light ? 1 : 0.92,
+        opacity: isDark ? 0.92 : 1,
         child: Center(
           child: Padding(
             padding: padding ??
@@ -41,25 +56,38 @@ class NoResults extends StatelessWidget {
                   final double maxWidth = screenH <= screenW
                       ? (screenH * 0.4 > 260 ? 260 : screenH * 0.4)
                       : 230;
-                  final Widget illustration = Container(
+                  final String assetPath = NoResults.resolveAssetPath(
+                    noSearchResultsVariation: noSearchResultsVariation,
+                    isPocket: isPocket,
+                    isDark: isDark,
+                  );
+                  final Widget bundledIllustration = Container(
                     constraints: BoxConstraints(
                       maxWidth: maxWidth,
                       maxHeight: maxWidth,
                     ),
                     child: Image.asset(
-                      noSearchResultsVariation
-                          ? "assets/images/no_search_ginger.png"
-                          : "assets/images/empty_state_ginger.png",
+                      assetPath,
+                      width: maxWidth,
+                      height: maxWidth,
+                      cacheWidth: 512,
                       fit: BoxFit.contain,
+                      gaplessPlayback: true,
                     ),
                   );
-                  if (context.maybePro != null) {
+                  if (proTokens != null) {
                     return ValueListenableBuilder<
                         Map<String, ActiveDecorationPackState>>(
                       valueListenable: AssetPackRuntime.activeDecorations,
                       builder: (context, _, __) {
-                        if (!AssetPackRuntime.isPro3dActive) {
-                          return illustration;
+                        final bool usePro3dPlugin =
+                            AssetPackRuntime.isPro3dActive && !isPocket;
+                        if (!usePro3dPlugin) {
+                          return EmptyStateBreathing(
+                            child: RepaintBoundary(
+                              child: bundledIllustration,
+                            ),
+                          );
                         }
                         return EmptyStateBreathing(
                           child: RepaintBoundary(
@@ -83,7 +111,7 @@ class NoResults extends StatelessWidget {
                                 width: 196,
                                 height: 196,
                                 cacheWidth: 480,
-                                fallback: illustration,
+                                fallback: bundledIllustration,
                               ),
                             ),
                           ),
@@ -91,7 +119,7 @@ class NoResults extends StatelessWidget {
                       },
                     );
                   }
-                  return illustration;
+                  return bundledIllustration;
                 }),
                 SizedBox(height: 30),
                 TextFont(
