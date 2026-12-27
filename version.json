@@ -1,7 +1,7 @@
 {
   "versionCode": 2506,
   "versionName": "5.31.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.31.0%2B2506/ezwallet-5.31.0.2506.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.31.0%2B2506/ezwallet-5.31.0%2B2506.apk",
   "sha256": "7648fdcf9c672fe08f12a3d0231bfe5cc549e3caa5ca47b3724d4e2839619345",
   "changelog": "Cập nhật v5.31.0+2506: Ra mắt tiện ích trang trí ẩn Mèo GINGER (bấm 5 lần vào mèo GINGER's Lab trong Giới thiệu để mở khóa) với 6 tư thế PNG nền trong suốt, 12 nhịp hoạt cảnh vật lý lò xo/nhảy parabol/bóng tiếp đất/bụi vi mô, tương tác Mũ lễ hội, tự rút gọn khi tên dài, hỗ trợ Giảm chuyển động hệ điều hành và đồng bộ qua Delta Sync / Google Drive Backup.",
   "forceUpdate": false,
