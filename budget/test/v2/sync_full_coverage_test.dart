@@ -102,8 +102,9 @@ void main() {
           entityId: 'asset_packs',
           opType: 'upsert',
           payload: const {
-            'active_icon_pack_id': 'icon-pack-pro-3d',
+            'active_icon_pack_id': 'icon-pack-classic-color',
             'active_font_pack_id': 'font-pack-dm-sans',
+            'active_decor_pack_ids': ['icon-pack-festive-fun', 'icon-pack-pro-3d'],
           },
           hlcTimestamp: clock.tick().serialize(),
         ),
@@ -117,8 +118,12 @@ void main() {
       expect(decoded.entities['installed_plugin:icon-pack-pro-3d']?.data['enabled'], isTrue);
       expect(decoded.entities['plugin_storage:icon-pack-pro-3d::lastTheme']?.data['value_json'], equals('"dark"'));
       expect(decoded.entities['plugin_proposal_receipt:demo::idem-1']?.data['target_id'], equals('pend-1'));
-      expect(decoded.entities['app_prefs:asset_packs']?.data['active_icon_pack_id'], equals('icon-pack-pro-3d'));
+      expect(decoded.entities['app_prefs:asset_packs']?.data['active_icon_pack_id'], equals('icon-pack-classic-color'));
       expect(decoded.entities['app_prefs:asset_packs']?.data['active_font_pack_id'], equals('font-pack-dm-sans'));
+      expect(
+        decoded.entities['app_prefs:asset_packs']?.data['active_decor_pack_ids'],
+        equals(['icon-pack-festive-fun', 'icon-pack-pro-3d']),
+      );
       expect(decoded.entities['wallet_stock_config:w1']?.data['account_type'], equals('securities'));
       expect(decoded.entities['stock_trade:tr1']?.data['symbol'], equals('FPT'));
     });

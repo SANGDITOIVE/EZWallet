@@ -3,7 +3,6 @@ import 'package:budget/core/theme/app_style.dart';
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/struct/categoryVectorIcons.dart';
-import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:flutter/material.dart';
 
 /// Dữ liệu icon đã phân giải cho toàn app.
@@ -39,7 +38,7 @@ class SubscriptionBadge {
 
 /// Ánh xạ trung gian thống nhất cho mọi danh mục/hệ thống mà không sửa DB.
 abstract final class CategoryIconResolver {
-  static String _normalizeId(
+  static String normalizeId(
     String? iconName, {
     String? categoryName,
     bool isIncome = false,

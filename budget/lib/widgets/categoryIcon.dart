@@ -1,6 +1,5 @@
 import 'package:budget/colors.dart';
-import 'package:budget/core/theme/app_style.dart';
-import 'package:budget/core/theme/category_icon_resolver.dart';
+import 'package:budget/core/theme/ez_icon.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
@@ -70,6 +69,9 @@ class CategoryIcon extends StatelessWidget {
 
   Widget _buildCategoryIconInner(BuildContext context, TransactionCategory? category) {
     final ProTokens? pro = context.maybePro;
+    final ActiveIconPackState iconPack = AssetPackRuntime.activeIconPack.value;
+    final bool hasColorImagePack =
+        iconPack.isActive && iconPack.style == 'images';
     final bool hasEmoji = (category?.emojiIconName ?? "").trim().isNotEmpty;
     final Color categoryColor = HexColor(
       category != null ? category.colour : "FFFFFFF",
@@ -81,11 +83,13 @@ class CategoryIcon extends StatelessWidget {
         : pro != null
             ? (noBackground
                 ? Colors.transparent
-                : isPocket
-                    ? pro.pillSelectedBg
-                    : (pro.isDark
-                        ? pro.brandLimeSoft
-                        : pro.bgElevated))
+                : hasColorImagePack
+                    ? (pro.isDark ? pro.surfaceHigh : pro.bgElevated)
+                    : isPocket
+                        ? pro.pillSelectedBg
+                        : (pro.isDark
+                            ? pro.brandLimeSoft
+                            : pro.bgElevated))
             : category != null
                 ? appStateSettings["colorTintCategoryIcon"] == true &&
                         tintEnabled
@@ -113,10 +117,6 @@ class CategoryIcon extends StatelessWidget {
             tintColor: tintColor,
             tintEnabled: tintEnabled,
           );
-    final bool renderAsVector = category != null &&
-        (isVectorIconName(category.iconName) ||
-            isPlaceholderOrEmptyIcon(category.iconName));
-    final bool useProResolved = pro != null;
 
     final bool showProRing = pro != null && !outline && !noBackground;
     final double effectiveRadius = isPocket ? 999.0 : borderRadius;
@@ -125,59 +125,30 @@ class CategoryIcon extends StatelessWidget {
 
     Widget buildGraphic() {
       if (hasEmoji) return const SizedBox.shrink();
-      if (useProResolved) {
-        final ResolvedCategoryIcon resolved = CategoryIconResolver.resolve(
-          style: isPocket ? ProStyle.pocketGlass : ProStyle.okx,
-          iconName: category?.iconName,
-          categoryName: category?.name,
-          isIncome: category?.income ?? false,
-        );
-        return Icon(
-          resolved.icon,
-          size: size,
-          fill: resolved.fill,
-          weight: resolved.weight,
-          color: vectorIconColor,
-        );
-      }
       if (category == null) return const SizedBox.shrink();
-      if (renderAsVector) {
-        return buildCategoryIconGraphic(
-          iconName: category.iconName,
-          categoryName: category.name,
-          isIncome: category.income,
-          size: size,
-          color: vectorIconColor,
-        );
-      }
-      if (!appStateSettings["colorTintCategoryIcon"] || !tintEnabled) {
-        return CacheCategoryIcon(
-          iconName: category.iconName ?? "",
-          size: size,
-          categoryName: category.name,
-          isIncome: category.income,
-          color: vectorIconColor,
-        );
-      }
-      return ColorFiltered(
-        colorFilter: ColorFilter.mode(
-          tintColor ?? Theme.of(context).colorScheme.primary.withOpacity(0.7),
-          BlendMode.srcATop,
-        ),
-        child: ColorFiltered(
-          colorFilter: greyScale,
-          child: Opacity(
-            opacity: 1,
-            child: CacheCategoryIcon(
-              iconName: category.iconName ?? "",
-              size: size,
-              categoryName: category.name,
-              isIncome: category.income,
-              color: vectorIconColor,
-            ),
-          ),
-        ),
+      final Widget graphic = EzCategoryGraphic(
+        iconName: category.iconName,
+        categoryName: category.name,
+        isIncome: category.income,
+        size: size,
+        color: vectorIconColor,
       );
+      if (pro == null &&
+          appStateSettings["colorTintCategoryIcon"] == true &&
+          tintEnabled &&
+          hasColorImagePack) {
+        return ColorFiltered(
+          colorFilter: ColorFilter.mode(
+            tintColor ?? Theme.of(context).colorScheme.primary.withOpacity(0.7),
+            BlendMode.srcATop,
+          ),
+          child: ColorFiltered(
+            colorFilter: greyScale,
+            child: graphic,
+          ),
+        );
+      }
+      return graphic;
     }
 
     final Widget iconInner = Center(child: buildGraphic());
@@ -316,7 +287,7 @@ class CategoryIcon extends StatelessWidget {
   }
 }
 
-class CacheCategoryIcon extends StatefulWidget {
+class CacheCategoryIcon extends StatelessWidget {
   const CacheCategoryIcon({
     required this.iconName,
     required this.size,
@@ -330,110 +301,23 @@ class CacheCategoryIcon extends StatefulWidget {
   final String? categoryName;
   final bool isIncome;
   final Color? color;
-  @override
-  State<CacheCategoryIcon> createState() => _CacheCategoryIconState();
-}
-
-class _CacheCategoryIconState extends State<CacheCategoryIcon> {
-  Widget? image;
-
-  bool get _isLegacyAsset =>
-      !isVectorIconName(widget.iconName) &&
-      !isPlaceholderOrEmptyIcon(widget.iconName);
-
-  Widget? _createLegacyImage() {
-    if (!_isLegacyAsset) return null;
-    final packFile =
-        AssetPackRuntime.activeIconPack.value.resolveImageFile(widget.iconName);
-    if (packFile != null) {
-      return Image.file(
-        packFile,
-        width: widget.size,
-        height: widget.size,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => _fallbackVectorIcon(context),
-      );
-    }
-    return _fallbackVectorIcon(context);
-  }
-
-  Widget _fallbackVectorIcon(BuildContext ctx) {
-    final String suggested = suggestVectorIconName(
-      widget.categoryName,
-      isIncome: widget.isIncome,
-    );
-    return Icon(
-      vectorIconFor(suggested) ?? Icons.category_rounded,
-      size: widget.size,
-      color: widget.color ??
-          (Theme.of(ctx).brightness == Brightness.dark
-              ? Theme.of(ctx).colorScheme.onSurface
-              : Theme.of(ctx).colorScheme.onSecondaryContainer),
-    );
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    image = _createLegacyImage();
-  }
-
-  @override
-  void didUpdateWidget(covariant CacheCategoryIcon oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.iconName != oldWidget.iconName ||
-        widget.size != oldWidget.size ||
-        widget.color != oldWidget.color ||
-        widget.categoryName != oldWidget.categoryName ||
-        widget.isIncome != oldWidget.isIncome) {
-      setState(() {
-        image = _createLegacyImage();
-      });
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    if (image is Image) {
-      precacheImage((image as Image).image, context);
-    }
-    super.didChangeDependencies();
-  }
 
   @override
   Widget build(BuildContext context) {
     final ProTokens? pro = context.maybePro;
-    if (pro != null || !_isLegacyAsset || image == null) {
-      final Color fallbackColor = widget.color ??
-          (pro != null
-              ? pro.textPrimary
-              : (Theme.of(context).brightness == Brightness.dark
-                  ? Theme.of(context).colorScheme.onSurface
-                  : Theme.of(context).colorScheme.onSecondaryContainer));
-      if (pro != null && _isLegacyAsset) {
-        final ResolvedCategoryIcon resolved = CategoryIconResolver.resolve(
-          style: pro.style,
-          iconName: widget.iconName,
-          categoryName: widget.categoryName,
-          isIncome: widget.isIncome,
-        );
-        return Icon(
-          resolved.icon,
-          size: widget.size,
-          fill: resolved.fill,
-          weight: resolved.weight,
-          color: fallbackColor,
-        );
-      }
-      return buildCategoryIconGraphic(
-        iconName: widget.iconName,
-        categoryName: widget.categoryName,
-        isIncome: widget.isIncome,
-        size: widget.size,
-        color: fallbackColor,
-      );
-    }
-    return image!;
+    final Color fallbackColor = color ??
+        (pro != null
+            ? (pro.isPocket ? pro.pillSelectedFg : proIconColor(context))
+            : (Theme.of(context).brightness == Brightness.dark
+                ? Theme.of(context).colorScheme.onSurface
+                : Theme.of(context).colorScheme.onSecondaryContainer));
+    return EzCategoryGraphic(
+      iconName: iconName,
+      categoryName: categoryName,
+      isIncome: isIncome,
+      size: size,
+      color: fallbackColor,
+    );
   }
 }
 

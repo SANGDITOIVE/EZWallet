@@ -1,4 +1,5 @@
 import 'package:budget/colors.dart';
+import 'package:budget/core/theme/ez_icon.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
@@ -1527,8 +1528,8 @@ Color resolveCategoryVectorIconColor(
   }
 }
 
-/// Renders either a Material vector icon (`"mi:"`), an auto-suggested vector icon
-/// (for null/empty/placeholder names), or a legacy PNG asset with a safe vector fallback.
+/// Renders a category icon through the unified `EzCategoryGraphic` pipeline
+/// (default monochrome `EzLucide`, switching live when an icon pack is active).
 Widget buildCategoryIconGraphic({
   required String? iconName,
   String? categoryName,
@@ -1538,57 +1539,14 @@ Widget buildCategoryIconGraphic({
   required double size,
   Color? color,
 }) {
-  final String? cleaned =
-      iconName?.trim().replaceFirst("assets/categories/", "");
-
-  if (isVectorIconName(cleaned)) {
-    final IconData iconData = vectorIconFor(cleaned) ??
-        vectorIconFor(suggestVectorIconName(
-          categoryName,
-          isIncome: isIncome,
-          isLoan: isLoan,
-          isGoal: isGoal,
-        )) ??
-        Icons.category_rounded;
-    return Icon(
-      iconData,
-      size: size,
-      color: color,
-    );
-  }
-
-  if (isPlaceholderOrEmptyIcon(cleaned)) {
-    final String suggested = suggestVectorIconName(
-      categoryName,
-      isIncome: isIncome,
-      isLoan: isLoan,
-      isGoal: isGoal,
-    );
-    return Icon(
-      vectorIconFor(suggested) ?? Icons.category_rounded,
-      size: size,
-      color: color,
-    );
-  }
-
-  return Image.asset(
-    "assets/categories/$cleaned",
-    width: size,
-    height: size,
-    fit: BoxFit.contain,
-    errorBuilder: (_, __, ___) {
-      final String suggested = suggestVectorIconName(
-        categoryName,
-        isIncome: isIncome,
-        isLoan: isLoan,
-        isGoal: isGoal,
-      );
-      return Icon(
-        vectorIconFor(suggested) ?? Icons.category_rounded,
-        size: size,
-        color: color,
-      );
-    },
+  return EzCategoryGraphic(
+    iconName: iconName,
+    categoryName: categoryName,
+    isIncome: isIncome,
+    isLoan: isLoan,
+    isGoal: isGoal,
+    size: size,
+    color: color,
   );
 }
 
@@ -1615,30 +1573,20 @@ class CategoryVectorOrAssetIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ProTokens? pro = context.maybePro;
-    if (pro != null) {
-      return Icon(
-        lucideCategoryIconFor(
-          iconName,
-          categoryName: categoryName,
-          isIncome: isIncome,
-          isLoan: isLoan,
-          isGoal: isGoal,
-        ),
-        size: size,
-        color: color ?? proIconColor(context),
-      );
-    }
-    return buildCategoryIconGraphic(
+    final Color resolvedColor = color ??
+        (pro != null
+            ? (pro.isPocket ? pro.pillSelectedFg : proIconColor(context))
+            : (Theme.of(context).brightness == Brightness.dark
+                ? Theme.of(context).colorScheme.onSurface
+                : Theme.of(context).colorScheme.onSecondaryContainer));
+    return EzCategoryGraphic(
       iconName: iconName,
       categoryName: categoryName,
       isIncome: isIncome,
       isLoan: isLoan,
       isGoal: isGoal,
       size: size,
-      color: color ??
-          (Theme.of(context).brightness == Brightness.dark
-              ? Theme.of(context).colorScheme.onSurface
-              : Theme.of(context).colorScheme.onSecondaryContainer),
+      color: resolvedColor,
     );
   }
 }

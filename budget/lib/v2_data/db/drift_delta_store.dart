@@ -233,6 +233,8 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
           (appStateSettings[kSettingActiveIconPackId] as String?) ?? '';
       final fontPackId =
           (appStateSettings[kSettingActiveFontPackId] as String?) ?? '';
+      final decorPackIds =
+          (appStateSettings[kSettingActiveDecorPackIds] as String?) ?? '';
       await _appendIfCatalogChanged(
         snapshot: snapshot,
         clock: clock,
@@ -241,6 +243,12 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         payload: <String, dynamic>{
           'active_icon_pack_id': iconPackId,
           'active_font_pack_id': fontPackId,
+          'active_decor_pack_ids': decorPackIds
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
+            ..sort(),
         },
       );
     } catch (_) {}
@@ -619,11 +627,19 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       );
     }
     try {
+      final rawDecor =
+          (appStateSettings[kSettingActiveDecorPackIds] as String?) ?? '';
       putUpsert('app_prefs', 'asset_packs', <String, dynamic>{
         'active_icon_pack_id':
             (appStateSettings[kSettingActiveIconPackId] as String?) ?? '',
         'active_font_pack_id':
             (appStateSettings[kSettingActiveFontPackId] as String?) ?? '',
+        'active_decor_pack_ids': rawDecor
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList()
+          ..sort(),
       });
     } catch (_) {}
 
@@ -2297,6 +2313,19 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     try {
       final iconId = (rec.data['active_icon_pack_id'] ?? '').toString();
       final fontId = (rec.data['active_font_pack_id'] ?? '').toString();
+      final rawDecor = rec.data['active_decor_pack_ids'];
+      final decorIds = rawDecor is List
+          ? (rawDecor
+              .map((e) => e.toString().trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
+            ..sort())
+          : ((rawDecor?.toString() ?? '')
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList()
+            ..sort());
       await updateSettings(
         kSettingActiveIconPackId,
         iconId,
@@ -2305,6 +2334,11 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       await updateSettings(
         kSettingActiveFontPackId,
         fontId,
+        updateGlobalState: true,
+      );
+      await updateSettings(
+        kSettingActiveDecorPackIds,
+        decorIds.join(','),
         updateGlobalState: true,
       );
     } catch (_) {

@@ -1,7 +1,14 @@
+import 'dart:io';
+
+import 'package:budget/core/theme/ez_icon.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/categoryVectorIcons.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
+import 'package:budget/v2_features/plugins/pages/plugins_hub_entry.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -208,9 +215,9 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
         borderRadius: 14,
         onTap: () => _selectVectorIcon(item),
         child: Center(
-          child: Icon(
-            item.icon,
-            size: 26,
+          child: EzCategoryGraphic(
+            iconName: item.storageName,
+            size: 24,
             color: isSelected
                 ? colors.primary
                 : colors.onSecondaryContainer.withOpacity(0.9),
@@ -329,6 +336,62 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
   }
 
   Widget _buildLegacyIllustrationsBody(BuildContext context) {
+    final ActiveIconPackState pack = AssetPackRuntime.activeIconPack.value;
+    if (!(pack.isActive && pack.style == 'images')) {
+      final ColorScheme colors = Theme.of(context).colorScheme;
+      return Container(
+        margin: const EdgeInsetsDirectional.symmetric(vertical: 12),
+        padding: const EdgeInsetsDirectional.all(18),
+        decoration: BoxDecoration(
+          color: colors.secondaryContainer.withOpacity(0.35),
+          borderRadius: BorderRadiusDirectional.circular(16),
+          border: Border.all(
+            color: colors.outlineVariant.withOpacity(0.6),
+            width: 0.75,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              EzLucide.palette,
+              size: 32,
+              color: colors.primary,
+            ),
+            const SizedBox(height: 10),
+            TextFont(
+              text: "Bộ 277 icon màu cổ điển",
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            TextFont(
+              text:
+                  "Cài đặt và bật gói \"Icon Danh Mục Màu Cổ Điển\" trong Kho Tiện Ích để sử dụng toàn bộ icon màu sắc.",
+              fontSize: 13,
+              maxLines: 4,
+              textAlign: TextAlign.center,
+              textColor: colors.onSurfaceVariant,
+            ),
+            const SizedBox(height: 14),
+            Button(
+              label: "Mở Kho Tiện Ích",
+              onTap: () {
+                popRoute(context);
+                pushRoute(
+                  context,
+                  const PluginsHubPage(
+                    initialTab: 1,
+                    initialCategory: PluginStoreCategory.iconPack,
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
     final String normalizedQuery = normalizeVietnameseText(searchTerm);
     final List<IconForCategory> matched = iconObjects.where((image) {
       if (normalizedQuery.isEmpty) return true;
@@ -772,16 +835,30 @@ class ImageIcon extends StatelessWidget {
         borderRadius: 500,
         child: Padding(
           padding: EdgeInsetsDirectional.all(sizePadding),
-          child: Image.asset(
-            iconPath ?? "",
-            width: size,
-            height: size,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => Icon(
-              Icons.category_rounded,
-              size: size * 0.6,
-              color: Theme.of(context).colorScheme.onSecondaryContainer,
-            ),
+          child: Builder(
+            builder: (ctx) {
+              final File? file = AssetPackRuntime.activeIconPack.value
+                  .resolveImageFile(iconPath ?? "");
+              if (file != null) {
+                return Image.file(
+                  file,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => Icon(
+                    EzLucide.layoutGrid,
+                    size: size * 0.5,
+                    color: Theme.of(ctx).colorScheme.onSecondaryContainer,
+                  ),
+                );
+              }
+              return Icon(
+                EzLucide.layoutGrid,
+                size: size * 0.5,
+                color: Theme.of(ctx).colorScheme.onSecondaryContainer,
+              );
+            },
           ),
         ),
       ),

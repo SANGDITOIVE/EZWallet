@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:budget/core/theme/category_icon_resolver.dart';
+import 'package:budget/core/theme/classic_icon_mapping.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
@@ -9,17 +12,80 @@ import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show IconData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'dart:convert';
 
 const String kSettingActiveIconPackId = 'activeIconPackPluginId';
 const String kSettingActiveFontPackId = 'activeFontPackPluginId';
+const String kSettingActiveDecorPackIds = 'activeDecorPackPluginIds';
 const String kDefaultFontFamily = 'Inter';
 const String kDefaultMonoFontFamily = 'Inconsolata';
 
-/// Resolved state for the currently active `icon_pack` plugin (max 1 active).
+const String kPluginIdPro3d = 'icon-pack-pro-3d';
+const String kPluginIdFestiveFun = 'icon-pack-festive-fun';
+const String kPluginIdClassicColor = 'icon-pack-classic-color';
+const String kPluginIdMaterialSymbols = 'icon-pack-material-symbols';
+
+/// Functional role of an asset pack plugin for mutual-exclusion rules.
+enum AssetPackRole {
+  categoryIcons, // Hard max 1 active at a time
+  pro3d, // Independent toggleable overlay
+  festive, // Independent toggleable decoration
+  font, // Max 1 active at a time
+  other,
+}
+
+AssetPackRole classifyPackRole(String pluginId, PluginKind kind) {
+  if (pluginId == kPluginIdPro3d) return AssetPackRole.pro3d;
+  if (pluginId == kPluginIdFestiveFun) return AssetPackRole.festive;
+  if (kind == PluginKind.iconPack) return AssetPackRole.categoryIcons;
+  if (kind == PluginKind.fontPack) return AssetPackRole.font;
+  return AssetPackRole.other;
+}
+
+/// Resolved state for an independent decoration / graphic pack
+/// (e.g. `icon-pack-pro-3d`, `icon-pack-festive-fun`).
+@immutable
+class ActiveDecorationPackState {
+  final String pluginId;
+  final String name;
+  final String version;
+  final AssetPackRole role;
+  final String versionDirPath;
+  final Map<String, String> imagePaths; // filename or stem -> absolute file path
+
+  const ActiveDecorationPackState({
+    required this.pluginId,
+    required this.name,
+    required this.version,
+    required this.role,
+    required this.versionDirPath,
+    this.imagePaths = const <String, String>{},
+  });
+
+  File? resolveImageFile(String rawName) {
+    final cleaned = rawName
+        .trim()
+        .replaceFirst('assets/categories/', '')
+        .replaceFirst('assets/pro_3d/', '')
+        .replaceFirst('assets/icons/fun/', '');
+    final direct = imagePaths[cleaned];
+    if (direct != null) {
+      final f = File(direct);
+      if (f.existsSync()) return f;
+    }
+    final stem = cleaned.replaceAll('.png', '').replaceAll('.webp', '');
+    final byStem =
+        imagePaths[stem] ?? imagePaths['$stem.png'] ?? imagePaths['$stem.webp'];
+    if (byStem != null) {
+      final f = File(byStem);
+      if (f.existsSync()) return f;
+    }
+    return null;
+  }
+}
+
+/// Resolved state for the currently active category `icon_pack` plugin (hard max 1 active).
 /// When `null` / `pluginId == null`, the entire app uses built-in monochrome `EzLucide`.
 @immutable
 class ActiveIconPackState {
@@ -55,6 +121,37 @@ class ActiveIconPackState {
     return glyphCodepoints[id];
   }
 
+  /// Resolves a font codepoint for any category iconName / categoryName using
+  /// unified semantic ID normalization (`CategoryIconResolver.normalizeId`).
+  int? resolveCategoryFontCodepoint({
+    String? iconName,
+    String? categoryName,
+    bool isIncome = false,
+    bool isLoan = false,
+    bool isGoal = false,
+  }) {
+    if (!isActive || style != 'font' || fontFamily == null) return null;
+    final String normalized = CategoryIconResolver.normalizeId(
+      iconName,
+      categoryName: categoryName,
+      isIncome: isIncome,
+      isLoan: isLoan,
+      isGoal: isGoal,
+    );
+    final int? direct = glyphCodepoints[normalized];
+    if (direct != null) return direct;
+
+    final String suggested = CategoryIconResolver.normalizeId(
+      null,
+      categoryName: categoryName,
+      isIncome: isIncome,
+      isLoan: isLoan,
+      isGoal: isGoal,
+    );
+    return glyphCodepoints[suggested] ??
+        glyphCodepoints[isIncome ? 'income' : 'other'];
+  }
+
   File? resolveImageFile(String rawName) {
     if (!isActive || style != 'images') return null;
     final cleaned = rawName
@@ -68,12 +165,64 @@ class ActiveIconPackState {
       if (f.existsSync()) return f;
     }
     final stem = cleaned.replaceAll('.png', '').replaceAll('.webp', '');
-    final byStem = imagePaths[stem] ?? imagePaths['$stem.png'];
+    final byStem =
+        imagePaths[stem] ?? imagePaths['$stem.png'] ?? imagePaths['$stem.webp'];
     if (byStem != null) {
       final f = File(byStem);
       if (f.existsSync()) return f;
     }
     return null;
+  }
+
+  /// Resolves a classic-color / image icon pack file for ANY category,
+  /// supporting legacy PNG names (`cutlery.png`), modern `mi:<id>` vector IDs,
+  /// bare semantic IDs, and Vietnamese/English category name fallback.
+  File? resolveCategoryImageFile({
+    String? iconName,
+    String? categoryName,
+    bool isIncome = false,
+    bool isLoan = false,
+    bool isGoal = false,
+  }) {
+    if (!isActive || style != 'images') return null;
+
+    if (iconName != null && iconName.trim().isNotEmpty) {
+      final direct = resolveImageFile(iconName);
+      if (direct != null) return direct;
+    }
+
+    final String normalized = CategoryIconResolver.normalizeId(
+      iconName,
+      categoryName: categoryName,
+      isIncome: isIncome,
+      isLoan: isLoan,
+      isGoal: isGoal,
+    );
+    final String? mappedStem = kSemanticToClassicColorPng[normalized];
+    if (mappedStem != null) {
+      final mapped = resolveImageFile(mappedStem);
+      if (mapped != null) return mapped;
+    }
+
+    final directNormalized = resolveImageFile(normalized);
+    if (directNormalized != null) return directNormalized;
+
+    final String suggested = CategoryIconResolver.normalizeId(
+      null,
+      categoryName: categoryName,
+      isIncome: isIncome,
+      isLoan: isLoan,
+      isGoal: isGoal,
+    );
+    final String? suggestedStem = kSemanticToClassicColorPng[suggested];
+    if (suggestedStem != null) {
+      final fallback = resolveImageFile(suggestedStem);
+      if (fallback != null) return fallback;
+    }
+
+    final String groupStem =
+        kSemanticToClassicColorPng[isIncome ? 'income' : 'other'] ?? 'box';
+    return resolveImageFile(groupStem);
   }
 }
 
@@ -101,10 +250,11 @@ class ActiveFontPackState {
       effectiveFontFamily != kDefaultFontFamily;
 }
 
-/// Single source of truth for Icon Pack & Font Pack plugin activation.
-/// Enforces mutual exclusion (max 1 icon pack and max 1 font pack active at once),
-/// dynamic `FontLoader` loading from extracted plugin directories, and clean
-/// fallback to built-in `EzLucide` / `Inter` when disabled or uninstalled.
+/// Single source of truth for Icon Pack, Font Pack & Decoration Pack activation.
+/// - Category Icon Packs (`icon-pack-classic-color`, `icon-pack-material-symbols`): HARD max 1 active.
+/// - Font Packs (`font-pack-*`): max 1 active.
+/// - Decorations/Graphics (`icon-pack-pro-3d`, `icon-pack-festive-fun`): independent toggles,
+///   can be combined/merged with a compatibility warning surfaced by `hasCombinedVisualOverlays`.
 class AssetPackRuntime {
   AssetPackRuntime._();
 
@@ -114,23 +264,92 @@ class AssetPackRuntime {
   static final ValueNotifier<ActiveFontPackState> activeFontPack =
       ValueNotifier<ActiveFontPackState>(ActiveFontPackState.defaultInter);
 
+  static final ValueNotifier<Map<String, ActiveDecorationPackState>>
+      activeDecorations = ValueNotifier<Map<String, ActiveDecorationPackState>>(
+    const <String, ActiveDecorationPackState>{},
+  );
+
   static final Set<String> _loadedFontFamilies = <String>{};
 
   static String get effectiveFontFamily =>
       activeFontPack.value.effectiveFontFamily;
 
+  static bool get isPro3dActive =>
+      activeDecorations.value.containsKey(kPluginIdPro3d);
+
+  static bool get isFestiveActive =>
+      activeDecorations.value.containsKey(kPluginIdFestiveFun);
+
+  static bool isPluginActive(String pluginId) {
+    if (activeIconPack.value.pluginId == pluginId) return true;
+    if (activeFontPack.value.pluginId == pluginId) return true;
+    if (activeDecorations.value.containsKey(pluginId)) return true;
+    return false;
+  }
+
+  /// True when multiple decoration overlays are combined or a decoration overlay
+  /// is merged on top of a custom category icon pack.
+  static bool get hasCombinedVisualOverlays =>
+      activeDecorations.value.length >= 2 ||
+      (activeDecorations.value.isNotEmpty && activeIconPack.value.isActive);
+
+  static File? resolvePro3dImage(String rawName) {
+    final pack = activeDecorations.value[kPluginIdPro3d];
+    if (pack == null) return null;
+    return pack.resolveImageFile(rawName);
+  }
+
+  static File? resolveFestiveImage(String rawName) {
+    final pack = activeDecorations.value[kPluginIdFestiveFun];
+    if (pack == null) return null;
+    return pack.resolveImageFile(rawName);
+  }
+
+  static List<String> _parseDecorIds(Object? raw) {
+    if (raw is List) {
+      return raw
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+    final str = (raw?.toString() ?? '').trim();
+    if (str.isEmpty) return const <String>[];
+    return str
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
   static Future<void> restoreFromSettings({
     required FinanceDatabase db,
     required PluginManager manager,
   }) async {
+    final List<String> decorIds =
+        _parseDecorIds(appStateSettings[kSettingActiveDecorPackIds]).toList();
+
     final iconId = (appStateSettings[kSettingActiveIconPackId] as String?)?.trim();
     if (iconId != null && iconId.isNotEmpty) {
       final row = await db.getInstalledPlugin(iconId);
       if (row != null && row.enabled && row.installState != 'missing_files') {
-        try {
-          await activateIconPack(row, manager: manager, persistSetting: false);
-        } catch (_) {
-          await deactivateIconPack(persistSetting: true);
+        final role = classifyPackRole(row.pluginId, PluginKind.iconPack);
+        if (role == AssetPackRole.pro3d || role == AssetPackRole.festive) {
+          // Migrate legacy single-slot selection into independent decoration map.
+          if (!decorIds.contains(row.pluginId)) {
+            decorIds.add(row.pluginId);
+          }
+          activeIconPack.value = ActiveIconPackState.none;
+          await updateSettings(
+            kSettingActiveIconPackId,
+            '',
+            updateGlobalState: true,
+          );
+        } else {
+          try {
+            await activateIconPack(row, manager: manager, persistSetting: false);
+          } catch (_) {
+            await deactivateIconPack(persistSetting: true);
+          }
         }
       } else {
         activeIconPack.value = ActiveIconPackState.none;
@@ -138,6 +357,22 @@ class AssetPackRuntime {
     } else {
       activeIconPack.value = ActiveIconPackState.none;
     }
+
+    final Map<String, ActiveDecorationPackState> restoredDecors =
+        <String, ActiveDecorationPackState>{};
+    for (final id in decorIds.toSet()) {
+      final row = await db.getInstalledPlugin(id);
+      if (row == null || !row.enabled || row.installState == 'missing_files') {
+        continue;
+      }
+      try {
+        final state = await _loadDecorationPackState(row, manager: manager);
+        restoredDecors[id] = state;
+      } catch (_) {
+        // Ignore broken/missing decoration pack on boot.
+      }
+    }
+    activeDecorations.value = Map.unmodifiable(restoredDecors);
 
     final fontId = (appStateSettings[kSettingActiveFontPackId] as String?)?.trim();
     if (fontId != null && fontId.isNotEmpty) {
@@ -156,6 +391,106 @@ class AssetPackRuntime {
     }
   }
 
+  static Future<ActiveDecorationPackState> _loadDecorationPackState(
+    InstalledPlugin plugin, {
+    required PluginManager manager,
+  }) async {
+    final manifest = PluginManifest.fromJsonString(plugin.manifestJson);
+    final role = classifyPackRole(plugin.pluginId, manifest.kind);
+    final rootDir = await manager.getRootDir();
+    final versionDir =
+        Directory(p.join(rootDir.path, plugin.pluginId, plugin.activeVersion));
+    if (!await versionDir.exists()) {
+      throw const PluginInstallException(
+        'MISSING_PACK_FILES',
+        'Không tìm thấy tệp của gói trang trí trên thiết bị.',
+      );
+    }
+
+    final Map<String, String> imageMap = await _scanPackImages(
+      versionDir: versionDir,
+      manifest: manifest,
+    );
+
+    return ActiveDecorationPackState(
+      pluginId: plugin.pluginId,
+      name: plugin.name,
+      version: plugin.activeVersion,
+      role: role,
+      versionDirPath: versionDir.path,
+      imagePaths: Map.unmodifiable(imageMap),
+    );
+  }
+
+  static Future<Map<String, String>> _scanPackImages({
+    required Directory versionDir,
+    required PluginManifest manifest,
+  }) async {
+    final Map<String, String> imageMap = <String, String>{};
+    final mappingRel = (manifest.pack['mappingFile'] as String?) ?? manifest.entry;
+    final mappingFile = File(p.join(versionDir.path, mappingRel));
+    Map<String, dynamic> packJson = const {};
+    if (await mappingFile.exists()) {
+      final decoded = jsonDecode(await mappingFile.readAsString());
+      if (decoded is Map) {
+        packJson = Map<String, dynamic>.from(decoded);
+      }
+    }
+
+    final assetDirRel = (manifest.pack['assetDir'] as String?)?.trim() ?? 'icons';
+    final assetDir = Directory(p.join(versionDir.path, assetDirRel));
+    if (await assetDir.exists()) {
+      await for (final entity in assetDir.list(recursive: true, followLinks: false)) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        final stem = p.basenameWithoutExtension(entity.path);
+        imageMap[name] = entity.path;
+        imageMap[stem] = entity.path;
+      }
+    }
+    final iconsMap = packJson['icons'];
+    if (iconsMap is Map) {
+      for (final entry in iconsMap.entries) {
+        final val = entry.value?.toString();
+        if (val != null && val.isNotEmpty) {
+          final candidate = File(p.join(versionDir.path, val));
+          if (await candidate.exists()) {
+            imageMap[entry.key.toString()] = candidate.path;
+          }
+        }
+      }
+    }
+    return imageMap;
+  }
+
+  static Future<void> toggleDecorationPack(
+    InstalledPlugin plugin, {
+    required bool enable,
+    required PluginManager manager,
+    bool persistSetting = true,
+  }) async {
+    final next = Map<String, ActiveDecorationPackState>.from(
+      activeDecorations.value,
+    );
+    if (enable) {
+      next[plugin.pluginId] =
+          await _loadDecorationPackState(plugin, manager: manager);
+    } else {
+      next.remove(plugin.pluginId);
+    }
+    activeDecorations.value = Map.unmodifiable(next);
+
+    if (persistSetting) {
+      final sortedIds = next.keys.toList()..sort();
+      await updateSettings(
+        kSettingActiveDecorPackIds,
+        sortedIds.join(','),
+        updateGlobalState: true,
+      );
+      await _recordAssetPackPrefsSafe();
+    }
+  }
+
   static Future<void> activateIconPack(
     InstalledPlugin plugin, {
     required PluginManager manager,
@@ -168,6 +503,17 @@ class AssetPackRuntime {
         'Tiện ích này không phải gói icon.',
       );
     }
+    final role = classifyPackRole(plugin.pluginId, manifest.kind);
+    if (role == AssetPackRole.pro3d || role == AssetPackRole.festive) {
+      await toggleDecorationPack(
+        plugin,
+        enable: true,
+        manager: manager,
+        persistSetting: persistSetting,
+      );
+      return;
+    }
+
     final rootDir = await manager.getRootDir();
     final versionDir =
         Directory(p.join(rootDir.path, plugin.pluginId, plugin.activeVersion));
@@ -180,7 +526,7 @@ class AssetPackRuntime {
 
     final style = (manifest.pack['style'] as String?) ?? 'images';
     final Map<String, int> glyphMap = <String, int>{};
-    final Map<String, String> imageMap = <String, String>{};
+    Map<String, String> imageMap = <String, String>{};
     String? loadedFamily;
 
     final mappingRel = (manifest.pack['mappingFile'] as String?) ?? manifest.entry;
@@ -226,31 +572,13 @@ class AssetPackRuntime {
         }
       }
     } else {
-      final assetDirRel = (manifest.pack['assetDir'] as String?)?.trim() ?? 'icons';
-      final assetDir = Directory(p.join(versionDir.path, assetDirRel));
-      if (await assetDir.exists()) {
-        await for (final entity in assetDir.list(recursive: true, followLinks: false)) {
-          if (entity is! File) continue;
-          final name = p.basename(entity.path);
-          final stem = p.basenameWithoutExtension(entity.path);
-          imageMap[name] = entity.path;
-          imageMap[stem] = entity.path;
-        }
-      }
-      final iconsMap = packJson['icons'];
-      if (iconsMap is Map) {
-        for (final entry in iconsMap.entries) {
-          final val = entry.value?.toString();
-          if (val != null && val.isNotEmpty) {
-            final candidate = File(p.join(versionDir.path, val));
-            if (await candidate.exists()) {
-              imageMap[entry.key.toString()] = candidate.path;
-            }
-          }
-        }
-      }
+      imageMap = await _scanPackImages(
+        versionDir: versionDir,
+        manifest: manifest,
+      );
     }
 
+    // Hard mutual exclusion: replaces any previously active category icon pack.
     activeIconPack.value = ActiveIconPackState(
       pluginId: plugin.pluginId,
       name: plugin.name,
@@ -342,16 +670,31 @@ class AssetPackRuntime {
         updateGlobalState: true,
         forceGlobalStateUpdate: true,
       );
+      await updateSettings(
+        'font',
+        family,
+        updateGlobalState: true,
+        forceGlobalStateUpdate: true,
+      );
       await _recordAssetPackPrefsSafe();
     }
   }
 
-  static Future<void> deactivateFontPack({bool persistSetting = true}) async {
+  static Future<void> deactivateFontPack({
+    bool persistSetting = true,
+    String fallbackFont = kDefaultFontFamily,
+  }) async {
     activeFontPack.value = ActiveFontPackState.defaultInter;
     if (persistSetting) {
       await updateSettings(
         kSettingActiveFontPackId,
         '',
+        updateGlobalState: true,
+        forceGlobalStateUpdate: true,
+      );
+      await updateSettings(
+        'font',
+        fallbackFont,
         updateGlobalState: true,
         forceGlobalStateUpdate: true,
       );
@@ -365,6 +708,7 @@ class AssetPackRuntime {
         database,
         activeIconPackId: activeIconPack.value.pluginId ?? '',
         activeFontPackId: activeFontPack.value.pluginId ?? '',
+        activeDecorPackIds: activeDecorations.value.keys.toList()..sort(),
       );
     } catch (_) {
       // Ignore in isolated unit tests without global database initialization.
@@ -377,6 +721,19 @@ class AssetPackRuntime {
     }
     if (activeFontPack.value.pluginId == pluginId) {
       await deactivateFontPack(persistSetting: true);
+    }
+    if (activeDecorations.value.containsKey(pluginId)) {
+      final next = Map<String, ActiveDecorationPackState>.from(
+        activeDecorations.value,
+      )..remove(pluginId);
+      activeDecorations.value = Map.unmodifiable(next);
+      final sortedIds = next.keys.toList()..sort();
+      await updateSettings(
+        kSettingActiveDecorPackIds,
+        sortedIds.join(','),
+        updateGlobalState: true,
+      );
+      await _recordAssetPackPrefsSafe();
     }
   }
 
@@ -403,4 +760,9 @@ final activeIconPackProvider =
 final activeFontPackProvider =
     Provider<ValueListenable<ActiveFontPackState>>((_) {
   return AssetPackRuntime.activeFontPack;
+});
+
+final activeDecorationsProvider =
+    Provider<ValueListenable<Map<String, ActiveDecorationPackState>>>((_) {
+  return AssetPackRuntime.activeDecorations;
 });

@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 enum PluginStoreCategory {
   all('Tất cả'),
+  iconPack('Gói Icon'),
+  fontPack('Gói Font'),
+  decor('Đồ họa & 3D'),
   daily('Hằng ngày'),
   plan('Kế hoạch'),
-  wealth('Tài sản'),
-  iconPack('Gói Icon'),
-  fontPack('Gói Font');
+  wealth('Tài sản');
 
   const PluginStoreCategory(this.label);
   final String label;
@@ -28,6 +29,8 @@ class PluginCatalogMetaEntry {
   final PluginStoreCategory category;
   final IconData fallbackIcon;
   final String shortTagline;
+  final List<String> whatChanges;
+  final String? usageNote;
   final PluginUsageGuide? guide;
   final bool hiddenInCatalog;
 
@@ -35,6 +38,8 @@ class PluginCatalogMetaEntry {
     required this.category,
     required this.fallbackIcon,
     this.shortTagline = '',
+    this.whatChanges = const <String>[],
+    this.usageNote,
     this.guide,
     this.hiddenInCatalog = false,
   });
@@ -45,46 +50,102 @@ class PluginCatalogMetaEntry {
 class PluginCatalogMeta {
   const PluginCatalogMeta._();
 
+  static const String _previewBaseUrl =
+      'https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/previews';
+
   static const Map<String, PluginCatalogMetaEntry> _entries = {
     'icon-pack-classic-color': PluginCatalogMetaEntry(
       category: PluginStoreCategory.iconPack,
       fallbackIcon: Icons.palette_outlined,
       shortTagline: 'Bộ 277 icon danh mục màu sắc cổ điển đầy đủ.',
-    ),
-    'icon-pack-pro-3d': PluginCatalogMetaEntry(
-      category: PluginStoreCategory.iconPack,
-      fallbackIcon: Icons.view_in_ar_rounded,
-      shortTagline: 'Bộ 18 icon nổi 3D dành cho thẻ tiện ích.',
-    ),
-    'icon-pack-festive-fun': PluginCatalogMetaEntry(
-      category: PluginStoreCategory.iconPack,
-      fallbackIcon: Icons.celebration_outlined,
-      shortTagline: 'Phụ kiện mũ tiệc và mũ Giáng sinh trang trí trang chủ.',
+      whatChanges: [
+        'Thay icon danh mục ở tab Giao dịch, Tổng quan chi tiêu, Biểu đồ tròn và Ngân sách.',
+        'Áp dụng cho cả danh mục cũ lẫn danh mục vector mới (Ăn uống, Cà phê, Di chuyển...).',
+        'Mở tab Chọn icon khi sửa danh mục để xem và chọn toàn bộ 277 icon màu.',
+      ],
+      usageNote:
+          'Chỉ bật tối đa 1 gói Icon danh mục cùng lúc. Có thể bật/tắt nhanh ở tab Trạng thái.',
     ),
     'icon-pack-material-symbols': PluginCatalogMetaEntry(
       category: PluginStoreCategory.iconPack,
       fallbackIcon: Icons.category_outlined,
       shortTagline: 'Bộ icon Material Symbols bo tròn cho toàn bộ danh mục.',
+      whatChanges: [
+        'Đổi đồng loạt icon danh mục từ EzLucide nét mảnh sang Material Symbols bo tròn hiện đại.',
+        'Giữ nguyên màu sắc theo giao diện (xanh nõn chuối trên nền tối, đen trên nền sáng).',
+        'Tự động đồng bộ trên Giao dịch, Tổng quan chi tiêu, Biểu đồ tròn và Ngân sách.',
+      ],
+      usageNote:
+          'Chỉ bật tối đa 1 gói Icon danh mục cùng lúc. Khi bật sẽ tự thay thế gói Icon đang dùng.',
+    ),
+    'icon-pack-pro-3d': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.decor,
+      fallbackIcon: Icons.view_in_ar_rounded,
+      shortTagline: 'Bộ 18 hình nổi 3D dành cho thẻ tiện ích và màn hình chính.',
+      whatChanges: [
+        'Nâng cấp huy hiệu tiêu đề "Tiện ích mở rộng" từ icon phẳng sang huy hiệu 3D nổi.',
+        'Thay hình minh họa thẻ "Tổng quan chi tiêu" và màn hình trạng thái trống.',
+        'Thêm ánh sáng chiều sâu 3D ở nền các thẻ biểu đồ (tự đổi bản Sáng / Tối).',
+      ],
+      usageNote:
+          'Là gói Đồ họa độc lập — có thể bật kết hợp cùng Gói Icon danh mục và Trang Trí Lễ Hội ở tab Trạng thái.',
+    ),
+    'icon-pack-festive-fun': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.decor,
+      fallbackIcon: Icons.celebration_outlined,
+      shortTagline: 'Phụ kiện mũ tiệc và mũ Giáng sinh trang trí tên trên Trang chủ.',
+      whatChanges: [
+        'Đặt mũ lễ hội ngay trên góc trái lời chào ở màn hình Trang chủ (điện thoại).',
+        'Hoạt động trên cả giao diện Pro, Pocket lẫn giao diện mặc định.',
+        'Từ 15/12 đến 30/12 hiện Mũ Giáng sinh; các ngày còn lại hiện Mũ tiệc ngay khi bật.',
+      ],
+      usageNote:
+          'Là gói Trang trí độc lập — có thể bật kết hợp cùng gói Icon hoặc Đồ họa 3D ở tab Trạng thái.',
     ),
     'font-pack-avenir': PluginCatalogMetaEntry(
       category: PluginStoreCategory.fontPack,
       fallbackIcon: Icons.text_fields_rounded,
       shortTagline: 'Font chữ hình học thanh lịch (tải rời).',
+      whatChanges: [
+        'Áp dụng font Avenir cho toàn bộ giao diện, số tiền, thẻ và các tiện ích mở rộng.',
+        'Tự đồng bộ 2 chiều với mục Cài đặt > Phông chữ và sao lưu Google Drive.',
+      ],
+      usageNote:
+          'Lưu ý: Avenir tối ưu chữ số & ký tự Latin; dấu tiếng Việt tự động dự phòng bằng Inter.',
     ),
     'font-pack-dm-sans': PluginCatalogMetaEntry(
       category: PluginStoreCategory.fontPack,
       fallbackIcon: Icons.text_fields_rounded,
       shortTagline: 'Font chữ tối giản chuẩn ứng dụng tài chính.',
+      whatChanges: [
+        'Áp dụng font DM Sans gọn gàng, dễ đọc cho số dư và danh sách giao dịch.',
+        'Tự đồng bộ 2 chiều với mục Cài đặt > Phông chữ và sao lưu Google Drive.',
+      ],
+      usageNote:
+          'Lưu ý: DM Sans tối ưu chữ số & ký tự Latin; dấu tiếng Việt tự động dự phòng bằng Inter.',
     ),
     'font-pack-metropolis': PluginCatalogMetaEntry(
       category: PluginStoreCategory.fontPack,
       fallbackIcon: Icons.text_fields_rounded,
       shortTagline: 'Font chữ đô thị sắc nét cho mật độ thông tin cao.',
+      whatChanges: [
+        'Áp dụng font Metropolis hiện đại, cân đối cho các thẻ số liệu dày.',
+        'Tự đồng bộ 2 chiều với mục Cài đặt > Phông chữ và sao lưu Google Drive.',
+      ],
+      usageNote:
+          'Lưu ý: Metropolis tối ưu chữ số & ký tự Latin; dấu tiếng Việt tự động dự phòng bằng Inter.',
     ),
     'font-pack-roboto-condensed': PluginCatalogMetaEntry(
       category: PluginStoreCategory.fontPack,
       fallbackIcon: Icons.text_fields_rounded,
       shortTagline: 'Font chữ hẹp ngang tối ưu cho bảng số liệu dài.',
+      whatChanges: [
+        'Áp dụng font Roboto Condensed cho phép hiển thị các con số lớn không bị xuống dòng.',
+        'Hỗ trợ đầy đủ dấu tiếng Việt trên toàn bộ màn hình và tiện ích mở rộng.',
+        'Tự đồng bộ 2 chiều với mục Cài đặt > Phông chữ và sao lưu Google Drive.',
+      ],
+      usageNote:
+          'Gợi ý tốt nhất cho tiếng Việt & số tiền lớn (hàng chục triệu đến hàng tỷ đồng).',
     ),
     'split-bill-group': PluginCatalogMetaEntry(
       category: PluginStoreCategory.daily,
@@ -247,6 +308,31 @@ class PluginCatalogMeta {
     'vehicle-utility-tracker',
     'gold-savings-vault',
     'crypto-price-tracker',
+    'icon-pack-classic-color',
+    'icon-pack-material-symbols',
+    'icon-pack-pro-3d',
+    'icon-pack-festive-fun',
+    'font-pack-avenir',
+    'font-pack-dm-sans',
+    'font-pack-metropolis',
+    'font-pack-roboto-condensed',
+  };
+
+  static const Set<String> _fullColorArtIds = {
+    'icon-pack-classic-color',
+    'icon-pack-pro-3d',
+    'icon-pack-festive-fun',
+  };
+
+  static const Set<String> _previewSupportedIds = {
+    'icon-pack-classic-color',
+    'icon-pack-material-symbols',
+    'icon-pack-pro-3d',
+    'icon-pack-festive-fun',
+    'font-pack-avenir',
+    'font-pack-dm-sans',
+    'font-pack-metropolis',
+    'font-pack-roboto-condensed',
   };
 
   static PluginCatalogMetaEntry forId(String pluginId) {
@@ -266,10 +352,21 @@ class PluginCatalogMeta {
   static bool isHiddenInCatalog(String pluginId) =>
       forId(pluginId).hiddenInCatalog;
 
+  static bool isFullColorArt(String pluginId) =>
+      _fullColorArtIds.contains(pluginId);
+
   static String? artAssetPathOf(String pluginId) {
     if (!_artSupportedIds.contains(pluginId)) return null;
     return 'assets/plugins/art/$pluginId.webp';
   }
+
+  static String? previewImageUrlOf(String pluginId) {
+    if (!_previewSupportedIds.contains(pluginId)) return null;
+    return '$_previewBaseUrl/$pluginId.webp';
+  }
+
+  static bool isAssetPackId(String pluginId) =>
+      _previewSupportedIds.contains(pluginId);
 
   static PluginUsageGuide guideFor(
     String pluginId, {

@@ -1,9 +1,10 @@
 {
-  "versionCode": 2503,
-  "versionName": "5.28.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.28.0+2503/ezwallet-5.28.0.2503.apk",
-  "sha256": "850fe966f35fa65cde25f974f44f5718f304c1c53730caf2953046319a0d6aa0",
-  "changelog": "Tối ưu dung lượng APK (155.83 MB → 55.20 MB, nhẹ hơn 64.6%), đồng bộ 100% icon EzLucide & hệ màu ProTokens, tách 8 gói icon/font thành tiện ích cài theo nhu cầu, đồng bộ toàn bộ dữ liệu Plugin + Backup/Restore + MCP Server, tối giản widget màn hình chính Sáng/Tối và hoàn thiện song ngữ Việt/Anh.",
-  "forceUpdate": false,
-  "publishedAt": "2026-12-27T09:56:11.7919218Z"
+  "version": "5.29.0",
+  "build": 2504,
+  "versionCode": 2504,
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.29.0+2504/ezwallet-5.29.0.2504.apk",
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.29.0+2504/ezwallet-5.29.0.2504.apk",
+  "sha256": "6c82809bacc0fd82ff3d772cc70afa46da0c71f375492bbd10f19c0ee26bee26",
+  "sizeBytes": 57923797,
+  "changelog": "Đồng bộ 100% icon danh mục giữa tab Giao dịch, Tổng quan chi tiêu, Biểu đồ tròn và Ngân sách. Khôi phục icon tiêu đề Tiện ích mở rộng & hình minh họa dự phòng khi chưa cài gói 3D Pro. Bật Trang Trí Lễ Hội ngay cả trên giao diện Pro. Thêm tab Trạng thái bật/tắt gói tùy chỉnh (Icon tối đa 1 bộ, Font tối đa 1 bộ, 3D & Lễ hội kết hợp được kèm cảnh báo). Bổ sung ảnh đại diện offline + ảnh xem trước chi tiết cho cả 8 gói Icon/Font/3D/Lễ hội. Đồng bộ 2 chiều Cài đặt Phông chữ & Google Drive Delta Sync."
 }

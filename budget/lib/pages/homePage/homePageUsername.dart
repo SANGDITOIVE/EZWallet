@@ -161,37 +161,43 @@ class PartyHat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // T12: Never overlap seasonal hat on tablet Home title (phone untouched).
-    if (enabled == false || context.maybePro != null || context.isTabletWindow) {
+    // Never overlap seasonal hat on tablet Home title (phone untouched).
+    if (enabled == false || context.isTabletWindow) {
       return child;
     }
-    String? hatIcon;
-    if (DateTime.now().month == 12 && DateTime.now().day == 31) {
-      hatIcon = "party-hat.png";
-    } else if (DateTime.now().month == 1 && DateTime.now().day == 1) {
-      hatIcon = "party-hat.png";
-    } else if (DateTime.now().month == 12 && DateTime.now().day >= 15) {
-      hatIcon = "santa-hat.png";
-    }
-    if (hatIcon == null) return child;
-    final hatFile = AssetPackRuntime.activeIconPack.value.resolveImageFile(hatIcon);
-    if (hatFile == null) return child;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        child,
-        PositionedDirectional(
-          start: -7,
-          top: -16.6,
-          child: Transform.rotate(
-            angle: -0.24,
-            child: Image.file(
-              hatFile,
-              width: size,
+    return ValueListenableBuilder<Map<String, ActiveDecorationPackState>>(
+      valueListenable: AssetPackRuntime.activeDecorations,
+      builder: (context, _, __) {
+        if (!AssetPackRuntime.isFestiveActive) return child;
+        final DateTime now = DateTime.now();
+        // Dec 15–30 shows Santa hat; Dec 31–Jan 1 and other dates show Party hat
+        // immediately so toggling the plugin on always gives visible feedback.
+        final String hatIcon =
+            (now.month == 12 && now.day >= 15 && now.day <= 30)
+                ? 'santa-hat.png'
+                : 'party-hat.png';
+        final hatFile = AssetPackRuntime.resolveFestiveImage(hatIcon);
+        if (hatFile == null) return child;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            child,
+            PositionedDirectional(
+              start: -7,
+              top: -16.6,
+              child: Transform.rotate(
+                angle: -0.24,
+                child: Image.file(
+                  hatFile,
+                  width: size,
+                  gaplessPlayback: true,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
             ),
-          ),
-        ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

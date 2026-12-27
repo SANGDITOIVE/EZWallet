@@ -1,4 +1,7 @@
+import 'package:budget/core/theme/ez_icon.dart';
+import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'dart:math';
 
 import 'package:budget/database/tables.dart';
@@ -488,37 +491,53 @@ class CategoryIconPercent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color categoryColor = HexColor(
-      category.colour,
-      defaultColor: Theme.of(context).colorScheme.primary,
-    );
-    final Color backgroundColor = dynamicPastel(
-      context,
-      categoryColor,
-      amountLight: 0.55,
-      amountDark: 0.35,
-    );
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color vectorIconColor = resolveCategoryVectorIconColor(
-      context,
-      categoryColor: categoryColor,
-      containerBackgroundColor: backgroundColor,
-      noBackground: isDark,
-      tintEnabled: false,
-    );
-    return Stack(alignment: AlignmentDirectional.center, children: [
-      category.emojiIconName == null
-          ? Container(
+    return ValueListenableBuilder<ActiveIconPackState>(
+      valueListenable: AssetPackRuntime.activeIconPack,
+      builder: (context, pack, _) {
+        final ProTokens? pro = context.maybePro;
+        final bool isPocket = pro?.isPocket == true;
+        final bool hasColorImagePack = pack.isActive && pack.style == 'images';
+        final Color categoryColor = HexColor(
+          category.colour,
+          defaultColor: Theme.of(context).colorScheme.primary,
+        );
+        final Color classicBgColor = dynamicPastel(
+          context,
+          categoryColor,
+          amountLight: 0.55,
+          amountDark: 0.35,
+        );
+        final bool isDark = Theme.of(context).brightness == Brightness.dark;
+        final Color innerBgColor = pro != null
+            ? (hasColorImagePack
+                ? (pro.isDark ? pro.surfaceHigh : pro.bgElevated)
+                : (isPocket
+                    ? pro.pillSelectedBg
+                    : (pro.isDark ? pro.brandLimeSoft : pro.bgElevated)))
+            : (!isDark ? classicBgColor : Colors.transparent);
+        final Color vectorIconColor = pro != null
+            ? (isPocket ? pro.pillSelectedFg : proIconColor(context))
+            : resolveCategoryVectorIconColor(
+                context,
+                categoryColor: categoryColor,
+                containerBackgroundColor: classicBgColor,
+                noBackground: isDark,
+                tintEnabled: false,
+              );
+        final bool hasEmoji = (category.emojiIconName ?? "").trim().isNotEmpty;
+        return Stack(alignment: AlignmentDirectional.center, children: [
+          if (!hasEmoji)
+            Container(
               decoration: BoxDecoration(
-                color: !isDark ? backgroundColor : Colors.transparent,
+                color: innerBgColor,
                 shape: BoxShape.circle,
               ),
               height: size + insetPadding,
               width: size + insetPadding,
-              padding: EdgeInsetsDirectional.all(10),
+              padding: const EdgeInsetsDirectional.all(10),
               child: Center(
-                child: CacheCategoryIcon(
-                  iconName: category.iconName ?? "",
+                child: EzCategoryGraphic(
+                  iconName: category.iconName,
                   size: size,
                   categoryName: category.name,
                   isIncome: category.income,
@@ -526,54 +545,55 @@ class CategoryIconPercent extends StatelessWidget {
                 ),
               ),
             )
-          : SizedBox.shrink(),
-      category.emojiIconName != null
-          ? Stack(
+          else
+            Stack(
               alignment: AlignmentDirectional.center,
               children: [
                 Container(
                   decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.light
-                        ? backgroundColor
-                        : Colors.transparent,
+                    color: pro != null
+                        ? innerBgColor
+                        : (Theme.of(context).brightness == Brightness.light
+                            ? classicBgColor
+                            : Colors.transparent),
                     shape: BoxShape.circle,
                   ),
                   height: size + insetPadding,
                   width: size + insetPadding,
-                  padding: EdgeInsetsDirectional.all(10),
+                  padding: const EdgeInsetsDirectional.all(10),
                 ),
                 EmojiIcon(
                   emojiIconName: category.emojiIconName,
                   size: size * 0.92,
                 ),
               ],
-            )
-          : SizedBox.shrink(),
-
-      AnimatedSwitcher(
-        duration: Duration(milliseconds: 300),
-        child: Container(
-          key: ValueKey(progressBackgroundColor.toString()),
-          height: size + insetPadding,
-          width: size + insetPadding,
-          child: AnimatedCircularProgress(
-            rotationOffsetPercent: percentageOffset,
-            percent: clampDouble(percent / 100, 0, 1),
-            backgroundColor: progressBackgroundColor,
-            foregroundColor: dynamicPastel(
-              context,
-              HexColor(
-                category.colour,
-                defaultColor: Theme.of(context).colorScheme.primary,
+            ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: Container(
+              key: ValueKey(progressBackgroundColor.toString()),
+              height: size + insetPadding,
+              width: size + insetPadding,
+              child: AnimatedCircularProgress(
+                rotationOffsetPercent: percentageOffset,
+                percent: clampDouble(percent / 100, 0, 1),
+                backgroundColor: progressBackgroundColor,
+                foregroundColor: dynamicPastel(
+                  context,
+                  HexColor(
+                    category.colour,
+                    defaultColor: Theme.of(context).colorScheme.primary,
+                  ),
+                  inverse: true,
+                  amountLight: 0.1,
+                  amountDark: 0.1,
+                ),
               ),
-              inverse: true,
-              amountLight: 0.1,
-              amountDark: 0.1,
             ),
           ),
-        ),
-      ),
-    ]);
+        ]);
+      },
+    );
   }
 }
 

@@ -1,8 +1,8 @@
 import 'package:budget/colors.dart';
-import 'package:budget/core/theme/app_style.dart';
-import 'package:budget/core/theme/category_icon_resolver.dart';
+import 'package:budget/core/theme/ez_icon.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/widgets/categoryIcon.dart';
@@ -387,150 +387,136 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ProTokens? pro = context.maybePro;
-    final bool isPocket = pro?.isPocket == true;
-    final bool hasEmoji = (emojiIconName ?? "").trim().isNotEmpty;
-    final Color badgeBorderColor = pro != null
-        ? (isTouched ? pro.borderStrong : color)
-        : color;
-    final Color pillBgColor = pro != null
-        ? pro.bgElevated
-        : Theme.of(context).colorScheme.background;
-    final Color pillBorderColor = pro != null ? pro.borderSubtle : color;
-    final Color pillTextColor =
-        pro != null ? pro.textPrimary : ProTokens.of(context).textPrimary;
-    final Color iconOuterBg = pro != null
-        ? pro.bgBase
-        : Theme.of(context).colorScheme.background;
-    final Color iconInnerBg = pro != null
-        ? (isPocket
-            ? pro.pillSelectedBg
-            : (pro.isDark ? pro.brandLimeSoft : pro.bgElevated))
-        : (Theme.of(context).brightness == Brightness.light
-            ? dynamicPastel(context, categoryColor,
-                amountLight: 0.55, amountDark: 0.35)
-            : Colors.transparent);
-    final Color vectorIconColor = pro != null
-        ? (isPocket ? pro.pillSelectedFg : proIconColor(context))
-        : ProTokens.of(context).textPrimary;
+    return ValueListenableBuilder<ActiveIconPackState>(
+      valueListenable: AssetPackRuntime.activeIconPack,
+      builder: (context, pack, _) {
+        final ProTokens? pro = context.maybePro;
+        final bool isPocket = pro?.isPocket == true;
+        final bool hasColorImagePack = pack.isActive && pack.style == 'images';
+        final bool hasEmoji = (emojiIconName ?? "").trim().isNotEmpty;
+        final Color badgeBorderColor = pro != null
+            ? (isTouched ? pro.borderStrong : color)
+            : color;
+        final Color pillBgColor = pro != null
+            ? pro.bgElevated
+            : Theme.of(context).colorScheme.background;
+        final Color pillBorderColor = pro != null ? pro.borderSubtle : color;
+        final Color pillTextColor =
+            pro != null ? pro.textPrimary : ProTokens.of(context).textPrimary;
+        final Color iconOuterBg = pro != null
+            ? pro.bgBase
+            : Theme.of(context).colorScheme.background;
+        final Color iconInnerBg = pro != null
+            ? (hasColorImagePack
+                ? (pro.isDark ? pro.surfaceHigh : pro.bgElevated)
+                : (isPocket
+                    ? pro.pillSelectedBg
+                    : (pro.isDark ? pro.brandLimeSoft : pro.bgElevated)))
+            : (Theme.of(context).brightness == Brightness.light
+                ? dynamicPastel(context, categoryColor,
+                    amountLight: 0.55, amountDark: 0.35)
+                : Colors.transparent);
+        final Color vectorIconColor = pro != null
+            ? (isPocket ? pro.pillSelectedFg : proIconColor(context))
+            : ProTokens.of(context).textPrimary;
 
-    bool showIcon = percent.abs() < 5;
-    return AnimatedScale(
-      curve: showIcon ? Curves.easeInOutCubicEmphasized : ElasticOutCurve(0.6),
-      duration:
-          showIcon ? Duration(milliseconds: 700) : Duration(milliseconds: 1300),
-      scale: showIcon && isTouched == false
-          ? 0
-          : (showLabels || isTouched ? (showIcon ? 1 : scale) : 0),
-      child: AnimatedSwitcher(
-        duration: Duration(milliseconds: 500),
-        child: Container(
-          key: ValueKey(iconName),
-          height: 45,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: badgeBorderColor,
-              width: 2.5,
-            ),
-          ),
-          child: Stack(
-            alignment: AlignmentDirectional.center,
-            children: [
-              AnimatedOpacity(
-                duration: Duration(milliseconds: 200),
-                opacity: this.scale == 1 ? 0 : 1,
-                child: Center(
-                  child: Transform.translate(
-                    offset: Offset(
-                      0,
-                      // Prevent overlapping labels when displayed on top
-                      // Divider percent by 2, because the label is in the middle
-                      // This means any label location that is past 50% will change orientation
-                      totalPercentAccumulated - percent / 2 < 50 ? -34 : 34,
-                    ),
-                    child: IntrinsicWidth(
-                      child: Container(
-                        height: 20,
-                        padding: EdgeInsetsDirectional.symmetric(horizontal: 5),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadiusDirectional.circular(5),
-                          border: Border.all(
-                            color: pillBorderColor,
-                            width: 1.5,
-                          ),
-                          color: pillBgColor,
+        bool showIcon = percent.abs() < 5;
+        return AnimatedScale(
+          curve: showIcon ? Curves.easeInOutCubicEmphasized : ElasticOutCurve(0.6),
+          duration:
+              showIcon ? const Duration(milliseconds: 700) : const Duration(milliseconds: 1300),
+          scale: showIcon && isTouched == false
+              ? 0
+              : (showLabels || isTouched ? (showIcon ? 1 : scale) : 0),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 500),
+            child: Container(
+              key: ValueKey('${iconName}_${pack.pluginId ?? "default"}'),
+              height: 45,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: badgeBorderColor,
+                  width: 2.5,
+                ),
+              ),
+              child: Stack(
+                alignment: AlignmentDirectional.center,
+                children: [
+                  AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: this.scale == 1 ? 0 : 1,
+                    child: Center(
+                      child: Transform.translate(
+                        offset: Offset(
+                          0,
+                          totalPercentAccumulated - percent / 2 < 50 ? -34 : 34,
                         ),
-                        child: Center(
-                          child: MediaQuery(
-                            child: TextFont(
-                              text: convertToPercent(percent),
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              textAlign: TextAlign.center,
-                              textColor: pillTextColor,
+                        child: IntrinsicWidth(
+                          child: Container(
+                            height: 20,
+                            padding: const EdgeInsetsDirectional.symmetric(horizontal: 5),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadiusDirectional.circular(5),
+                              border: Border.all(
+                                color: pillBorderColor,
+                                width: 1.5,
+                              ),
+                              color: pillBgColor,
                             ),
-                            data: MediaQuery.of(context)
-                                .copyWith(textScaleFactor: 1.0),
+                            child: Center(
+                              child: MediaQuery(
+                                child: TextFont(
+                                  text: convertToPercent(percent),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  textAlign: TextAlign.center,
+                                  textColor: pillTextColor,
+                                ),
+                                data: MediaQuery.of(context)
+                                    .copyWith(textScaleFactor: 1.0),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: iconOuterBg,
-                ),
-                child: Center(
-                  child: Container(
+                  Container(
                     decoration: BoxDecoration(
-                      color: iconInnerBg,
                       shape: BoxShape.circle,
+                      color: iconOuterBg,
                     ),
-                    padding: EdgeInsetsDirectional.all(8),
-                    child: pro != null
-                        ? (() {
-                            final ResolvedCategoryIcon resolved =
-                                CategoryIconResolver.resolve(
-                              style: isPocket
-                                  ? ProStyle.pocketGlass
-                                  : ProStyle.okx,
-                              iconName: iconName,
-                              categoryName: categoryName,
-                              isIncome: isIncome,
-                            );
-                            return Icon(
-                              resolved.icon,
-                              size: 24,
-                              fill: resolved.fill,
-                              weight: resolved.weight,
-                              color: vectorIconColor,
-                            );
-                          })()
-                        : (hasEmoji
-                            ? Container()
-                            : CacheCategoryIcon(
+                    child: Center(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: iconInnerBg,
+                          shape: BoxShape.circle,
+                        ),
+                        padding: const EdgeInsetsDirectional.all(8),
+                        child: hasEmoji
+                            ? const SizedBox.shrink()
+                            : EzCategoryGraphic(
                                 iconName: iconName,
-                                size: 34,
                                 categoryName: categoryName,
                                 isIncome: isIncome,
-                              )),
+                                size: pro != null ? 24 : 28,
+                                color: vectorIconColor,
+                              ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              (pro == null && hasEmoji)
-                  ? EmojiIcon(
+                  if (hasEmoji)
+                    EmojiIcon(
                       emojiIconName: emojiIconName,
                       size: 34 * 0.7,
-                    )
-                  : SizedBox.shrink(),
-            ],
+                    ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

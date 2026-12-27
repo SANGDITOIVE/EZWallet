@@ -20,6 +20,8 @@ import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/app_icon_presets.dart';
 import 'package:budget/v2_features/home/quick_categories_service.dart';
+import 'package:budget/v2_features/plugins/pages/plugins_hub_entry.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -609,12 +611,26 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
         MediaQuery.sizeOf(context).height > MIN_HEIGHT_FOR_HEADER &&
             getPlatform() != PlatformOS.isIOS;
     final bool isShortHeader = appStateSettings['forceSmallHeader'] == true;
-    final bool isOutlinedIcons = appStateSettings['outlinedIcons'] == true;
-    final String currentFont =
-        fontNameDisplayFilter(appStateSettings['font'].toString());
     final bool highContrast = appStateSettings['increaseTextContrast'] == true;
 
-    return SettingGroupCard(
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        AssetPackRuntime.activeIconPack,
+        AssetPackRuntime.activeFontPack,
+        AssetPackRuntime.activeDecorations,
+      ]),
+      builder: (context, _) {
+        final activeIcon = AssetPackRuntime.activeIconPack.value;
+        final activeFont = AssetPackRuntime.activeFontPack.value;
+        final String currentIconLabel = activeIcon.isActive
+            ? (activeIcon.name ?? 'Custom')
+            : 'EzLucide';
+        final String currentFont = activeFont.isCustomActive
+            ? (activeFont.name ??
+                fontNameDisplayFilter(activeFont.effectiveFontFamily))
+            : fontNameDisplayFilter(appStateSettings['font'].toString());
+
+        return SettingGroupCard(
       title: 'settings_v3.appearance.tab_layout'.tr(),
       children: <Widget>[
         SettingRow.nav(
@@ -687,29 +703,12 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
         SettingRow.value(
           title: 'icon-style'.tr(),
           icon: Icons.star_outline_rounded,
-          valueText: isOutlinedIcons ? 'outlined'.tr() : 'rounded'.tr(),
+          valueText: currentIconLabel,
           highlighted: _isHighlighted('appearance.icon_style'),
           onTap: () {
-            openBottomSheet(
-              context,
-              PopupFramework(
-                title: 'icon-style'.tr(),
-                child: RadioItems(
-                  items: const <String>['rounded', 'outlined'],
-                  initial: isOutlinedIcons ? 'outlined' : 'rounded',
-                  displayFilter: (String v) => v.tr(),
-                  onChanged: (String v) async {
-                    await updateSettings(
-                      'outlinedIcons',
-                      v == 'outlined',
-                      updateGlobalState: false,
-                    );
-                    navBarIconsData = getNavBarIconsData();
-                    if (context.mounted) {
-                      RestartApp.restartApp(context);
-                    }
-                  },
-                ),
+            Navigator.of(context).push(
+              ProPageRoute<void>(
+                builder: (_) => const PluginsHubPage(initialTab: 2),
               ),
             );
           },
@@ -719,8 +718,8 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
           icon: Icons.font_download_outlined,
           valueText: currentFont,
           highlighted: _isHighlighted('appearance.font'),
-          onTap: () {
-            openFontPicker(context);
+          onTap: () async {
+            await openFontPicker(context);
           },
         ),
         SettingRow.toggle(
@@ -740,6 +739,8 @@ class _AppearanceHubPageState extends State<AppearanceHubPage> {
         ),
         if (isTabletWindowOf(context)) _buildTabletDockSection(context),
       ],
+    );
+      },
     );
   }
 

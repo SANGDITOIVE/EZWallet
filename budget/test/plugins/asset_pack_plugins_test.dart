@@ -72,7 +72,7 @@ void main() {
       );
       expect(AssetPackRuntime.activeIconPack.value.pluginId, 'icon-pack-a');
       expect(
-        AssetPackRuntime.activeIconPack.value.resolveFontIcon('food')?.codePoint,
+        AssetPackRuntime.activeIconPack.value.resolveFontCodepoint('food'),
         0xe56c,
       );
 
@@ -85,7 +85,7 @@ void main() {
       );
       expect(AssetPackRuntime.activeIconPack.value.pluginId, 'icon-pack-b');
       expect(
-        AssetPackRuntime.activeIconPack.value.resolveFontIcon('food'),
+        AssetPackRuntime.activeIconPack.value.resolveFontCodepoint('food'),
         isNull,
       );
 

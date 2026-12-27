@@ -5,7 +5,9 @@ import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart'
 import 'package:flutter/material.dart';
 
 /// Registry of EZWallet Pro 3D WebP renders resolved dynamically from the
-/// `icon-pack-pro-3d` plugin when installed and active (keeps APK lean).
+/// `icon-pack-pro-3d` plugin when installed and enabled (keeps APK lean).
+/// Never renders an invisible blank box when inactive — always renders
+/// the caller-provided [fallback] (or `SizedBox.shrink()`).
 @immutable
 class ProAssets {
   const ProAssets({required this.isDark});
@@ -32,8 +34,8 @@ class ProAssets {
 
   static const List<String> allBundledPaths = <String>[];
 
-  /// Renders the image from the active `icon-pack-pro-3d` plugin if active,
-  /// otherwise renders an empty zero-cost box cleanly.
+  /// Reactively renders the image from the enabled `icon-pack-pro-3d` decoration
+  /// pack, or [fallback] (default `SizedBox.shrink()`) when disabled/missing.
   static Widget image(
     String path, {
     double? width,
@@ -42,25 +44,31 @@ class ProAssets {
     BoxFit fit = BoxFit.contain,
     AlignmentGeometry alignment = Alignment.center,
     BorderRadius? borderRadius,
+    Widget? fallback,
   }) {
-    final File? file = AssetPackRuntime.activeIconPack.value.resolveImageFile(path);
-    if (file == null) {
-      return SizedBox(width: width, height: height);
-    }
-    final Widget img = Image.file(
-      file,
-      width: width,
-      height: height,
-      cacheWidth: cacheWidth,
-      fit: fit,
-      alignment: alignment,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.medium,
-      errorBuilder: (_, __, ___) => SizedBox(width: width, height: height),
+    return ValueListenableBuilder<Map<String, ActiveDecorationPackState>>(
+      valueListenable: AssetPackRuntime.activeDecorations,
+      builder: (context, _, __) {
+        final File? file = AssetPackRuntime.resolvePro3dImage(path);
+        if (file == null) {
+          return fallback ?? const SizedBox.shrink();
+        }
+        final Widget img = Image.file(
+          file,
+          width: width,
+          height: height,
+          cacheWidth: cacheWidth,
+          fit: fit,
+          alignment: alignment,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => fallback ?? const SizedBox.shrink(),
+        );
+        if (borderRadius != null) {
+          return ClipRRect(borderRadius: borderRadius, child: img);
+        }
+        return img;
+      },
     );
-    if (borderRadius != null) {
-      return ClipRRect(borderRadius: borderRadius, child: img);
-    }
-    return img;
   }
 }

@@ -287,7 +287,9 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     print("Rebuilt Material App");
-    return MaterialApp(
+    return ValueListenableBuilder<ActiveFontPackState>(
+      valueListenable: AssetPackRuntime.activeFontPack,
+      builder: (context, _, __) => MaterialApp(
       showPerformanceOverlay: kProfileMode,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
@@ -414,6 +416,7 @@ class App extends StatelessWidget {
         }
       },
       // ),
+    ),
     );
   }
 }

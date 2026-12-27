@@ -3,9 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/layout/nav_tokens.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/core/theme/pro_assets.dart';
+import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/functions.dart';
@@ -340,25 +343,57 @@ class ExtendedUtilitiesView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       pro != null
-                          ? ShaderMask(
-                              shaderCallback: (Rect bounds) =>
-                                  const RadialGradient(
-                                center: Alignment.center,
-                                radius: 0.54,
-                                colors: <Color>[
-                                  Colors.white,
-                                  Colors.white,
-                                  Colors.transparent,
-                                ],
-                                stops: <double>[0.0, 0.72, 1.0],
-                              ).createShader(bounds),
-                              blendMode: BlendMode.dstIn,
-                              child: ProAssets.image(
-                                ProAssets.of(context).badgeEz,
-                                width: 48,
-                                height: 48,
-                                cacheWidth: 192,
-                              ),
+                          ? ValueListenableBuilder<
+                              Map<String, ActiveDecorationPackState>>(
+                              valueListenable:
+                                  AssetPackRuntime.activeDecorations,
+                              builder: (context, _, __) {
+                                final Widget fallbackBadge = Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: pro.isDark
+                                        ? pro.brandLimeSoft
+                                        : pro.bgElevated,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: pro.borderSubtle,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      EzLucide.layoutGrid,
+                                      size: 24,
+                                      color: proIconColor(context),
+                                    ),
+                                  ),
+                                );
+                                if (!AssetPackRuntime.isPro3dActive) {
+                                  return fallbackBadge;
+                                }
+                                return ShaderMask(
+                                  shaderCallback: (Rect bounds) =>
+                                      const RadialGradient(
+                                    center: Alignment.center,
+                                    radius: 0.54,
+                                    colors: <Color>[
+                                      Colors.white,
+                                      Colors.white,
+                                      Colors.transparent,
+                                    ],
+                                    stops: <double>[0.0, 0.72, 1.0],
+                                  ).createShader(bounds),
+                                  blendMode: BlendMode.dstIn,
+                                  child: ProAssets.image(
+                                    ProAssets.of(context).badgeEz,
+                                    width: 48,
+                                    height: 48,
+                                    cacheWidth: 192,
+                                    fallback: fallbackBadge,
+                                  ),
+                                );
+                              },
                             )
                           : Container(
                               width: 48,
@@ -932,6 +967,12 @@ class _SpendingSummaryHeroCard extends StatelessWidget {
                         height: 88,
                         cacheWidth: 512,
                         borderRadius: BorderRadius.circular(14),
+                        fallback: const SizedBox(
+                          width: 108,
+                          height: 84,
+                          child: CustomPaint(
+                              painter: _HeroStatsIllustrationPainter()),
+                        ),
                       )
                     : const SizedBox(
                         width: 108,

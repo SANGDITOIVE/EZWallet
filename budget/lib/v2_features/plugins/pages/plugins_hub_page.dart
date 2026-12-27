@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/core/theme/ez_icon.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/demoModeManager.dart';
@@ -23,7 +25,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class PluginsHubPage extends StatefulWidget {
-  const PluginsHubPage({super.key});
+  const PluginsHubPage({
+    super.key,
+    this.initialTab = 0,
+    this.initialCategory = PluginStoreCategory.all,
+  });
+
+  final int initialTab;
+  final PluginStoreCategory initialCategory;
 
   @override
   State<PluginsHubPage> createState() => _PluginsHubPageState();
@@ -33,8 +42,8 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   late final PluginManager _manager;
   late final PluginRegistryService _registryService;
 
-  int _activeTab = 0; // 0 = Đã cài, 1 = Khám phá
-  PluginStoreCategory _selectedCategory = PluginStoreCategory.all;
+  late int _activeTab = widget.initialTab.clamp(0, 2); // 0 = Đã cài, 1 = Khám phá, 2 = Trạng thái
+  late PluginStoreCategory _selectedCategory = widget.initialCategory;
   bool _loading = true;
   bool _loadingCatalog = false;
   bool _busy = false;
@@ -242,9 +251,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     IconData? fallbackOverride,
   }) {
     final String? artPath = PluginCatalogMeta.artAssetPathOf(pluginId);
+    final bool isFullColor = PluginCatalogMeta.isFullColorArt(pluginId);
     final IconData fallbackIcon =
         fallbackOverride ?? PluginCatalogMeta.fallbackIconOf(pluginId);
-    final double glyphSize = (size * 0.62).clamp(24.0, 36.0);
+    final double glyphSize =
+        (size * (isFullColor ? 0.78 : 0.62)).clamp(24.0, 42.0);
 
     Widget iconFallback() => Icon(
           fallbackIcon,
@@ -262,17 +273,226 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       ),
       alignment: Alignment.center,
       child: artPath != null
-          ? Image.asset(
-              artPath,
-              width: glyphSize,
-              height: glyphSize,
-              fit: BoxFit.contain,
-              color: t.textPrimary,
-              colorBlendMode: BlendMode.srcIn,
-              filterQuality: FilterQuality.medium,
-              errorBuilder: (_, __, ___) => iconFallback(),
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular((radius - 3).clamp(0.0, 24.0)),
+              child: Image.asset(
+                artPath,
+                width: glyphSize,
+                height: glyphSize,
+                fit: BoxFit.contain,
+                color: isFullColor ? null : t.textPrimary,
+                colorBlendMode: isFullColor ? null : BlendMode.srcIn,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, __, ___) => iconFallback(),
+              ),
             )
           : iconFallback(),
+    );
+  }
+
+  Widget _buildAssetPreviewCard(
+    PluginThemeSnapshot t,
+    String pluginId, {
+    InstalledPlugin? installed,
+  }) {
+    final String? previewUrl = PluginCatalogMeta.previewImageUrlOf(pluginId);
+    if (previewUrl == null) return const SizedBox.shrink();
+
+    final meta = PluginCatalogMeta.forId(pluginId);
+    final bool isInstalledActive =
+        installed != null && AssetPackRuntime.isPluginActive(pluginId);
+
+    Widget offlineFallback() => Container(
+          color: t.bgElevated,
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              _pluginArtwork(t, pluginId, size: 58, radius: 14),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Xem trước khi có mạng',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      meta.shortTagline,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: t.textSecondary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: t.bgElevated,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: t.borderSubtle, width: 0.75),
+            ),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Image.network(
+                previewUrl,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      offlineFallback(),
+                      const Align(
+                        alignment: Alignment.bottomCenter,
+                        child: LinearProgressIndicator(minHeight: 2),
+                      ),
+                    ],
+                  );
+                },
+                errorBuilder: (_, __, ___) => offlineFallback(),
+              ),
+            ),
+          ),
+        ),
+        if (isInstalledActive &&
+            meta.category == PluginStoreCategory.iconPack) ...[
+          const SizedBox(height: 10),
+          _buildLiveIconSpecimenRow(t, label: 'Đang hiển thị trực tiếp'),
+        ] else if (isInstalledActive &&
+            meta.category == PluginStoreCategory.fontPack) ...[
+          const SizedBox(height: 10),
+          _buildLiveFontSpecimenCard(t, label: 'Đang hiển thị trực tiếp'),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildLiveIconSpecimenRow(
+    PluginThemeSnapshot t, {
+    required String label,
+  }) {
+    const samples = <(String, String)>[
+      ('mi:restaurant', 'Ăn uống'),
+      ('mi:local_cafe', 'Cà phê'),
+      ('mi:directions_car', 'Xe cộ'),
+      ('mi:shopping_bag', 'Mua sắm'),
+      ('mi:payments', 'Thu nhập'),
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: t.bgElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.borderSubtle, width: 0.75),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: t.textTertiary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              for (final s in samples)
+                Column(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: t.surface,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: t.borderSubtle, width: 0.75),
+                      ),
+                      alignment: Alignment.center,
+                      child: EzCategoryGraphic(
+                        iconName: s.$1,
+                        categoryName: s.$2,
+                        size: 21,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      s.$2,
+                      style: TextStyle(fontSize: 10.5, color: t.textSecondary),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveFontSpecimenCard(
+    PluginThemeSnapshot t, {
+    required String label,
+  }) {
+    final String activeFont = AssetPackRuntime.effectiveFontFamily;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: t.bgElevated,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: t.borderSubtle, width: 0.75),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$label · $activeFont',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: t.textTertiary,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '12.500.000 ₫  ·  Chi tiêu tháng 12',
+            style: TextStyle(
+              fontFamily: activeFont,
+              fontFamilyFallback: const ['Inter'],
+              fontSize: 16.5,
+              fontWeight: FontWeight.w700,
+              color: t.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -357,6 +577,10 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     ),
                   ],
                 ),
+                if (PluginCatalogMeta.previewImageUrlOf(entry.id) != null) ...[
+                  const SizedBox(height: 16),
+                  _buildAssetPreviewCard(t, entry.id, installed: existing),
+                ],
                 if (escalation.hasEscalation) ...[
                   const SizedBox(height: 14),
                   Container(
@@ -425,56 +649,120 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   ),
                 ],
                 const SizedBox(height: 18),
-                Text(
-                  'Tiện ích này sẽ làm gì',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: t.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ...entry.permissions.map(
-                  (p) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Container(
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: t.textTertiary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            _permissionLabel(p),
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              color: t.textSecondary,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                      ],
+                if (entry.permissions.isEmpty) ...[
+                  Text(
+                    'Gói này thay đổi gì?',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
                     ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _buildConsentSummary(entry),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: t.textTertiary,
-                    height: 1.4,
+                  const SizedBox(height: 10),
+                  ...PluginCatalogMeta.forId(entry.id).whatChanges.map(
+                        (line) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: t.textTertiary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  line,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: t.textSecondary,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  if (PluginCatalogMeta.forId(entry.id).usageNote != null) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: t.bgElevated,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: t.borderSubtle, width: 0.75),
+                      ),
+                      child: Text(
+                        PluginCatalogMeta.forId(entry.id).usageNote!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: t.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ] else ...[
+                  Text(
+                    'Tiện ích này sẽ làm gì',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  ...entry.permissions.map(
+                    (p) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Container(
+                              width: 5,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                color: t.textTertiary,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _permissionLabel(p),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: t.textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _buildConsentSummary(entry),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: t.textTertiary,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Text(
                   isUpdate
@@ -715,7 +1003,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       ),
       builder: (ctx) {
         return SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -748,6 +1036,10 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     ),
                   ],
                 ),
+                if (PluginCatalogMeta.previewImageUrlOf(plugin.pluginId) != null) ...[
+                  const SizedBox(height: 14),
+                  _buildAssetPreviewCard(t, plugin.pluginId, installed: plugin),
+                ],
                 const SizedBox(height: 12),
                 Container(
                   width: double.infinity,
@@ -801,25 +1093,53 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   ),
                   const SizedBox(height: 14),
                 ],
-                Text(
-                  'Quyền đang dùng',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: t.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (manifest != null)
-                  ...manifest.permissions.map(
-                    (p) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        '• ${_permissionLabel(p)}',
-                        style: TextStyle(fontSize: 13, color: t.textSecondary),
-                      ),
+                if (manifest != null && manifest.permissions.isEmpty) ...[
+                  Text(
+                    'Gói này thay đổi gì?',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  ...PluginCatalogMeta.forId(plugin.pluginId).whatChanges.map(
+                        (line) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            '• $line',
+                            style: TextStyle(fontSize: 13, color: t.textSecondary, height: 1.4),
+                          ),
+                        ),
+                      ),
+                  if (PluginCatalogMeta.forId(plugin.pluginId).usageNote != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      PluginCatalogMeta.forId(plugin.pluginId).usageNote!,
+                      style: TextStyle(fontSize: 12.5, color: t.textTertiary, height: 1.4),
+                    ),
+                  ],
+                ] else ...[
+                  Text(
+                    'Quyền đang dùng',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (manifest != null)
+                    ...manifest.permissions.map(
+                      (p) => Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          '• ${_permissionLabel(p)}',
+                          style: TextStyle(fontSize: 13, color: t.textSecondary),
+                        ),
+                      ),
+                    ),
+                ],
                 if (manifest != null && manifest.networkDomains.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -1082,12 +1402,28 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   Future<void> _openPlugin(InstalledPlugin plugin) async {
     try {
       final manifest = PluginManifest.fromJsonString(plugin.manifestJson);
+      final role = classifyPackRole(plugin.pluginId, manifest.kind);
+      if (role == AssetPackRole.pro3d || role == AssetPackRole.festive) {
+        final bool nextEnable = !AssetPackRuntime.isPluginActive(plugin.pluginId);
+        await AssetPackRuntime.toggleDecorationPack(
+          plugin,
+          enable: nextEnable,
+          manager: _manager,
+        );
+        _showToast(
+          nextEnable
+              ? 'Đã bật "${plugin.name}".'
+              : 'Đã tắt "${plugin.name}".',
+        );
+        if (mounted) setState(() {});
+        return;
+      }
       if (manifest.kind == PluginKind.iconPack) {
         final active =
             AssetPackRuntime.activeIconPack.value.pluginId == plugin.pluginId;
         if (active) {
           await AssetPackRuntime.deactivateIconPack();
-          _showToast('Đã tắt gói icon — trở về Lucide mặc định.');
+          _showToast('Đã tắt gói icon — trở về EzLucide mặc định.');
         } else {
           await AssetPackRuntime.activateIconPack(plugin, manager: _manager);
           _showToast('Đã áp dụng gói icon "${plugin.name}".');
@@ -1321,6 +1657,12 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
             selected: _activeTab == 1,
             onTap: () => setState(() => _activeTab = 1),
           ),
+          _buildSegmentItem(
+            t,
+            label: 'Trạng thái',
+            selected: _activeTab == 2,
+            onTap: () => setState(() => _activeTab = 2),
+          ),
         ],
       ),
     );
@@ -1490,8 +1832,10 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         ],
                         if (_activeTab == 0)
                           ..._buildInstalledTab(context, t)
+                        else if (_activeTab == 1)
+                          ..._buildCatalogTab(context, t)
                         else
-                          ..._buildCatalogTab(context, t),
+                          ..._buildStatusTab(context, t),
                       ],
                     ),
                   ),
@@ -1656,9 +2000,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       description = PluginCatalogMeta.forId(plugin.pluginId).shortTagline;
     }
 
-    final bool isActivePack =
-        plugin.pluginId == AssetPackRuntime.activeIconPack.value.pluginId ||
-            plugin.pluginId == AssetPackRuntime.activeFontPack.value.pluginId;
+    final bool isActivePack = AssetPackRuntime.isPluginActive(plugin.pluginId);
     String? statusNote;
     Color? statusColor;
     if (isRevoked) {
@@ -1939,6 +2281,389 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     return widgets;
   }
 
+  List<Widget> _buildStatusTab(BuildContext context, PluginThemeSnapshot t) {
+    final List<InstalledPlugin> categoryIconPacks = <InstalledPlugin>[];
+    final List<InstalledPlugin> fontPacks = <InstalledPlugin>[];
+    final List<InstalledPlugin> decorPacks = <InstalledPlugin>[];
+
+    for (final plugin in _plugins) {
+      if (!plugin.enabled || plugin.installState == 'missing_files') continue;
+      PluginKind kind = PluginKind.app;
+      try {
+        kind = PluginManifest.fromJsonString(plugin.manifestJson).kind;
+      } catch (_) {}
+      final role = classifyPackRole(plugin.pluginId, kind);
+      if (role == AssetPackRole.categoryIcons) {
+        categoryIconPacks.add(plugin);
+      } else if (role == AssetPackRole.font) {
+        fontPacks.add(plugin);
+      } else if (role == AssetPackRole.pro3d || role == AssetPackRole.festive) {
+        decorPacks.add(plugin);
+      }
+    }
+
+    Widget radioRow({
+      required String title,
+      required String subtitle,
+      required bool selected,
+      required VoidCallback onTap,
+      Widget? leading,
+    }) {
+      return InkWell(
+        onTap: _busy ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              if (leading != null) ...[
+                leading,
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 12, color: t.textTertiary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                selected ? EzLucide.circleCheck : Icons.circle_outlined,
+                size: 21,
+                color: selected ? t.income : t.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget sectionExploreLink(String label, PluginStoreCategory cat) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: () {
+            setState(() {
+              _selectedCategory = cat;
+              _activeTab = 1;
+            });
+          },
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: t.accent,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return [
+      AnimatedBuilder(
+        animation: Listenable.merge([
+          AssetPackRuntime.activeIconPack,
+          AssetPackRuntime.activeFontPack,
+          AssetPackRuntime.activeDecorations,
+        ]),
+        builder: (context, _) {
+          final activeIcon = AssetPackRuntime.activeIconPack.value;
+          final activeFont = AssetPackRuntime.activeFontPack.value;
+          final activeDecors = AssetPackRuntime.activeDecorations.value;
+          final showMergeWarning = AssetPackRuntime.hasCombinedVisualOverlays;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showMergeWarning) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: t.warningSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: t.warning.withOpacity(0.4),
+                      width: 0.75,
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(EzLucide.alertTriangle, size: 18, color: t.warning),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Đang bật kết hợp nhiều gói đồ họa / trang trí cùng lúc. Một số màn hình có thể hiển thị chưa tối ưu — bạn có thể tắt bất kỳ lúc nào tại đây.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: t.warning,
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 8),
+                child: Text(
+                  'Gói Icon danh mục (tối đa 1 bộ)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: t.textSecondary,
+                  ),
+                ),
+              ),
+              _surfaceWrapper(
+                context: context,
+                t: t,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                      child: _buildLiveIconSpecimenRow(
+                        t,
+                        label: activeIcon.isActive
+                            ? 'Đang dùng: ${activeIcon.name}'
+                            : 'Đang dùng: EzLucide (Mặc định)',
+                      ),
+                    ),
+                    radioRow(
+                      title: 'EzLucide (Mặc định)',
+                      subtitle: 'Nét mảnh đơn sắc, đồng bộ toàn bộ tab',
+                      selected: !activeIcon.isActive,
+                      onTap: () async {
+                        await AssetPackRuntime.deactivateIconPack();
+                        if (mounted) setState(() {});
+                      },
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: t.bgElevated,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: t.borderSubtle, width: 0.75),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(EzLucide.layoutGrid, size: 20, color: t.textPrimary),
+                      ),
+                    ),
+                    for (final pack in categoryIconPacks) ...[
+                      Divider(height: 0.75, thickness: 0.75, indent: 66, color: t.borderSubtle),
+                      radioRow(
+                        title: pack.name,
+                        subtitle: PluginCatalogMeta.forId(pack.pluginId).shortTagline,
+                        selected: activeIcon.pluginId == pack.pluginId,
+                        leading: _pluginArtwork(t, pack.pluginId, size: 40, radius: 11),
+                        onTap: () async {
+                          try {
+                            await AssetPackRuntime.activateIconPack(pack, manager: _manager);
+                            if (mounted) {
+                              _showToast('Đã áp dụng gói icon "${pack.name}".');
+                              setState(() {});
+                            }
+                          } catch (e) {
+                            if (mounted) _showToast('Không thể bật gói icon: $e');
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              sectionExploreLink('Khám phá thêm gói Icon', PluginStoreCategory.iconPack),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 8),
+                child: Text(
+                  'Gói Font chữ (tối đa 1 bộ)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: t.textSecondary,
+                  ),
+                ),
+              ),
+              _surfaceWrapper(
+                context: context,
+                t: t,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                      child: _buildLiveFontSpecimenCard(t, label: 'Mẫu chữ đang dùng'),
+                    ),
+                    radioRow(
+                      title: 'Inter (Mặc định)',
+                      subtitle: 'Hỗ trợ đầy đủ tiếng Việt & số rõ nét',
+                      selected: !activeFont.isCustomActive,
+                      onTap: () async {
+                        await AssetPackRuntime.deactivateFontPack();
+                        if (mounted) setState(() {});
+                      },
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: t.bgElevated,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(color: t.borderSubtle, width: 0.75),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'Aa',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                            color: t.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    for (final pack in fontPacks) ...[
+                      Divider(height: 0.75, thickness: 0.75, indent: 66, color: t.borderSubtle),
+                      radioRow(
+                        title: pack.name,
+                        subtitle: PluginCatalogMeta.forId(pack.pluginId).shortTagline,
+                        selected: activeFont.pluginId == pack.pluginId,
+                        leading: _pluginArtwork(t, pack.pluginId, size: 40, radius: 11),
+                        onTap: () async {
+                          try {
+                            await AssetPackRuntime.activateFontPack(pack, manager: _manager);
+                            if (mounted) {
+                              _showToast('Đã áp dụng font "${pack.name}".');
+                              setState(() {});
+                            }
+                          } catch (e) {
+                            if (mounted) _showToast('Không thể bật font: $e');
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              sectionExploreLink('Khám phá thêm gói Font', PluginStoreCategory.fontPack),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 8),
+                child: Text(
+                  'Đồ họa 3D & Trang trí (bật kết hợp được)',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: t.textSecondary,
+                  ),
+                ),
+              ),
+              _surfaceWrapper(
+                context: context,
+                t: t,
+                child: decorPacks.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          'Chưa cài gói Đồ họa 3D hoặc Trang Trí Lễ Hội nào.',
+                          style: TextStyle(fontSize: 13, color: t.textSecondary),
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          for (int i = 0; i < decorPacks.length; i++) ...[
+                            Builder(
+                              builder: (_) {
+                                final pack = decorPacks[i];
+                                final isOn = activeDecors.containsKey(pack.pluginId);
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      _pluginArtwork(t, pack.pluginId, size: 40, radius: 11),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              pack.name,
+                                              style: TextStyle(
+                                                fontSize: 14.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: t.textPrimary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              PluginCatalogMeta.forId(pack.pluginId).shortTagline,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(fontSize: 12, color: t.textTertiary),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Switch.adaptive(
+                                        value: isOn,
+                                        activeColor: t.accent,
+                                        onChanged: (next) async {
+                                          try {
+                                            await AssetPackRuntime.toggleDecorationPack(
+                                              pack,
+                                              enable: next,
+                                              manager: _manager,
+                                            );
+                                            if (mounted) setState(() {});
+                                          } catch (e) {
+                                            if (mounted) {
+                                              _showToast('Không thể đổi trạng thái: $e');
+                                            }
+                                          }
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            if (i < decorPacks.length - 1)
+                              Divider(
+                                height: 0.75,
+                                thickness: 0.75,
+                                indent: 66,
+                                color: t.borderSubtle,
+                              ),
+                          ],
+                        ],
+                      ),
+              ),
+              sectionExploreLink('Khám phá Đồ họa & Trang trí', PluginStoreCategory.decor),
+            ],
+          );
+        },
+      ),
+    ];
+  }
+
   Widget _buildCatalogRow(
     BuildContext context,
     PluginThemeSnapshot t,
@@ -1957,6 +2682,9 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
 
     final bool showInstallAction =
         !isRevoked && (!isInstalled || hasUpdate || isMissing);
+    final bool isAssetPack = PluginCatalogMeta.isAssetPackId(entry.id);
+    final bool isActivePack =
+        isInstalled && AssetPackRuntime.isPluginActive(entry.id);
     final String buttonLabel = hasUpdate
         ? 'Cập nhật'
         : isMissing
@@ -1964,7 +2692,9 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
             : isRevoked
                 ? 'Đã khóa'
                 : isInstalled
-                    ? 'Mở'
+                    ? (isAssetPack
+                        ? (isActivePack ? 'Đang dùng' : 'Bật')
+                        : 'Mở')
                     : 'Cài';
 
     final String subtitle = entry.description.isNotEmpty
@@ -1976,9 +2706,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           ? null
           : () => showInstallAction
               ? _installFromCatalog(entry, existing: existing)
-              : (existing != null && existing.enabled
-                  ? _openPlugin(existing)
-                  : _showPluginActionsSheet(existing!)),
+              : _showInstalledInfoSheet(existing!),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: Row(

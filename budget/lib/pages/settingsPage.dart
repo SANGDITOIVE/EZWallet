@@ -1,5 +1,12 @@
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/core/theme/ez_lucide.dart';
+import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_data/plugins/plugin_dao.dart';
+import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
+import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
+import 'package:budget/v2_features/plugins/pages/plugins_hub_entry.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
+import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/features/settings/pages/settings_control_center.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
@@ -822,14 +829,18 @@ class FontPickerSetting extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(
               horizontal: 16, vertical: 10),
-          child: Builder(builder: (context) {
-            String displayFontName =
-                fontNameDisplayFilter(appStateSettings["font"].toString());
-            return TextFont(
-              text: displayFontName,
-              fontSize: 14,
-            );
-          }),
+          child: ValueListenableBuilder<ActiveFontPackState>(
+            valueListenable: AssetPackRuntime.activeFontPack,
+            builder: (context, pack, _) {
+              final String displayFontName = pack.isCustomActive
+                  ? (pack.name ?? fontNameDisplayFilter(pack.effectiveFontFamily))
+                  : fontNameDisplayFilter(appStateSettings["font"].toString());
+              return TextFont(
+                text: displayFontName,
+                fontSize: 14,
+              );
+            },
+          ),
         ),
       ),
       onTap: () {
@@ -839,32 +850,189 @@ class FontPickerSetting extends StatelessWidget {
   }
 }
 
-void openFontPicker(BuildContext context) {
+Future<void> openFontPicker(BuildContext context) async {
+  List<InstalledPlugin> installedFontPacks = const <InstalledPlugin>[];
+  if (!kIsWeb) {
+    try {
+      final all = await database.getAllInstalledPlugins();
+      installedFontPacks = all.where((p) {
+        if (!p.enabled || p.installState == 'missing_files') return false;
+        try {
+          return PluginManifest.fromJsonString(p.manifestJson).kind ==
+              PluginKind.fontPack;
+        } catch (_) {
+          return false;
+        }
+      }).toList();
+    } catch (_) {}
+  }
+  if (!context.mounted) return;
+
+  final ActiveFontPackState activePack = AssetPackRuntime.activeFontPack.value;
+  final String currentRawFont = appStateSettings["font"].toString();
+  final List<String> builtInFonts = const <String>[
+    kDefaultFontFamily,
+    kDefaultMonoFontFamily,
+    "(Platform)",
+  ];
+  final ProTokens pro = ProTokens.of(context);
+
   openBottomSheet(
     context,
     PopupFramework(
       title: "font".tr(),
-      child: RadioItems(
-        itemsAreFonts: true,
-        items: [
-          // These values match that of pubspec font family
-          "Inconsolata",
-          "Inter",
-          // SF Pro removed - users on iOS can just select Platform font
-          // Inter is the font family fallback
-          "RobotoCondensed",
-          "(Platform)",
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final font in builtInFonts)
+            _FontPickerOptionRow(
+              title: fontNameDisplayFilter(font),
+              subtitle: font == kDefaultFontFamily
+                  ? "Mặc định · Hỗ trợ đầy đủ tiếng Việt"
+                  : (font == kDefaultMonoFontFamily
+                      ? "Đơn cách tối ưu bảng số liệu"
+                      : "Theo phông chữ hệ thống"),
+              fontFamily: font == "(Platform)" ? null : font,
+              selected: !activePack.isCustomActive && currentRawFont == font,
+              onTap: () async {
+                await AssetPackRuntime.deactivateFontPack(
+                  persistSetting: true,
+                  fallbackFont: font,
+                );
+                await updateSettings(
+                  "font",
+                  font,
+                  updateGlobalState: true,
+                  forceGlobalStateUpdate: true,
+                );
+                if (context.mounted) popRoute(context);
+              },
+            ),
+          if (installedFontPacks.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+              child: TextFont(
+                text: "Gói Font đã cài",
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                textColor: pro.textSecondary,
+              ),
+            ),
+            for (final plugin in installedFontPacks)
+              _FontPickerOptionRow(
+                title: plugin.name,
+                subtitle: PluginCatalogMeta.forId(plugin.pluginId).shortTagline,
+                fontFamily: null,
+                selected: activePack.pluginId == plugin.pluginId,
+                onTap: () async {
+                  try {
+                    await AssetPackRuntime.activateFontPack(
+                      plugin,
+                      manager: PluginManager(database),
+                    );
+                    if (context.mounted) popRoute(context);
+                  } catch (_) {
+                    if (context.mounted) popRoute(context);
+                  }
+                },
+              ),
+          ],
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: pro.textPrimary,
+              side: BorderSide(color: pro.borderStrong),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onPressed: () {
+              popRoute(context);
+              pushRoute(
+                context,
+                const PluginsHubPage(
+                  initialTab: 1,
+                  initialCategory: PluginStoreCategory.fontPack,
+                ),
+              );
+            },
+            icon: Icon(EzLucide.download, size: 18, color: pro.textPrimary),
+            label: Text(
+              "Tải thêm font trong Kho Tiện Ích",
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: pro.textPrimary,
+              ),
+            ),
+          ),
         ],
-        initial: appStateSettings["font"].toString(),
-        displayFilter: fontNameDisplayFilter,
-        onChanged: (value) async {
-          updateSettings("font", value, updateGlobalState: true);
-          await Future.delayed(Duration(milliseconds: 50));
-          popRoute(context);
-        },
       ),
     ),
   );
+}
+
+class _FontPickerOptionRow extends StatelessWidget {
+  const _FontPickerOptionRow({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+    this.fontFamily,
+  });
+
+  final String title;
+  final String subtitle;
+  final String? fontFamily;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ProTokens pro = ProTokens.of(context);
+    return Tappable(
+      color: selected ? pro.bgElevated : Colors.transparent,
+      borderRadius: 12,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontFamily: fontFamily,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: pro.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: pro.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              selected ? EzLucide.circleCheck : Icons.circle_outlined,
+              size: 20,
+              color: selected ? pro.income : pro.textTertiary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String fontNameDisplayFilter(String value) {
@@ -878,6 +1046,10 @@ String fontNameDisplayFilter(String value) {
     return "DM Sans";
   } else if (value == "RobotoCondensed") {
     return "Roboto Condensed";
+  } else if (value == "Avenir") {
+    return "Avenir";
+  } else if (value == "Metropolis") {
+    return "Metropolis";
   }
   return value.toString();
 }
