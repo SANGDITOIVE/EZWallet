@@ -77,7 +77,8 @@ class ActiveDecorationPackState {
         .trim()
         .replaceFirst('assets/categories/', '')
         .replaceFirst('assets/pro_3d/', '')
-        .replaceFirst('assets/icons/fun/', '');
+        .replaceFirst('assets/icons/fun/', '')
+        .replaceFirst('poses/', '');
     final direct = imagePaths[cleaned];
     if (direct != null) {
       final f = File(direct);
@@ -167,7 +168,8 @@ class ActiveIconPackState {
         .trim()
         .replaceFirst('assets/categories/', '')
         .replaceFirst('assets/pro_3d/', '')
-        .replaceFirst('assets/icons/fun/', '');
+        .replaceFirst('assets/icons/fun/', '')
+        .replaceFirst('poses/', '');
     final direct = imagePaths[cleaned];
     if (direct != null) {
       final f = File(direct);
@@ -348,6 +350,12 @@ class AssetPackRuntime {
     return pack.resolveImageFile(rawName);
   }
 
+  static File? resolveGingerCatImage(String rawName) {
+    final pack = activeDecorations.value[kPluginIdGingerCat];
+    if (pack == null) return null;
+    return pack.resolveImageFile(rawName);
+  }
+
   static List<String> _parseDecorIds(Object? raw) {
     if (raw is List) {
       return raw
@@ -497,6 +505,18 @@ class AssetPackRuntime {
     final iconsMap = packJson['icons'];
     if (iconsMap is Map) {
       for (final entry in iconsMap.entries) {
+        final val = entry.value?.toString();
+        if (val != null && val.isNotEmpty) {
+          final candidate = File(p.join(versionDir.path, val));
+          if (await candidate.exists()) {
+            imageMap[entry.key.toString()] = candidate.path;
+          }
+        }
+      }
+    }
+    final posesMap = packJson['poses'];
+    if (posesMap is Map) {
+      for (final entry in posesMap.entries) {
         final val = entry.value?.toString();
         if (val != null && val.isNotEmpty) {
           final candidate = File(p.join(versionDir.path, val));

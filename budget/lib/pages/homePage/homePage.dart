@@ -50,6 +50,8 @@ import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/v2_features/charts/charts_dashboard_page.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
+import 'package:budget/v2_features/plugins/ginger_cat/ginger_cat_stage_overlay.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/stocks/widgets/home_market_index_card.dart';
 import 'package:budget/v2_features/stocks/widgets/home_stock_portfolio_card.dart';
 import 'package:flutter/foundation.dart';
@@ -341,18 +343,51 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                                       mainAxisAlignment:
                                           MainAxisAlignment.spaceBetween,
                                       children: [
-                                        HomePageUsername(
-                                          animationControllerHeader:
-                                              _animationControllerHeader,
-                                          animationControllerHeader2:
-                                              _animationControllerHeader2,
-                                          showUsername: showUsername,
-                                          showGreeting: showGreeting,
-                                          enterNameBottomSheet:
-                                              enterNameBottomSheet,
-                                          username:
-                                              appStateSettings["username"] ??
-                                                  "",
+                                        Expanded(
+                                          child: ValueListenableBuilder<
+                                              Map<String,
+                                                  ActiveDecorationPackState>>(
+                                            valueListenable: AssetPackRuntime
+                                                .activeDecorations,
+                                            builder: (context, _, __) {
+                                              final bool gingerActive =
+                                                  AssetPackRuntime
+                                                      .isGingerCatActive;
+                                              final Widget usernameWidget =
+                                                  HomePageUsername(
+                                                animationControllerHeader:
+                                                    _animationControllerHeader,
+                                                animationControllerHeader2:
+                                                    _animationControllerHeader2,
+                                                showUsername: showUsername,
+                                                showGreeting: showGreeting,
+                                                enterNameBottomSheet:
+                                                    enterNameBottomSheet,
+                                                username: appStateSettings[
+                                                        "username"] ??
+                                                    "",
+                                                hideGreetingLinesForStage:
+                                                    gingerActive,
+                                              );
+                                              if (!gingerActive) {
+                                                return usernameWidget;
+                                              }
+                                              return GingerCatStageOverlay(
+                                                animationControllerHeader:
+                                                    _animationControllerHeader,
+                                                animationControllerHeader2:
+                                                    _animationControllerHeader2,
+                                                scrollController:
+                                                    _scrollController,
+                                                showUsername: showUsername,
+                                                showGreeting: showGreeting,
+                                                username: appStateSettings[
+                                                        "username"] ??
+                                                    "",
+                                                child: usernameWidget,
+                                              );
+                                            },
+                                          ),
                                         ),
                                       ],
                                     ),

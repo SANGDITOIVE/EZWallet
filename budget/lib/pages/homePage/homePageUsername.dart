@@ -17,6 +17,7 @@ class HomePageUsername extends StatelessWidget {
   final bool showGreeting;
   final String username;
   final Function enterNameBottomSheet;
+  final bool hideGreetingLinesForStage;
 
   HomePageUsername({
     required this.animationControllerHeader,
@@ -25,6 +26,7 @@ class HomePageUsername extends StatelessWidget {
     required this.showGreeting,
     required this.username,
     required this.enterNameBottomSheet,
+    this.hideGreetingLinesForStage = false,
   });
 
   @override
@@ -49,14 +51,18 @@ class HomePageUsername extends StatelessWidget {
               },
               child: FadeTransition(
                 opacity: animationControllerHeader2,
-                child: PartyHat(
-                  size: 20,
-                  enabled: showUsername,
-                  child: TextFont(
-                    text: getWelcomeMessage(),
-                    fontWeight: FontWeight.w500,
-                    fontSize: 14,
-                    textColor: context.appTokens.textSecondary,
+                child: Opacity(
+                  opacity: hideGreetingLinesForStage ? 0.0 : 1.0,
+                  alwaysIncludeSemantics: !hideGreetingLinesForStage,
+                  child: PartyHat(
+                    size: 20,
+                    enabled: showUsername && !hideGreetingLinesForStage,
+                    child: TextFont(
+                      text: getWelcomeMessage(),
+                      fontWeight: FontWeight.w500,
+                      fontSize: 14,
+                      textColor: context.appTokens.textSecondary,
+                    ),
                   ),
                 ),
               ),
@@ -86,14 +92,19 @@ class HomePageUsername extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 9),
             child: MediaQuery.withNoTextScaling(
-              child: PartyHat(
-                size: 28,
-                enabled: !(showUsername && showGreeting),
-                child: TextFont(
-                  text: !showUsername ? "home".tr() : username,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 28,
-                  textColor: context.appTokens.textPrimary,
+              child: Opacity(
+                opacity: hideGreetingLinesForStage ? 0.0 : 1.0,
+                alwaysIncludeSemantics: !hideGreetingLinesForStage,
+                child: PartyHat(
+                  size: 28,
+                  enabled: !(showUsername && showGreeting) &&
+                      !hideGreetingLinesForStage,
+                  child: TextFont(
+                    text: !showUsername ? "home".tr() : username,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 28,
+                    textColor: context.appTokens.textPrimary,
+                  ),
                 ),
               ),
             ),
