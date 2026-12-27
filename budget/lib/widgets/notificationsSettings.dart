@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:io';
 import 'dart:math';
 
@@ -82,12 +83,8 @@ class _DailyNotificationsSettingsState
           },
           initialValue: appStateSettings["notifications"],
           icon: notificationsEnabled
-              ? appStateSettings["outlinedIcons"]
-                  ? Icons.notifications_outlined
-                  : Icons.notifications_rounded
-              : appStateSettings["outlinedIcons"]
-                  ? Icons.notifications_off_outlined
-                  : Icons.notifications_off_rounded,
+              ? Icons.notifications_rounded
+              : Icons.notifications_off_rounded,
         ),
         AnimatedExpanded(
             expand: notificationsEnabled,
@@ -125,9 +122,7 @@ class _DailyNotificationsSettingsState
                       ),
                     );
                   },
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.notification_important_outlined
-                      : Icons.notification_important_rounded,
+                  icon: Icons.notification_important_rounded,
                 ),
                 AnimatedExpanded(
                   expand: selectedReminderType !=
@@ -168,7 +163,7 @@ class _DailyNotificationsSettingsState
           indent: 20,
           endIndent: 20,
           thickness: 2,
-          color: getColor(context, "dividerColor"),
+          color: ProTokens.of(context).borderSubtle,
         ),
       ],
     );
@@ -209,9 +204,7 @@ class _UpcomingTransactionsNotificationsSettingsState
             return true;
           },
           initialValue: appStateSettings["notificationsUpcomingTransactions"],
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.calendar_month_outlined
-              : Icons.calendar_month_rounded,
+          icon: Icons.calendar_month_rounded,
         ),
         IgnorePointer(
           ignoring: !notificationsEnabled,
@@ -230,7 +223,7 @@ class _UpcomingTransactionsNotificationsSettingsState
                     ? dynamicPastel(context,
                         Theme.of(context).colorScheme.secondaryContainer,
                         amountLight: 0, amountDark: 0.6)
-                    : getColor(context, "lightDarkAccent"),
+                    : ProTokens.of(context).bgElevated,
               ),
               child: ClipRRect(
                 borderRadius: BorderRadiusDirectional.circular(

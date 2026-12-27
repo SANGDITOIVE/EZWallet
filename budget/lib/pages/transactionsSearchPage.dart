@@ -211,9 +211,7 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
                         controller: searchInputController,
                         autoFocus: true,
                         labelText: "search-placeholder".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.search_outlined
-                            : Icons.search_rounded,
+                        icon: Icons.search_rounded,
                         onSubmitted: (value) {
                           setState(() {
                             searchFilters.searchQuery = value;
@@ -250,9 +248,7 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
                           onTap: () {
                             selectDateRange(context);
                           },
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.calendar_month_outlined
-                              : Icons.calendar_month_rounded,
+                          icon: Icons.calendar_month_rounded,
                         ),
                       );
                     }),
@@ -281,9 +277,7 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
                         onTap: () {
                           selectFilters(context);
                         },
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.filter_alt_outlined
-                            : Icons.filter_alt_rounded,
+                        icon: Icons.filter_alt_rounded,
                       ),
                     ),
                     SizedBox(width: 20),
@@ -337,7 +331,7 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
                               includeYear: true),
                   fontSize: 13,
                   textAlign: TextAlign.center,
-                  textColor: getColor(context, "textLight"),
+                  textColor: ProTokens.of(context).textSecondary,
                 ),
               ),
             );

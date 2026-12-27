@@ -1,0 +1,16 @@
+{
+  "id": "icon-pack-pro-3d",
+  "name": "Bộ Icon 3D Pro",
+  "version": "1.0.0",
+  "kind": "icon_pack",
+  "description": "Bộ 18 icon nổi 3D dành cho thẻ tiện ích và màn hình chính EZWallet.",
+  "author": "EZWallet",
+  "entry": "pack.json",
+  "permissions": [],
+  "networkDomains": [],
+  "pack": {
+    "style": "images",
+    "assetDir": "icons",
+    "mappingFile": "pack.json"
+  }
+}

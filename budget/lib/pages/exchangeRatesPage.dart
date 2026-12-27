@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/aboutPage.dart';
@@ -125,9 +126,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
               description: "exchange-rate-notice-description".tr() +
                   "\n\n" +
                   "select-an-entry-to-set-custom-exchange-rate".tr(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.info_outlined
-                  : Icons.info_outline_rounded,
+              icon: Icons.info_outline_rounded,
               onCancel: () {
                 popRoute(context);
               },
@@ -135,9 +134,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
             );
           },
           icon: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.info_outlined
-                : Icons.info_outline_rounded,
+            Icons.info_outline_rounded,
           ),
         ),
       ],
@@ -157,9 +154,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
                 Expanded(
                   child: TextInput(
                     labelText: "search-currencies-placeholder".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.search_outlined
-                        : Icons.search_rounded,
+                    icon: Icons.search_rounded,
                     onChanged: (value) {
                       setState(() {
                         searchCurrenciesText = value;
@@ -179,9 +174,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
                         title: "add-currency".tr(),
                         child: SelectText(
                           buttonLabel: "add-currency".tr(),
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.account_balance_wallet_outlined
-                              : Icons.account_balance_wallet_rounded,
+                          icon: Icons.account_balance_wallet_rounded,
                           setSelectedText: (_) {},
                           nextWithInput: (text) async {
                             addCustomCurrency(text);
@@ -193,9 +186,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
                       ),
                     );
                   },
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.add_outlined
-                      : Icons.add_rounded,
+                  icon: Icons.add_rounded,
                 ),
                 SizedBox(width: 15),
               ],
@@ -211,7 +202,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
                 text: "select-an-entry-to-set-custom-exchange-rate".tr(),
                 maxLines: 2,
                 fontSize: 13,
-                textColor: getColor(context, "textLight"),
+                textColor: ProTokens.of(context).textSecondary,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -305,7 +296,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
                                                 " = " +
                                                 calculatedExchangeRateString,
                                             style: TextStyle(
-                                              color: getColor(context, "black"),
+                                              color: ProTokens.of(context).textPrimary,
                                               fontFamily: getResolvedFontFamily(),
                                               fontFamilyFallback: ['Inter'],
                                               fontSize: 16,
@@ -317,7 +308,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
                                               fontWeight: FontWeight.bold,
                                               fontFamily: getResolvedFontFamily(),
                                               fontFamilyFallback: ['Inter'],
-                                              color: getColor(context, "black"),
+                                              color: ProTokens.of(context).textPrimary,
                                               fontSize: 16,
                                             ),
                                           ),
@@ -332,9 +323,7 @@ class _ExchangeRatesState extends State<ExchangeRates> {
                                           deleteCustomCurrency(key);
                                         },
                                         icon: Icon(
-                                          appStateSettings["outlinedIcons"]
-                                              ? Icons.delete_outlined
-                                              : Icons.delete_rounded,
+                                          Icons.delete_rounded,
                                         ),
                                       ),
                                   ],

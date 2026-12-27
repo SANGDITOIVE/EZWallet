@@ -96,7 +96,7 @@ class PieChartWrapper extends StatelessWidget {
     final Color haloRingColor = pro != null
         ? effectiveMiddleColor.withOpacity(0.28)
         : (middleColor?.withOpacity(0.2) ??
-            getColor(context, "white").withOpacity(0.2));
+            ProTokens.of(context).surface.withOpacity(0.2));
     return Container(
       width: enableDoubleColumn(context) == false || disableLarge ? 200 : 300,
       height: enableDoubleColumn(context) == false || disableLarge ? 200 : 300,
@@ -398,7 +398,7 @@ class _Badge extends StatelessWidget {
         : Theme.of(context).colorScheme.background;
     final Color pillBorderColor = pro != null ? pro.borderSubtle : color;
     final Color pillTextColor =
-        pro != null ? pro.textPrimary : getColor(context, "black");
+        pro != null ? pro.textPrimary : ProTokens.of(context).textPrimary;
     final Color iconOuterBg = pro != null
         ? pro.bgBase
         : Theme.of(context).colorScheme.background;
@@ -412,7 +412,7 @@ class _Badge extends StatelessWidget {
             : Colors.transparent);
     final Color vectorIconColor = pro != null
         ? (isPocket ? pro.pillSelectedFg : proIconColor(context))
-        : getColor(context, "black");
+        : ProTokens.of(context).textPrimary;
 
     bool showIcon = percent.abs() < 5;
     return AnimatedScale(

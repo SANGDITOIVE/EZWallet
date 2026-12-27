@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
@@ -39,7 +40,7 @@ class AddButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool isLight = Theme.of(context).brightness == Brightness.light;
     final Color iconColor = isLight
-        ? NotionColors.graphite
+        ? ProTokens.light.textSecondary
         : (appStateSettings["materialYou"]
             ? Theme.of(context).colorScheme.onSurface.withOpacity(0.85)
             : Colors.white.withOpacity(0.84));
@@ -67,9 +68,7 @@ class AddButton extends StatelessWidget {
                 Center(
                   child: Icon(
                     icon ??
-                        (appStateSettings["outlinedIcons"]
-                            ? Icons.add_outlined
-                            : Icons.add_rounded),
+                        (Icons.add_rounded),
                     size: 22,
                     color: iconColor,
                   ),
@@ -80,7 +79,7 @@ class AddButton extends StatelessWidget {
                     child: TextFont(
                       text: labelUnder ?? "",
                       fontSize: 14,
-                      textColor: getColor(context, "textLight"),
+                      textColor: ProTokens.of(context).textSecondary,
                     ),
                   ),
               ],

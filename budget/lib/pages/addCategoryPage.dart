@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/modified/reorderable_list.dart';
@@ -176,9 +177,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
       openSnackbar(
         SnackbarMessage(
           title: "subcategory-created".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.move_to_inbox_outlined
-              : Icons.move_to_inbox_rounded,
+          icon: Icons.move_to_inbox_rounded,
           description: (selectedTitle ?? "") + " → " + categoryMain.name,
         ),
       );
@@ -339,9 +338,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
             child: Column(
               children: [
                 SettingsContainerDropdown(
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.swap_vert_outlined
-                      : Icons.swap_vert_rounded,
+                  icon: Icons.swap_vert_rounded,
                   enableBorderRadius: true,
                   title: "amount-color".tr(),
                   initial: appStateSettings["balanceTransferAmountColor"],
@@ -462,9 +459,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                       routesToPopAfterDelete: widget.routesToPopAfterDelete,
                     );
                   },
-                  icon: Icon(appStateSettings["outlinedIcons"]
-                      ? Icons.delete_outlined
-                      : Icons.delete_rounded),
+                  icon: Icon(Icons.delete_rounded),
                 )
               : SizedBox.shrink()
         ],
@@ -615,7 +610,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                                         text: "balance-correction".tr(),
                                         fontSize: 15,
                                         textColor:
-                                            getColor(context, "textLight"),
+                                            ProTokens.of(context).textSecondary,
                                       ),
                                     ),
                                   ),
@@ -679,9 +674,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                           title: isSubCategory
                               ? "merge-subcategory".tr()
                               : "merge-category".tr(),
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.merge_outlined
-                              : Icons.merge_rounded,
+                          icon: Icons.merge_rounded,
                           iconScale: 1,
                           isWideOutlined: true,
                         ),
@@ -706,9 +699,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                                     widget.routesToPopAfterDelete);
                           },
                           title: "make-main-category".tr(),
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.inbox_outlined
-                              : Icons.inbox_rounded,
+                          icon: Icons.inbox_rounded,
                           iconScale: 1,
                           isWideOutlined: true,
                         ),
@@ -725,7 +716,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                             horizontal: 20),
                         child: TextFont(
                           text: "subcategories".tr(),
-                          textColor: getColor(context, "textLight"),
+                          textColor: ProTokens.of(context).textSecondary,
                           fontSize: 16,
                         ),
                       ),
@@ -783,9 +774,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                             );
                         },
                         title: "make-subcategory".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.move_to_inbox_outlined
-                            : Icons.move_to_inbox_rounded,
+                        icon: Icons.move_to_inbox_rounded,
                         iconScale: 1,
                         isWideOutlined: true,
                       ),
@@ -873,7 +862,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                                                       .tr()
                                                       .toLowerCase()),
                                           fontSize: 14,
-                                          textColor: getColor(context, "black")
+                                          textColor: ProTokens.of(context).textPrimary
                                               .withOpacity(0.65),
                                         );
                                       } else {
@@ -881,7 +870,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                                           textAlign: TextAlign.start,
                                           text: "/ transactions",
                                           fontSize: 14,
-                                          textColor: getColor(context, "black")
+                                          textColor: ProTokens.of(context).textPrimary
                                               .withOpacity(0.65),
                                         );
                                       }
@@ -974,7 +963,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         const EdgeInsetsDirectional.symmetric(horizontal: 20),
                     child: TextFont(
                       text: "associated-titles".tr(),
-                      textColor: getColor(context, "textLight"),
+                      textColor: ProTokens.of(context).textSecondary,
                       fontSize: 16,
                     ),
                   ),
@@ -985,7 +974,7 @@ class _AddCategoryPageState extends State<AddCategoryPage>
                         const EdgeInsetsDirectional.symmetric(horizontal: 20),
                     child: TextFont(
                       text: "associated-titles-description".tr(),
-                      textColor: getColor(context, "textLight"),
+                      textColor: ProTokens.of(context).textSecondary,
                       fontSize: 13,
                       maxLines: 10,
                     ),
@@ -1137,7 +1126,7 @@ class AssociatedTitleContainer extends StatelessWidget {
         ? dynamicPastel(
             context, Theme.of(context).colorScheme.secondaryContainer,
             amountLight: 0, amountDark: 0.6)
-        : getColor(context, "lightDarkAccent");
+        : ProTokens.of(context).bgElevated;
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: 8.0),
@@ -1189,9 +1178,7 @@ class AssociatedTitleContainer extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsetsDirectional.all(14),
                 child: Icon(
-                  appStateSettings["outlinedIcons"]
-                      ? Icons.close_outlined
-                      : Icons.close_rounded,
+                  Icons.close_rounded,
                   size: 25,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -1222,8 +1209,8 @@ class AssociatedTitleContainer extends StatelessWidget {
 //             ButtonIcon(
 //               onTap: onTap,
 //               icon: selectedIncome
-//                   ? appStateSettings["outlinedIcons"] ? Icons.exit_to_app_outlined : Icons.exit_to_app_rounded
-//                   : appStateSettings["outlinedIcons"] ? Icons.logout_outlined : Icons.logout_rounded,
+//                   ? Icons.exit_to_app_rounded
+//                   : Icons.logout_rounded,
 //               size: 41,
 //             ),
 //             SizedBox(width: 15),
@@ -1268,9 +1255,7 @@ class SelectIsSubcategory extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 20),
                   text: "main-category".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.category_outlined
-                      : Icons.category_rounded,
+                  iconData: Icons.category_rounded,
                   onTap: () {
                     onTap(true);
                   },
@@ -1290,13 +1275,9 @@ class SelectIsSubcategory extends StatelessWidget {
                   padding:
                       EdgeInsetsDirectional.only(start: 20, end: 12, top: 15),
                   text: "subcategory".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.move_to_inbox_outlined
-                      : Icons.move_to_inbox_rounded,
+                  iconData: Icons.move_to_inbox_rounded,
                   infoButton: IconButtonScaled(
-                    iconData: appStateSettings["outlinedIcons"]
-                        ? Icons.info_outlined
-                        : Icons.info_outline_rounded,
+                    iconData: Icons.info_outline_rounded,
                     iconSize: 16,
                     scale: 1.6,
                     onTap: () {

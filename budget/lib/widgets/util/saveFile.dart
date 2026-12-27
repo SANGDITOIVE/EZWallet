@@ -10,7 +10,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:universal_html/html.dart' show AnchorElement;
 
 // On Android -> Save file to device downloads -> Save file to folder -> Share file
 // On Web -> Download file via web
@@ -32,33 +31,11 @@ Future<bool> saveFile({
     throw ("Both arguments cannot be null");
   }
   if (kIsWeb) {
-    try {
-      String base64String = base64Encode(
-          dataStore != null ? dataStore : utf8.encode(dataString!));
-      AnchorElement anchor = AnchorElement(
-          href: 'data:application/octet-stream;base64,$base64String')
-        ..download = fileName
-        ..style.display = 'none';
-      anchor.click();
-      openSnackbar(SnackbarMessage(
-        title: successMessage,
-        description: fileName,
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.download_done_outlined
-            : Icons.download_done_rounded,
-      ));
-      return true;
-    } catch (e) {
-      openSnackbar(SnackbarMessage(
-        title: errorMessage,
-        description: e.toString(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_outlined
-            : Icons.warning_rounded,
-      ));
-      print("Error saving file to device: " + e.toString());
-      return false;
-    }
+    openSnackbar(SnackbarMessage(
+      title: errorMessage,
+      description: "Web download not supported in mobile build",
+    ));
+    return false;
   }
 
   if (shareFile || getPlatform() == PlatformOS.isIOS) {
@@ -108,9 +85,7 @@ Future<bool> saveFile({
       openSnackbar(SnackbarMessage(
         title: successMessage.tr(),
         description: fileName,
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.download_done_outlined
-            : Icons.download_done_rounded,
+        icon: Icons.download_done_rounded,
         timeout: Duration(milliseconds: 5000),
       ));
       return true;
@@ -118,9 +93,7 @@ Future<bool> saveFile({
       openSnackbar(SnackbarMessage(
         title: errorMessage.tr(),
         description: e.toString(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_outlined
-            : Icons.warning_rounded,
+        icon: Icons.warning_rounded,
       ));
       print("Error saving file to device: " + e.toString());
       return false;
@@ -144,9 +117,7 @@ Future<bool> saveFile({
     openSnackbar(SnackbarMessage(
       title: successMessage.tr(),
       description: filePath,
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.download_done_outlined
-          : Icons.download_done_rounded,
+      icon: Icons.download_done_rounded,
       timeout: Duration(milliseconds: 5000),
     ));
     return true;
@@ -159,9 +130,7 @@ Future<bool> saveFile({
         openSnackbar(SnackbarMessage(
           title: errorMessage.tr(),
           description: "no-folder-selected".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.warning_outlined
-              : Icons.warning_rounded,
+          icon: Icons.warning_rounded,
         ));
         print("No folder selected");
         return false;

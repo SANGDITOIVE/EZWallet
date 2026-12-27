@@ -114,7 +114,7 @@ class _IncomeExpenseTabSelectorState extends State<IncomeExpenseTabSelector>
                 : appStateSettings["materialYou"]
                     ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
                     : Theme.of(context).brightness == Brightness.dark
-                        ? getColor(context, "lightDarkAccentHeavyLight")
+                        ? ProTokens.of(context).surface
                             .withOpacity(0.5)
                         : Colors.black.withOpacity(0.03))
             : widget.unselectedColor,
@@ -133,7 +133,7 @@ class _IncomeExpenseTabSelectorState extends State<IncomeExpenseTabSelector>
                     : (appStateSettings["materialYou"]
                         ? Theme.of(context).colorScheme.primary.withOpacity(0.25)
                         : Theme.of(context).brightness == Brightness.dark
-                            ? getColor(context, "black").withOpacity(0.15)
+                            ? ProTokens.of(context).textPrimary.withOpacity(0.15)
                             : Theme.of(context).colorScheme.secondaryContainer)),
             gradient: pro != null && widget.color == null ? pro.gradCard : null,
             borderRadius: widget.hasBorderRadius && pro != null
@@ -147,9 +147,9 @@ class _IncomeExpenseTabSelectorState extends State<IncomeExpenseTabSelector>
                 ? [pro.shadowAmbient]
                 : null,
           ),
-          labelColor: pro?.textPrimary ?? getColor(context, "black"),
+          labelColor: pro?.textPrimary ?? ProTokens.of(context).textPrimary,
           unselectedLabelColor: widget.unselectedLabelColor ??
-              (pro?.textSecondary ?? getColor(context, "black").withOpacity(0.3)),
+              (pro?.textSecondary ?? ProTokens.of(context).textPrimary.withOpacity(0.3)),
           onTap: (value) {
             HapticService.instance.play(Haptic.select);
             widget.onTabChanged(value == 1);
@@ -232,8 +232,8 @@ class ExpenseIncomeSelectorLabel extends StatelessWidget {
                   isIncome: isIncome,
                   color: customColor ??
                       (isIncome
-                          ? getColor(context, "incomeAmount")
-                          : getColor(context, "expenseAmount")),
+                          ? ProTokens.of(context).income
+                          : ProTokens.of(context).expense),
                 ),
               ),
             if (customIcon != null)

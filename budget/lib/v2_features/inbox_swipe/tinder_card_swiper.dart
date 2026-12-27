@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
@@ -162,12 +163,12 @@ class _PendingCardView extends StatelessWidget {
     final hasAmount = p.amountMinor > 0;
 
     final Color accentColor = !hasAmount
-        ? NotionColors.marigold
+        ? ProTokens.light.warning
         : (isTransfer
-            ? NotionColors.signalBlue
+            ? ProTokens.light.info
             : (isRefund
-                ? NotionColors.incomeGreen
-                : (isExpense ? NotionColors.coral : NotionColors.incomeGreen)));
+                ? ProTokens.light.income
+                : (isExpense ? ProTokens.light.expense : ProTokens.light.income)));
 
     final String directionLabel = !hasAmount
         ? (isVi ? 'CẦN NHẬP SỐ TIỀN' : 'AMOUNT REQUIRED')
@@ -207,13 +208,13 @@ class _PendingCardView extends StatelessWidget {
 
     final baseBorder = isDark
         ? Colors.white.withOpacity(0.10)
-        : NotionColors.hairlineBorder;
-    final cardBg = isDark ? const Color(0xFF161616) : NotionColors.pureWhite;
-    final titleColor = isDark ? Colors.white : NotionColors.inkBlack;
-    final bodyColor = isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
-    final stoneColor = isDark ? const Color(0xFF8E8B86) : NotionColors.stone;
+        : ProTokens.light.borderSubtle;
+    final cardBg = isDark ? const Color(0xFF161616) : ProTokens.light.surface;
+    final titleColor = isDark ? Colors.white : ProTokens.light.textPrimary;
+    final bodyColor = isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary;
+    final stoneColor = isDark ? const Color(0xFF8E8B86) : ProTokens.light.textTertiary;
     final calloutBg =
-        isDark ? Colors.white.withOpacity(0.05) : NotionColors.paperWarmth;
+        isDark ? Colors.white.withOpacity(0.05) : ProTokens.light.bgBase;
 
     final brandId = BrandTagCodec.extractBrandIdFromNote(p.sanitizedSnippet);
     final snippet = BrandTagCodec.stripBrandTagFromNote(p.sanitizedSnippet);
@@ -307,7 +308,7 @@ class _PendingCardView extends StatelessWidget {
                                   decoration: NotionSurface.pillDecoration(
                                     backgroundColor: isDark
                                         ? Colors.white.withOpacity(0.08)
-                                        : NotionColors.paperRail,
+                                        : ProTokens.light.bgElevated,
                                   ),
                                   child: Text(
                                     '$stackIndex/$stackTotal',
@@ -585,17 +586,17 @@ class _TagPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = tintedBlue
         ? (isDark
-            ? NotionColors.notionBlue.withOpacity(0.18)
-            : NotionColors.skyTint)
-        : (isDark ? Colors.white.withOpacity(0.06) : NotionColors.paperWarmth);
+            ? Color(0xFF0075DE).withOpacity(0.18)
+            : Color(0xFFE6F3FE))
+        : (isDark ? Colors.white.withOpacity(0.06) : ProTokens.light.bgBase);
     final fg = tintedBlue
-        ? (isDark ? const Color(0xFF7AC0FF) : NotionColors.notionBlue)
-        : (isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite);
+        ? (isDark ? const Color(0xFF7AC0FF) : Color(0xFF0075DE))
+        : (isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary);
     final border = tintedBlue
-        ? NotionColors.notionBlue.withOpacity(0.22)
+        ? Color(0xFF0075DE).withOpacity(0.22)
         : (isDark
             ? Colors.white.withOpacity(0.10)
-            : NotionColors.hairlineBorder);
+            : ProTokens.light.borderSubtle);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),

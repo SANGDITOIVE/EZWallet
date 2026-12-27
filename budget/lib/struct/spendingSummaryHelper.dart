@@ -167,9 +167,7 @@ class PieChartOptions extends StatelessWidget {
                       padding: EdgeInsetsDirectional.all(15),
                       onPressed: onClearSelection,
                       icon: Icon(
-                        appStateSettings["outlinedIcons"]
-                            ? Icons.clear_outlined
-                            : Icons.clear_rounded,
+                        Icons.clear_rounded,
                         color: Theme.of(context).colorScheme.secondary,
                       ),
                     ),
@@ -191,12 +189,8 @@ class PieChartOptions extends StatelessWidget {
                               keyToWatch: showAllSubcategories.toString(),
                               child: Icon(
                                 showAllSubcategories
-                                    ? (appStateSettings["outlinedIcons"]
-                                        ? Icons.unfold_less_outlined
-                                        : Icons.unfold_less_rounded)
-                                    : (appStateSettings["outlinedIcons"]
-                                        ? Icons.unfold_more_outlined
-                                        : Icons.unfold_more_rounded),
+                                    ? (Icons.unfold_less_rounded)
+                                    : (Icons.unfold_more_rounded),
                                 color: Theme.of(context).colorScheme.secondary,
                               ),
                             ),
@@ -212,9 +206,7 @@ class PieChartOptions extends StatelessWidget {
                           padding: EdgeInsetsDirectional.all(15),
                           onPressed: onEditSpendingGoals,
                           icon: Icon(
-                            appStateSettings["outlinedIcons"]
-                                ? Icons.fact_check_outlined
-                                : Icons.fact_check_rounded,
+                            Icons.fact_check_rounded,
                             color: Theme.of(context).colorScheme.secondary,
                           ),
                         ),

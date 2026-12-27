@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:convert';
 
 import 'package:budget/colors.dart';
@@ -116,9 +117,7 @@ class _ImportCSVState extends State<ImportCSV> {
           popRoute(context);
         },
         onCancelLabel: "get-template".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.error_outlined
-            : Icons.error_rounded,
+        icon: Icons.error_rounded,
         onSubmitLabel: "ok".tr(),
         onSubmit: () {
           popRoute(context);
@@ -310,9 +309,7 @@ class _ImportCSVState extends State<ImportCSV> {
         } catch (e) {
           openPopup(
             context,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.warning_outlined
-                : Icons.warning_rounded,
+            icon: Icons.warning_rounded,
             title: "csv-error".tr(),
             description: "consider-csv-template".tr() + "\n" + e.toString(),
             onCancelWithBoxContext: (BuildContext boxContext) async {
@@ -338,16 +335,14 @@ class _ImportCSVState extends State<ImportCSV> {
               amountDark: 0.2,
               amountLight: 0.35,
             )
-          : getColor(context, "lightDarkAccentHeavyLight").withOpacity(0.6);
+          : ProTokens.of(context).surface.withOpacity(0.6);
       openBottomSheet(
         context,
         PopupFramework(
           hasPadding: false,
           outsideExtraWidget: appStateSettings["showFAQAndHelpLink"] == true
               ? OutsideExtraWidgetIconButton(
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.live_help_outlined
-                      : Icons.live_help_rounded,
+                  iconData: Icons.live_help_rounded,
                   onPressed: () => openUrl(
                       "https://github.com/SANGDITOIVE/EZWallet#readme"),
                 )
@@ -491,9 +486,7 @@ class _ImportCSVState extends State<ImportCSV> {
                     } catch (e) {
                       openPopup(
                         context,
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.warning_outlined
-                            : Icons.warning_rounded,
+                        icon: Icons.warning_rounded,
                         title: "csv-error".tr(),
                         description:
                             "consider-csv-template".tr() + "\n" + e.toString(),
@@ -528,9 +521,7 @@ class _ImportCSVState extends State<ImportCSV> {
           popRoute(context);
         },
         onCancelLabel: "get-template".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.error_outlined
-            : Icons.error_rounded,
+        icon: Icons.error_rounded,
         onSubmitLabel: "ok".tr(),
         onSubmit: () {
           popRoute(context);
@@ -576,9 +567,7 @@ class _ImportCSVState extends State<ImportCSV> {
           popRoute(context);
           openPopup(
             context,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.check_circle_outline_outlined
-                : Icons.check_circle_outline_rounded,
+            icon: Icons.check_circle_outline_rounded,
             title: "done".tr() + "!",
             description: "successfully-imported".tr().capitalizeFirst +
                 " " +
@@ -636,9 +625,7 @@ class _ImportCSVState extends State<ImportCSV> {
         subtitle: "enter-google-sheet-url-description".tr(),
         child: SelectText(
           buttonLabel: "import".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.link_outlined
-              : Icons.link_rounded,
+          icon: Icons.link_rounded,
           setSelectedText: (_) {},
           nextWithInput: (url) async {
             String? csvString;
@@ -664,9 +651,7 @@ class _ImportCSVState extends State<ImportCSV> {
                   popRoute(context);
                 },
                 onCancelLabel: "get-template".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.error_outlined
-                    : Icons.error_rounded,
+                icon: Icons.error_rounded,
                 onSubmitLabel: "ok".tr(),
                 onSubmit: () {
                   popRoute(context);
@@ -728,9 +713,7 @@ class _ImportCSVState extends State<ImportCSV> {
           onTap: _pickAndAnalyzeFile,
           title: "import-csv-pdf".tr(),
           description: "import-csv-pdf-desc".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.file_open_outlined
-              : Icons.file_open_rounded,
+          icon: Icons.file_open_rounded,
           afterWidget: Builder(builder: (boxContext) {
             return LowKeyButton(
               onTap: () async {
@@ -739,11 +722,9 @@ class _ImportCSVState extends State<ImportCSV> {
               extraWidget: Padding(
                 padding: const EdgeInsetsDirectional.only(start: 4),
                 child: Icon(
-                  appStateSettings["outlinedIcons"]
-                      ? Icons.download_outlined
-                      : Icons.download_rounded,
+                  Icons.download_rounded,
                   size: 18,
-                  color: getColor(context, "black").withOpacity(0.5),
+                  color: ProTokens.of(context).textPrimary.withOpacity(0.5),
                 ),
               ),
               text: "template".tr(),
@@ -755,9 +736,7 @@ class _ImportCSVState extends State<ImportCSV> {
             await _enterGoogleSheetURL();
           },
           title: "import-google-sheet".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.table_chart_outlined
-              : Icons.table_chart_rounded,
+          icon: Icons.table_chart_rounded,
           afterWidget: LowKeyButton(
             onTap: () async {
               getGoogleSheetTemplate(context);
@@ -765,11 +744,9 @@ class _ImportCSVState extends State<ImportCSV> {
             extraWidget: Padding(
               padding: const EdgeInsetsDirectional.only(start: 4),
               child: Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.open_in_new_outlined
-                    : Icons.open_in_new_rounded,
+                Icons.open_in_new_rounded,
                 size: 18,
-                color: getColor(context, "black").withOpacity(0.5),
+                color: ProTokens.of(context).textPrimary.withOpacity(0.5),
               ),
             ),
             text: "template".tr(),
@@ -874,9 +851,7 @@ class _CustomDateFormatInputState extends State<CustomDateFormatInput> {
                   Padding(
                     padding: const EdgeInsetsDirectional.all(8.0),
                     child: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.arrow_forward_outlined
-                          : Icons.arrow_forward_rounded,
+                      Icons.arrow_forward_rounded,
                     ),
                   ),
                   OutlinedContainer(
@@ -908,9 +883,7 @@ getGoogleSheetTemplate(BuildContext context) {
       "https://docs.google.com/spreadsheets/d/1Eiib2fiaC8SNdau8T8TBQql-wyWXVYOLJY-7Ycuky4I/edit?usp=sharing");
   openPopup(
     context,
-    icon: appStateSettings["outlinedIcons"]
-        ? Icons.table_chart_outlined
-        : Icons.table_chart_rounded,
+    icon: Icons.table_chart_rounded,
     title: "create-template-copy".tr(),
     description: "create-template-copy-description".tr(),
     onSubmit: () {
@@ -1379,9 +1352,7 @@ class _ImportingEntriesPopupState extends State<ImportingEntriesPopup> {
             popRoute(context);
           },
           onCancelLabel: "get-template".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.error_outlined
-              : Icons.error_rounded,
+          icon: Icons.error_rounded,
           onSubmitLabel: "ok".tr(),
           onSubmit: () {
             popRoute(context);
@@ -1401,9 +1372,7 @@ class _ImportingEntriesPopupState extends State<ImportingEntriesPopup> {
           popRoute(context);
         },
         onCancelLabel: "get-template".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.error_outlined
-            : Icons.error_rounded,
+        icon: Icons.error_rounded,
         onSubmitLabel: "ok".tr(),
         onSubmit: () {
           popRoute(context);

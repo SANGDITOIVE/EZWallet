@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/pages/demo/demo_tour_controller.dart';
@@ -41,7 +43,6 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:budget/colors.dart';
 import 'package:provider/provider.dart';
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 
 class AddWalletPage extends StatefulWidget {
   AddWalletPage({
@@ -381,8 +382,8 @@ class _AddWalletPageState extends State<AddWalletPage> {
           title: "maximum-precision".tr(),
           description: "maximum-precision-description".tr(),
           icon: appStateSettings["outlinedIcons"]
-              ? Symbols.decimal_increase_sharp
-              : Symbols.decimal_increase_rounded,
+              ? EzLucide.layoutGrid
+              : EzLucide.layoutGrid,
         ),
       );
     determineBottomButton();
@@ -431,7 +432,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
         child: Tappable(
           color: selectedCurrency == key
               ? Theme.of(context).colorScheme.secondaryContainer
-              : getColor(context, "lightDarkAccent"),
+              : ProTokens.of(context).bgElevated,
           borderRadius: 13,
           onTap: () {
             FocusScopeNode currentFocus = FocusScope.of(context);
@@ -522,9 +523,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                 DropdownItemMenu(
                   id: "delete-account",
                   label: "delete-account".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.delete_outlined
-                      : Icons.delete_rounded,
+                  icon: Icons.delete_rounded,
                   action: () {
                     deleteWalletPopup(
                       context,
@@ -587,7 +586,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                             width: 46,
                             height: 46,
                             decoration: BoxDecoration(
-                              color: getColor(context, "lightDarkAccent"),
+                              color: ProTokens.of(context).bgElevated,
                               borderRadius: BorderRadius.circular(13),
                               border: Border.all(
                                 color: Theme.of(context)
@@ -690,9 +689,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                           );
                       },
                       title: "merge-account".tr(),
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.merge_outlined
-                          : Icons.merge_rounded,
+                      icon: Icons.merge_rounded,
                       iconScale: 1,
                       isWideOutlined: true,
                     ),
@@ -730,9 +727,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                                 );
                               },
                               title: "correct-total-balance".tr(),
-                              icon: appStateSettings["outlinedIcons"]
-                                  ? Icons.library_add_outlined
-                                  : Icons.library_add_rounded,
+                              icon: Icons.library_add_rounded,
                               iconScale: 1,
                               isWideOutlined: true,
                               horizontalPadding: 5,
@@ -768,9 +763,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                                   }
                                 },
                                 title: "transfer-balance".tr(),
-                                icon: appStateSettings["outlinedIcons"]
-                                    ? Icons.compare_arrows_outlined
-                                    : Icons.compare_arrows_rounded,
+                                icon: Icons.compare_arrows_rounded,
                                 iconScale: 1,
                                 isWideOutlined: true,
                                 horizontalPadding: 5,
@@ -789,8 +782,8 @@ class _AddWalletPageState extends State<AddWalletPage> {
                               },
                               title: "decimal-precision".tr(),
                               icon: appStateSettings["outlinedIcons"]
-                                  ? Symbols.decimal_increase_sharp
-                                  : Symbols.decimal_increase_rounded,
+                                  ? EzLucide.layoutGrid
+                                  : EzLucide.layoutGrid,
                               iconScale: 1,
                               isWideOutlined: true,
                               horizontalPadding: 5,
@@ -813,7 +806,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                 ),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: getColor(context, "lightDarkAccent"),
+                    color: ProTokens.of(context).bgElevated,
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(
                       color: Theme.of(context).brightness == Brightness.dark
@@ -886,10 +879,10 @@ class _AddWalletPageState extends State<AddWalletPage> {
                             children: [
                               Icon(
                                 appStateSettings["outlinedIcons"]
-                                    ? Symbols.decimal_increase_sharp
-                                    : Symbols.decimal_increase_rounded,
+                                    ? EzLucide.layoutGrid
+                                    : EzLucide.layoutGrid,
                                 size: 20,
-                                color: getColor(context, "textLight"),
+                                color: ProTokens.of(context).textSecondary,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -912,7 +905,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                                                   ? "Show 1 decimal place"
                                                   : "Show $selectedDecimals decimal places")),
                                       fontSize: 11.5,
-                                      textColor: getColor(context, "textLight"),
+                                      textColor: ProTokens.of(context).textSecondary,
                                     ),
                                   ],
                                 ),
@@ -941,7 +934,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                               Icon(
                                 Icons.chevron_right_rounded,
                                 size: 18,
-                                color: getColor(context, "textLight"),
+                                color: ProTokens.of(context).textSecondary,
                               ),
                             ],
                           ),
@@ -964,7 +957,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                 text: isVietnameseLocale(context) ? "Đơn vị tiền tệ" : "Currency",
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                textColor: getColor(context, "textLight"),
+                textColor: ProTokens.of(context).textSecondary,
               ),
             ),
           ),
@@ -992,7 +985,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
     final isVi = isVietnameseLocale(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
-    final cardBg = getColor(context, "lightDarkAccent");
+    final cardBg = ProTokens.of(context).bgElevated;
 
     Widget option({
       required bool securities,
@@ -1043,7 +1036,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                       TextFont(
                         text: subtitle,
                         fontSize: 10.5,
-                        textColor: getColor(context, "textLight"),
+                        textColor: ProTokens.of(context).textSecondary,
                         maxLines: 1,
                       ),
                     ],
@@ -1104,7 +1097,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
 
     return Container(
       decoration: BoxDecoration(
-        color: getColor(context, "lightDarkAccent"),
+        color: ProTokens.of(context).bgElevated,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: primary.withOpacity(isDark ? 0.35 : 0.25),
@@ -1139,7 +1132,7 @@ class _AddWalletPageState extends State<AddWalletPage> {
                               ? "Mua ${_buyFeeCtrl.text}% · Bán ${_sellFeeCtrl.text}% + ${_sellTaxCtrl.text}% · Cổ tức ${_divTaxCtrl.text}%"
                               : "Buy ${_buyFeeCtrl.text}% · Sell ${_sellFeeCtrl.text}% + ${_sellTaxCtrl.text}% · Div ${_divTaxCtrl.text}%",
                           fontSize: 11,
-                          textColor: getColor(context, "textLight"),
+                          textColor: ProTokens.of(context).textSecondary,
                           maxLines: 1,
                         ),
                       ],
@@ -1254,9 +1247,7 @@ class _CorrectBalancePopupState extends State<CorrectBalancePopup> {
     Widget editTransferDetails = Column(
       children: [
         TextInput(
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.title_outlined
-              : Icons.title_rounded,
+          icon: Icons.title_rounded,
           autoFocus: widget.showAllEditDetails == false,
           onChanged: (text) async {
             selectedTitle = text;
@@ -1294,9 +1285,7 @@ class _CorrectBalancePopupState extends State<CorrectBalancePopup> {
       outsideExtraWidget: widget.showAllEditDetails
           ? null
           : OutsideExtraWidgetIconButton(
-              iconData: appStateSettings["outlinedIcons"]
-                  ? Icons.edit_outlined
-                  : Icons.edit_rounded,
+              iconData: Icons.edit_rounded,
               onPressed: () async {
                 await openBottomSheet(
                   context,
@@ -1344,9 +1333,7 @@ class _CorrectBalancePopupState extends State<CorrectBalancePopup> {
                     padding:
                         const EdgeInsetsDirectional.symmetric(horizontal: 10),
                     child: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.arrow_forward_outlined
-                          : Icons.arrow_forward_rounded,
+                      Icons.arrow_forward_rounded,
                     ),
                   ),
                   AnimatedSizeSwitcher(
@@ -1404,9 +1391,7 @@ class _CorrectBalancePopupState extends State<CorrectBalancePopup> {
                   initialValue: totalWalletAmount < 0,
                   syncWithInitialValue: false,
                   runOnSwitchedInitially: true,
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.exposure_outlined
-                      : Icons.exposure_rounded,
+                  icon: Icons.exposure_rounded,
                 ),
                 showEnteredNumber: false,
                 amountPassed: "0",
@@ -1471,9 +1456,7 @@ Future<bool> correctWalletBalance(
     SnackbarMessage(
       title: "updated-total-balance".tr(),
       description: transferString,
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.library_add_outlined
-          : Icons.library_add_rounded,
+      icon: Icons.library_add_rounded,
     ),
   );
 
@@ -1614,7 +1597,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
         clipBehavior: Clip.none,
         child: Tappable(
           key: ValueKey(wallet?.walletPk),
-          color: getColor(context, "lightDarkAccentHeavyLight"),
+          color: ProTokens.of(context).surface,
           borderRadius: 12,
           child: Container(
             decoration: BoxDecoration(
@@ -1686,9 +1669,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
     if (walletFrom.walletPk == walletTo?.walletPk) {
       openSnackbar(
         SnackbarMessage(
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.warning_outlined
-              : Icons.warning_rounded,
+          icon: Icons.warning_rounded,
           title: "same-accounts".tr(),
           description: "select-2-different-accounts".tr(),
         ),
@@ -1761,9 +1742,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
       SnackbarMessage(
         title: "transferred-balance".tr(),
         description: transferString,
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.compare_arrows_outlined
-            : Icons.compare_arrows_rounded,
+        icon: Icons.compare_arrows_rounded,
       ),
     );
     savingHapticFeedback();
@@ -1778,9 +1757,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
     Widget editTransferDetails = Column(
       children: [
         TextInput(
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.title_outlined
-              : Icons.title_rounded,
+          icon: Icons.title_rounded,
           autoFocus: widget.showAllEditDetails == false,
           onChanged: (text) async {
             selectedTitle = text;
@@ -1814,9 +1791,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
           : OutsideExtraWidgetIconButton(
               iconData: null,
               customIconWidget: SelectedIconForIconButton(
-                iconData: appStateSettings["outlinedIcons"]
-                    ? Icons.edit_outlined
-                    : Icons.edit_rounded,
+                iconData: Icons.edit_rounded,
                 isSelected:
                     selectedDateTime != null || selectedTitle.trim() != "",
               ),
@@ -1888,9 +1863,7 @@ class _TransferBalancePopupState extends State<TransferBalancePopup> {
                       turns: isNegative ? 0.5 : 1,
                       curve: ElasticOutCurve(0.6),
                       child: Icon(
-                        appStateSettings["outlinedIcons"]
-                            ? Icons.arrow_forward_outlined
-                            : Icons.arrow_forward_rounded,
+                        Icons.arrow_forward_rounded,
                       ),
                     ),
                   ),

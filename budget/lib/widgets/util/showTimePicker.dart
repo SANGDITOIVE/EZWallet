@@ -79,7 +79,7 @@ Future<TimeOfDay?> showCustomTimePicker(
                 fontWeight: FontWeight.w300,
               ),
               bodySmall: TextStyle(
-                color: getColor(context, "textLight"),
+                color: ProTokens.of(context).textSecondary,
               ),
             ),
           ),

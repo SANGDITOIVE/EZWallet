@@ -82,6 +82,44 @@ export interface NormalizedBudget {
   archived: boolean;
 }
 
+export interface NormalizedStockConfig {
+  walletPk: string;
+  accountType: string;
+  brokerBrandId?: string;
+  buyFeeRatePct: number;
+  sellFeeRatePct: number;
+  sellTaxRatePct: number;
+  deleted: boolean;
+}
+
+export interface NormalizedStockTrade {
+  id: string;
+  walletFk: string;
+  symbol: string;
+  side: string;
+  quantity: number;
+  priceVnd: number;
+  grossAmountVnd: number;
+  feeVnd: number;
+  taxVnd: number;
+  executedAt: string;
+  deleted: boolean;
+}
+
+export interface NormalizedPluginState {
+  id: string;
+  name: string;
+  version: string;
+  enabled: boolean;
+  state: string;
+  official: boolean;
+}
+
+export interface AssetPackPrefs {
+  activeIconPack: string;
+  activeFontPack: string;
+}
+
 export interface ReadThroughState {
   snapshot: LedgerSnapshot;
   transactions: NormalizedTransaction[];
@@ -89,6 +127,10 @@ export interface ReadThroughState {
   wallets: Array<{ id: string; name: string }>;
   categories: Array<{ id: string; name: string }>;
   budgets: NormalizedBudget[];
+  stockConfigs: NormalizedStockConfig[];
+  stockTrades: NormalizedStockTrade[];
+  plugins: NormalizedPluginState[];
+  assetPackPrefs: AssetPackPrefs;
   knownIdempotencyKeys: Set<string>;
   knownEntityIds: Set<string>;
 }

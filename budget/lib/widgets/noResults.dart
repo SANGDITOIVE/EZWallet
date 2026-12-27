@@ -49,7 +49,7 @@ class NoResults extends StatelessWidget {
                         ? ColorFiltered(
                             colorFilter: ColorFilter.mode(
                               !appStateSettings["materialYou"]
-                                  ? getColor(context, "black").withOpacity(0.1)
+                                  ? ProTokens.of(context).textPrimary.withOpacity(0.1)
                                   : tintColor == null
                                       ? Theme.of(context)
                                           .colorScheme
@@ -114,7 +114,7 @@ class NoResults extends StatelessWidget {
                   fontSize: 15,
                   text: message,
                   textAlign: TextAlign.center,
-                  textColor: getColor(context, "textLight"),
+                  textColor: ProTokens.of(context).textSecondary,
                 ),
                 // Lottie.asset('assets/animations/search-animation.json'),
               ],

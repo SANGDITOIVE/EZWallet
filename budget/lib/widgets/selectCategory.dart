@@ -21,7 +21,7 @@ import 'package:budget/pages/addButton.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 
 class SelectCategory extends StatefulWidget {
   SelectCategory({
@@ -284,10 +284,8 @@ class _SelectCategoryState extends State<SelectCategory> {
                               ? false
                               : selectedCategories.isEmpty,
                           icon: context.maybePro != null
-                              ? LucideIcons.layoutGrid
-                              : (appStateSettings["outlinedIcons"]
-                                  ? Icons.category_outlined
-                                  : Icons.category_rounded),
+                              ? EzLucide.layoutGrid
+                              : (Icons.category_rounded),
                         ),
                       if (widget.header != null) ...widget.header!,
                       ...children,

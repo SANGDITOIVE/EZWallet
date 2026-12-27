@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/features/settings/pages/settings_control_center.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
@@ -56,8 +58,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/main.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:provider/provider.dart' hide Consumer;
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
@@ -173,7 +173,7 @@ class MorePages extends StatelessWidget {
               //         openUrl("https://github.com/SANGDITOIVE/EZWallet");
               //       },
               //       title: "open-source".tr(),
-              //       icon: MoreIcons.github,
+              //       icon: EzLucide.code,
               //       isOutlined: true,
               //     ),
               //   ),
@@ -195,9 +195,7 @@ class MorePages extends StatelessWidget {
                       openBottomSheet(context, RatingPopup(), fullSnap: true);
                     },
                     title: "feedback".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.rate_review_outlined
-                        : Icons.rate_review_rounded,
+                    icon: Icons.rate_review_rounded,
                     isOutlined: true,
                   ),
                 ),
@@ -362,9 +360,7 @@ Future<String> enterNameBottomSheet(context,
       title: "enter-name".tr(),
       child: SelectText(
         buttonLabel: "set-name".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.person_outlined
-            : Icons.person_rounded,
+        icon: Icons.person_rounded,
         setSelectedText: (_) {},
         nextWithInput: (text) {
           updateSettings("username", text.trim(),
@@ -421,12 +417,8 @@ class _ThemeSettingsDropdownState extends State<ThemeSettingsDropdown> {
       key: ValueKey(appStateSettings["materialYou"].toString()),
       title: "theme-mode".tr(),
       icon: Theme.of(context).brightness == Brightness.light
-          ? appStateSettings["outlinedIcons"]
-              ? Icons.lightbulb_outlined
-              : Icons.lightbulb_rounded
-          : appStateSettings["outlinedIcons"]
-              ? Icons.dark_mode_outlined
-              : Icons.dark_mode_rounded,
+          ? Icons.lightbulb_rounded
+          : Icons.dark_mode_rounded,
       initial: appStateSettings["theme"].toString() == "black" &&
               appStateSettings["materialYou"] == false
           ? "dark"
@@ -435,21 +427,9 @@ class _ThemeSettingsDropdownState extends State<ThemeSettingsDropdown> {
         "system",
         "light",
         "dark",
-        if (appStateSettings["materialYou"] == true) "black"
       ],
-      faintValues: [
-        if (appStateSettings["materialYou"] == true &&
-            appStateSettings["theme"].toString() == "system")
-          appStateSettings["forceFullDarkBackground"] == true ? "dark" : "black"
-      ],
+      faintValues: const [],
       onChanged: (value) async {
-        if (value == "black") {
-          await updateSettings("forceFullDarkBackground", true,
-              updateGlobalState: false);
-        } else if (value == "dark") {
-          await updateSettings("forceFullDarkBackground", false,
-              updateGlobalState: false);
-        }
         setState(() {});
         await updateSettings(
           "theme",
@@ -526,15 +506,11 @@ class WidgetSettings extends StatelessWidget {
             // We need to resfresh the widget rendering since it exists on the homepage!
             homePageStateKey.currentState?.refreshState();
           },
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.area_chart_outlined
-              : Icons.area_chart_rounded,
+          icon: Icons.area_chart_rounded,
         ),
         SettingsContainerDropdown(
           title: "widget-theme".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.contrast_outlined
-              : Icons.contrast_rounded,
+          icon: Icons.contrast_rounded,
           initial: appStateSettings["widgetTheme"].toString(),
           items: ["app", "light", "dark"],
           onChanged: (value) async {
@@ -549,9 +525,7 @@ class WidgetSettings extends StatelessWidget {
         ),
         SettingsContainer(
           title: "widget-background-opacity".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.blur_on_outlined
-              : Icons.blur_on_rounded,
+          icon: Icons.blur_on_rounded,
           descriptionWidget: Container(
             height: 28,
             padding: EdgeInsetsDirectional.only(end: 10),
@@ -626,9 +600,7 @@ class _BiometricsSettingToggleState extends State<BiometricsSettingToggle> {
                   if (authResult == AuthResult.error) {
                     openPopup(
                       context,
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.warning_outlined
-                          : Icons.warning_rounded,
+                      icon: Icons.warning_rounded,
                       title: getPlatform() == PlatformOS.isIOS
                           ? "biometrics-disabled".tr()
                           : "biometrics-error".tr(),
@@ -669,12 +641,8 @@ class _BiometricsSettingToggleState extends State<BiometricsSettingToggle> {
                 },
                 initialValue: isLocked,
                 icon: isLocked
-                    ? appStateSettings["outlinedIcons"]
-                        ? Icons.lock_outlined
-                        : Icons.lock_rounded
-                    : appStateSettings["outlinedIcons"]
-                        ? Icons.lock_open_outlined
-                        : Icons.lock_open_rounded,
+                    ? Icons.lock_rounded
+                    : Icons.lock_open_rounded,
               )
             : SizedBox.shrink(),
       ],
@@ -693,9 +661,7 @@ class HeaderHeightSetting extends StatelessWidget {
           getPlatform() != PlatformOS.isIOS,
       child: SettingsContainerDropdown(
         title: "header-height".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.subtitles_outlined
-            : Icons.subtitles_rounded,
+        icon: Icons.subtitles_rounded,
         initial: appStateSettings["forceSmallHeader"].toString(),
         items: ["true", "false"],
         onChanged: (value) async {
@@ -750,9 +716,7 @@ class OutlinedIconsSetting extends StatelessWidget {
       initial:
           appStateSettings["outlinedIcons"] == true ? "outlined" : "rounded",
       title: "icon-style".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.star_outline
-          : Icons.star_rounded,
+      icon: Icons.star_rounded,
     );
   }
 }
@@ -764,9 +728,7 @@ class CountingNumberAnimationSetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainerDropdown(
       title: "number-animation".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.pin_outlined
-          : Icons.pin_rounded,
+      icon: Icons.pin_rounded,
       initial: appStateSettings["numberCountUpAnimation"] == true
           ? "count-up"
           : "disabled",
@@ -793,9 +755,7 @@ class AppAnimationSetting extends StatelessWidget {
     return SettingsContainerDropdown(
       title: "app-animations".tr(),
       description: "app-animations-description".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.animation_outlined
-          : Icons.animation_rounded,
+      icon: Icons.animation_rounded,
       initial: appStateSettings["appAnimations"] == AppAnimations.all.index
           ? "all"
           : appStateSettings["appAnimations"] == AppAnimations.minimal.index
@@ -840,11 +800,9 @@ class IncreaseTextContrastSetting extends StatelessWidget {
             updateGlobalState: true);
       },
       initialValue: appStateSettings["increaseTextContrast"],
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.exposure_outlined
-          : Icons.exposure_rounded,
+      icon: Icons.exposure_rounded,
       descriptionColor: appStateSettings["increaseTextContrast"]
-          ? getColor(context, "black").withOpacity(0.84)
+          ? ProTokens.of(context).textPrimary.withOpacity(0.84)
           : Theme.of(context).colorScheme.secondary.withOpacity(0.45),
     );
   }
@@ -857,9 +815,7 @@ class FontPickerSetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainer(
       title: "font".tr().capitalizeFirst,
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.font_download_outlined
-          : Icons.font_download_rounded,
+      icon: Icons.font_download_rounded,
       afterWidget: Tappable(
         color: Theme.of(context).colorScheme.secondaryContainer,
         borderRadius: 10,
@@ -933,9 +889,7 @@ class NumberFormattingSetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainer(
       title: "number-format".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.one_x_mobiledata_outlined
-          : Icons.one_x_mobiledata_rounded,
+      icon: Icons.one_x_mobiledata_rounded,
       afterWidget: IgnorePointer(
         child: Tappable(
           color: Theme.of(context).colorScheme.secondaryContainer,
@@ -986,9 +940,7 @@ class Time24HourFormatSetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainerDropdown(
       title: "clock-format".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.history_toggle_off_outlined
-          : Icons.history_toggle_off_rounded,
+      icon: Icons.history_toggle_off_rounded,
       initial: appStateSettings["use24HourFormat"].toString(),
       items: ["system", "12-hour", "24-hour"],
       onChanged: (value) async {
@@ -1029,9 +981,7 @@ class _SetNumberFormatPopupState extends State<SetNumberFormatPopup> {
             },
             initialValue: appStateSettings["shortNumberFormat"] == "compact",
             enableBorderRadius: true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.one_k_outlined
-                : Icons.one_k_rounded,
+            icon: Icons.one_k_rounded,
           ),
           HorizontalBreak(),
           SizedBox(height: 10),
@@ -1068,9 +1018,7 @@ class _SetNumberFormatPopupState extends State<SetNumberFormatPopup> {
                         ],
                       ),
                     ),
-                    iconData: appStateSettings["outlinedIcons"]
-                        ? Icons.check_circle_outlined
-                        : Icons.check_circle_rounded,
+                    iconData: Icons.check_circle_rounded,
                     onTap: () {
                       updateSettings("customNumberFormat", false,
                           updateGlobalState: false);
@@ -1104,9 +1052,7 @@ class _SetNumberFormatPopupState extends State<SetNumberFormatPopup> {
                         customNumberFormat = true;
                       });
                     }),
-                    iconData: appStateSettings["outlinedIcons"]
-                        ? Icons.tune_outlined
-                        : Icons.tune_rounded,
+                    iconData: Icons.tune_rounded,
                     onTap: () {
                       updateSettings("customNumberFormat", true,
                           updateGlobalState: false);
@@ -1134,7 +1080,7 @@ class _SetNumberFormatPopupState extends State<SetNumberFormatPopup> {
                 text: "decimal-precision-edit-account-info".tr(),
                 fontSize: 14,
                 maxLines: 10,
-                textColor: getColor(context, "textLight"),
+                textColor: ProTokens.of(context).textSecondary,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -1193,8 +1139,8 @@ class _CustomNumberFormatPopupState extends State<CustomNumberFormatPopup> {
                 isOutlinedColumn: true,
                 title: "delimiter".tr(),
                 icon: appStateSettings["outlinedIcons"]
-                    ? Symbols.decimal_decrease_sharp
-                    : Symbols.decimal_decrease_rounded,
+                    ? EzLucide.layoutGrid
+                    : EzLucide.layoutGrid,
                 onTap: () {
                   if (widget.onChangeAnyOption != null)
                     widget.onChangeAnyOption!();
@@ -1210,8 +1156,8 @@ class _CustomNumberFormatPopupState extends State<CustomNumberFormatPopup> {
                         setSelectedText: (_) {},
                         placeholder: "delimiter-symbol".tr(),
                         icon: appStateSettings["outlinedIcons"]
-                            ? Symbols.decimal_decrease_sharp
-                            : Symbols.decimal_decrease_rounded,
+                            ? EzLucide.layoutGrid
+                            : EzLucide.layoutGrid,
                         selectedText: customDelimiter,
                         nextWithInput: (text) async {
                           setState(() {
@@ -1237,9 +1183,7 @@ class _CustomNumberFormatPopupState extends State<CustomNumberFormatPopup> {
                     (numberFormatCurrencyFirst
                         ? "before".tr().capitalizeFirst
                         : "after".tr().capitalizeFirst),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.monetization_on_outlined
-                    : Icons.monetization_on_rounded,
+                icon: Icons.monetization_on_rounded,
                 onTap: () {
                   if (widget.onChangeAnyOption != null)
                     widget.onChangeAnyOption!();
@@ -1259,8 +1203,8 @@ class _CustomNumberFormatPopupState extends State<CustomNumberFormatPopup> {
                 isOutlinedColumn: true,
                 title: "decimal".tr(),
                 icon: appStateSettings["outlinedIcons"]
-                    ? Symbols.decimal_increase_sharp
-                    : Symbols.decimal_increase_rounded,
+                    ? EzLucide.layoutGrid
+                    : EzLucide.layoutGrid,
                 onTap: () {
                   if (widget.onChangeAnyOption != null)
                     widget.onChangeAnyOption!();
@@ -1276,8 +1220,8 @@ class _CustomNumberFormatPopupState extends State<CustomNumberFormatPopup> {
                         setSelectedText: (_) {},
                         placeholder: "decimal-symbol".tr(),
                         icon: appStateSettings["outlinedIcons"]
-                            ? Symbols.decimal_increase_sharp
-                            : Symbols.decimal_increase_rounded,
+                            ? EzLucide.layoutGrid
+                            : EzLucide.layoutGrid,
                         selectedText: customDecimal,
                         nextWithInput: (text) async {
                           setState(() {
@@ -1313,9 +1257,7 @@ class NumberPadFormatSetting extends StatelessWidget {
           NumberPadFormatSettingPopup(),
         );
       },
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.dialpad_sharp
-          : Icons.dialpad_rounded,
+      icon: Icons.dialpad_rounded,
     );
   }
 }
@@ -1471,8 +1413,8 @@ class ExtraZerosButtonSetting extends StatelessWidget {
       enableBorderRadius: enableBorderRadius,
       title: "extra-zeros-button".tr(),
       icon: appStateSettings["outlinedIcons"]
-          ? Symbols.counter_0_sharp
-          : Symbols.counter_0_rounded,
+          ? EzLucide.layoutGrid
+          : EzLucide.layoutGrid,
       initial: appStateSettings["extraZerosButton"].toString(),
       items: ["", "00", "000"],
       onChanged: (value) async {
@@ -1502,7 +1444,7 @@ class NumberPadHapticFeedbackSetting extends StatelessWidget {
       title: "settings_v3.general.numpad_haptic".tr(),
       icon: appStateSettings["outlinedIcons"]
           ? Icons.vibration_outlined
-          : Symbols.vibration_rounded,
+          : EzLucide.layoutGrid,
       initialValue: appStateSettings["numberPadHapticFeedback"] == true,
       onSwitched: (value) async {
         if (value == true) HapticService.instance.play(Haptic.toggle);
@@ -1522,9 +1464,7 @@ class PercentagePrecisionSetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainerDropdown(
       title: "percentage-precision".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.percent_outlined
-          : Icons.percent_rounded,
+      icon: Icons.percent_rounded,
       initial: appStateSettings["percentagePrecision"] == 2
           ? "2-decimals"
           : appStateSettings["percentagePrecision"] == 1
@@ -1560,9 +1500,7 @@ class FirstDayOfWeekSetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainerDropdown(
       title: "first-weekday".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.calendar_month_outlined
-          : Icons.calendar_month_rounded,
+      icon: Icons.calendar_month_rounded,
       initial: appStateSettings["firstDayOfWeek"].toString(),
       items: ["-1", "0", "1"],
       onChanged: (value) async {

@@ -5,6 +5,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
+import '../../struct/settings.dart';
+import '../../v2_features/plugins/services/asset_pack_controllers.dart';
 import '../sync/delta_sync_engine.dart';
 import '../sync/hlc_clock.dart';
 import '../sync/ledger_snapshot.dart';
@@ -194,6 +196,54 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         },
       );
     }
+
+    // Backfill installed plugins metadata, storage, proposal receipts, and active pack prefs.
+    final installedPlugins = await db.select(db.installedPlugins).get();
+    for (final p in installedPlugins) {
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'installed_plugin',
+        entityId: p.pluginId,
+        payload: V2ChangelogRecorder.installedPluginPayload(p),
+      );
+    }
+    final pluginStorage = await db.select(db.pluginStorageEntries).get();
+    for (final e in pluginStorage) {
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'plugin_storage',
+        entityId: '${e.pluginId}::${e.storageKey}',
+        payload: V2ChangelogRecorder.pluginStoragePayload(e),
+      );
+    }
+    final pluginReceipts = await db.select(db.pluginProposalReceipts).get();
+    for (final r in pluginReceipts) {
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'plugin_proposal_receipt',
+        entityId: '${r.pluginId}::${r.idempotencyKey}',
+        payload: V2ChangelogRecorder.pluginProposalReceiptPayload(r),
+      );
+    }
+    try {
+      final iconPackId =
+          (appStateSettings[kSettingActiveIconPackId] as String?) ?? '';
+      final fontPackId =
+          (appStateSettings[kSettingActiveFontPackId] as String?) ?? '';
+      await _appendIfCatalogChanged(
+        snapshot: snapshot,
+        clock: clock,
+        entityType: 'app_prefs',
+        entityId: 'asset_packs',
+        payload: <String, dynamic>{
+          'active_icon_pack_id': iconPackId,
+          'active_font_pack_id': fontPackId,
+        },
+      );
+    } catch (_) {}
   }
 
   /// Safely backfills historical `transactions`, `pending_transactions`,
@@ -547,6 +597,35 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
         'updated_at': t.updatedAt.toUtc().toIso8601String(),
       });
     }
+    for (final p in await db.select(db.installedPlugins).get()) {
+      putUpsert(
+        'installed_plugin',
+        p.pluginId,
+        V2ChangelogRecorder.installedPluginPayload(p),
+      );
+    }
+    for (final e in await db.select(db.pluginStorageEntries).get()) {
+      putUpsert(
+        'plugin_storage',
+        '${e.pluginId}::${e.storageKey}',
+        V2ChangelogRecorder.pluginStoragePayload(e),
+      );
+    }
+    for (final r in await db.select(db.pluginProposalReceipts).get()) {
+      putUpsert(
+        'plugin_proposal_receipt',
+        '${r.pluginId}::${r.idempotencyKey}',
+        V2ChangelogRecorder.pluginProposalReceiptPayload(r),
+      );
+    }
+    try {
+      putUpsert('app_prefs', 'asset_packs', <String, dynamic>{
+        'active_icon_pack_id':
+            (appStateSettings[kSettingActiveIconPackId] as String?) ?? '',
+        'active_font_pack_id':
+            (appStateSettings[kSettingActiveFontPackId] as String?) ?? '',
+      });
+    } catch (_) {}
 
     // Mark entities that existed previously on remote/local but no longer exist locally
     // as deleted tombstones with a strictly newer HLC so other devices remove stale ghosts.
@@ -609,6 +688,10 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       final ignoreRuleRecords = <SyncEntityRecord>[];
       final stockConfigRecords = <SyncEntityRecord>[];
       final stockTradeRecords = <SyncEntityRecord>[];
+      final installedPluginRecords = <SyncEntityRecord>[];
+      final pluginStorageRecords = <SyncEntityRecord>[];
+      final pluginReceiptRecords = <SyncEntityRecord>[];
+      final appPrefsRecords = <SyncEntityRecord>[];
 
       for (final rec in snapshot.entities.values) {
         switch (rec.entityType) {
@@ -626,6 +709,18 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             break;
           case 'stock_trade':
             stockTradeRecords.add(rec);
+            break;
+          case 'installed_plugin':
+            installedPluginRecords.add(rec);
+            break;
+          case 'plugin_storage':
+            pluginStorageRecords.add(rec);
+            break;
+          case 'plugin_proposal_receipt':
+            pluginReceiptRecords.add(rec);
+            break;
+          case 'app_prefs':
+            appPrefsRecords.add(rec);
             break;
           case 'category':
             if (rec.deleted) {
@@ -771,6 +866,19 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       }
       for (final rec in stockTradeRecords) {
         await _applyStockTradeRecord(rec);
+      }
+      // 5b. Apply plugin metadata, storage, receipts, and asset pack prefs.
+      for (final rec in installedPluginRecords) {
+        await _applyInstalledPluginRecord(rec);
+      }
+      for (final rec in pluginStorageRecords) {
+        await _applyPluginStorageRecord(rec);
+      }
+      for (final rec in pluginReceiptRecords) {
+        await _applyPluginReceiptRecord(rec);
+      }
+      for (final rec in appPrefsRecords) {
+        await _applyAppPrefsRecord(rec);
       }
 
       // 6. Redirect any lingering local SQLite references away from tombstoned
@@ -2054,6 +2162,154 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             updatedAt: updatedAt,
           ),
         );
+  }
+
+  Future<void> _applyInstalledPluginRecord(SyncEntityRecord rec) async {
+    final pluginId =
+        (rec.data['plugin_id'] ?? rec.entityId).toString().trim();
+    if (pluginId.isEmpty) return;
+    if (rec.deleted) {
+      await (db.delete(db.installedPlugins)
+            ..where((t) => t.pluginId.equals(pluginId)))
+          .go();
+      return;
+    }
+    final d = rec.data;
+    final name = (d['name'] ?? pluginId).toString();
+    final activeVersion = (d['active_version'] ?? '').toString();
+    final manifestJson = (d['manifest_json'] ?? '{}').toString();
+    final sha256 = (d['package_sha256'] ?? '').toString();
+    if (activeVersion.isEmpty) return;
+    final enabled = d['enabled'] != false;
+    final isOfficialSigned = d['is_official_signed'] == true;
+    final installedAt = _parseNullableUtcDate(d['installed_at']) ??
+        DateTime.now().toUtc();
+    final updatedAt =
+        _parseNullableUtcDate(d['updated_at']) ?? DateTime.now().toUtc();
+
+    final existing = await (db.select(db.installedPlugins)
+          ..where((t) => t.pluginId.equals(pluginId)))
+        .getSingleOrNull();
+    if (existing == null) {
+      // Package archive files live on device storage; mark missing_files until
+      // the user downloads/reconciles them on this device.
+      await db.into(db.installedPlugins).insertOnConflictUpdate(
+            InstalledPluginsCompanion.insert(
+              pluginId: pluginId,
+              name: name,
+              activeVersion: activeVersion,
+              previousVersion: Value(d['previous_version']?.toString()),
+              pendingVersion: const Value(null),
+              installState: const Value('missing_files'),
+              activeVerified: const Value(false),
+              isOfficialSigned: Value(isOfficialSigned),
+              enabled: Value(enabled),
+              manifestJson: manifestJson,
+              packageSha256: sha256,
+              installedAt: Value(installedAt),
+              updatedAt: Value(updatedAt),
+            ),
+          );
+      return;
+    }
+    // Preserve local installState / activeVerified when already installed locally.
+    if (updatedAt.isAfter(existing.updatedAt) ||
+        existing.enabled != enabled ||
+        existing.name != name) {
+      await (db.update(db.installedPlugins)
+            ..where((t) => t.pluginId.equals(pluginId)))
+          .write(
+        InstalledPluginsCompanion(
+          name: Value(name),
+          enabled: Value(enabled),
+          isOfficialSigned: Value(isOfficialSigned),
+          updatedAt: Value(updatedAt),
+        ),
+      );
+    }
+  }
+
+  Future<void> _applyPluginStorageRecord(SyncEntityRecord rec) async {
+    final sep = rec.entityId.indexOf('::');
+    final pluginId = (rec.data['plugin_id'] ??
+            (sep >= 0 ? rec.entityId.substring(0, sep) : ''))
+        .toString();
+    final key = (rec.data['storage_key'] ??
+            (sep >= 0 ? rec.entityId.substring(sep + 2) : ''))
+        .toString();
+    if (pluginId.isEmpty || key.isEmpty) return;
+    if (rec.deleted) {
+      await (db.delete(db.pluginStorageEntries)
+            ..where(
+                (t) => t.pluginId.equals(pluginId) & t.storageKey.equals(key)))
+          .go();
+      return;
+    }
+    final valueJson = (rec.data['value_json'] ?? 'null').toString();
+    final byteSize = (rec.data['byte_size'] as num?)?.toInt() ??
+        utf8.encode(valueJson).length;
+    final updatedAt =
+        _parseNullableUtcDate(rec.data['updated_at']) ?? DateTime.now().toUtc();
+    await db.into(db.pluginStorageEntries).insertOnConflictUpdate(
+          PluginStorageEntriesCompanion.insert(
+            pluginId: pluginId,
+            storageKey: key,
+            valueJson: valueJson,
+            byteSize: byteSize,
+            updatedAt: Value(updatedAt),
+          ),
+        );
+  }
+
+  Future<void> _applyPluginReceiptRecord(SyncEntityRecord rec) async {
+    final sep = rec.entityId.indexOf('::');
+    final pluginId = (rec.data['plugin_id'] ??
+            (sep >= 0 ? rec.entityId.substring(0, sep) : ''))
+        .toString();
+    final key = (rec.data['idempotency_key'] ??
+            (sep >= 0 ? rec.entityId.substring(sep + 2) : ''))
+        .toString();
+    if (pluginId.isEmpty || key.isEmpty) return;
+    if (rec.deleted) {
+      await (db.delete(db.pluginProposalReceipts)
+            ..where((t) =>
+                t.pluginId.equals(pluginId) & t.idempotencyKey.equals(key)))
+          .go();
+      return;
+    }
+    final targetType = (rec.data['target_type'] ?? 'pending_inbox').toString();
+    final targetId = (rec.data['target_id'] ?? '').toString();
+    final createdAt =
+        _parseNullableUtcDate(rec.data['created_at']) ?? DateTime.now().toUtc();
+    await db.into(db.pluginProposalReceipts).insertOnConflictUpdate(
+          PluginProposalReceiptsCompanion.insert(
+            pluginId: pluginId,
+            idempotencyKey: key,
+            targetType: targetType,
+            targetId: targetId,
+            createdAt: Value(createdAt),
+          ),
+        );
+  }
+
+  Future<void> _applyAppPrefsRecord(SyncEntityRecord rec) async {
+    if (rec.deleted || rec.entityId != 'asset_packs') return;
+    try {
+      final iconId = (rec.data['active_icon_pack_id'] ?? '').toString();
+      final fontId = (rec.data['active_font_pack_id'] ?? '').toString();
+      await updateSettings(
+        kSettingActiveIconPackId,
+        iconId,
+        updateGlobalState: true,
+      );
+      await updateSettings(
+        kSettingActiveFontPackId,
+        fontId,
+        updateGlobalState: true,
+      );
+    } catch (_) {
+      // Ignore in headless unit tests where settings aren't initialized.
+    }
   }
 
   DeltaOp _rowToDeltaOp(SyncChangelogEntry row) {

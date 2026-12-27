@@ -32,9 +32,7 @@ class ChangePagesArrows extends StatelessWidget {
                       tintColor: Theme.of(context).colorScheme.primary,
                       isDarkOverride: isDark,
                       child: Icon(
-                        appStateSettings["outlinedIcons"]
-                            ? Icons.arrow_left_outlined
-                            : Icons.arrow_left_rounded,
+                        Icons.arrow_left_rounded,
                         size: 28,
                         color: isDark
                             ? Colors.white
@@ -57,9 +55,7 @@ class ChangePagesArrows extends StatelessWidget {
                       tintColor: Theme.of(context).colorScheme.primary,
                       isDarkOverride: isDark,
                       child: Icon(
-                        appStateSettings["outlinedIcons"]
-                            ? Icons.arrow_right_outlined
-                            : Icons.arrow_right_rounded,
+                        Icons.arrow_right_rounded,
                         size: 28,
                         color: isDark
                             ? Colors.white

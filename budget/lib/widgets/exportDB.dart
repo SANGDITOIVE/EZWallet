@@ -55,9 +55,7 @@ class ExportDB extends StatelessWidget {
           await exportDB(boxContext: boxContext);
         },
         title: "export-data-file".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.upload_outlined
-            : Icons.upload_rounded,
+        icon: Icons.upload_rounded,
       );
     });
   }

@@ -20,6 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:budget/struct/languageMap.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/radioItems.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -34,22 +35,31 @@ String databaseCorruptedError = "";
 bool isDatabaseImportedOnThisSession = false;
 PackageInfo? packageInfoGlobal;
 
-/// Bundled font families that lack full Vietnamese diacritic/currency glyphs.
-const Set<String> _nonVietnameseFonts = {"Avenir", "DMSans", "Metropolis"};
-
-/// Resolves the active font family safely for Vietnamese & Latin text.
-/// Returns `null` for `(Platform)` so Flutter uses the native OS font (Roboto/SF),
-/// and remaps legacy non-Vietnamese fonts to `Inconsolata`.
+/// Resolves the active font family across the ENTIRE app (ThemeData, TextFont,
+/// plugin WebViews) from the single source of truth `AssetPackRuntime`.
+/// Default built-in fonts in APK: `Inter` (UI) and `Inconsolata` (tabular-nums).
 String? getResolvedFontFamily([String? rawFont]) {
+  if (rawFont == null) {
+    final activePack = AssetPackRuntime.activeFontPack.value;
+    if (activePack.isCustomActive) {
+      return activePack.effectiveFontFamily;
+    }
+  }
   final String font =
-      (rawFont ?? appStateSettings["font"]?.toString() ?? "Inconsolata").trim();
+      (rawFont ?? appStateSettings["font"]?.toString() ?? kDefaultFontFamily)
+          .trim();
   if (font.isEmpty || font == "(Platform)") {
     return null;
   }
-  if (_nonVietnameseFonts.contains(font)) {
-    return "Inconsolata";
+  if (font == kDefaultFontFamily || font == kDefaultMonoFontFamily) {
+    return font;
   }
-  return font;
+  // If user previously chose a removed bundled font, gracefully fall back to Inter
+  // unless that Font Pack plugin is currently loaded & active.
+  if (AssetPackRuntime.activeFontPack.value.effectiveFontFamily == font) {
+    return font;
+  }
+  return kDefaultFontFamily;
 }
 
 Future<bool> initializeSettings() async {
@@ -485,7 +495,6 @@ Future<bool> updateSettings(
       } else if (page == 3) {
         settingsPageStateKey.currentState?.refreshState();
         settingsPageFrameworkStateKey.currentState?.refreshState();
-        purchasesStateKey.currentState?.refreshState();
       }
     }
   }

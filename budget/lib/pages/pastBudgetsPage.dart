@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:async';
 
 import 'package:budget/database/tables.dart';
@@ -261,13 +262,10 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
   Widget build(BuildContext context) {
     DateTimeRange budgetRange = getBudgetDate(widget.budget, DateTime.now());
     Color pageBackgroundColor =
-        Theme.of(context).brightness == Brightness.dark &&
-                appStateSettings["forceFullDarkBackground"]
-            ? Colors.black
-            : appStateSettings["materialYou"]
-                ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-                    amount: 0.92)
-                : Theme.of(context).colorScheme.background;
+        appStateSettings["materialYou"]
+            ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
+                amount: 0.92)
+            : Theme.of(context).colorScheme.background;
     double budgetAmount = budgetAmountToPrimaryCurrency(
         Provider.of<AllWallets>(context, listen: true), widget.budget);
 
@@ -295,9 +293,7 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
           },
           padding: EdgeInsetsDirectional.all(15 - 8),
           icon: SelectedIconForIconButton(
-            iconData: appStateSettings["outlinedIcons"]
-                ? Icons.category_outlined
-                : Icons.category_rounded,
+            iconData: Icons.category_rounded,
             isSelected: selectedCategoryFks.length > 0,
           ),
         ),
@@ -314,16 +310,14 @@ class __PastBudgetsPageContentState extends State<_PastBudgetsPageContent> {
             );
           },
           icon: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.edit_outlined
-                : Icons.edit_rounded,
+            Icons.edit_rounded,
             color: Theme.of(context).colorScheme.onSecondaryContainer,
           ),
         ),
       ],
       subtitleSize: 10,
       subtitleAlignment: AlignmentDirectional.bottomStart,
-      textColor: getColor(context, "black"),
+      textColor: ProTokens.of(context).textPrimary,
       dragDownToDismiss: true,
       slivers: [
         SliverStickyHeader(
@@ -734,9 +728,7 @@ class LoadMorePeriodsButton extends StatelessWidget {
           child: IconButton(
             color: Theme.of(context).colorScheme.primary,
             icon: Icon(
-              appStateSettings["outlinedIcons"]
-                  ? Icons.history_outlined
-                  : Icons.history_rounded,
+              Icons.history_rounded,
               size: 22,
               color: Theme.of(context).colorScheme.primary.withOpacity(0.8),
             ),
@@ -1174,7 +1166,7 @@ class PastBudgetContainer extends StatelessWidget {
                         backgroundColor: progressBackgroundColor,
                         foregroundColor: progressForegroundColor,
                         overageColor: progressOverageColor,
-                        overageShadowColor: getColor(context, "white"),
+                        overageShadowColor: ProTokens.of(context).surface,
                       ),
                     ),
                   ],
@@ -1198,7 +1190,7 @@ class PastBudgetContainer extends StatelessWidget {
                     Theme.of(context).colorScheme.secondaryContainer,
                     amount: 0.5,
                   )
-                : getColor(context, "lightDarkAccentHeavyLight"),
+                : ProTokens.of(context).surface,
         button: (openContainer) {
           return Tappable(
             onTap: () {
@@ -1223,7 +1215,7 @@ class PastBudgetContainer extends StatelessWidget {
                         Theme.of(context).colorScheme.secondaryContainer,
                         amount: 0.3,
                       )
-                    : getColor(context, "lightDarkAccentHeavyLight"),
+                    : ProTokens.of(context).surface,
           );
         },
         openPage: BudgetPage(
@@ -1324,7 +1316,7 @@ class CategoryAverageSpent extends StatelessWidget {
                                           ? "average-saved".tr().toLowerCase()
                                           : "average-spent".tr().toLowerCase()),
                                   fontSize: 14,
-                                  textColor: getColor(context, "textLight"),
+                                  textColor: ProTokens.of(context).textSecondary,
                                 );
                               },
                             ),
@@ -1337,8 +1329,8 @@ class CategoryAverageSpent extends StatelessWidget {
                           //           : "transactions".tr().toLowerCase()),
                           //   fontSize: 13,
                           //   textColor: selected
-                          //       ? getColor(context, "black").withOpacity(0.4)
-                          //       : getColor(context, "textLight"),
+                          //       ? ProTokens.of(context).textPrimary.withOpacity(0.4)
+                          //       : ProTokens.of(context).textSecondary,
                           // ),
                         ],
                       ),
@@ -1358,7 +1350,7 @@ class CategoryAverageSpent extends StatelessWidget {
                         Provider.of<AllWallets>(context), number,
                         finalNumber: amountSpent.abs()),
                     fontSize: 20,
-                    textColor: getColor(context, "black"),
+                    textColor: ProTokens.of(context).textPrimary,
                   );
                 },
               ),

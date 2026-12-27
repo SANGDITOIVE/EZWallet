@@ -1,7 +1,5 @@
 import 'package:budget/core/layout/app_insets.dart';
-import 'package:budget/core/layout/content_pane.dart';
 import 'package:budget/core/layout/nav_tokens.dart';
-import 'package:budget/core/layout/page_header.dart';
 import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
@@ -68,14 +66,6 @@ void main() {
 
   group('Stage 5-6 QA matrix: phone vs tablet isolation', () {
     final themes = <String, ThemeData>{
-      'classic_light': ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF2563EB),
-          brightness: Brightness.light,
-        ),
-      ),
       'okx_dark': ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
@@ -153,14 +143,12 @@ void main() {
                   ? const Locale('en')
                   : const Locale('vi'),
               child: const AdaptiveNavShell(
-                child: ContentPane.list(
-                  child: Column(
-                    children: <Widget>[
-                      PageHeader(title: 'Transactions'),
-                      SizedBox(height: 16),
-                      Expanded(child: SizedBox.expand()),
-                    ],
-                  ),
+                child: Column(
+                  children: <Widget>[
+                    Text('Transactions'),
+                    SizedBox(height: 16),
+                    Expanded(child: SizedBox.expand()),
+                  ],
                 ),
               ),
             ),
@@ -169,7 +157,7 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(find.byType(DockOrb), findsNWidgets(2));
-          expect(find.byType(PageHeader), findsOneWidget);
+          expect(find.text('Transactions'), findsOneWidget);
         });
       }
     }

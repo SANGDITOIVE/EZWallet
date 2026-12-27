@@ -32,7 +32,6 @@ void main() {
         );
       }
       expect(File('assets/icon/icon.png').existsSync(), isTrue);
-      expect(File('assets/icon/icon-small.png').existsSync(), isTrue);
     });
 
     test('resolveSplashConfig applies each preset without mutating baseConfig', () {

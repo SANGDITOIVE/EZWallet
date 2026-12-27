@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "style": "images",
+  "count": 18,
+  "icons": {
+    "badge_ez_dark": "icons/badge_ez_dark.webp",
+    "badge_ez_light": "icons/badge_ez_light.webp",
+    "banner_overview_dark": "icons/banner_overview_dark.webp",
+    "banner_overview_light": "icons/banner_overview_light.webp",
+    "bento_cashflow_dark": "icons/bento_cashflow_dark.webp",
+    "bento_cashflow_light": "icons/bento_cashflow_light.webp",
+    "bento_donut_dark": "icons/bento_donut_dark.webp",
+    "bento_donut_light": "icons/bento_donut_light.webp",
+    "bento_trend_dark": "icons/bento_trend_dark.webp",
+    "bento_trend_light": "icons/bento_trend_light.webp",
+    "empty_search_dark": "icons/empty_search_dark.webp",
+    "empty_search_light": "icons/empty_search_light.webp",
+    "empty_tx_dark": "icons/empty_tx_dark.webp",
+    "empty_tx_light": "icons/empty_tx_light.webp",
+    "header_discs_dark": "icons/header_discs_dark.webp",
+    "header_discs_light": "icons/header_discs_light.webp",
+    "hero_networth_dark": "icons/hero_networth_dark.webp",
+    "hero_networth_light": "icons/hero_networth_light.webp"
+  }
+}

@@ -23,7 +23,7 @@ class WidgetsGalleryPage extends StatefulWidget {
 }
 
 class _WidgetsGalleryPageState extends State<WidgetsGalleryPage> {
-  EzWidgetTheme _selectedTheme = EzWidgetTheme.material;
+  EzWidgetTheme _selectedTheme = EzWidgetTheme.light;
   bool _hideAmounts = false;
   WidgetSnapshot? _snapshot;
   int _renderEpoch = 0;
@@ -413,41 +413,23 @@ class _ThemeThumbnailCard extends StatelessWidget {
   ({Color bgTop, Color bgBottom, Color border, Color fg, Color accent, IconData icon})
       _themeMiniColors(EzWidgetTheme t) {
     switch (t) {
-      case EzWidgetTheme.material:
+      case EzWidgetTheme.light:
         return (
-          bgTop: const Color(0xFFFFF4C7),
-          bgBottom: const Color(0xFFDDF6E7),
-          border: const Color(0xFF1D2D44),
-          fg: const Color(0xFF10233A),
-          accent: const Color(0xFF0073E6),
-          icon: Icons.palette_rounded,
+          bgTop: ProTokens.light.surface,
+          bgBottom: ProTokens.light.bgBase,
+          border: ProTokens.light.borderSubtle,
+          fg: ProTokens.light.textPrimary,
+          accent: ProTokens.light.info,
+          icon: Icons.light_mode_rounded,
         );
-      case EzWidgetTheme.golden:
+      case EzWidgetTheme.dark:
         return (
-          bgTop: const Color(0xFFFFFDF7),
-          bgBottom: const Color(0xFFF6E6B8),
-          border: const Color(0xFFD4AC4B),
-          fg: const Color(0xFF1C1917),
-          accent: const Color(0xFFC88A12),
-          icon: Icons.monetization_on_rounded,
-        );
-      case EzWidgetTheme.rainy:
-        return (
-          bgTop: const Color(0xFFECF3F9),
-          bgBottom: const Color(0xFFC8DDF0),
-          border: Colors.white,
-          fg: const Color(0xFF162336),
-          accent: const Color(0xFF0D9488),
-          icon: Icons.beach_access_rounded,
-        );
-      case EzWidgetTheme.night:
-        return (
-          bgTop: const Color(0xFF0E1D38),
-          bgBottom: const Color(0xFF1E3660),
-          border: const Color(0xFF3A5B8C),
-          fg: const Color(0xFFF8FAFC),
-          accent: const Color(0xFFFBBF24),
-          icon: Icons.nights_stay_rounded,
+          bgTop: ProTokens.dark.surface,
+          bgBottom: ProTokens.dark.bgBase,
+          border: ProTokens.dark.borderSubtle,
+          fg: ProTokens.dark.textPrimary,
+          accent: ProTokens.dark.info,
+          icon: Icons.dark_mode_rounded,
         );
     }
   }
@@ -666,14 +648,14 @@ class _NativeWidgetLivePreviewState extends State<_NativeWidgetLivePreview> {
           return Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: widget.theme == EzWidgetTheme.night
-                  ? const Color(0xFF192E50)
-                  : const Color(0xFFF3F6FA),
+              color: widget.theme == EzWidgetTheme.dark
+                  ? ProTokens.dark.surface
+                  : ProTokens.light.surface,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: widget.theme == EzWidgetTheme.night
-                    ? const Color(0xFF3A5B8C)
-                    : const Color(0xFFCBD5E1),
+                color: widget.theme == EzWidgetTheme.dark
+                    ? ProTokens.dark.borderSubtle
+                    : ProTokens.light.borderSubtle,
               ),
             ),
             child: Center(
@@ -686,9 +668,9 @@ class _NativeWidgetLivePreviewState extends State<_NativeWidgetLivePreview> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12,
-                      color: widget.theme == EzWidgetTheme.night
-                          ? Colors.white70
-                          : const Color(0xFF475569),
+                      color: widget.theme == EzWidgetTheme.dark
+                          ? ProTokens.dark.textSecondary
+                          : ProTokens.light.textSecondary,
                     ),
                   ),
                   if (widget.fallbackValue.isNotEmpty) ...[
@@ -700,9 +682,9 @@ class _NativeWidgetLivePreviewState extends State<_NativeWidgetLivePreview> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: widget.theme == EzWidgetTheme.night
-                            ? Colors.white
-                            : const Color(0xFF0F172A),
+                        color: widget.theme == EzWidgetTheme.dark
+                            ? ProTokens.dark.textPrimary
+                            : ProTokens.light.textPrimary,
                       ),
                     ),
                   ],

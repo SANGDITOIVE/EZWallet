@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/demo/demo_tour_targets.dart';
 import 'package:budget/functions.dart';
@@ -8,7 +9,6 @@ import 'package:budget/pages/creditDebtTransactionsPage.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
 import 'package:budget/pages/pastBudgetsPage.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/transactionsSearchPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
@@ -317,9 +317,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
       onTap: () {
         selectAllSpendingPeriod();
       },
-      iconData: appStateSettings["outlinedIcons"]
-          ? Icons.timelapse_outlined
-          : Icons.timelapse_rounded,
+      iconData: Icons.timelapse_rounded,
     );
 
     Widget selectedTabHistory = Builder(builder: (context) {
@@ -349,9 +347,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
         onTap: () {
           selectAllSpendingPeriod(onlyShowCycleOption: true);
         },
-        iconData: appStateSettings["outlinedIcons"]
-            ? Icons.restart_alt_outlined
-            : Icons.restart_alt_rounded,
+        iconData: Icons.restart_alt_rounded,
       );
     });
 
@@ -380,9 +376,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                           ? timeRangeString
                           : getLabelOfSelectedCustomPeriod(""),
                       onTap: onTap,
-                      iconData: appStateSettings["outlinedIcons"]
-                          ? Icons.timelapse_outlined
-                          : Icons.timelapse_rounded,
+                      iconData: Icons.timelapse_rounded,
                     ),
             );
 
@@ -400,9 +394,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                     selectedDateTimeRange = null;
                   });
                 },
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.close_outlined
-                    : Icons.close_rounded,
+                icon: Icons.close_rounded,
                 color: Theme.of(context).colorScheme.tertiaryContainer,
                 iconColor: Theme.of(context).colorScheme.onTertiaryContainer,
               ),
@@ -424,9 +416,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                   SettingsContainerDropdown(
                     enableBorderRadius: true,
                     title: "spending-totals".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.create_new_folder_outlined
-                        : Icons.create_new_folder_rounded,
+                    icon: Icons.create_new_folder_rounded,
                     initial: appStateSettings["netAllSpendingTotal"].toString(),
                     items: ["false", "true"],
                     onChanged: (value) {
@@ -451,9 +441,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
             ),
           );
         },
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.tune_outlined
-            : Icons.tune_rounded,
+        icon: Icons.tune_rounded,
       ),
     );
 
@@ -492,9 +480,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
           onTap: () {
             selectAllSpendingFilters();
           },
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.filter_alt_outlined
-              : Icons.filter_alt_rounded,
+          icon: Icons.filter_alt_rounded,
         ),
       ),
     );
@@ -516,14 +502,10 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
         expenseLabel: "current".tr(),
         incomeLabel: "history".tr(),
         expenseCustomIcon: Icon(
-          appStateSettings["outlinedIcons"]
-              ? Icons.event_note_outlined
-              : Icons.event_note_rounded,
+          Icons.event_note_rounded,
         ),
         incomeCustomIcon: Icon(
-          appStateSettings["outlinedIcons"]
-              ? Icons.history_outlined
-              : Icons.history_rounded,
+          Icons.history_rounded,
         ),
         belowWidgetBuilder: (bool selectedHistoryTab) {
           return Padding(
@@ -659,11 +641,11 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                           .toStringAsFixed(widget.wallet?.decimals ?? 2)));
                   return appStateSettings["netTotalsColorful"] == true
                       ? (roundedWalletWithTotal == 0
-                          ? getColor(context, "black")
+                          ? ProTokens.of(context).textPrimary
                           : amount > 0
-                              ? getColor(context, "incomeAmount")
-                              : getColor(context, "expenseAmount"))
-                      : getColor(context, "black");
+                              ? ProTokens.of(context).income
+                              : ProTokens.of(context).expense)
+                      : ProTokens.of(context).textPrimary;
                 },
           absolute: false,
           currencyKey: Provider.of<AllWallets>(context)
@@ -681,7 +663,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                     .copyWith(walletPks: walletPks),
             forcedDateTimeRange: selectedDateTimeRange,
           ),
-          textColor: getColor(context, "black"),
+          textColor: ProTokens.of(context).textPrimary,
           openPage: TransactionsSearchPage(
             initialFilters: widget.wallet != null
                 ? SearchFilters().copyWith(walletPks: walletPks)
@@ -757,7 +739,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                 )),
                 child: Container(
                   decoration: BoxDecoration(
-                    color: getColor(context, "lightDarkAccentHeavyLight"),
+                    color: ProTokens.of(context).surface,
                     boxShadow: boxShadowCheck(boxShadowGeneral(context)),
                     borderRadius: BorderRadiusDirectional.circular(15),
                   ),
@@ -788,7 +770,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               ),
                             ),
                             absolute: false,
-                            textColor: getColor(context, "black"),
+                            textColor: ProTokens.of(context).textPrimary,
                             label: "net-total".tr(),
                             totalWithCountStream:
                                 database.watchTotalWithCountOfWallet(
@@ -820,7 +802,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               expenseIncome: [ExpenseIncome.expense],
                             ),
                           ),
-                          textColor: getColor(context, "expenseAmount"),
+                          textColor: ProTokens.of(context).expense,
                           label: "expense".tr(),
                           totalWithCountStream:
                               database.watchTotalWithCountOfWallet(
@@ -850,7 +832,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               expenseIncome: [ExpenseIncome.income],
                             ),
                           ),
-                          textColor: getColor(context, "incomeAmount"),
+                          textColor: ProTokens.of(context).income,
                           label: "income".tr(),
                           totalWithCountStream:
                               database.watchTotalWithCountOfWallet(
@@ -884,7 +866,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                 openPage: TransactionsSearchPage(
                                   initialFilters: rowFilters,
                                 ),
-                                textColor: getColor(context, "black"),
+                                textColor: ProTokens.of(context).textPrimary,
                                 label: category?.name ?? "",
                                 absolute: false,
                                 totalWithCountStream: database
@@ -919,7 +901,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                     ],
                                   ),
                                 ),
-                          textColor: getColor(context, "unPaidUpcoming"),
+                          textColor: ProTokens.of(context).info,
                           label: "lent".tr(),
                           absolute: false,
                           invertSign: true,
@@ -967,7 +949,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                     ],
                                   ),
                                 ),
-                          textColor: getColor(context, "unPaidOverdue"),
+                          textColor: ProTokens.of(context).expense,
                           label: "borrowed".tr(),
                           absolute: false,
                           invertSign: false,
@@ -1031,7 +1013,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                     paidStatus: [PaidStatus.notPaid],
                                   ),
                                 ),
-                          textColor: getColor(context, "textLight"),
+                          textColor: ProTokens.of(context).textSecondary,
                           label: "upcoming".tr(),
                           absolute: false,
                           totalWithCountStream:
@@ -1083,7 +1065,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                     paidStatus: [PaidStatus.notPaid],
                                   ),
                                 ),
-                          textColor: getColor(context, "textLight"),
+                          textColor: ProTokens.of(context).textSecondary,
                           label: "overdue".tr(),
                           absolute: false,
                           totalWithCountStream:
@@ -1121,7 +1103,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
             //               selectAllSpendingPeriod();
             //             },
             //             label: "expense".tr(),
-            //             textColor: getColor(context, "expenseAmount"),
+            //             textColor: ProTokens.of(context).expense,
             //             totalWithCountStream:
             //                 database.watchTotalWithCountOfWallet(
             //               isIncome: false,
@@ -1156,7 +1138,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
             //               selectAllSpendingPeriod();
             //             },
             //             label: "income".tr(),
-            //             textColor: getColor(context, "incomeAmount"),
+            //             textColor: ProTokens.of(context).income,
             //             totalWithCountStream:
             //                 database.watchTotalWithCountOfWallet(
             //               isIncome: true,
@@ -1283,9 +1265,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                       DropdownItemMenu(
                         id: "edit-account",
                         label: "edit-account".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.edit_outlined
-                            : Icons.edit_rounded,
+                        icon: Icons.edit_rounded,
                         action: () {
                           pushRoute(
                             context,
@@ -1300,9 +1280,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                       DropdownItemMenu(
                         id: "correct-total-balance",
                         label: "correct-total-balance".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.library_add_outlined
-                            : Icons.library_add_rounded,
+                        icon: Icons.library_add_rounded,
                         action: () {
                           openBottomSheet(
                             context,
@@ -1314,9 +1292,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                       DropdownItemMenu(
                         id: "transfer-balance",
                         label: "transfer-balance".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.compare_arrows_outlined
-                            : Icons.compare_arrows_rounded,
+                        icon: Icons.compare_arrows_rounded,
                         action: () {
                           openBottomSheet(
                             context,
@@ -1348,9 +1324,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                         DropdownItemMenu(
                           id: "filters",
                           label: "filters".tr(),
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.filter_alt_outlined
-                              : Icons.filter_alt_rounded,
+                          icon: Icons.filter_alt_rounded,
                           action: () async {
                             selectAllSpendingFilters();
                           },
@@ -1515,9 +1489,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                             child: DisabledButton(
                               disabled: selectedDateTimeRangeIndex == null,
                               child: IconButtonScaled(
-                                iconData: appStateSettings["outlinedIcons"]
-                                    ? Icons.chevron_left_outlined
-                                    : Icons.chevron_left_rounded,
+                                iconData: Icons.chevron_left_rounded,
                                 iconSize: 18,
                                 scale: 1,
                                 onTap: () {
@@ -1548,9 +1520,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                               disabled: selectedDateTimeRangeIndex == null ||
                                   selectedDateTimeRangeIndex == 0,
                               child: IconButtonScaled(
-                                iconData: appStateSettings["outlinedIcons"]
-                                    ? Icons.chevron_right_outlined
-                                    : Icons.chevron_right_rounded,
+                                iconData: Icons.chevron_right_rounded,
                                 iconSize: 18,
                                 scale: 1,
                                 onTap: () {
@@ -2179,7 +2149,7 @@ class WalletDetailsLineGraph extends StatelessWidget {
             margin: EdgeInsetsDirectional.symmetric(horizontal: 13),
             decoration: BoxDecoration(
               borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
-              color: getColor(context, "lightDarkAccentHeavyLight"),
+              color: ProTokens.of(context).surface,
               boxShadow: boxShadowCheck(boxShadowGeneral(context)),
             ),
             child: spendingGraph,
@@ -2395,13 +2365,11 @@ class _AllSpendingPastSpendingGraphState
                                     appStateSettings["netTotalsColorful"] ==
                                             true
                                         ? (netSpending == 0
-                                            ? getColor(context, "black")
+                                            ? ProTokens.of(context).textPrimary
                                             : netSpending > 0
-                                                ? getColor(
-                                                    context, "incomeAmount")
-                                                : getColor(
-                                                    context, "expenseAmount"))
-                                        : getColor(context, "black"),
+                                                ? ProTokens.of(context).income
+                                                : ProTokens.of(context).expense)
+                                        : ProTokens.of(context).textPrimary,
                               ),
                             ],
                           ),
@@ -2417,7 +2385,7 @@ class _AllSpendingPastSpendingGraphState
                               fontSize: 16,
                               iconSize: 20,
                               iconWidth: 17,
-                              textColor: getColor(context, "expenseAmount"),
+                              textColor: ProTokens.of(context).expense,
                               bold: false,
                               countNumber: false,
                             ),
@@ -2430,7 +2398,7 @@ class _AllSpendingPastSpendingGraphState
                               fontSize: 16,
                               iconSize: 20,
                               iconWidth: 17,
-                              textColor: getColor(context, "incomeAmount"),
+                              textColor: ProTokens.of(context).income,
                               bold: false,
                               countNumber: false,
                             ),
@@ -2610,25 +2578,20 @@ class _AllSpendingPastSpendingGraphState
             children: [
               Container(
                 color: context.appTokens.stickyHeaderSurface,
-                child: FadeOutAndLockFeature(
-                  hasInitiallyDismissed: allSpendingHistoryDismissedPremium,
-                  actionAfter: () {
-                    allSpendingHistoryDismissedPremium = true;
-                  },
-                  child: Stack(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsetsDirectional.symmetric(
-                            vertical: 7, horizontal: 0),
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 5),
-                          child: ClipRRect(
-                            child: BudgetHistoryLineGraph(
-                              forceMinYIfPositive:
-                                  widget.appStateSettingsNetAllSpendingTotal
-                                      ? null
-                                      : 0,
-                              showDateOnHover: true,
+                child: Stack(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                          vertical: 7, horizontal: 0),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 5),
+                        child: ClipRRect(
+                          child: BudgetHistoryLineGraph(
+                            forceMinYIfPositive:
+                                widget.appStateSettingsNetAllSpendingTotal
+                                    ? null
+                                    : 0,
+                            showDateOnHover: true,
                               onTouchedIndex: (index) {},
                               color: dynamicPastel(
                                 context,
@@ -2639,8 +2602,8 @@ class _AllSpendingPastSpendingGraphState
                               dateRanges: dateTimeRanges,
                               lineColors: allSpots.length > 1
                                   ? [
-                                      getColor(context, "expenseAmount"),
-                                      getColor(context, "incomeAmount"),
+                                      ProTokens.of(context).expense,
+                                      ProTokens.of(context).income,
                                     ]
                                   : null,
                               spots: allSpots,
@@ -2675,7 +2638,6 @@ class _AllSpendingPastSpendingGraphState
                     ],
                   ),
                 ),
-              ),
               Transform.translate(
                 offset: Offset(0, -1),
                 child: Container(
@@ -2748,7 +2710,7 @@ class _AllSpendingPastSpendingGraphState
                                 .secondaryContainer
                                 .withOpacity(0.3)
                             : Colors.transparent
-                        : getColor(context, "standardContainerColor");
+                        : ProTokens.of(context).surface;
 
                     return buildSpendingHistorySummaryContainer(
                       index: index,
@@ -2909,10 +2871,10 @@ class AmountSpentEntryRow extends StatelessWidget {
             child: OpenContainerNavigation(
               borderRadius: 0,
               openPage: openPage,
-              closedColor: getColor(context, "lightDarkAccentHeavyLight"),
+              closedColor: ProTokens.of(context).surface,
               button: (openContainer) {
                 return Tappable(
-                  color: getColor(context, "lightDarkAccentHeavyLight"),
+                  color: ProTokens.of(context).surface,
                   borderRadius: 0,
                   child: Padding(
                     padding: const EdgeInsetsDirectional.symmetric(
@@ -2951,7 +2913,7 @@ class AmountSpentEntryRow extends StatelessWidget {
                                             text: label,
                                             style: TextStyle(
                                               fontSize: 18,
-                                              color: getColor(context, "black"),
+                                              color: ProTokens.of(context).textPrimary,
                                               fontFamily: getResolvedFontFamily(),
                                               fontFamilyFallback: ['Inter'],
                                               fontWeight: FontWeight.bold,
@@ -2963,8 +2925,7 @@ class AmountSpentEntryRow extends StatelessWidget {
                                                 extraText: extraText),
                                             style: TextStyle(
                                               fontSize: 15,
-                                              color: getColor(
-                                                  context, "textLight"),
+                                              color: ProTokens.of(context).textSecondary,
                                               fontFamily: getResolvedFontFamily(),
                                               fontFamilyFallback: ['Inter'],
                                             ),

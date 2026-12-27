@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
@@ -58,8 +59,8 @@ class TappableTextEntry extends StatelessWidget {
         textColor: titlePassed == null ||
                 titlePassed == "" ||
                 titlePassed == showPlaceHolderWhenTextEquals
-            ? getColor(context, "textLight")
-            : getColor(context, "black"),
+            ? ProTokens.of(context).textSecondary
+            : ProTokens.of(context).textPrimary,
       );
     }
 
@@ -78,7 +79,7 @@ class TappableTextEntry extends StatelessWidget {
                     ? dynamicPastel(context,
                         Theme.of(context).colorScheme.secondaryContainer,
                         amountLight: 0, amountDark: 0.6)
-                    : getColor(context, "lightDarkAccent")),
+                    : ProTokens.of(context).bgElevated),
               ),
             ),
           ),
@@ -106,7 +107,7 @@ class TappableTextEntry extends StatelessWidget {
                                       .colorScheme
                                       .primary
                                       .withOpacity(0.2)
-                                  : getColor(context, "lightDarkAccentHeavy"))),
+                                  : ProTokens.of(context).surfacePressed)),
                 ),
                 child: IntrinsicWidth(
                   child: Align(

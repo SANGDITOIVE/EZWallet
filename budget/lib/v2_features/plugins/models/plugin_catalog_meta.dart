@@ -4,7 +4,9 @@ enum PluginStoreCategory {
   all('Tất cả'),
   daily('Hằng ngày'),
   plan('Kế hoạch'),
-  wealth('Tài sản');
+  wealth('Tài sản'),
+  iconPack('Gói Icon'),
+  fontPack('Gói Font');
 
   const PluginStoreCategory(this.label);
   final String label;
@@ -44,6 +46,46 @@ class PluginCatalogMeta {
   const PluginCatalogMeta._();
 
   static const Map<String, PluginCatalogMetaEntry> _entries = {
+    'icon-pack-classic-color': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.iconPack,
+      fallbackIcon: Icons.palette_outlined,
+      shortTagline: 'Bộ 277 icon danh mục màu sắc cổ điển đầy đủ.',
+    ),
+    'icon-pack-pro-3d': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.iconPack,
+      fallbackIcon: Icons.view_in_ar_rounded,
+      shortTagline: 'Bộ 18 icon nổi 3D dành cho thẻ tiện ích.',
+    ),
+    'icon-pack-festive-fun': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.iconPack,
+      fallbackIcon: Icons.celebration_outlined,
+      shortTagline: 'Phụ kiện mũ tiệc và mũ Giáng sinh trang trí trang chủ.',
+    ),
+    'icon-pack-material-symbols': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.iconPack,
+      fallbackIcon: Icons.category_outlined,
+      shortTagline: 'Bộ icon Material Symbols bo tròn cho toàn bộ danh mục.',
+    ),
+    'font-pack-avenir': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.fontPack,
+      fallbackIcon: Icons.text_fields_rounded,
+      shortTagline: 'Font chữ hình học thanh lịch (tải rời).',
+    ),
+    'font-pack-dm-sans': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.fontPack,
+      fallbackIcon: Icons.text_fields_rounded,
+      shortTagline: 'Font chữ tối giản chuẩn ứng dụng tài chính.',
+    ),
+    'font-pack-metropolis': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.fontPack,
+      fallbackIcon: Icons.text_fields_rounded,
+      shortTagline: 'Font chữ đô thị sắc nét cho mật độ thông tin cao.',
+    ),
+    'font-pack-roboto-condensed': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.fontPack,
+      fallbackIcon: Icons.text_fields_rounded,
+      shortTagline: 'Font chữ hẹp ngang tối ưu cho bảng số liệu dài.',
+    ),
     'split-bill-group': PluginCatalogMetaEntry(
       category: PluginStoreCategory.daily,
       fallbackIcon: Icons.receipt_long_rounded,

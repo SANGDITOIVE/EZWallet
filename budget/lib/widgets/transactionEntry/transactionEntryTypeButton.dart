@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -71,9 +72,7 @@ class TransactionEntryActionButton extends StatelessWidget {
                         SnackbarMessage(
                           title: "paid".tr(),
                           description: transactionLabel,
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.check_circle_outlined
-                              : Icons.check_circle_rounded,
+                          icon: Icons.check_circle_rounded,
                           timeout: Duration(milliseconds: 2500),
                         ),
                       );
@@ -184,13 +183,13 @@ class TransactionEntryTypeButton extends StatelessWidget {
                                   .colorScheme
                                   .primary
                                   .withOpacity(0.1)
-                              : getColor(context, "lightDarkAccent"),
+                              : ProTokens.of(context).bgElevated,
                           borderRadius:
                               BorderRadiusDirectional.all(Radius.circular(10))),
                       child: TextFont(
                         text: getTransactionActionNameFromType(transaction),
                         fontSize: 14,
-                        textColor: getColor(context, "textLight"),
+                        textColor: ProTokens.of(context).textSecondary,
                       ),
                     ),
                   ),

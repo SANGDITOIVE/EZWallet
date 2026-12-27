@@ -1,0 +1,16 @@
+{
+  "id": "icon-pack-classic-color",
+  "name": "Icon Danh Mục Màu Cổ Điển",
+  "version": "1.0.0",
+  "kind": "icon_pack",
+  "description": "Bộ 277 icon danh mục màu sắc cổ điển đầy đủ (ẩm thực, di chuyển, hóa đơn, mua sắm...).",
+  "author": "EZWallet",
+  "entry": "pack.json",
+  "permissions": [],
+  "networkDomains": [],
+  "pack": {
+    "style": "images",
+    "assetDir": "icons",
+    "mappingFile": "pack.json"
+  }
+}

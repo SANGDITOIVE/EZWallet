@@ -1,0 +1,17 @@
+{
+  "id": "icon-pack-material-symbols",
+  "name": "Material Symbols Rounded",
+  "version": "1.0.0",
+  "kind": "icon_pack",
+  "description": "Bộ icon Material Symbols bo tròn hiện đại cho toàn bộ danh mục và điều hướng.",
+  "author": "EZWallet",
+  "entry": "pack.json",
+  "permissions": [],
+  "networkDomains": [],
+  "pack": {
+    "style": "font",
+    "fontFamily": "EzMaterialSymbolsRounded",
+    "fontFile": "MaterialSymbolsRoundedSubset.ttf",
+    "mappingFile": "pack.json"
+  }
+}

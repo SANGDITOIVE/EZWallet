@@ -57,9 +57,7 @@ class _EditBudgetLimitsPageState extends State<EditBudgetLimitsPage> {
               title: widget.budget.income == true
                   ? "saving-limit-type".tr()
                   : "spending-limit-type".tr(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.confirmation_num_outlined
-                  : Icons.confirmation_num_rounded,
+              icon: Icons.confirmation_num_rounded,
               initial: selectedIsAbsoluteSpendingLimit.toString(),
               items: ["true", "false"],
               onChanged: (value) async {

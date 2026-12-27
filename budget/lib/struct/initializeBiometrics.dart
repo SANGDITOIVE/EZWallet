@@ -101,9 +101,7 @@ class _InitializeBiometricsState extends State<InitializeBiometrics> {
       openPopup(
         null,
         barrierDismissible: false,
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_outlined
-            : Icons.warning_rounded,
+        icon: Icons.warning_rounded,
         title: "biometrics-error".tr(),
         description: "biometrics-error-description".tr(),
         onSubmitLabel: "ok".tr(),

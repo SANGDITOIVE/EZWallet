@@ -423,7 +423,7 @@ Future<void> triggerVapourDissolve(
 }) async {
   ui.Image? snapshot;
   try {
-    if (!isProStyleActive()) return;
+    // Pro style is always active.
     if (!context.mounted) return;
     if (MediaQuery.maybeOf(context)?.disableAnimations == true) return;
 

@@ -4,7 +4,6 @@ import 'package:budget/database/binary_string_conversion.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:drift/web.dart';
 import 'package:budget/database/tables.dart';
-import 'package:universal_html/html.dart' as html;
 
 Future<FinanceDatabase> constructDb(String dbName,
     {Uint8List? initialDataWeb}) async {
@@ -26,8 +25,6 @@ Future<void> deleteDbFiles(String dbName) async {
     final storage = await DriftWebStorage.indexedDbIfSupported(dbName);
     await storage.open();
     await storage.store(Uint8List(0));
-  } else {
-    html.window.localStorage.remove('moor_db_str_$dbName');
   }
 }
 
@@ -45,8 +42,7 @@ Future<DBFileInfo> getCurrentDBFileInfo() async {
     dbFileBytes = (await storage.restore()) ?? Uint8List.fromList([]);
     mediaStream = Stream.value(List<int>.from(dbFileBytes));
   } else {
-    final html.Storage localStorage = html.window.localStorage;
-    dbFileBytes = bin2str.decode(localStorage["moor_db_str_db"] ?? "");
+    dbFileBytes = Uint8List.fromList([]);
     mediaStream = Stream.value(dbFileBytes);
   }
 
@@ -59,11 +55,6 @@ Future overwriteDefaultDB(Uint8List dataStore) async {
     DriftWebStorage storage = await DriftWebStorage.indexedDbIfSupported('db');
     await storage.open();
     await storage.store(dataStore);
-  } else {
-    final html.Storage localStorage = html.window.localStorage;
-    localStorage.clear();
-    localStorage["moor_db_str_db"] =
-        bin2str.encode(Uint8List.fromList(dataStore));
   }
   // we need to be able to sync with others after the restore
   await sharedPreferences.setString("dateOfLastSyncedWithClient", "{}");

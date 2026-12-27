@@ -21,8 +21,7 @@ import 'package:url_launcher/url_launcher.dart';
 import './colors.dart';
 import 'package:flutter/material.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:universal_io/io.dart';
-import 'package:universal_html/html.dart' as html;
+import 'dart:io';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/randomConstants.dart';
@@ -783,33 +782,19 @@ String getWelcomeMessage() {
 
 IconData getTransactionTypeIcon(TransactionSpecialType? selectedType) {
   if (selectedType == null) {
-    return appStateSettings["outlinedIcons"]
-        ? Icons.payments_outlined
-        : Icons.payments_rounded;
+    return Icons.payments_rounded;
   } else if (selectedType == TransactionSpecialType.upcoming) {
-    return appStateSettings["outlinedIcons"]
-        ? Icons.event_outlined
-        : Icons.event_rounded;
+    return Icons.event_rounded;
   } else if (selectedType == TransactionSpecialType.subscription) {
-    return appStateSettings["outlinedIcons"]
-        ? Icons.event_repeat_outlined
-        : Icons.event_repeat_rounded;
+    return Icons.event_repeat_rounded;
   } else if (selectedType == TransactionSpecialType.repetitive) {
-    return appStateSettings["outlinedIcons"]
-        ? Icons.repeat_outlined
-        : Icons.repeat_rounded;
+    return Icons.repeat_rounded;
   } else if (selectedType == TransactionSpecialType.debt) {
-    return appStateSettings["outlinedIcons"]
-        ? Icons.archive_outlined
-        : Icons.archive_rounded;
+    return Icons.archive_rounded;
   } else if (selectedType == TransactionSpecialType.credit) {
-    return appStateSettings["outlinedIcons"]
-        ? Icons.unarchive_outlined
-        : Icons.unarchive_rounded;
+    return Icons.unarchive_rounded;
   }
-  return appStateSettings["outlinedIcons"]
-      ? Icons.event_repeat_outlined
-      : Icons.event_repeat_rounded;
+  return Icons.event_repeat_rounded;
 }
 
 getTotalSubscriptions(AllWallets allWallets, SelectedSubscriptionsType type,
@@ -883,7 +868,7 @@ List<BoxShadow> boxShadowSharp(context) {
   if (appStateSettings["disableShadows"] == true) return [];
   return [
     BoxShadow(
-      color: getColor(context, "shadowColorLight").withAlpha(30),
+      color: ProTokens.of(context).shadowAmbient.color.withAlpha(30),
       blurRadius: 2,
       offset: Offset(0, 0),
       spreadRadius: 2,
@@ -895,7 +880,7 @@ List<BoxShadow> boxShadowCategoryPercent(context) {
   if (appStateSettings["disableShadows"] == true) return [];
   return [
     BoxShadow(
-      color: getColor(context, "shadowColor").withOpacity(0.4),
+      color: ProTokens.of(context).shadowAmbient.color.withOpacity(0.4),
       blurRadius: 3,
       offset: Offset(0, 0),
       spreadRadius: 2,
@@ -950,9 +935,7 @@ void restartAppPopup(context,
               padding: const EdgeInsetsDirectional.only(top: 8, bottom: 12),
               child: CodeBlock(text: codeBlock),
             ),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.restart_alt_outlined
-          : Icons.restart_alt_rounded,
+      icon: Icons.restart_alt_rounded,
       barrierDismissible: false,
       // Show code widget with the name of the file monospace font
     );
@@ -1237,16 +1220,7 @@ double getKeyboardHeightForceBuild(context) {
 
 Future<String> getDeviceInfo() async {
   if (kIsWeb) {
-    String webBrowserInfo = html.window.navigator.userAgent.toString();
-    return webBrowserInfo
-        .toLowerCase()
-        .replaceAll("mozilla/5.0", "")
-        .replaceAll("mozilla", "")
-        .replaceAll("(", "")
-        .replaceAll(")", "")
-        .replaceAll(";", "")
-        .trim()
-        .capitalizeFirst;
+    return "Web Browser";
   }
   try {
     DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
@@ -1349,9 +1323,7 @@ void copyToClipboard(String text,
       SnackbarMessage(
         title: "copied-to-clipboard".tr(),
         description: customSnackbarDescription ?? text,
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.copy_outlined
-            : Icons.copy_rounded,
+        icon: Icons.copy_rounded,
         timeout: Duration(milliseconds: 2500),
       ),
     );
@@ -1378,9 +1350,7 @@ Future<String?> readClipboard({bool showSnackbar = true}) async {
     openSnackbar(
       SnackbarMessage(
         title: "pasted-from-clipboard".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.paste_outlined
-            : Icons.paste_rounded,
+        icon: Icons.paste_rounded,
         timeout: Duration(milliseconds: 2500),
       ),
     );
@@ -1395,9 +1365,7 @@ Future<double?> readAmountFromClipboard({bool showSnackbar = true}) async {
       openSnackbar(
         SnackbarMessage(
           title: "pasted-from-clipboard".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.paste_outlined
-              : Icons.paste_rounded,
+          icon: Icons.paste_rounded,
           timeout: Duration(milliseconds: 2500),
         ),
       );
@@ -1406,9 +1374,7 @@ Future<double?> readAmountFromClipboard({bool showSnackbar = true}) async {
         SnackbarMessage(
           title: "clipboard-error".tr(),
           description: "no-value".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.assignment_late_outlined
-              : Icons.assignment_late_rounded,
+          icon: Icons.assignment_late_rounded,
         ),
       );
     }

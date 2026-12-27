@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:flutter/material.dart';
@@ -34,7 +35,7 @@ class GhostTransactions extends StatelessWidget {
   Widget build(BuildContext context) {
     Color color = appStateSettings["materialYou"]
         ? Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.4)
-        : getColor(context, "lightDarkAccentHeavy").withOpacity(0.3);
+        : ProTokens.of(context).surfacePressed.withOpacity(0.3);
     return Padding(
       padding:
           const EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 0),

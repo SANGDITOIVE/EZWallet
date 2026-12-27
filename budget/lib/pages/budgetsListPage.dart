@@ -54,9 +54,7 @@ class BudgetsListPageState extends State<BudgetsListPage> {
             );
           },
           icon: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.edit_outlined
-                : Icons.edit_rounded,
+            Icons.edit_rounded,
             color: Theme.of(context).colorScheme.onSecondaryContainer,
           ),
         ),
@@ -72,9 +70,7 @@ class BudgetsListPageState extends State<BudgetsListPage> {
               );
             },
             icon: Icon(
-              appStateSettings["outlinedIcons"]
-                  ? Icons.add_outlined
-                  : Icons.add_rounded,
+              Icons.add_rounded,
               color: Theme.of(context).colorScheme.onSecondaryContainer,
             ),
           ),

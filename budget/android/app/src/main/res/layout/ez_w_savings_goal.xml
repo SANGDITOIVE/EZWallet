@@ -3,7 +3,7 @@
     android:id="@+id/ez_widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/ez_card_material_mint"
+    android:background="@drawable/ez_card_light"
     android:clipToOutline="true">
 
     <ImageView
@@ -107,7 +107,6 @@
                     android:layout_height="56dp"
                     android:layout_marginEnd="6dp"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ez_mascot_material"
                     android:visibility="gone"
                     android:contentDescription="@null" />
 

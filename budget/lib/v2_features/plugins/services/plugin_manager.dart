@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
 import 'package:budget/v2_features/plugins/services/plugin_package_validator.dart';
 import 'package:drift/drift.dart' show Value;
@@ -411,6 +412,7 @@ class PluginManager {
     String pluginId, {
     required bool deleteData,
   }) async {
+    await AssetPackRuntime.handlePluginUninstalled(pluginId);
     final rootDir = await getRootDir();
     await db.deleteInstalledPlugin(pluginId);
     final pluginDir = Directory(p.join(rootDir.path, pluginId));

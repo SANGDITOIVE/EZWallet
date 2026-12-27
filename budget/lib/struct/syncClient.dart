@@ -340,9 +340,7 @@ Future<bool> _syncData(BuildContext context) async {
               " MB in size" +
               " when syncing with " +
               file.name.toString(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.sync_problem_outlined
-              : Icons.sync_problem_rounded,
+          icon: Icons.sync_problem_rounded,
           onSubmit: () {
             popRoute(context);
           },
@@ -496,9 +494,7 @@ Future<bool> _syncData(BuildContext context) async {
           padding: const EdgeInsetsDirectional.only(top: 8, bottom: 12),
           child: CodeBlock(text: e.toString()),
         ),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.sync_problem_outlined
-            : Icons.sync_problem_rounded,
+        icon: Icons.sync_problem_rounded,
         onCancel: () {
           popRoute(context);
         },

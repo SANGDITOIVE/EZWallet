@@ -15,7 +15,7 @@ publish_to: "none" # Remove this line if you wish to publish to pub.dev
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 5.27.1+2502
+version: 5.28.0+2503
 
 environment:
   sdk: ">= 3.0.0"
@@ -23,8 +23,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  simple_animations: ^5.0.2
-  sa3_liquid: ^1.0.1
   intl: ^0.18.1
   animations: ^2.0.11
   flutter_sticky_header: ^0.6.5
@@ -39,7 +37,6 @@ dependencies:
   share_plus: ^10.0.0
   google_sign_in: ^6.2.1
   googleapis: ^13.1.0
-  universal_html: ^2.2.4
   flutter_charset_detector: ^1.0.2
   file_picker:
     git:
@@ -57,20 +54,12 @@ dependencies:
   # flutter_notification_listener: ^1.3.2
   # installed_apps: ^1.3.1
   url_launcher: ^6.2.6
-  flutter_launcher_icons: ^0.10.0
   package_info_plus: ^8.0.0
   # mrx_charts: ^0.1.3
   transparent_image: ^2.0.0
   pausable_timer: ^3.1.0+3
-  animated_fractionally_sized_box: ^2.0.1
   flutter_local_notifications: ^17.2.1+1
   system_theme: ^3.0.0
-  firebase_core: ^3.2.0
-  firebase_auth: ^5.1.2
-  cloud_firestore: ^5.1.0
-  firebase_core_web: ^2.17.3
-  firebase_auth_web: ^5.12.4
-  recaptcha_enterprise_flutter: ^18.5.1
   sliver_tools: ^0.2.12
   reorderable_grid_view:
     git:
@@ -83,14 +72,12 @@ dependencies:
   provider: ^6.1.2
   in_app_review: ^2.0.9 
   flutter_timezone: ^1.0.8
-  device_preview: ^1.1.0 
   scrollable_positioned_list: ^0.3.8
   easy_localization: ^3.0.7
   # simple_shadow: ^0.3.1
   quick_actions: ^1.0.7
   # feature_discovery: ^0.14.1
   gradient_borders: ^1.0.1
-  in_app_purchase: ^3.2.0
   visibility_detector: ^0.4.0+2
   confetti: ^0.7.0
   image_picker: ^1.1.2
@@ -98,11 +85,8 @@ dependencies:
   flutter_displaymode: ^0.6.0
   notification_listener_service: ^0.3.3
   home_widget: ^0.5.0
-  material_symbols_icons: ^4.2768.0
-  lucide_icons_flutter: ^4.0.5
   app_links: ^6.1.4
   expandable_page_view: ^1.0.17
-  flutter_staggered_grid_view: ^0.7.0
   flutter_colorpicker: ^1.1.0
   flutter_riverpod: ^2.5.1
   crypto: ^3.0.3
@@ -114,18 +98,6 @@ dependencies:
   record: 5.2.0
   connectivity_plus: ^6.0.5
   video_player: ^2.8.2
-  
-# flutter pub run flutter_launcher_icons:main
-flutter_icons:
-  android: true
-  ios: true
-  image_path: "assets/icon/icon.png"
-  min_sdk_android: 21
-  web:
-    generate: true
-    image_path: "assets/icon/icon-web.png"
-    background_color: "#ffffff"
-    theme_color: "#96bef4"
 
 dev_dependencies:
   flutter_test:
@@ -161,10 +133,7 @@ flutter:
   # https://flutter.dev/assets-and-images/#from-packages
 
   assets:
-    - assets/categories/
     - assets/icon/
-    - assets/pro_3d/
-    - assets/landing/
     - assets/images/
     - assets/onboarding/
     - assets/onboarding/media/
@@ -173,7 +142,6 @@ flutter:
     - assets/rules/vn_bank_rules.json
     - assets/plugins/offline_sandbox_demo.ezplugin
     - assets/plugins/art/
-    - assets/icons/fun/
     - assets/brands/
     - assets/brands/img/
     - assets/translations/generated/
@@ -201,37 +169,19 @@ flutter:
   # see https://flutter.dev/custom-fonts/#from-packages
 
   fonts:
-    - family: Avenir
-      fonts:
-        - asset: assets/fonts/AvenirLTStd-Roman.otf
-        - asset: assets/fonts/AvenirLTStd-Black.otf
-          weight: 700
-    # Inter is the font family fallback
+    # Inter is the default UI font family
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.ttf
         - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
-    - family: DMSans
-      fonts:
-        - asset: assets/fonts/DMSans-Regular.ttf
-        - asset: assets/fonts/DMSans-Bold.ttf
-          weight: 700
-    - family: Metropolis
-      fonts:
-        - asset: assets/fonts/Metropolis-Regular.otf
-        - asset: assets/fonts/Metropolis-Bold.otf
-          weight: 700
-    - family: RobotoCondensed
-      fonts:
-        - asset: assets/fonts/RobotoCondensed-Regular.ttf
-        - asset: assets/fonts/RobotoCondensed-Bold.ttf
-          weight: 700
+    # Inconsolata is the default monospace / tabular-nums font family
     - family: Inconsolata
       fonts:
         - asset: assets/fonts/Inconsolata-Regular.ttf
         - asset: assets/fonts/Inconsolata-Bold.ttf
           weight: 700
-    - family: Icons
+    # Single-weight monochrome Lucide icon font (subset)
+    - family: EzLucide
       fonts:
-        - asset: assets/icons/Icons.ttf
+        - asset: assets/fonts/EzLucide.ttf

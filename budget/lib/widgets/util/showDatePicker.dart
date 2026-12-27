@@ -191,18 +191,14 @@ class _DateRangePickerPopupState extends State<DateRangePickerPopup> {
           top: 0,
           end: 0,
           child: OutsideExtraWidgetIconButton(
-            iconData: appStateSettings["outlinedIcons"]
-                ? Icons.edit_calendar_outlined
-                : Icons.edit_calendar_rounded,
+            iconData: Icons.edit_calendar_rounded,
             onPressed: () async {
               DateTimeRange? result = await selectDateTimeRange(
                   createSafeDateTimeRange(start: startDate, end: endDate));
               if (result == null) {
                 openSnackbar(
                   SnackbarMessage(
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.event_busy_outlined
-                        : Icons.event_busy_rounded,
+                    icon: Icons.event_busy_rounded,
                     title: "date-not-selected".tr(),
                   ),
                 );
@@ -269,9 +265,7 @@ class _DateRangePickerPopupState extends State<DateRangePickerPopup> {
                           ),
                           Icon(
                             size: 30,
-                            appStateSettings["outlinedIcons"]
-                                ? Icons.arrow_right_outlined
-                                : Icons.arrow_right_rounded,
+                            Icons.arrow_right_rounded,
                           ),
                           TappableTextEntry(
                             title: formatDateLabel(endDate),
@@ -315,9 +309,7 @@ class _DateRangePickerPopupState extends State<DateRangePickerPopup> {
                           child: FAB(
                             borderRadius: materialYou ? 15 : 7,
                             fabSize: 44,
-                            iconData: appStateSettings["outlinedIcons"]
-                                ? Icons.calendar_month_outlined
-                                : Icons.calendar_month_rounded,
+                            iconData: Icons.calendar_month_rounded,
                             label: "all-time".tr(),
                             labelSize: 16,
                             onTap: () {
@@ -365,7 +357,7 @@ class _DateRangePickerPopupState extends State<DateRangePickerPopup> {
                               child: TextFont(
                                 fontSize: materialYou ? 15 : 13,
                                 textColor: allTime
-                                    ? getColor(context, "textLight")
+                                    ? ProTokens.of(context).textSecondary
                                     : Theme.of(context).colorScheme.primary,
                                 text: materialYou
                                     ? MaterialLocalizations.of(context)
@@ -424,9 +416,7 @@ Future<DateTime?> selectDateAndTimeSequence(
   if (selectedDateTime == null) {
     openSnackbar(
       SnackbarMessage(
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.event_busy_outlined
-            : Icons.event_busy_rounded,
+        icon: Icons.event_busy_rounded,
         title: "date-not-selected".tr(),
       ),
     );
@@ -445,9 +435,7 @@ Future<DateTime?> selectDateAndTimeSequence(
   if (selectedTime == null) {
     openSnackbar(
       SnackbarMessage(
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.timer_off_outlined
-            : Icons.timer_off_rounded,
+        icon: Icons.timer_off_rounded,
         title: "time-not-selected".tr(),
       ),
     );

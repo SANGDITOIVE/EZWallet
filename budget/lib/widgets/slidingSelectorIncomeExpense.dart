@@ -99,8 +99,8 @@ class SlidingSelectorIncomeExpense extends StatelessWidget {
             labelColor: pro?.textPrimary ?? Theme.of(context).colorScheme.primary,
             unselectedLabelColor: pro?.textSecondary ??
                 (isLight
-                    ? NotionColors.graphite
-                    : getColor(context, "textLight")),
+                    ? ProTokens.light.textSecondary
+                    : ProTokens.of(context).textSecondary),
             tabs: options == null
                 ? [
                     Tab(

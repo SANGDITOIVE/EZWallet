@@ -401,3 +401,110 @@ export function searchBudgets(
 
   return { budgets: out };
 }
+
+export function getStockPortfolio(
+  state: ReadThroughState,
+  opts: { walletId?: string; symbol?: string } = {}
+): Record<string, unknown> {
+  const targetSymbol = opts.symbol ? opts.symbol.trim().toUpperCase() : '';
+  const activeWallets = new Set<string>();
+  const trades = state.stockTrades
+    .filter((t) => {
+      if (t.deleted) return false;
+      if (opts.walletId && t.walletFk !== opts.walletId) return false;
+      if (targetSymbol && t.symbol !== targetSymbol) return false;
+      return t.symbol.length > 0 && t.quantity > 0;
+    })
+    .sort((a, b) => Date.parse(a.executedAt) - Date.parse(b.executedAt));
+
+  interface Pos {
+    wallet_fk: string;
+    symbol: string;
+    quantity: number;
+    cost_basis_vnd: number;
+    total_fees_vnd: number;
+    total_taxes_vnd: number;
+    realized_pnl_vnd: number;
+  }
+
+  const byKey = new Map<string, Pos>();
+  for (const t of trades) {
+    activeWallets.add(t.walletFk);
+    const key = `${t.walletFk}::${t.symbol}`;
+    const pos = byKey.get(key) ?? {
+      wallet_fk: t.walletFk,
+      symbol: t.symbol,
+      quantity: 0,
+      cost_basis_vnd: 0,
+      total_fees_vnd: 0,
+      total_taxes_vnd: 0,
+      realized_pnl_vnd: 0,
+    };
+    const gross =
+      t.grossAmountVnd > 0 ? t.grossAmountVnd : t.quantity * t.priceVnd;
+    pos.total_fees_vnd += t.feeVnd;
+    pos.total_taxes_vnd += t.taxVnd;
+
+    if (t.side === 'buy') {
+      pos.quantity += t.quantity;
+      pos.cost_basis_vnd += gross + t.feeVnd;
+    } else if (t.side === 'sell') {
+      const avgCost = pos.quantity > 0 ? pos.cost_basis_vnd / pos.quantity : 0;
+      const soldQty = Math.min(t.quantity, pos.quantity);
+      const removedCost = Math.round(avgCost * soldQty);
+      const proceeds = gross - t.feeVnd - t.taxVnd;
+      pos.realized_pnl_vnd += proceeds - removedCost;
+      pos.quantity = Math.max(0, pos.quantity - soldQty);
+      pos.cost_basis_vnd = Math.max(0, pos.cost_basis_vnd - removedCost);
+    } else if (t.side === 'dividend_stock' || t.side === 'bonus') {
+      pos.quantity += t.quantity;
+    }
+    byKey.set(key, pos);
+  }
+
+  const holdings = [...byKey.values()]
+    .filter((p) => p.quantity > 0 || p.realized_pnl_vnd !== 0)
+    .map((p) => ({
+      wallet_fk: p.wallet_fk,
+      symbol: p.symbol,
+      quantity: p.quantity,
+      avg_cost_vnd: p.quantity > 0 ? Math.round(p.cost_basis_vnd / p.quantity) : 0,
+      cost_basis_vnd: Math.round(p.cost_basis_vnd),
+      fees_vnd: p.total_fees_vnd,
+      taxes_vnd: p.total_taxes_vnd,
+      realized_pnl_vnd: Math.round(p.realized_pnl_vnd),
+    }))
+    .sort((a, b) => b.cost_basis_vnd - a.cost_basis_vnd);
+
+  const totalCostVnd = holdings.reduce((sum, h) => sum + h.cost_basis_vnd, 0);
+  const totalRealizedPnlVnd = holdings.reduce(
+    (sum, h) => sum + h.realized_pnl_vnd,
+    0
+  );
+
+  return {
+    wallet_count: activeWallets.size,
+    total_cost_vnd: totalCostVnd,
+    total_realized_pnl_vnd: totalRealizedPnlVnd,
+    holdings,
+  };
+}
+
+export function listPluginsState(
+  state: ReadThroughState
+): Record<string, unknown> {
+  return {
+    active_icon_pack: state.assetPackPrefs.activeIconPack,
+    active_font_pack: state.assetPackPrefs.activeFontPack,
+    plugins: [...state.plugins]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        version: p.version,
+        enabled: p.enabled,
+        state: p.state,
+        official: p.official,
+      })),
+  };
+}

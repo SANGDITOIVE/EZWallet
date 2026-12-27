@@ -23,13 +23,13 @@ import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/update/in_app_update_controller.dart';
 import 'package:budget/v2_core/update/in_app_update_dialog.dart';
 import 'package:budget/v2_core/update/in_app_update_models.dart';
+import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_features/settings_auto/android_permissions_page.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:provider/provider.dart' as legacy_provider;
 
 /// Opens any setting hub or deep-links directly to a specific [settingId]
 /// (selecting the right segmented tab and flashing the target row once).
@@ -168,8 +168,7 @@ class _SettingsControlCenterState extends ConsumerState<SettingsControlCenter>
   }
 
   SettingVisibilityContext _visibilityContext(BuildContext context) {
-    final AllWallets? wallets =
-        legacy_provider.Provider.of<AllWallets?>(context, listen: false);
+    final AllWallets? wallets = ref.read(allWalletsAsyncProvider).valueOrNull;
     final InAppUpdateState updateState =
         ref.read(inAppUpdateControllerProvider);
     final bool isLocked = appStateSettings['requireAuth'] == true;
@@ -374,8 +373,7 @@ class _SettingsControlCenterState extends ConsumerState<SettingsControlCenter>
       case SettingHub.general:
         final String lang =
             languageDisplayFilter(appStateSettings['locale'].toString());
-        final AllWallets? wallets =
-            legacy_provider.Provider.of<AllWallets?>(context, listen: false);
+        final AllWallets? wallets = ref.read(allWalletsAsyncProvider).valueOrNull;
         final String? currency = wallets
             ?.indexedByPk[appStateSettings['selectedWalletPk']]
             ?.currency

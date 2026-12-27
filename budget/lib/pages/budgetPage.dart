@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:math';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -6,7 +7,6 @@ import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/editBudgetLimitsPage.dart';
 import 'package:budget/pages/homePage/homePageLineGraph.dart';
 import 'package:budget/pages/pastBudgetsPage.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -111,32 +111,24 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
   late int dateForRangeIndex = widget.dateForRangeIndex;
   late DateTime dateForRange =
       widget.dateForRange == null ? DateTime.now() : widget.dateForRange!;
-  bool budgetHistoryDismissedPremium = false;
   bool get isPastBudget => dateForRangeIndex != 0;
   bool get isPastBudgetButCurrentPeriod => dateForRangeIndex == 0;
 
   @override
   void initState() {
-    Future.delayed(Duration.zero, () {
-      if (isPastBudget == true) premiumPopupPastBudgets(context);
-    });
     super.initState();
   }
 
   void changeSelectedDateRange(int delta) async {
     int index = (dateForRangeIndex) - delta;
     if (index >= 0) {
-      if (budgetHistoryDismissedPremium == false)
-        budgetHistoryDismissedPremium = await premiumPopupPastBudgets(context);
-      if (budgetHistoryDismissedPremium) {
-        setState(() {
-          dateForRangeIndex = index;
-          dateForRange = getDatePastToDetermineBudgetDate(
-            index,
-            widget.budget,
-          );
-        });
-      }
+      setState(() {
+        dateForRangeIndex = index;
+        dateForRange = getDatePastToDetermineBudgetDate(
+          index,
+          widget.budget,
+        );
+      });
     }
   }
 
@@ -238,13 +230,10 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
         budgetRange.end.millisecondsSinceEpoch.toString() +
         widget.budget.budgetPk;
     Color? pageBackgroundColor =
-        Theme.of(context).brightness == Brightness.dark &&
-                appStateSettings["forceFullDarkBackground"]
-            ? Colors.black
-            : appStateSettings["materialYou"]
-                ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-                    amount: 0.92)
-                : null;
+        appStateSettings["materialYou"]
+            ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
+                amount: 0.92)
+            : null;
     bool showIncomeExpenseIcons = widget.budget.budgetTransactionFilters == null
         ? true
         : widget.budget.budgetTransactionFilters
@@ -344,9 +333,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
               DropdownItemMenu(
                 id: "edit-budget",
                 label: "edit-budget".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.edit_outlined
-                    : Icons.edit_rounded,
+                icon: Icons.edit_rounded,
                 action: () {
                   pushRoute(
                     context,
@@ -363,9 +350,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                 DropdownItemMenu(
                   id: "budget-history",
                   label: "budget-history".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.history_outlined
-                      : Icons.history_rounded,
+                  icon: Icons.history_rounded,
                   action: () {
                     pushRoute(
                       context,
@@ -398,7 +383,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
         appBarBackgroundColor: Theme.of(context).colorScheme.secondaryContainer,
         appBarBackgroundColorStart:
             Theme.of(context).colorScheme.secondaryContainer,
-        textColor: getColor(context, "black"),
+        textColor: ProTokens.of(context).textPrimary,
         dragDownToDismiss: true,
         scrollController: scrollController,
         slivers: [
@@ -501,8 +486,8 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                 s.subCategorySpendingIndexedByMainCategoryPk,
                             todayPercent: todayPercent,
                             overSpentColor: category.total > 0
-                                ? getColor(context, "incomeAmount")
-                                : getColor(context, "expenseAmount"),
+                                ? ProTokens.of(context).income
+                                : ProTokens.of(context).expense,
                             showIncomeExpenseIcons: showIncomeExpenseIcons,
                             onLongPress: (TransactionCategory category,
                                 CategoryBudgetLimit? categoryBudgetLimit) {
@@ -690,9 +675,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                             .symmetric(horizontal: 10),
                                         child: IconButtonScaled(
                                           iconData:
-                                              appStateSettings["outlinedIcons"]
-                                                  ? Icons.chevron_left_outlined
-                                                  : Icons.chevron_left_rounded,
+                                              Icons.chevron_left_rounded,
                                           iconSize: 18,
                                           scale: 1,
                                           onTap: () =>
@@ -720,10 +703,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                         child: DisabledButton(
                                           disabled: dateForRangeIndex == 0,
                                           child: IconButtonScaled(
-                                            iconData: appStateSettings[
-                                                    "outlinedIcons"]
-                                                ? Icons.chevron_right_outlined
-                                                : Icons.chevron_right_rounded,
+                                            iconData: Icons.chevron_right_rounded,
                                             iconSize: 18,
                                             scale: 1,
                                             onTap: () =>
@@ -805,10 +785,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                         scale: 1.6,
                                         child: Icon(
                                           showAllCategoriesWithCategoryLimit
-                                              ? appStateSettings[
-                                                      "outlinedIcons"]
-                                                  ? Icons.arrow_drop_up_outlined
-                                                  : Icons.arrow_drop_up_rounded
+                                              ? Icons.arrow_drop_up_rounded
                                               : appStateSettings[
                                                       "outlinedIcons"]
                                                   ? Icons
@@ -816,7 +793,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                                                   : Icons
                                                       .arrow_drop_down_rounded,
                                           size: 15,
-                                          color: getColor(context, "black")
+                                          color: ProTokens.of(context).textPrimary
                                               .withOpacity(0.5),
                                         ),
                                       ),
@@ -845,7 +822,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                     maxLines: 10,
                     textAlign: TextAlign.center,
                     fontSize: 13,
-                    textColor: getColor(context, "textLight"),
+                    textColor: ProTokens.of(context).textSecondary,
                     // fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -864,7 +841,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                       ? dynamicPastel(context,
                           Theme.of(context).colorScheme.secondaryContainer,
                           amount: 0.5)
-                      : getColor(context, "lightDarkAccentHeavyLight"),
+                      : ProTokens.of(context).surface,
                   boxShadow: boxShadowCheck(boxShadowGeneral(context)),
                 ),
                 child: BudgetLineGraph(
@@ -915,9 +892,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                             );
                           },
                           text: "view-previous-budget-periods".tr(),
-                          icon: appStateSettings["outlinedIcons"]
-                              ? Icons.history_outlined
-                              : Icons.history_rounded,
+                          icon: Icons.history_rounded,
                           color: dynamicPastel(
                             context,
                             Theme.of(context).colorScheme.secondaryContainer,
@@ -970,7 +945,7 @@ class _BudgetPageContentState extends State<_BudgetPageContent> {
                           getMemberNickname(
                               (widget.budget.sharedMembers ?? [""])[0]),
                       fontSize: 13,
-                      textColor: getColor(context, "textLight"),
+                      textColor: ProTokens.of(context).textSecondary,
                       textAlign: TextAlign.center,
                       maxLines: 4,
                     ),
@@ -1267,12 +1242,8 @@ class _BudgetLineGraphState extends State<BudgetLineGraph> {
                             keyToWatch: showCompressedView.toString(),
                             child: Icon(
                               showCompressedView
-                                  ? appStateSettings["outlinedIcons"]
-                                      ? Icons.expand_outlined
-                                      : Icons.expand_rounded
-                                  : appStateSettings["outlinedIcons"]
-                                      ? Icons.compress_outlined
-                                      : Icons.compress_rounded,
+                                  ? Icons.expand_rounded
+                                  : Icons.compress_rounded,
                               size: 22,
                               color: Theme.of(context)
                                   .colorScheme

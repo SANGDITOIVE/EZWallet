@@ -3,7 +3,7 @@
     android:id="@+id/ez_widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/ez_card_material_yellow"
+    android:background="@drawable/ez_card_light"
     android:clipToOutline="true">
 
     <ImageView
@@ -33,7 +33,7 @@
             android:id="@+id/ez_add_circle_bg"
             android:layout_width="42dp"
             android:layout_height="42dp"
-            android:background="@drawable/ez_circle_material_primary">
+            android:background="@drawable/ez_circle_plain_primary">
 
             <ImageView
                 android:id="@+id/ez_add_icon"

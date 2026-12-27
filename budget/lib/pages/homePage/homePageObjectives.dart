@@ -296,7 +296,7 @@ class _HomePageObjectivesState extends State<HomePageObjectives> {
                         borderRadius:
                             BorderRadiusDirectional.circular(borderRadius),
                         child: Tappable(
-                          color: getColor(context, "lightDarkAccentHeavyLight"),
+                          color: ProTokens.of(context).surface,
                           borderRadius: borderRadius,
                           onLongPress: () async {
                             openBottomSheet(
@@ -350,9 +350,7 @@ class EditHomePagePinnedGoalsPopup extends StatelessWidget {
               ? "select-goals".tr()
               : "select-loans".tr(),
           outsideExtraWidget: OutsideExtraWidgetIconButton(
-            iconData: appStateSettings["outlinedIcons"]
-                ? Icons.edit_outlined
-                : Icons.edit_rounded,
+            iconData: Icons.edit_rounded,
             onPressed: () async {
               pushRoute(
                 context,

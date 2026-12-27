@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
@@ -213,7 +214,7 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
                             Theme.of(context).colorScheme.secondaryContainer,
                             amountLight: 0.3, amountDark: 0.65)
                         : dynamicPastel(
-                            context, getColor(context, "lightDarkAccent"),
+                            context, ProTokens.of(context).bgElevated,
                             amountLight: 0.1, amountDark: 0.3),
                     child: TimerBuilder.periodic(
                       Duration(seconds: 5),
@@ -231,7 +232,7 @@ class _PullDownToRefreshSyncState extends State<PullDownToRefreshSync>
                         return Center(
                           child: TextFont(
                             textAlign: TextAlign.center,
-                            textColor: getColor(context, "textLight"),
+                            textColor: ProTokens.of(context).textSecondary,
                             fontSize: 13,
                             maxLines: 3,
                             text: "synced".tr().capitalizeFirst +

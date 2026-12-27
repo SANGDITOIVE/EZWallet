@@ -1,23 +1,24 @@
+import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'dart:async';
 import 'package:budget/v2_core/config/feature_flags.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
+import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/generatePreviewData.dart';
 import 'package:budget/database/tables.dart';
-import 'package:budget/firebase_options.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
 import 'package:budget/pages/aboutPage.dart';
 import 'package:budget/pages/accountsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/struct/syncClient.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/exportCSV.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/importDB.dart';
-import 'package:budget/widgets/moreIcons.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -39,7 +40,6 @@ import 'package:googleapis/gmail/v1.dart' as gMail;
 import 'package:google_sign_in/google_sign_in.dart' as signIn;
 import 'package:http/http.dart' as http;
 import 'package:shimmer/shimmer.dart';
-import 'package:universal_html/html.dart' as html;
 import 'dart:io';
 import 'package:budget/struct/randomConstants.dart';
 
@@ -129,10 +129,9 @@ Future<bool> signInGoogle(
               ]
             : [])
       ];
-      googleSignIn = getPlatform() == PlatformOS.isIOS
-          ? signIn.GoogleSignIn(
-              clientId: DefaultFirebaseOptions.currentPlatform.iosClientId,
-              scopes: scopes)
+      const iosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+      googleSignIn = getPlatform() == PlatformOS.isIOS && iosClientId.isNotEmpty
+          ? signIn.GoogleSignIn(clientId: iosClientId, scopes: scopes)
           : signIn.GoogleSignIn.standard(scopes: scopes);
       // googleSignIn?.currentUser?.clearAuthCache();
 
@@ -178,9 +177,7 @@ Future<bool> signInGoogle(
       SnackbarMessage(
         title: "sign-in-error".tr(),
         description: "sign-in-error-description".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.error_outlined
-            : Icons.error_rounded,
+        icon: Icons.error_rounded,
         timeout: Duration(milliseconds: 3400),
         onTap: () => signInGoogle(
           context: context,
@@ -249,9 +246,7 @@ Future<bool> signInAndSync(BuildContext context,
       appStateSettings["hasSignedIn"] != true) {
     result = await openPopup(
       null,
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.badge_outlined
-          : Icons.badge_rounded,
+      icon: Icons.badge_rounded,
       title: "backups".tr(),
       description: "google-drive-backup-disclaimer".tr(),
       onSubmitLabel: "continue".tr(),
@@ -280,10 +275,6 @@ Future<bool> signInAndSync(BuildContext context,
     if (googleUser != null) {
       loadingIndeterminateKey.currentState?.setVisibility(true);
       await syncData(context);
-      loadingIndeterminateKey.currentState?.setVisibility(true);
-      await syncPendingQueueOnServer();
-      loadingIndeterminateKey.currentState?.setVisibility(true);
-      await getCloudBudgets();
       loadingIndeterminateKey.currentState?.setVisibility(true);
       await createBackupInBackground(context);
     } else {
@@ -343,8 +334,7 @@ Future<void> createBackupInBackground(context) async {
 
 Future forceDeleteDB() async {
   if (kIsWeb) {
-    final html.Storage localStorage = html.window.localStorage;
-    localStorage.clear();
+    return;
   } else {
     final dbFolder = await getApplicationDocumentsDirectory();
     final dbFile = File(p.join(dbFolder.path, 'db.sqlite'));
@@ -356,9 +346,7 @@ bool openDatabaseCorruptedPopup(BuildContext context) {
   if (isDatabaseCorrupted) {
     openPopup(
       context,
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.heart_broken_outlined
-          : Icons.heart_broken_rounded,
+      icon: Icons.heart_broken_rounded,
       title: "database-corrupted".tr(),
       description: "database-corrupted-description".tr(),
       descriptionWidget: CodeBlock(
@@ -406,9 +394,7 @@ Future<void> createBackup(
     openSnackbar(
       SnackbarMessage(
           title: e.toString(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.error_outlined
-              : Icons.error_rounded),
+          icon: Icons.error_rounded),
     );
   }
 
@@ -445,9 +431,7 @@ Future<void> createBackup(
         SnackbarMessage(
           title: "backup-created".tr(),
           description: driveFile.name,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.backup_outlined
-              : Icons.backup_rounded,
+          icon: Icons.backup_rounded,
         ),
       );
     if (clientIDForSync == null)
@@ -469,9 +453,7 @@ Future<void> createBackup(
       openSnackbar(
         SnackbarMessage(
             title: e.toString(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.error_outlined
-                : Icons.error_rounded),
+            icon: Icons.error_rounded),
       );
     }
   }
@@ -516,9 +498,7 @@ Future<void> deleteRecentBackups(context, amountToKeep,
     openSnackbar(
       SnackbarMessage(
           title: e.toString(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.error_outlined
-              : Icons.error_rounded),
+          icon: Icons.error_rounded),
     );
   }
 }
@@ -549,9 +529,7 @@ Future<void> chooseBackup(context,
     openSnackbar(
       SnackbarMessage(
           title: e.toString(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.error_outlined
-              : Icons.error_rounded),
+          icon: Icons.error_rounded),
     );
   }
 }
@@ -574,6 +552,17 @@ Future<void> loadBackup(
       onDone: () async {
         await overwriteDefaultDB(Uint8List.fromList(dataStore));
 
+        if (!kIsWeb) {
+          try {
+            final pm = PluginManager(database);
+            await pm.reconcile();
+            await AssetPackRuntime.restoreFromSettings(
+              db: database,
+              manager: pm,
+            );
+          } catch (_) {}
+        }
+
         // if this is added, it doesn't restore the database properly on web
         // await database.close();
         popRoute(context);
@@ -584,9 +573,7 @@ Future<void> loadBackup(
         openSnackbar(
           SnackbarMessage(
               title: "backup-restored".tr(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.settings_backup_restore_outlined
-                  : Icons.settings_backup_restore_rounded),
+              icon: Icons.settings_backup_restore_rounded),
         );
         popRoute(context);
         restartAppPopup(
@@ -609,9 +596,7 @@ Future<void> loadBackup(
         openSnackbar(
           SnackbarMessage(
               title: error.toString(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.error_outlined
-                  : Icons.error_rounded),
+              icon: Icons.error_rounded),
         );
       },
     );
@@ -620,9 +605,7 @@ Future<void> loadBackup(
     openSnackbar(
       SnackbarMessage(
           title: e.toString(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.error_outlined
-              : Icons.error_rounded),
+          icon: Icons.error_rounded),
     );
   }
 }
@@ -683,7 +666,7 @@ class GoogleAccountLoginButtonState extends State<GoogleAccountLoginButton> {
                   loginWithSync(onNext: openContainer);
                 },
                 title: widget.forceButtonName ?? "backup".tr(),
-                icon: MoreIcons.google_drive,
+                icon: EzLucide.cloud,
                 iconScale: 0.87,
               )
             : SettingsContainerOpenPage(
@@ -694,15 +677,15 @@ class GoogleAccountLoginButtonState extends State<GoogleAccountLoginButton> {
                 },
                 title: widget.forceButtonName ?? "login".tr(),
                 icon: widget.forceButtonName == null
-                    ? MoreIcons.google
-                    : MoreIcons.google_drive,
+                    ? EzLucide.globe
+                    : EzLucide.cloud,
                 iconScale: widget.forceButtonName == null ? 1 : 0.87,
               )
         : getPlatform() == PlatformOS.isIOS
             ? SettingsContainerOpenPage(
                 openPage: AccountsPage(),
                 title: widget.forceButtonName ?? "backup".tr(),
-                icon: MoreIcons.google_drive,
+                icon: EzLucide.cloud,
                 isOutlined: widget.isOutlinedButton,
                 iconScale: 0.87,
               )
@@ -710,10 +693,8 @@ class GoogleAccountLoginButtonState extends State<GoogleAccountLoginButton> {
                 openPage: AccountsPage(),
                 title: widget.forceButtonName ?? googleUser!.displayName ?? "",
                 icon: widget.forceButtonName == null
-                    ? appStateSettings["outlinedIcons"]
-                        ? Icons.person_outlined
-                        : Icons.person_rounded
-                    : MoreIcons.google_drive,
+                    ? Icons.person_rounded
+                    : EzLucide.cloud,
                 iconScale: widget.forceButtonName == null ? 1 : 0.87,
                 isOutlined: widget.isOutlinedButton,
               );
@@ -741,9 +722,7 @@ Future<(drive.DriveApi? driveApi, List<drive.File>?)> getDriveFiles() async {
       openSnackbar(
         SnackbarMessage(
             title: e.toString(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.error_outlined
-                : Icons.error_rounded),
+            icon: Icons.error_rounded),
       );
     }
   }
@@ -841,7 +820,7 @@ class _BackupManagementState extends State<BackupManagement> {
                         link: "https://github.com/SANGDITOIVE/EZWallet",
                         color: appStateSettings["materialYou"]
                             ? Theme.of(context).colorScheme.secondaryContainer
-                            : getColor(context, "lightDarkAccentHeavyLight"),
+                            : ProTokens.of(context).surface,
                         padding: EdgeInsetsDirectional.only(
                           start: 5,
                           end: 5,
@@ -866,9 +845,7 @@ class _BackupManagementState extends State<BackupManagement> {
                   initialValue: appStateSettings["autoBackups"],
                   title: "auto-backups".tr(),
                   description: "auto-backups-description".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.cloud_done_outlined
-                      : Icons.cloud_done_rounded,
+                  icon: Icons.cloud_done_rounded,
                 )
               : SizedBox.shrink(),
           widget.isClientSync
@@ -888,9 +865,7 @@ class _BackupManagementState extends State<BackupManagement> {
                   initialValue: appStateSettings["backupSync"],
                   title: "sync-data".tr(),
                   description: "sync-data-description".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.cloud_sync_outlined
-                      : Icons.cloud_sync_rounded,
+                  icon: Icons.cloud_sync_rounded,
                 )
               : SizedBox.shrink(),
           // Only allow sync on every change for web
@@ -911,9 +886,7 @@ class _BackupManagementState extends State<BackupManagement> {
                           ? "sync-every-change-description1".tr()
                           : "sync-every-change-description2".tr();
                     },
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.all_inbox_outlined
-                        : Icons.all_inbox_rounded,
+                    icon: Icons.all_inbox_rounded,
                   ),
                 )
               : SizedBox.shrink(),
@@ -932,9 +905,7 @@ class _BackupManagementState extends State<BackupManagement> {
                         appStateSettings["autoBackupsFrequency"].toString(),
                     title: "backup-frequency".tr(),
                     description: "number-of-days".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.event_repeat_outlined
-                        : Icons.event_repeat_rounded,
+                    icon: Icons.event_repeat_rounded,
                   ),
                 )
               : SizedBox.shrink(),
@@ -953,9 +924,7 @@ class _BackupManagementState extends State<BackupManagement> {
                     if (int.parse(value) < appStateSettings["backupLimit"]) {
                       openPopup(
                         context,
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.delete_outlined
-                            : Icons.delete_rounded,
+                        icon: Icons.delete_rounded,
                         title: "change-limit".tr(),
                         description: "change-limit-warning".tr(),
                         onSubmit: () async {
@@ -1037,9 +1006,7 @@ class _BackupManagementState extends State<BackupManagement> {
                                             "hc.no-name".tr())),
                                   ),
                                   description: "load-backup-warning".tr(),
-                                  icon: appStateSettings["outlinedIcons"]
-                                      ? Icons.warning_outlined
-                                      : Icons.warning_rounded,
+                                  icon: Icons.warning_rounded,
                                   onSubmit: () async {
                                     popRoute(context, true);
                                   },
@@ -1062,7 +1029,7 @@ class _BackupManagementState extends State<BackupManagement> {
                               //         (file.value.size ?? "") +
                               //         "\n" +
                               //         (file.value.description ?? ""),
-                              //     icon: appStateSettings["outlinedIcons"] ? Icons.warning_outlined : Icons.warning_rounded,
+                              //     icon: Icons.warning_rounded,
                               //     onSubmit: () async {
                               //       popRoute(context, true);
                               //     },
@@ -1082,8 +1049,7 @@ class _BackupManagementState extends State<BackupManagement> {
                                     ? Theme.of(context)
                                         .colorScheme
                                         .secondaryContainer
-                                    : getColor(
-                                        context, "lightDarkAccentHeavyLight"),
+                                    : ProTokens.of(context).surface,
                             child: Container(
                               padding: EdgeInsetsDirectional.symmetric(
                                   horizontal: 20, vertical: 15),
@@ -1094,14 +1060,8 @@ class _BackupManagementState extends State<BackupManagement> {
                                       children: [
                                         Icon(
                                           widget.isClientSync
-                                              ? appStateSettings[
-                                                      "outlinedIcons"]
-                                                  ? Icons.devices_outlined
-                                                  : Icons.devices_rounded
-                                              : appStateSettings[
-                                                      "outlinedIcons"]
-                                                  ? Icons.description_outlined
-                                                  : Icons.description_rounded,
+                                              ? Icons.devices_rounded
+                                              : Icons.description_rounded,
                                           color: Theme.of(context)
                                               .colorScheme
                                               .secondary,
@@ -1179,8 +1139,7 @@ class _BackupManagementState extends State<BackupManagement> {
                                                                 .onSecondaryContainer
                                                                 .withOpacity(
                                                                     0.08)
-                                                            : getColor(context,
-                                                                    "lightDarkAccentHeavy")
+                                                            : ProTokens.of(context).surfacePressed
                                                                 .withOpacity(
                                                                     0.7),
                                                         onTap: () {
@@ -1209,16 +1168,12 @@ class _BackupManagementState extends State<BackupManagement> {
                                                         .colorScheme
                                                         .onSecondaryContainer
                                                         .withOpacity(0.08)
-                                                    : getColor(context,
-                                                            "lightDarkAccentHeavy")
+                                                    : ProTokens.of(context).surfacePressed
                                                         .withOpacity(0.7),
                                                 onTap: () {
                                                   openPopup(
                                                     context,
-                                                    icon: appStateSettings[
-                                                            "outlinedIcons"]
-                                                        ? Icons.delete_outlined
-                                                        : Icons.delete_rounded,
+                                                    icon: Icons.delete_rounded,
                                                     title: "delete-backup".tr(),
                                                     subtitle:
                                                         getWordedDateShortMore(
@@ -1327,10 +1282,7 @@ class _BackupManagementState extends State<BackupManagement> {
                                                         "cancel".tr(),
                                                   );
                                                 },
-                                                icon: appStateSettings[
-                                                        "outlinedIcons"]
-                                                    ? Icons.close_outlined
-                                                    : Icons.close_rounded,
+                                                icon: Icons.close_rounded,
                                               ),
                                             ),
                                           ],
@@ -1378,10 +1330,10 @@ class LoadingShimmerDriveFiles extends StatelessWidget {
           Duration(milliseconds: (1000 + randomDouble[i % 10] * 520).toInt()),
       baseColor: appStateSettings["materialYou"]
           ? Theme.of(context).colorScheme.secondaryContainer
-          : getColor(context, "lightDarkAccentHeavyLight"),
+          : ProTokens.of(context).surface,
       highlightColor: appStateSettings["materialYou"]
           ? Theme.of(context).colorScheme.secondaryContainer.withOpacity(0.2)
-          : getColor(context, "lightDarkAccentHeavy").withAlpha(20),
+          : ProTokens.of(context).surfacePressed.withAlpha(20),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(bottom: 8.0),
         child: Tappable(
@@ -1392,7 +1344,7 @@ class LoadingShimmerDriveFiles extends StatelessWidget {
                   .colorScheme
                   .secondaryContainer
                   .withOpacity(0.5)
-              : getColor(context, "lightDarkAccentHeavy").withOpacity(0.5),
+              : ProTokens.of(context).surfacePressed.withOpacity(0.5),
           child: Container(
               padding:
                   EdgeInsetsDirectional.symmetric(horizontal: 20, vertical: 15),
@@ -1402,9 +1354,7 @@ class LoadingShimmerDriveFiles extends StatelessWidget {
                     child: Row(
                       children: [
                         Icon(
-                          appStateSettings["outlinedIcons"]
-                              ? Icons.description_outlined
-                              : Icons.description_rounded,
+                          Icons.description_rounded,
                           color: Theme.of(context).colorScheme.secondary,
                           size: 30,
                         ),
@@ -1444,15 +1394,11 @@ class LoadingShimmerDriveFiles extends StatelessWidget {
                           children: [
                             ButtonIcon(
                                 onTap: () {},
-                                icon: appStateSettings["outlinedIcons"]
-                                    ? Icons.close_outlined
-                                    : Icons.close_rounded),
+                                icon: Icons.close_rounded),
                             SizedBox(width: 5),
                             ButtonIcon(
                                 onTap: () {},
-                                icon: appStateSettings["outlinedIcons"]
-                                    ? Icons.close_outlined
-                                    : Icons.close_rounded),
+                                icon: Icons.close_rounded),
                           ],
                         )
                       : SizedBox.shrink(),
@@ -1502,7 +1448,7 @@ bool openBackupReminderPopupCheck(BuildContext context) {
       appStateSettings["canShowBackupReminderPopup"] == true) {
     openPopup(
       context,
-      icon: MoreIcons.google_drive,
+      icon: EzLucide.cloud,
       iconScale: 0.9,
       title: "backup-your-data-reminder".tr(),
       description: "backup-your-data-reminder-description".tr() +

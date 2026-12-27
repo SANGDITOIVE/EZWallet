@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -95,7 +96,7 @@ class TransactionEntryAmount extends StatelessWidget {
                   text:
                       '${resolved.sourceCurrencyKey?.toUpperCase() ?? ''} · ${'currency.unconverted'.tr()}',
                   fontSize: 11,
-                  textColor: getColor(context, "textLight"),
+                  textColor: ProTokens.of(context).textSecondary,
                 )
               : showOtherCurrency
                   ? TextFont(
@@ -122,34 +123,34 @@ class TransactionEntryAmount extends StatelessWidget {
 Color getTransactionAmountColor(BuildContext context, Transaction transaction) {
   Color color = transaction.objectiveLoanFk != null && transaction.paid
       ? transaction.income
-          ? getColor(context, "unPaidOverdue")
-          : getColor(context, "unPaidUpcoming")
+          ? ProTokens.of(context).expense
+          : ProTokens.of(context).info
       : (transaction.type == TransactionSpecialType.credit ||
                   transaction.type == TransactionSpecialType.debt) &&
               transaction.paid
           ? transaction.type == TransactionSpecialType.credit
-              ? getColor(context, "unPaidUpcoming")
+              ? ProTokens.of(context).info
               : transaction.type == TransactionSpecialType.debt
-                  ? getColor(context, "unPaidOverdue")
-                  : getColor(context, "textLight")
+                  ? ProTokens.of(context).expense
+                  : ProTokens.of(context).textSecondary
           : (transaction.type == TransactionSpecialType.credit ||
                       transaction.type == TransactionSpecialType.debt) &&
                   transaction.paid == false
-              ? getColor(context, "textLight")
+              ? ProTokens.of(context).textSecondary
               : transaction.paid
                   ? transaction.income == true
-                      ? getColor(context, "incomeAmount")
-                      : getColor(context, "expenseAmount")
+                      ? ProTokens.of(context).income
+                      : ProTokens.of(context).expense
                   : transaction.skipPaid
-                      ? getColor(context, "textLight")
+                      ? ProTokens.of(context).textSecondary
                       : transaction.dateCreated.millisecondsSinceEpoch <=
                               DateTime.now().millisecondsSinceEpoch
-                          ? getColor(context, "textLight")
-                          // getColor(context, "unPaidOverdue")
-                          : getColor(context, "textLight");
+                          ? ProTokens.of(context).textSecondary
+                          // ProTokens.of(context).expense
+                          : ProTokens.of(context).textSecondary;
   if (transaction.paid == true && transaction.categoryFk == "0") {
     if (appStateSettings["balanceTransferAmountColor"] == "no-color") {
-      return getColor(context, "black").withOpacity(0.95);
+      return ProTokens.of(context).textPrimary.withOpacity(0.95);
     } else {
       return dynamicPastel(context, color,
           inverse: true, amountLight: 0.3, amountDark: 0.25);

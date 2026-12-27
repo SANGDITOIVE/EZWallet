@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -26,7 +27,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' hide TextInput;
-import 'package:universal_html/html.dart' as html;
 import 'package:budget/struct/randomConstants.dart';
 import 'package:budget/widgets/sliderSelector.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
@@ -57,7 +57,7 @@ class DebugPage extends StatelessWidget {
       ],
       subtitle: TextFont(
         text: "Use at your own risk",
-        textColor: getColor(context, "expenseAmount"),
+        textColor: ProTokens.of(context).expense,
         fontWeight: FontWeight.bold,
         fontSize: 20,
         maxLines: 5,
@@ -77,9 +77,7 @@ class DebugPage extends StatelessWidget {
             // }
           },
           initialValue: appStateSettings["showCumulativeSpending"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.show_chart_outlined
-              : Icons.show_chart_rounded,
+          icon: Icons.show_chart_rounded,
         ),
         SettingsContainerSwitch(
           title: "Hide Zero Transactions",
@@ -90,9 +88,7 @@ class DebugPage extends StatelessWidget {
           },
           initialValue:
               appStateSettings["removeZeroTransactionEntries"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.money_off_outlined
-              : Icons.money_off_rounded,
+          icon: Icons.money_off_rounded,
         ),
         SettingsContainerSwitch(
           title: "Start Spending At 0",
@@ -106,9 +102,7 @@ class DebugPage extends StatelessWidget {
             // }
           },
           initialValue: appStateSettings["ignorePastAmountSpent"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.add_chart_outlined
-              : Icons.add_chart_rounded,
+          icon: Icons.add_chart_rounded,
         ),
         SettingsContainerSwitch(
           title: "Show Past Spending Trajectory",
@@ -117,9 +111,7 @@ class DebugPage extends StatelessWidget {
                 pagesNeedingRefresh: [0], updateGlobalState: false);
           },
           initialValue: appStateSettings["showPastSpendingTrajectory"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.blur_circular_outlined
-              : Icons.blur_circular_rounded,
+          icon: Icons.blur_circular_rounded,
         ),
         SettingsContainerSwitch(
           title: "Circular Progress Rotation Category Offset",
@@ -134,9 +126,7 @@ class DebugPage extends StatelessWidget {
             // }
           },
           initialValue: appStateSettings["circularProgressRotation"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.rotate_90_degrees_cw_outlined
-              : Icons.rotate_90_degrees_cw_rounded,
+          icon: Icons.rotate_90_degrees_cw_rounded,
         ),
         SettingsContainerSwitch(
           title: "Large Transaction Entry".tr(),
@@ -146,9 +136,7 @@ class DebugPage extends StatelessWidget {
                 updateGlobalState: true, pagesNeedingRefresh: [0, 1, 2, 3]);
           },
           initialValue: appStateSettings["nonCompactTransactions"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.web_asset_outlined
-              : Icons.web_asset_rounded,
+          icon: Icons.web_asset_rounded,
         ),
         SettingsContainerSwitch(
           title: "Restrict amount transactions loaded".tr(),
@@ -162,9 +150,7 @@ class DebugPage extends StatelessWidget {
           initialValue:
               appStateSettings["restrictAmountOfInitiallyLoadedTransactions"] ==
                   true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.sort_outlined
-              : Icons.sort_rounded,
+          icon: Icons.sort_rounded,
         ),
         SettingsContainerSwitch(
           title: "Fade Transaction Title Overflow".tr(),
@@ -177,9 +163,7 @@ class DebugPage extends StatelessWidget {
           },
           initialValue:
               appStateSettings["fadeTransactionNameOverflows"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.more_outlined
-              : Icons.more_rounded,
+          icon: Icons.more_rounded,
         ),
         SettingsContainerSwitch(
           title: "Show FAQ website buttons".tr(),
@@ -188,9 +172,7 @@ class DebugPage extends StatelessWidget {
                 updateGlobalState: false, pagesNeedingRefresh: [3]);
           },
           initialValue: appStateSettings["showFAQAndHelpLink"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.live_help_outlined
-              : Icons.live_help_rounded,
+          icon: Icons.live_help_rounded,
         ),
         SettingsContainerSwitch(
           title: "Show extra info text".tr(),
@@ -199,9 +181,7 @@ class DebugPage extends StatelessWidget {
                 updateGlobalState: false, pagesNeedingRefresh: [3]);
           },
           initialValue: appStateSettings["showExtraInfoText"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.info_outline
-              : Icons.info_rounded,
+          icon: Icons.info_rounded,
         ),
         SettingsContainerSwitch(
           title: "battery-saver".tr(),
@@ -211,9 +191,7 @@ class DebugPage extends StatelessWidget {
                 updateGlobalState: true, pagesNeedingRefresh: [0, 1, 2, 3]);
           },
           initialValue: appStateSettings["batterySaver"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.battery_charging_full_outlined
-              : Icons.battery_charging_full_rounded,
+          icon: Icons.battery_charging_full_rounded,
         ),
         SettingsContainerSwitch(
           onSwitched: (value) {
@@ -223,9 +201,7 @@ class DebugPage extends StatelessWidget {
           initialValue: appStateSettings["savingHapticFeedback"] == true,
           title: "Saving Haptic Feedback".tr(),
           description: "When saving changes or adding, provide haptic feedback",
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.vibration_outlined
-              : Icons.vibration_rounded,
+          icon: Icons.vibration_rounded,
         ),
         SettingsContainerSwitch(
           onSwitched: (value) {
@@ -236,9 +212,7 @@ class DebugPage extends StatelessWidget {
               appStateSettings["closeNavigationHapticFeedback"] == true,
           title: "Close Navigation Haptic Feedback".tr(),
           description: "When closing navigation, provide haptic feedback",
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.vibration_outlined
-              : Icons.vibration_rounded,
+          icon: Icons.vibration_rounded,
         ),
         SettingsContainerSwitch(
           onSwitched: (value) {
@@ -248,9 +222,7 @@ class DebugPage extends StatelessWidget {
           initialValue: appStateSettings["tabNavigationHapticFeedback"] == true,
           title: "Navigation Haptic Feedback".tr(),
           description: "When changing tabs, provide haptic feedback",
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.vibration_outlined
-              : Icons.vibration_rounded,
+          icon: Icons.vibration_rounded,
         ),
         if (getPlatform(ignoreEmulation: true) == PlatformOS.isAndroid)
           SettingsContainerSwitch(
@@ -261,9 +233,7 @@ class DebugPage extends StatelessWidget {
             title: "Notification Transactions",
             description: "Still in testing, enables the settings option",
             initialValue: appStateSettings["notificationScanningDebug"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.edit_notifications_outlined
-                : Icons.edit_notifications_rounded,
+            icon: Icons.edit_notifications_rounded,
           ),
         SettingsContainerSwitch(
           onSwitched: (value) async {
@@ -274,9 +244,7 @@ class DebugPage extends StatelessWidget {
           description:
               "Color category icons to follow color, material you must be enabled",
           initialValue: appStateSettings["colorTintCategoryIcon"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.category_outlined
-              : Icons.category_rounded,
+          icon: Icons.category_rounded,
         ),
         SettingsContainerSwitch(
           onSwitched: (value) async {
@@ -288,9 +256,7 @@ class DebugPage extends StatelessWidget {
               "Use an arrow and color to indicate the polarity of account totals on home",
           initialValue:
               appStateSettings["accountColorfulAmountsWithArrows"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.swap_vert_outlined
-              : Icons.swap_vert_rounded,
+          icon: Icons.swap_vert_rounded,
         ),
         SettingsContainerSwitch(
           title: "Colorful Net Totals".tr(),
@@ -300,9 +266,7 @@ class DebugPage extends StatelessWidget {
             updateSettings("netTotalsColorful", value, updateGlobalState: true);
           },
           initialValue: appStateSettings["netTotalsColorful"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.format_color_text_outlined
-              : Icons.format_color_text_rounded,
+          icon: Icons.format_color_text_rounded,
         ),
         DangerousDebugFlag(
           child: SettingsContainerSwitch(
@@ -313,9 +277,7 @@ class DebugPage extends StatelessWidget {
             title: "Enable Email Scanning",
             description: "Not verified by Google. Still in testing.",
             initialValue: appStateSettings["emailScanning"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.mark_email_unread_outlined
-                : Icons.mark_email_unread_rounded,
+            icon: Icons.mark_email_unread_rounded,
           ),
         ),
         DangerousDebugFlag(
@@ -328,9 +290,7 @@ class DebugPage extends StatelessWidget {
             description: "May increase API usage",
             initialValue:
                 appStateSettings["emailScanningPullToRefresh"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.mark_email_unread_outlined
-                : Icons.mark_email_unread_rounded,
+            icon: Icons.mark_email_unread_rounded,
           ),
         ),
         DangerousDebugFlag(
@@ -343,9 +303,7 @@ class DebugPage extends StatelessWidget {
             description:
                 "In testing, share budgets and transactions with other users.",
             initialValue: appStateSettings["sharedBudgets"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.share_outlined
-                : Icons.share_rounded,
+            icon: Icons.share_rounded,
           ),
         ),
         SettingsContainerSwitch(
@@ -367,9 +325,7 @@ class DebugPage extends StatelessWidget {
           title: "Force Auto Login",
           description: "If sync is disabled or web app, force login popup.",
           initialValue: appStateSettings["forceAutoLogin"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.input_outlined
-              : Icons.input_rounded,
+          icon: Icons.input_rounded,
         ),
         SettingsContainerSwitch(
           enableBorderRadius: true,
@@ -384,9 +340,7 @@ class DebugPage extends StatelessWidget {
                 ? "sync-every-change-description1".tr()
                 : "sync-every-change-description2".tr();
           },
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.sync_outlined
-              : Icons.sync_rounded,
+          icon: Icons.sync_rounded,
         ),
         SettingsContainerSwitch(
           title: "Emulate iOS",
@@ -402,9 +356,7 @@ class DebugPage extends StatelessWidget {
                 pagesNeedingRefresh: [], updateGlobalState: true);
           },
           initialValue: appStateSettings["iOSEmulate"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.apple_outlined
-              : Icons.apple_rounded,
+          icon: Icons.apple_rounded,
         ),
         SettingsContainerSwitch(
           title: "Fancy budget animations on iOS",
@@ -414,9 +366,7 @@ class DebugPage extends StatelessWidget {
                 pagesNeedingRefresh: [], updateGlobalState: true);
           },
           initialValue: appStateSettings["iOSAnimatedGoo"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.animation_outlined
-              : Icons.animation_rounded,
+          icon: Icons.animation_rounded,
         ),
         FutureBuilder<bool>(
           future: inAppReview.isAvailable(),
@@ -441,9 +391,7 @@ class DebugPage extends StatelessWidget {
           description:
               "Use the incognito keyboard for text input (if supported)",
           initialValue: appStateSettings["incognitoKeyboard"] == true,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.keyboard_outlined
-              : Icons.keyboard_rounded,
+          icon: Icons.keyboard_rounded,
         ),
         SettingsContainerSwitch(
           title: "Disable Shadows",
@@ -524,10 +472,6 @@ class DebugPage extends StatelessWidget {
                 label: "Redo migration (from db 37 above)",
                 onTap: () async {
                   await database.customStatement('PRAGMA user_version = 37');
-                  if (kIsWeb) {
-                    final html.Storage localStorage = html.window.localStorage;
-                    localStorage["moor_db_version_db"] = "37";
-                  }
                   restartAppPopup(context);
                 },
               ),
@@ -768,9 +712,7 @@ class DebugPage extends StatelessWidget {
               SizedBox(height: 10),
               TextFont(
                   maxLines: 10,
-                  text: kIsWeb
-                      ? html.window.navigator.userAgent.toString().toLowerCase()
-                      : ""),
+                  text: kIsWeb ? "web" : ""),
               SizedBox(height: 20),
               Button(
                 label: "Haptic Light",

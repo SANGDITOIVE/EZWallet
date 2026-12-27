@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/main.dart';
@@ -9,7 +11,6 @@ import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/fadeIn.dart';
 import 'package:budget/widgets/iconButtonScaled.dart';
-import 'package:budget/widgets/moreIcons.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -83,15 +84,11 @@ class AccountsPageState extends State<AccountsPage> {
               DropdownItemMenu(
                 id: "auto-login-disabled-info",
                 label: "info".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.info_outlined
-                    : Icons.info_outline_rounded,
+                icon: Icons.info_outline_rounded,
                 action: () {
                   openPopup(
                     context,
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.lightbulb_outlined
-                        : Icons.lightbulb_outline_rounded,
+                    icon: Icons.lightbulb_outline_rounded,
                     title: "auto-login-disabled-on-web".tr(),
                     description: "why-is-auto-login-disabled-on-web".tr(),
                     onExtraLabel2: "read-more-here".tr(),
@@ -122,8 +119,8 @@ class AccountsPageState extends State<AccountsPage> {
                             ? "google-drive-backup".tr()
                             : "sign-in-with-google".tr(),
                         icon: getPlatform() == PlatformOS.isIOS
-                            ? MoreIcons.google_drive
-                            : MoreIcons.google,
+                            ? EzLucide.cloud
+                            : EzLucide.globe,
                         isExpanded: false,
                         onTap: () async {
                           await signInAndSync(context, next: () {});
@@ -143,7 +140,7 @@ class AccountsPageState extends State<AccountsPage> {
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
-                                MoreIcons.google_drive,
+                                EzLucide.cloud,
                                 size: 50,
                                 color: Theme.of(context).colorScheme.onPrimary,
                               ),
@@ -220,9 +217,7 @@ class AccountsPageState extends State<AccountsPage> {
                                   duration: Duration(milliseconds: 200),
                                   child: OutlinedButtonStacked(
                                     text: "backup".tr(),
-                                    iconData: appStateSettings["outlinedIcons"]
-                                        ? Icons.cloud_upload_outlined
-                                        : Icons.cloud_upload_rounded,
+                                    iconData: Icons.cloud_upload_rounded,
                                     customIconBuilder: (icon) => BouncingWidget(
                                       animate: currentlyExporting,
                                       child: icon,
@@ -246,9 +241,7 @@ class AccountsPageState extends State<AccountsPage> {
                             Expanded(
                               child: OutlinedButtonStacked(
                                 text: "restore".tr(),
-                                iconData: appStateSettings["outlinedIcons"]
-                                    ? Icons.cloud_download_outlined
-                                    : Icons.cloud_download_rounded,
+                                iconData: Icons.cloud_download_rounded,
                                 onTap: () async {
                                   await chooseBackup(context);
                                 },
@@ -297,7 +290,7 @@ class AccountsPageState extends State<AccountsPage> {
                               text: "why-is-auto-login-disabled-on-web".tr() +
                                   " ",
                               style: TextStyle(
-                                color: getColor(context, "black"),
+                                color: ProTokens.of(context).textPrimary,
                                 fontFamily: getResolvedFontFamily(),
                                 fontFamilyFallback: ['Inter'],
                               ),
@@ -308,9 +301,9 @@ class AccountsPageState extends State<AccountsPage> {
                                 decoration: TextDecoration.underline,
                                 decorationStyle: TextDecorationStyle.solid,
                                 decorationColor:
-                                    getColor(context, "unPaidOverdue")
+                                    ProTokens.of(context).expense
                                         .withOpacity(0.8),
-                                color: getColor(context, "unPaidOverdue")
+                                color: ProTokens.of(context).expense
                                     .withOpacity(0.8),
                                 fontFamily: getResolvedFontFamily(),
                                 fontFamilyFallback: ['Inter'],
@@ -363,7 +356,7 @@ class AccountsPageState extends State<AccountsPage> {
                                     textAlign: TextAlign.center,
                                     fontSize: 14,
                                     maxLines: 10,
-                                    textColor: getColor(context, "textLight"),
+                                    textColor: ProTokens.of(context).textSecondary,
                                   ),
                                 ),
                               ),
@@ -389,12 +382,8 @@ class SyncCloudBackupButton extends StatelessWidget {
           ? "devices".tr().capitalizeFirst
           : "sync".tr(),
       iconData: getPlatform() == PlatformOS.isIOS
-          ? appStateSettings["outlinedIcons"]
-              ? Icons.devices_outlined
-              : Icons.devices_rounded
-          : appStateSettings["outlinedIcons"]
-              ? Icons.cloud_sync_outlined
-              : Icons.cloud_sync_rounded,
+          ? Icons.devices_rounded
+          : Icons.cloud_sync_rounded,
       onTap: onTap,
     );
   }
@@ -409,9 +398,7 @@ class BackupsCloudBackupButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButtonStacked(
       text: "backups".tr(),
-      iconData: appStateSettings["outlinedIcons"]
-          ? Icons.folder_outlined
-          : Icons.folder_rounded,
+      iconData: Icons.folder_rounded,
       onTap: onTap,
     );
   }
@@ -481,7 +468,7 @@ class _SignInWithGoogleFlyInState extends State<SignInWithGoogleFlyIn> {
                     decoration: BoxDecoration(
                       borderRadius:
                           BorderRadiusDirectional.all(Radius.circular(13)),
-                      color: getColor(context, "lightDarkAccentHeavyLight"),
+                      color: ProTokens.of(context).surface,
                       boxShadow: boxShadowCheck(boxShadowSharp(context)),
                     ),
                     child: Tappable(
@@ -515,7 +502,7 @@ class _SignInWithGoogleFlyInState extends State<SignInWithGoogleFlyIn> {
                                   Row(
                                     children: [
                                       Icon(
-                                        MoreIcons.google,
+                                        EzLucide.globe,
                                         size: 25,
                                       ),
                                       SizedBox(width: 10),
@@ -531,9 +518,7 @@ class _SignInWithGoogleFlyInState extends State<SignInWithGoogleFlyIn> {
                                         start: 18.0),
                                     child: IconButtonScaled(
                                       iconData:
-                                          appStateSettings["outlinedIcons"]
-                                              ? Icons.close_outlined
-                                              : Icons.close_rounded,
+                                          Icons.close_rounded,
                                       iconSize: 18,
                                       scale: 1.5,
                                       onTap: () async {

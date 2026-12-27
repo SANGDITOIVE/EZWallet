@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -98,9 +99,7 @@ class UpcomingOverdueTransactionsState
               DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.more_vert_outlined
-                    : Icons.more_vert_rounded,
+                icon: Icons.more_vert_rounded,
                 action: () {
                   openBottomSheet(
                       context,
@@ -144,10 +143,10 @@ class UpcomingOverdueTransactionsState
                       searchString: searchValue,
                     ),
                     textColor: overdueTransactions == null
-                        ? getColor(context, "black")
+                        ? ProTokens.of(context).textPrimary
                         : overdueTransactions == true
-                            ? getColor(context, "unPaidOverdue")
-                            : getColor(context, "unPaidUpcoming"),
+                            ? ProTokens.of(context).expense
+                            : ProTokens.of(context).info,
                   ),
           )),
           SliverToBoxAdapter(
@@ -194,9 +193,7 @@ class UpcomingOverdueTransactionsState
                                 });
                                 _searchFocusNode.requestFocus();
                               },
-                              icon: appStateSettings["outlinedIcons"]
-                                  ? Icons.search_outlined
-                                  : Icons.search_rounded,
+                              icon: Icons.search_rounded,
                             ),
                           )
                         : Container(
@@ -219,9 +216,7 @@ class UpcomingOverdueTransactionsState
                       const EdgeInsetsDirectional.only(bottom: 4.0, top: 8),
                   child: TextInput(
                     labelText: "search-transactions-placeholder".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.search_outlined
-                        : Icons.search_rounded,
+                    icon: Icons.search_rounded,
                     focusNode: _searchFocusNode,
                     onSubmitted: (value) {
                       setState(() {
@@ -401,7 +396,7 @@ class CenteredAmountAndNumTransactions extends StatelessWidget {
                           key: ValueKey(getInitialText!(totalSpent) ?? ""),
                           text: getInitialText!(totalSpent) ?? "",
                           fontSize: 16,
-                          textColor: getColor(context, "textLight"),
+                          textColor: ProTokens.of(context).textSecondary,
                         )
                       : Container(
                           key: ValueKey(2),
@@ -440,7 +435,7 @@ class CenteredAmountAndNumTransactions extends StatelessWidget {
                           ? "transaction".tr().toLowerCase()
                           : "transactions".tr().toLowerCase()),
                   fontSize: 16,
-                  textColor: getColor(context, "textLight"),
+                  textColor: ProTokens.of(context).textSecondary,
                 ),
               ],
             );
@@ -502,9 +497,7 @@ class MarkAsPaidOnDaySetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainerDropdown(
       title: "paid-date".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.event_available_outlined
-          : Icons.event_available_rounded,
+      icon: Icons.event_available_rounded,
       initial: appStateSettings["markAsPaidOnOriginalDay"].toString(),
       items: ["false", "true"],
       onChanged: (value) async {
@@ -547,7 +540,7 @@ class AutoPaySettingDescription extends StatelessWidget {
       child: TextFont(
         text: "auto-pay-description".tr(),
         fontSize: 14,
-        textColor: getColor(context, "textLight"),
+        textColor: ProTokens.of(context).textSecondary,
         textAlign: TextAlign.center,
         maxLines: 5,
       ),

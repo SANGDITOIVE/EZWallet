@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:convert';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart' hide AppSettings;
@@ -88,9 +89,7 @@ void restoreTransaction(
       onSubmit: () async {
         popRoute(context);
       },
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.search_off_outlined
-          : Icons.search_off_rounded,
+      icon: Icons.search_off_rounded,
     );
   } else {
     String transactionLabel = await getTransactionLabel(transaction);
@@ -101,9 +100,7 @@ void restoreTransaction(
       onCancelLabel: "cancel".tr(),
       onCancel: () => popRoute(context),
       onSubmitLabel: "restore".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.restore_page_outlined
-          : Icons.restore_page_rounded,
+      icon: Icons.restore_page_rounded,
       onSubmit: () async {
         try {
           await database.createOrUpdateTransaction(transaction);
@@ -112,9 +109,7 @@ void restoreTransaction(
             SnackbarMessage(
               title: "transaction-restored".tr(),
               description: transactionLabel,
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.restore_page_outlined
-                  : Icons.restore_page_rounded,
+              icon: Icons.restore_page_rounded,
             ),
           );
         } catch (e) {
@@ -122,9 +117,7 @@ void restoreTransaction(
             SnackbarMessage(
               title: "error-restoring".tr(),
               description: e.toString(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.warning_outlined
-                  : Icons.warning_rounded,
+              icon: Icons.warning_rounded,
             ),
           );
         }
@@ -244,7 +237,7 @@ class ActivityPageState extends State<ActivityPage> {
                                         text: "transaction-no-longer-available"
                                             .tr(),
                                         textColor:
-                                            getColor(context, "textLight"),
+                                            ProTokens.of(context).textSecondary,
                                         fontSize: 15,
                                         maxLines: 2,
                                       ),

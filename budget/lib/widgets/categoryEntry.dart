@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:math';
 
 import 'package:budget/database/tables.dart';
@@ -158,8 +159,8 @@ class CategoryEntry extends StatelessWidget {
                   progressBackgroundColor: appStateSettings["materialYou"]
                       ? Theme.of(context).colorScheme.secondaryContainer
                       : selected
-                          ? getColor(context, "white")
-                          : getColor(context, "lightDarkAccentHeavy"),
+                          ? ProTokens.of(context).surface
+                          : ProTokens.of(context).surfacePressed,
                   size: 28,
                   insetPadding: 18,
                 ),
@@ -190,16 +191,12 @@ class CategoryEntry extends StatelessWidget {
                                     child: Transform.rotate(
                                       angle: categorySpent >= 0 ? pi : 0,
                                       child: Icon(
-                                        appStateSettings["outlinedIcons"]
-                                            ? Icons.arrow_drop_down_outlined
-                                            : Icons.arrow_drop_down_rounded,
+                                        Icons.arrow_drop_down_rounded,
                                         color: showIncomeExpenseIcons
                                             ? categorySpent > 0
-                                                ? getColor(
-                                                    context, "incomeAmount")
-                                                : getColor(
-                                                    context, "expenseAmount")
-                                            : getColor(context, "black"),
+                                                ? ProTokens.of(context).income
+                                                : ProTokens.of(context).expense
+                                            : ProTokens.of(context).textPrimary,
                                       ),
                                     ),
                                   ),
@@ -214,15 +211,13 @@ class CategoryEntry extends StatelessWidget {
                                   fontSize: 20,
                                   textColor: isOverspent
                                       ? overSpentColor ??
-                                          getColor(context, "expenseAmount")
+                                          ProTokens.of(context).expense
                                       : showIncomeExpenseIcons &&
                                               categorySpent != 0
                                           ? categorySpent > 0
-                                              ? getColor(
-                                                  context, "incomeAmount")
-                                              : getColor(
-                                                  context, "expenseAmount")
-                                          : getColor(context, "black"),
+                                              ? ProTokens.of(context).income
+                                              : ProTokens.of(context).expense
+                                          : ProTokens.of(context).textPrimary,
                                 ),
                                 categoryBudgetLimit == null
                                     ? SizedBox.shrink()
@@ -239,9 +234,8 @@ class CategoryEntry extends StatelessWidget {
                                           fontSize: 14,
                                           textColor: isOverspent
                                               ? overSpentColor ??
-                                                  getColor(
-                                                      context, "expenseAmount")
-                                              : getColor(context, "black")
+                                                  ProTokens.of(context).expense
+                                              : ProTokens.of(context).textPrimary
                                                   .withOpacity(0.3),
                                         ),
                                       ),
@@ -269,9 +263,8 @@ class CategoryEntry extends StatelessWidget {
                                                     .colorScheme
                                                     .secondaryContainer
                                                 : selected
-                                                    ? getColor(context, "white")
-                                                    : getColor(context,
-                                                        "lightDarkAccentHeavy"),
+                                                    ? ProTokens.of(context).surface
+                                                    : ProTokens.of(context).surfacePressed,
                                         color: dynamicPastel(
                                           context,
                                           HexColor(
@@ -308,9 +301,9 @@ class CategoryEntry extends StatelessWidget {
                                         text: text,
                                         fontSize: 14,
                                         textColor: selected
-                                            ? getColor(context, "black")
+                                            ? ProTokens.of(context).textPrimary
                                                 .withOpacity(0.4)
-                                            : getColor(context, "textLight"),
+                                            : ProTokens.of(context).textSecondary,
                                       );
                                     }),
                             ),
@@ -322,8 +315,8 @@ class CategoryEntry extends StatelessWidget {
                                       : "transactions".tr().toLowerCase()),
                               fontSize: 14,
                               textColor: selected
-                                  ? getColor(context, "black").withOpacity(0.4)
-                                  : getColor(context, "textLight"),
+                                  ? ProTokens.of(context).textPrimary.withOpacity(0.4)
+                                  : ProTokens.of(context).textSecondary,
                             ),
                           ],
                         ),
@@ -370,8 +363,8 @@ class CategoryEntry extends StatelessWidget {
                         todayPercent: todayPercent,
                         overSpentColor: showIncomeExpenseIcons
                             ? subcategoryWithTotal.total > 0
-                                ? getColor(context, "incomeAmount")
-                                : getColor(context, "expenseAmount")
+                                ? ProTokens.of(context).income
+                                : ProTokens.of(context).expense
                             : null,
                         showIncomeExpenseIcons: showIncomeExpenseIcons,
                         onLongPress: onLongPress,

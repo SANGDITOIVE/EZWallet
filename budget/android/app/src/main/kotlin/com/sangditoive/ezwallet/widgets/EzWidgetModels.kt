@@ -8,14 +8,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class EzWidgetTheme(val id: String) {
-    MATERIAL("material"),
-    GOLDEN("golden"),
-    RAINY("rainy"),
-    NIGHT("night");
+    LIGHT("light"),
+    DARK("dark");
 
     companion object {
         fun fromId(id: String?): EzWidgetTheme {
-            return values().firstOrNull { it.id == id } ?: MATERIAL
+            return when (id?.lowercase()) {
+                "dark", "night" -> DARK
+                else -> LIGHT
+            }
         }
     }
 }
@@ -145,7 +146,7 @@ enum class EzWidgetType(
 }
 
 data class EzWidgetConfig(
-    val theme: EzWidgetTheme = EzWidgetTheme.MATERIAL,
+    val theme: EzWidgetTheme = EzWidgetTheme.LIGHT,
     val hideAmounts: Boolean = false,
     val goalPk: String? = null,
     val trendMonths: Int = 6
@@ -212,7 +213,7 @@ object EzWidgetConfigStore {
             val goal = if (obj.isNull("goalPk")) null else obj.optString("goalPk", "").takeIf { it.isNotEmpty() }
             val months = obj.optInt("trendMonths", 6).let { if (it == 3 || it == 6 || it == 12) it else 6 }
             EzWidgetConfig(
-                theme = EzWidgetTheme.fromId(obj.optString("theme", "material")),
+                theme = EzWidgetTheme.fromId(obj.optString("theme", "light")),
                 hideAmounts = obj.optBoolean("hideAmounts", false),
                 goalPk = goal,
                 trendMonths = months

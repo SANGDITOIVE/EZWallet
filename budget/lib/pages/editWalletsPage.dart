@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -31,7 +33,6 @@ import 'package:flutter/material.dart' hide SliverReorderableList;
 import 'package:flutter/services.dart' hide TextInput;
 import 'package:budget/widgets/editRowEntry.dart';
 import 'package:budget/modified/reorderable_list.dart';
-import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:provider/provider.dart';
 import 'exchangeRatesPage.dart';
 import 'package:budget/core/haptics/haptic_service.dart';
@@ -97,9 +98,7 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
               DropdownItemMenu(
                 id: "add-account",
                 label: "add-account".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
+                icon: Icons.add_rounded,
                 action: () {
                   pushRoute(
                     context,
@@ -112,9 +111,7 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
               DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.more_vert_outlined
-                    : Icons.more_vert_rounded,
+                icon: Icons.more_vert_rounded,
                 action: () => openBottomSheet(
                   context,
                   PopupFramework(
@@ -139,9 +136,7 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
                 },
                 child: TextInput(
                   labelText: "search-accounts-placeholder".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.search_outlined
-                      : Icons.search_rounded,
+                  icon: Icons.search_rounded,
                   onSubmitted: (value) {
                     setState(() {
                       searchValue = value;
@@ -244,9 +239,7 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
                       extraIcon: Provider.of<SelectedWalletPk>(context)
                                   .selectedWalletPk ==
                               wallet.walletPk
-                          ? appStateSettings["outlinedIcons"]
-                              ? Icons.star_outlined
-                              : Icons.star_rounded
+                          ? Icons.star_rounded
                           : Icons.star_outline,
                       onExtra: () async {
                         setPrimaryWallet(
@@ -338,7 +331,7 @@ class _EditWalletsPageState extends State<EditWalletsPage> {
                                         ? "transaction".tr().toLowerCase()
                                         : "transactions".tr().toLowerCase()),
                                 fontSize: 14,
-                                textColor: getColor(context, "black")
+                                textColor: ProTokens.of(context).textPrimary
                                     .withOpacity(0.65),
                               ),
                             ],
@@ -411,9 +404,7 @@ Future<DeletePopupAction?> deleteWalletPopup(
         context,
         title: "delete-all-transactions-question".tr(),
         description: "delete-account-merge-warning".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_outlined
-            : Icons.warning_rounded,
+        icon: Icons.warning_rounded,
         onCancel: () {
           popRoute(context, false);
         },
@@ -470,9 +461,7 @@ void mergeWalletPopup(
       context,
       title: "merge-into".tr() + " " + selectedWalletResult.name + "?",
       description: "merge-into-description-accounts".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.merge_outlined
-          : Icons.merge_rounded,
+      icon: Icons.merge_rounded,
       onSubmit: () async {
         popRoute(context, true);
       },
@@ -507,9 +496,7 @@ void mergeWalletPopup(
         openSnackbar(
           SnackbarMessage(
             title: "merged-account".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.merge_outlined
-                : Icons.merge_rounded,
+            icon: Icons.merge_rounded,
             description:
                 walletOriginal.name + " → " + selectedWalletResult.name,
           ),
@@ -644,9 +631,7 @@ class ShowAccountLabelSettingToggle extends StatelessWidget {
             updateGlobalState: true);
       },
       initialValue: appStateSettings["showAccountLabelTagInTransactionEntry"],
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.label_outlined
-          : Icons.label_rounded,
+      icon: Icons.label_rounded,
     );
   }
 }
@@ -667,8 +652,8 @@ class ShowCurrencyLabelSettingToggle extends StatelessWidget {
         },
         initialValue: appStateSettings["showCurrencyLabel"] == true,
         icon: appStateSettings["outlinedIcons"]
-            ? Symbols.event_list_sharp
-            : Symbols.event_list_rounded,
+            ? EzLucide.layoutGrid
+            : EzLucide.layoutGrid,
       ),
     );
   }
@@ -690,9 +675,7 @@ class ExchangeRateSettingPage extends StatelessWidget {
       },
       openPage: ExchangeRates(),
       title: "exchange-rates".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.account_balance_wallet_outlined
-          : Icons.account_balance_wallet_rounded,
+      icon: Icons.account_balance_wallet_rounded,
     );
   }
 }
@@ -705,9 +688,7 @@ class PrimaryCurrencySetting extends StatelessWidget {
     VoidCallback changeCurrencyPopup = () => openPopup(
           context,
           title: "change-currency".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.card_membership_outlined
-              : Icons.card_membership_rounded,
+          icon: Icons.card_membership_rounded,
           description: "change-currency-description".tr(),
           onSubmit: () {
             popRoute(context);
@@ -716,9 +697,7 @@ class PrimaryCurrencySetting extends StatelessWidget {
         );
     return SettingsContainerOpenPage(
       title: "primary-currency".tr().capitalizeFirst,
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.card_membership_outlined
-          : Icons.card_membership_rounded,
+      icon: Icons.card_membership_rounded,
       afterWidget: Tappable(
         color: Theme.of(context).colorScheme.secondaryContainer,
         borderRadius: 10,

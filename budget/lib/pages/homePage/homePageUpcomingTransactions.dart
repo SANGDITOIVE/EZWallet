@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
@@ -43,7 +44,7 @@ class HomePageUpcomingTransactions extends StatelessWidget {
                     followCustomPeriodCycle: true,
                     cycleSettingsExtension: "OverdueUpcoming",
                   ),
-                  textColor: getColor(context, "unPaidUpcoming"),
+                  textColor: ProTokens.of(context).info,
                   onLongPress: () async {
                     await openOverdueUpcomingSettings(context);
                     homePageStateKey.currentState?.refreshState();
@@ -66,7 +67,7 @@ class HomePageUpcomingTransactions extends StatelessWidget {
                     followCustomPeriodCycle: true,
                     cycleSettingsExtension: "OverdueUpcoming",
                   ),
-                  textColor: getColor(context, "unPaidOverdue"),
+                  textColor: ProTokens.of(context).expense,
                   onLongPress: () async {
                     await openOverdueUpcomingSettings(context);
                     homePageStateKey.currentState?.refreshState();

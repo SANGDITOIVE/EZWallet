@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:flutter/material.dart';
 
@@ -24,7 +25,7 @@ class ProgressBar extends StatelessWidget {
               width: x,
               height: height,
               decoration: BoxDecoration(
-                color: getColor(context, "lightDarkAccentHeavy"),
+                color: ProTokens.of(context).surfacePressed,
                 shape: BoxShape.rectangle,
                 borderRadius: BorderRadiusDirectional.circular(100),
               ),

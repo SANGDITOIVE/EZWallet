@@ -173,8 +173,8 @@ class GlobalSnackbarState extends State<GlobalSnackbar>
                             BoxShadow(
                               color: Theme.of(context).brightness ==
                                       Brightness.light
-                                  ? getColor(context, "shadowColorLight")
-                                  : getColor(context, "shadowColor")
+                                  ? ProTokens.of(context).shadowAmbient.color
+                                  : ProTokens.of(context).shadowAmbient.color
                                       .withOpacity(0.1),
                               blurRadius: 15,
                               offset: Offset(0, 0),
@@ -201,7 +201,7 @@ class GlobalSnackbarState extends State<GlobalSnackbar>
                                       .secondaryContainer,
                                   amountLight: 1,
                                   amountDark: 0.4)
-                              : getColor(context, "lightDarkAccent"),
+                              : ProTokens.of(context).bgElevated,
                       child: Padding(
                         padding: EdgeInsetsDirectional.only(
                           start: 12,

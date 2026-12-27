@@ -76,9 +76,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
         title: "enter-emoji".tr(),
         child: SelectText(
           buttonLabel: null,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.emoji_emotions_outlined
-              : Icons.emoji_emotions_rounded,
+          icon: Icons.emoji_emotions_rounded,
           setSelectedText: (value) {
             widget.setSelectedEmoji(value);
           },
@@ -407,9 +405,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
               Expanded(
                 child: TextInput(
                   labelText: "icons.search-placeholder".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.search_outlined
-                      : Icons.search_rounded,
+                  icon: Icons.search_rounded,
                   onSubmitted: (value) {},
                   onChanged: (value) {
                     setState(() {
@@ -427,9 +423,7 @@ class _SelectCategoryImageState extends State<SelectCategoryImage> {
                   popRoute(context);
                   openEmojiSelectorPopup();
                 },
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.emoji_emotions_outlined
-                    : Icons.emoji_emotions_rounded,
+                icon: Icons.emoji_emotions_rounded,
               ),
             ],
           ),
@@ -599,9 +593,7 @@ class UseEmoji extends StatelessWidget {
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 12),
               child: Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.emoji_emotions_outlined
-                    : Icons.emoji_emotions_rounded,
+                Icons.emoji_emotions_rounded,
                 color: Theme.of(context).colorScheme.secondary,
                 size: 31,
               ),
@@ -615,9 +607,7 @@ class UseEmoji extends StatelessWidget {
               ),
             ),
             Icon(
-              appStateSettings["outlinedIcons"]
-                  ? Icons.chevron_right_outlined
-                  : Icons.chevron_right_rounded,
+              Icons.chevron_right_rounded,
               size: 25,
             ),
           ],
@@ -652,9 +642,7 @@ class SuggestIcon extends StatelessWidget {
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 12),
               child: Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.reviews_outlined
-                    : Icons.reviews_rounded,
+                Icons.reviews_rounded,
                 color: Theme.of(context).colorScheme.secondary,
                 size: 31,
               ),
@@ -668,9 +656,7 @@ class SuggestIcon extends StatelessWidget {
               ),
             ),
             Icon(
-              appStateSettings["outlinedIcons"]
-                  ? Icons.chevron_right_outlined
-                  : Icons.chevron_right_rounded,
+              Icons.chevron_right_rounded,
               size: 25,
             ),
           ],

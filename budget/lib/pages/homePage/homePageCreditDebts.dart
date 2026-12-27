@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/creditDebtTransactionsPage.dart';
@@ -45,7 +46,7 @@ class HomePageCreditDebts extends StatelessWidget {
                   cycleSettingsExtension: "CreditDebts",
                   selectedTab: null,
                 ),
-                textColor: getColor(context, "unPaidUpcoming"),
+                textColor: ProTokens.of(context).info,
                 openPage: CreditDebtTransactions(isCredit: true),
                 onLongPress: () async {
                   await openCreditDebtsSettings(context);
@@ -73,7 +74,7 @@ class HomePageCreditDebts extends StatelessWidget {
                   followCustomPeriodCycle: true,
                   selectedTab: null,
                 ),
-                textColor: getColor(context, "unPaidOverdue"),
+                textColor: ProTokens.of(context).expense,
                 openPage: CreditDebtTransactions(isCredit: false),
                 onLongPress: () async {
                   await openCreditDebtsSettings(context);

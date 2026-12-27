@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/util/contextMenu.dart';
@@ -51,7 +52,7 @@ class TextFont extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Color finalTextColor = textColor ?? getColor(context, "black");
+    Color finalTextColor = textColor ?? ProTokens.of(context).textPrimary;
     if (appStateSettings["increaseTextContrast"] == true) {
       double threshold =
           Theme.of(context).brightness == Brightness.light ? 0.7 : 0.65;
@@ -157,7 +158,7 @@ List<TextSpan> generateSpans({
   final List<String> textParts = mainText.split(boldedText ?? "");
 
   TextStyle textStyle = TextStyle(
-    color: getColor(context, "black"),
+    color: ProTokens.of(context).textPrimary,
     fontFamily: getResolvedFontFamily(),
     fontFamilyFallback: const ['Inter'],
     fontSize: fontSize,

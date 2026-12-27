@@ -3,7 +3,7 @@
     android:id="@+id/ez_widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/ez_card_material_blue"
+    android:background="@drawable/ez_card_light"
     android:clipToOutline="true">
 
     <ImageView
@@ -67,7 +67,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginHorizontal="3dp"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
@@ -98,7 +98,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginHorizontal="3dp"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
@@ -129,7 +129,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginHorizontal="3dp"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"

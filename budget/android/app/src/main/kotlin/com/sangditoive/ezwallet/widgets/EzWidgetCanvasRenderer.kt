@@ -220,18 +220,6 @@ object EzWidgetCanvasRenderer {
         maxPixels: Float = MAX_CHART_REMOTEVIEWS_PIXELS
     ): Bitmap {
         val (bmp, canvas, d) = allocateChartBitmap(context, boxDp, boxDp, maxPixels)
-        if (palette.theme == EzWidgetTheme.GOLDEN) {
-            val s = min(bmp.width, bmp.height).toFloat()
-            val jarRect = RectF(
-                bmp.width / 2f - s * 0.36f,
-                bmp.height * 0.08f,
-                bmp.width / 2f + s * 0.36f,
-                bmp.height * 0.92f
-            )
-            EzWidgetArtwork.drawCoinJar(canvas, jarRect, percent)
-            return bmp
-        }
-
         val size = min(bmp.width, bmp.height).toFloat()
         val cx = bmp.width / 2f
         val cy = bmp.height / 2f
@@ -247,7 +235,7 @@ object EzWidgetCanvasRenderer {
         val sweep = ((percent / 100.0).coerceIn(0.0, 1.0) * 360.0).toFloat()
         if (sweep > 0.5f) {
             val progP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (palette.theme == EzWidgetTheme.NIGHT) palette.primary else palette.balance
+                color = palette.primary
                 style = Paint.Style.STROKE
                 strokeWidth = strokeW
                 strokeCap = Paint.Cap.ROUND
@@ -294,24 +282,13 @@ object EzWidgetCanvasRenderer {
             val barTop = chartBottom - chartH * hRatio
             val barRect = RectF(cx - barW / 2f, barTop, cx + barW / 2f, chartBottom)
 
-            val barColor = if (day.isPeak && palette.theme != EzWidgetTheme.MATERIAL) {
-                Color.parseColor("#FBBF24")
-            } else {
-                palette.barColors[i % palette.barColors.size]
+            val barColor = if (day.isPeak) palette.primary else palette.barColors[i % palette.barColors.size].let {
+                Color.argb(145, Color.red(it), Color.green(it), Color.blue(it))
             }
             val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = barColor }
             val radii = floatArrayOf(6f * d, 6f * d, 6f * d, 6f * d, 2f * d, 2f * d, 2f * d, 2f * d)
             val path = Path().apply { addRoundRect(barRect, radii, Path.Direction.CW) }
             canvas.drawPath(path, barPaint)
-
-            if (palette.theme == EzWidgetTheme.MATERIAL) {
-                val b = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = palette.borderColor
-                    style = Paint.Style.STROKE
-                    strokeWidth = max(1.2f, 1.4f * d)
-                }
-                canvas.drawPath(path, b)
-            }
         }
         return bmp
     }

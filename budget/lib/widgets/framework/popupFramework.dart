@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -85,7 +86,7 @@ class PopupFramework extends StatelessWidget {
                                     ? Theme.of(context)
                                         .colorScheme
                                         .secondaryContainer
-                                    : getColor(context, "canvasContainer"),
+                                    : ProTokens.of(context).bgElevated,
                                 margin: EdgeInsetsDirectional.only(
                                     top: 10, bottom: 5),
                               )
@@ -194,9 +195,7 @@ class PopupFramework extends StatelessWidget {
                   padding: EdgeInsetsDirectional.all(
                       getPlatform() == PlatformOS.isIOS ? 15 : 20),
                   icon: Icon(
-                    appStateSettings["outlinedIcons"]
-                        ? Icons.close_outlined
-                        : Icons.close_rounded,
+                    Icons.close_rounded,
                   ),
                   onPressed: () {
                     popRoute(context);

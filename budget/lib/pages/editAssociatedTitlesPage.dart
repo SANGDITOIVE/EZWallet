@@ -90,9 +90,7 @@ class _EditAssociatedTitlesPageState extends State<EditAssociatedTitlesPage> {
               DropdownItemMenu(
                 id: "add-title",
                 label: "add-title".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
+                icon: Icons.add_rounded,
                 action: () {
                   openBottomSheet(
                     context,
@@ -104,9 +102,7 @@ class _EditAssociatedTitlesPageState extends State<EditAssociatedTitlesPage> {
               DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.more_vert_outlined
-                    : Icons.more_vert_rounded,
+                icon: Icons.more_vert_rounded,
                 action: () => openBottomSheet(
                   context,
                   PopupFramework(
@@ -130,9 +126,7 @@ class _EditAssociatedTitlesPageState extends State<EditAssociatedTitlesPage> {
                 },
                 child: TextInput(
                   labelText: "search-titles-placeholder".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.search_outlined
-                      : Icons.search_rounded,
+                  icon: Icons.search_rounded,
                   onSubmitted: (value) {
                     setState(() {
                       searchValue = value;
@@ -326,9 +320,7 @@ class AutoTitlesToggle extends StatelessWidget {
             pagesNeedingRefresh: [], updateGlobalState: false);
       },
       initialValue: appStateSettings["autoAddAssociatedTitles"],
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.add_box_outlined
-          : Icons.add_box_rounded,
+      icon: Icons.add_box_rounded,
     );
   }
 }
@@ -357,9 +349,7 @@ class _AskForTitlesToggleState extends State<AskForTitlesToggle> {
             setState(() {});
           },
           initialValue: appStateSettings["askForTransactionTitle"],
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.text_fields_outlined
-              : Icons.text_fields_rounded,
+          icon: Icons.text_fields_rounded,
         ),
         AnimatedExpanded(
           expand: getIsFullScreen(context) == false &&
@@ -387,9 +377,7 @@ class AskForNotesToggle extends StatelessWidget {
         );
       },
       initialValue: appStateSettings["askForTransactionNoteWithTitle"],
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.sticky_note_2_outlined
-          : Icons.sticky_note_2_rounded,
+      icon: Icons.sticky_note_2_rounded,
     );
   }
 }

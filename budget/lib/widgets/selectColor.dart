@@ -1,9 +1,9 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:math';
 
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/colorPicker.dart';
@@ -204,9 +204,7 @@ class _SelectColorState extends State<SelectColor> {
                     });
                   },
                   initialValue: useSystemColor,
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.devices_outlined
-                      : Icons.devices_rounded,
+                  icon: Icons.devices_rounded,
                 )
               : SizedBox.shrink(),
           AnimatedOpacity(
@@ -382,9 +380,7 @@ class ThemeColorIcon extends StatelessWidget {
           onTap: onTap,
           borderRadius: 500,
           child: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.color_lens_outlined
-                : Icons.color_lens_rounded,
+            Icons.color_lens_rounded,
             color: Theme.of(context).colorScheme.onPrimary.withOpacity(0.7),
           ),
         ),
@@ -425,9 +421,7 @@ class _ColorIconCustomState extends State<ColorIconCustom> {
     Widget colorPickerPopup = PopupFramework(
       title: "custom-color".tr(),
       outsideExtraWidget: OutsideExtraWidgetIconButton(
-          iconData: appStateSettings["outlinedIcons"]
-              ? Icons.numbers_outlined
-              : Icons.numbers_rounded,
+          iconData: Icons.numbers_rounded,
           onPressed: () async {
             enterColorCodeBottomSheet(
               context,
@@ -445,7 +439,7 @@ class _ColorIconCustomState extends State<ColorIconCustom> {
           //     initialColor: widget.initialSelectedColor,
           //     colorSliderPosition: colorSliderPosition,
           //     shadeSliderPosition: shadeSliderPosition,
-          //     ringColor: getColor(context, "black"),
+          //     ringColor: ProTokens.of(context).textPrimary,
           //     ringSize: 10,
           //     width: getWidthBottomSheet(context) - 100,
           //     onChange: (color, colorSliderPositionPassed,
@@ -486,8 +480,8 @@ class _ColorIconCustomState extends State<ColorIconCustom> {
     );
     return Tooltip(
       message: "custom-color".tr(),
-      child: LockedFeature(
-        actionAfter: () async {
+      child: GestureDetector(
+        onTap: () async {
           await openBottomSheet(context, colorPickerPopup);
         },
         child: Container(
@@ -525,9 +519,7 @@ class _ColorIconCustomState extends State<ColorIconCustom> {
             },
             borderRadius: 500,
             child: Icon(
-              appStateSettings["outlinedIcons"]
-                  ? Icons.colorize_outlined
-                  : Icons.colorize_rounded,
+              Icons.colorize_rounded,
               color: Theme.of(context).colorScheme.secondary,
             ),
           ),
@@ -587,9 +579,7 @@ class _HexColorPickerState extends State<HexColorPicker> {
   Widget build(BuildContext context) {
     return SelectText(
       buttonLabel: "set-color".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.color_lens_outlined
-          : Icons.color_lens_rounded,
+      icon: Icons.color_lens_rounded,
       setSelectedText: setColor,
       nextWithInput: (String input) {
         setColor(input);

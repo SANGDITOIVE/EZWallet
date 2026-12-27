@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -58,7 +59,7 @@ class LowKeyButton extends StatelessWidget {
                 ? Theme.of(context).colorScheme.secondaryContainer
                 : (appStateSettings["materialYou"]
                     ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
-                    : getColor(context, "lightDarkAccent"))),
+                    : ProTokens.of(context).bgElevated)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minHeight: NotionMetrics.minTapTarget,
@@ -79,7 +80,7 @@ class LowKeyButton extends StatelessWidget {
                     textColor: textColor ??
                         (isLight
                             ? Theme.of(context).colorScheme.primary
-                            : getColor(context, "black").withOpacity(0.5)),
+                            : ProTokens.of(context).textPrimary.withOpacity(0.5)),
                     maxLines: 5,
                   ),
                 ),

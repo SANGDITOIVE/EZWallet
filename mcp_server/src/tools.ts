@@ -4,8 +4,10 @@ import { z } from 'zod';
 import {
   computeIdempotencyKey,
   findRecentDuplicate,
+  getStockPortfolio,
   getWalletsAndCategories,
   listPendingSwipes,
+  listPluginsState,
   queryTransactions,
   searchBudgets,
   summarizeSpending,
@@ -56,12 +58,21 @@ export const SearchBudgetsShape = {
   wallet_id: z.string().optional(),
 };
 
+export const GetStockPortfolioShape = {
+  wallet_id: z.string().optional(),
+  symbol: z.string().max(20).optional(),
+};
+
+export const ListPluginsStateShape = {};
+
 export const AddExpenseSchema = z.object(AddExpenseShape);
 export const QueryTransactionsSchema = z.object(QueryTransactionsShape);
 export const GetSpendingSummarySchema = z.object(GetSpendingSummaryShape);
 export const ListPendingSwipesSchema = z.object(ListPendingSwipesShape);
 export const GetWalletsAndCategoriesSchema = z.object(GetWalletsAndCategoriesShape);
 export const SearchBudgetsSchema = z.object(SearchBudgetsShape);
+export const GetStockPortfolioSchema = z.object(GetStockPortfolioShape);
+export const ListPluginsStateSchema = z.object(ListPluginsStateShape);
 
 export interface FinanceToolHandlers {
   add_expense(rawArgs: unknown): Promise<Record<string, unknown>>;
@@ -70,6 +81,8 @@ export interface FinanceToolHandlers {
   list_pending_swipes(rawArgs: unknown): Promise<Record<string, unknown>>;
   get_wallets_and_categories(rawArgs: unknown): Promise<Record<string, unknown>>;
   search_budgets(rawArgs: unknown): Promise<Record<string, unknown>>;
+  get_stock_portfolio(rawArgs?: unknown): Promise<Record<string, unknown>>;
+  list_plugins_state(rawArgs?: unknown): Promise<Record<string, unknown>>;
 }
 
 export function createFinanceTools(
@@ -215,6 +228,21 @@ export function createFinanceTools(
         nowFn()
       );
     },
+
+    async get_stock_portfolio(rawArgs: unknown = {}) {
+      const input = GetStockPortfolioSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return getStockPortfolio(state, {
+        walletId: input.wallet_id,
+        symbol: input.symbol,
+      });
+    },
+
+    async list_plugins_state(rawArgs: unknown = {}) {
+      ListPluginsStateSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return listPluginsState(state);
+    },
   };
 }
 
@@ -292,5 +320,27 @@ export function registerFinanceTools(
       inputSchema: SearchBudgetsSchema,
     },
     async (args) => asCompactTextResult(await handlers.search_budgets(args))
+  );
+
+  server.registerTool(
+    'get_stock_portfolio',
+    {
+      description:
+        'Compute securities holdings, weighted average cost basis (VND), fees/taxes, and realized P&L from synced stock trades.',
+      inputSchema: GetStockPortfolioSchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.get_stock_portfolio(args))
+  );
+
+  server.registerTool(
+    'list_plugins_state',
+    {
+      description:
+        'List installed EZWallet plugins and active icon/font pack plugin IDs.',
+      inputSchema: ListPluginsStateSchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.list_plugins_state(args))
   );
 }

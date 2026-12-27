@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/transactionFilters.dart';
@@ -564,7 +565,7 @@ class _TransactionEntriesState extends State<TransactionEntries> {
                                 : "transactions".tr().toLowerCase()),
                         fontSize: 13,
                         textAlign: TextAlign.center,
-                        textColor: getColor(context, "textLight"),
+                        textColor: ProTokens.of(context).textSecondary,
                       ),
                     ),
                     if (widget.totalCashFlowExtraWidget != null)
@@ -792,7 +793,7 @@ class PastTransactionsDivider extends StatelessWidget {
         ? dynamicPastel(
             context, Theme.of(context).colorScheme.secondaryContainer,
             amountDark: 0.5, amountLight: 0)
-        : getColor(context, "canvasContainer");
+        : ProTokens.of(context).bgElevated;
     return ValueListenableBuilder(
         valueListenable: globalCollapsedFutureID
             .select((controller) => controller.value[listID ?? "0"]),
@@ -853,7 +854,7 @@ class FutureTransactionsDivider extends StatelessWidget {
         ? dynamicPastel(
             context, Theme.of(context).colorScheme.secondaryContainer,
             amountDark: 0.5, amountLight: 0)
-        : getColor(context, "canvasContainer");
+        : ProTokens.of(context).bgElevated;
     return Padding(
       padding: const EdgeInsetsDirectional.only(bottom: 3),
       child: Tappable(
@@ -921,7 +922,7 @@ class FutureTransactionsDivider extends StatelessWidget {
                                               textAlign: TextAlign.start,
                                               fontSize: 14,
                                               textColor:
-                                                  getColor(context, "black"),
+                                                  ProTokens.of(context).textPrimary,
                                             )
                                           : TextFont(
                                               text: addAmountToString(
@@ -933,8 +934,7 @@ class FutureTransactionsDivider extends StatelessWidget {
                                               maxLines: 1,
                                               textAlign: TextAlign.start,
                                               fontSize: 14,
-                                              textColor: getColor(
-                                                  context, "textLight"),
+                                              textColor: ProTokens.of(context).textSecondary,
                                             ),
                                     ),
                                   );
@@ -969,9 +969,7 @@ class FutureTransactionsDivider extends StatelessWidget {
                               duration: const Duration(milliseconds: 425),
                               curve: Curves.fastOutSlowIn,
                               child: Icon(
-                                appStateSettings["outlinedIcons"]
-                                    ? Icons.arrow_drop_down_outlined
-                                    : Icons.arrow_drop_down_rounded,
+                                Icons.arrow_drop_down_rounded,
                                 size: 30,
                               ),
                             ),
@@ -1053,7 +1051,7 @@ class TransactionsEntriesSpendingSummary extends StatelessWidget {
                   ? dynamicPastel(
                       context, Theme.of(context).colorScheme.secondaryContainer,
                       amountDark: 0.5, amountLight: 0)
-                  : getColor(context, "canvasContainer"),
+                  : ProTokens.of(context).bgElevated,
               onTap: () {
                 // setState(() {
                 //   isExpanded = !isExpanded;
@@ -1072,7 +1070,7 @@ class TransactionsEntriesSpendingSummary extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           IncomeOutcomeArrow(
-                            color: getColor(context, "expenseAmount"),
+                            color: ProTokens.of(context).expense,
                             isIncome: false,
                             iconSize: 20,
                             width: 17,
@@ -1088,7 +1086,7 @@ class TransactionsEntriesSpendingSummary extends StatelessWidget {
                                       Provider.of<AllWallets>(context), number,
                                       finalNumber: expense.abs()),
                                   fontSize: 15,
-                                  textColor: getColor(context, "expenseAmount"),
+                                  textColor: ProTokens.of(context).expense,
                                   autoSizeText: true,
                                   minFontSize: 9,
                                   maxLines: 1,
@@ -1105,7 +1103,7 @@ class TransactionsEntriesSpendingSummary extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           IncomeOutcomeArrow(
-                            color: getColor(context, "incomeAmount"),
+                            color: ProTokens.of(context).income,
                             isIncome: true,
                             iconSize: 20,
                             width: 17,
@@ -1121,7 +1119,7 @@ class TransactionsEntriesSpendingSummary extends StatelessWidget {
                                       Provider.of<AllWallets>(context), number,
                                       finalNumber: income.abs()),
                                   fontSize: 15,
-                                  textColor: getColor(context, "incomeAmount"),
+                                  textColor: ProTokens.of(context).income,
                                   autoSizeText: true,
                                   minFontSize: 9,
                                   maxLines: 1,
@@ -1151,7 +1149,7 @@ class TransactionsEntriesSpendingSummary extends StatelessWidget {
                                           number,
                                           finalNumber: netSpending.abs()),
                                   fontSize: 15,
-                                  textColor: getColor(context, "black"),
+                                  textColor: ProTokens.of(context).textPrimary,
                                   autoSizeText: true,
                                   minFontSize: 9,
                                   maxLines: 1,

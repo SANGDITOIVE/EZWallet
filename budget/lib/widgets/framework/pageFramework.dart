@@ -615,9 +615,7 @@ class PageFrameworkState extends State<PageFramework>
                 onTap: scrollToTop,
                 child: Center(
                   child: Icon(
-                    appStateSettings["outlinedIcons"]
-                        ? Icons.chevron_left_outlined
-                        : Icons.chevron_left_rounded,
+                    Icons.chevron_left_rounded,
                     color: Theme.of(context).colorScheme.onSecondaryContainer,
                   ),
                 ),
@@ -688,9 +686,7 @@ class PageFrameworkState extends State<PageFramework>
                         child: Transform.rotate(
                           angle: directionalityReverse(context) * pi / 2,
                           child: Icon(
-                            appStateSettings["outlinedIcons"]
-                                ? Icons.chevron_left_outlined
-                                : Icons.chevron_left_rounded,
+                            Icons.chevron_left_rounded,
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSecondaryContainer,
@@ -714,9 +710,7 @@ class PageFrameworkState extends State<PageFramework>
                         child: Transform.rotate(
                           angle: directionalityReverse(context) * -pi / 2,
                           child: Icon(
-                            appStateSettings["outlinedIcons"]
-                                ? Icons.chevron_left_outlined
-                                : Icons.chevron_left_rounded,
+                            Icons.chevron_left_rounded,
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSecondaryContainer,
@@ -906,12 +900,8 @@ class PageFrameworkSliverAppBar extends StatelessWidget {
                 },
                 icon: Icon(
                   getPlatform() == PlatformOS.isIOS
-                      ? appStateSettings["outlinedIcons"]
-                          ? Icons.chevron_left_outlined
-                          : Icons.chevron_left_rounded
-                      : appStateSettings["outlinedIcons"]
-                          ? Icons.arrow_back_outlined
-                          : Icons.arrow_back_rounded,
+                      ? Icons.chevron_left_rounded
+                      : Icons.arrow_back_rounded,
                   color: tokens.textPrimary,
                 ),
               ),

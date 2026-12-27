@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -5,7 +6,6 @@ import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
@@ -120,9 +120,7 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
               DropdownItemMenu(
                 id: "add-budget",
                 label: "add-budget".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
+                icon: Icons.add_rounded,
                 action: () => pushRoute(
                   context,
                   AddBudgetPage(
@@ -133,9 +131,7 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
               DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.more_vert_outlined
-                    : Icons.more_vert_rounded,
+                icon: Icons.more_vert_rounded,
                 action: () => openBottomSheet(
                   context,
                   PopupFramework(hasPadding: false, child: BudgetSettings()),
@@ -156,9 +152,7 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                 },
                 child: TextInput(
                   labelText: "search-budgets-placeholder".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.search_outlined
-                      : Icons.search_rounded,
+                  icon: Icons.search_rounded,
                   onSubmitted: (value) {
                     setState(() {
                       searchValue = value;
@@ -224,12 +218,8 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                         EditRowEntry(
                           key: ValueKey(budget.budgetPk),
                           extraIcon: budget.archived
-                              ? appStateSettings["outlinedIcons"]
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_off_rounded
-                              : appStateSettings["outlinedIcons"]
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_rounded,
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
                           onExtra: () async {
                             Budget updatedBudget = budget.copyWith(
                               archived: !budget.archived,
@@ -346,7 +336,7 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                                                         .toLowerCase()),
                                             fontSize: 14,
                                             textColor:
-                                                getColor(context, "black")
+                                                ProTokens.of(context).textPrimary
                                                     .withOpacity(0.65),
                                           );
                                         } else {
@@ -356,7 +346,7 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                                                 "/" + " " + "transactions".tr(),
                                             fontSize: 14,
                                             textColor:
-                                                getColor(context, "black")
+                                                ProTokens.of(context).textPrimary
                                                     .withOpacity(0.65),
                                           );
                                         }
@@ -414,9 +404,7 @@ class _EditBudgetPageState extends State<EditBudgetPage> {
                                 child: Align(
                                   alignment: AlignmentDirectional.topEnd,
                                   child: Icon(
-                                    appStateSettings["outlinedIcons"]
-                                        ? Icons.people_alt_outlined
-                                        : Icons.people_alt_rounded,
+                                    Icons.people_alt_rounded,
                                     size: 18,
                                     color: budget.colour == null
                                         ? Theme.of(context)
@@ -486,9 +474,7 @@ Future<DeletePopupAction?> deleteBudgetPopup(
           context,
           title: "remove-transactions-from-added-budget-question".tr(),
           description: "delete-budget-added-warning".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.warning_outlined
-              : Icons.warning_rounded,
+          icon: Icons.warning_rounded,
           onCancel: () {
             popRoute(context, false);
           },
@@ -527,9 +513,7 @@ Future<dynamic> deleteSharedBudgetPopup(context, Budget budget) {
       context,
       title: "hc.delete-shared-budget-question".tr(),
       description: "hc.delete-shared-budget-owner-desc".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.delete_outlined
-          : Icons.delete_rounded,
+      icon: Icons.delete_rounded,
       onCancel: () {
         popRoute(context, false);
       },
@@ -544,9 +528,7 @@ Future<dynamic> deleteSharedBudgetPopup(context, Budget budget) {
       context,
       title: "hc.leave-shared-budget-question".tr(),
       description: "hc.leave-shared-budget-member-desc".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.delete_outlined
-          : Icons.delete_rounded,
+      icon: Icons.delete_rounded,
       onCancel: () {
         popRoute(context, false);
       },
@@ -749,9 +731,7 @@ class _TotalSpentToggleState extends State<TotalSpentToggle> {
           ),
         );
       },
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.center_focus_weak_outlined
-          : Icons.center_focus_weak_rounded,
+      icon: Icons.center_focus_weak_rounded,
     );
   }
 }
@@ -797,9 +777,7 @@ Future duplicateBudgetPopup(
         if (result is Budget) {
           openSnackbar(
             SnackbarMessage(
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.file_copy_outlined
-                  : Icons.file_copy_rounded,
+              icon: Icons.file_copy_rounded,
               title: "created-copy".tr(),
               description: result.name,
             ),

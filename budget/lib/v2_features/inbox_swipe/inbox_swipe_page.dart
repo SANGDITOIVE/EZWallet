@@ -43,9 +43,9 @@ class InboxSwipePage extends ConsumerWidget {
     final isVi = isVietnameseLocale(context);
     final ProTokens? pro = context.maybePro;
     final primaryText = pro?.textPrimary ??
-        (isDark ? Colors.white : NotionColors.inkBlack);
+        (isDark ? Colors.white : ProTokens.light.textPrimary);
     final secondaryText = pro?.textSecondary ??
-        (isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite);
+        (isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary);
 
     ref.listen<OcrIngestionResult?>(v2LastOcrResultProvider, (prev, next) {
       if (next == null || !next.parsed.needsManualReview) return;
@@ -286,13 +286,13 @@ class _NotionViewModeSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final railBg =
-        isDark ? Colors.white.withOpacity(0.08) : NotionColors.paperRail;
-    final activeBg = isDark ? const Color(0xFF222222) : NotionColors.pureWhite;
+        isDark ? Colors.white.withOpacity(0.08) : ProTokens.light.bgElevated;
+    final activeBg = isDark ? const Color(0xFF222222) : ProTokens.light.surface;
     final borderColor = isDark
         ? Colors.white.withOpacity(0.12)
-        : NotionColors.hairlineBorder;
-    final activeFg = isDark ? Colors.white : NotionColors.inkBlack;
-    final inactiveFg = isDark ? const Color(0xFFA09D98) : NotionColors.graphite;
+        : ProTokens.light.borderSubtle;
+    final activeFg = isDark ? Colors.white : ProTokens.light.textPrimary;
+    final inactiveFg = isDark ? const Color(0xFFA09D98) : ProTokens.light.textSecondary;
 
     return Container(
       padding: const EdgeInsets.all(3),
@@ -409,10 +409,10 @@ class _IgnoreSuggestionCallout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = isDark
-        ? NotionColors.marigold.withOpacity(0.14)
-        : NotionColors.marigold.withOpacity(0.14);
-    final border = NotionColors.marigold.withOpacity(0.45);
-    final textColor = isDark ? Colors.white : NotionColors.charcoal;
+        ? ProTokens.light.warning.withOpacity(0.14)
+        : ProTokens.light.warning.withOpacity(0.14);
+    final border = ProTokens.light.warning.withOpacity(0.45);
+    final textColor = isDark ? Colors.white : ProTokens.light.textPrimary;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
@@ -438,13 +438,13 @@ class _IgnoreSuggestionCallout extends StatelessWidget {
           TextButton(
             onPressed: onAccept,
             style: TextButton.styleFrom(
-              foregroundColor: NotionColors.notionBlue,
+              foregroundColor: Color(0xFF0075DE),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               minimumSize: const Size(0, 38),
             ),
             child: Text(
               isVi ? 'Chặn' : 'Block',
-              style: NotionTypography.button(color: NotionColors.notionBlue),
+              style: NotionTypography.button(color: Color(0xFF0075DE)),
             ),
           ),
           IconButton(
@@ -582,14 +582,14 @@ class _NotionCompactReviewTileState extends State<_NotionCompactReviewTile> {
     final isTransfer = item.isTransferPair;
     final hasAmount = p.amountMinor > 0;
     final accentColor = !hasAmount
-        ? NotionColors.marigold
+        ? ProTokens.light.warning
         : (isTransfer
-            ? NotionColors.signalBlue
-            : (isExpense ? NotionColors.coral : NotionColors.incomeGreen));
-    final titleColor = isDark ? Colors.white : NotionColors.inkBlack;
+            ? ProTokens.light.info
+            : (isExpense ? ProTokens.light.expense : ProTokens.light.income));
+    final titleColor = isDark ? Colors.white : ProTokens.light.textPrimary;
     final borderColor = isDark
         ? Colors.white.withOpacity(0.10)
-        : NotionColors.hairlineBorder;
+        : ProTokens.light.borderSubtle;
     final brandId = BrandTagCodec.extractBrandIdFromNote(p.sanitizedSnippet);
     final isVoice =
         p.source == 'voice' || p.source == 'voice_pending_ai';
@@ -733,12 +733,12 @@ class _MiniTag extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = tintedBlue
         ? (isDark
-            ? NotionColors.notionBlue.withOpacity(0.18)
-            : NotionColors.skyTint)
-        : (isDark ? Colors.white.withOpacity(0.08) : NotionColors.paperRail);
+            ? Color(0xFF0075DE).withOpacity(0.18)
+            : Color(0xFFE6F3FE))
+        : (isDark ? Colors.white.withOpacity(0.08) : ProTokens.light.bgElevated);
     final fg = tintedBlue
-        ? (isDark ? const Color(0xFF7AC0FF) : NotionColors.notionBlue)
-        : (isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite);
+        ? (isDark ? const Color(0xFF7AC0FF) : Color(0xFF0075DE))
+        : (isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

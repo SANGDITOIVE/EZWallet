@@ -1,0 +1,16 @@
+{
+  "id": "font-pack-roboto-condensed",
+  "name": "Font Roboto Condensed",
+  "version": "1.0.0",
+  "kind": "font_pack",
+  "description": "Kiểu chữ hẹp ngang tối ưu cho danh sách số liệu dài.",
+  "author": "EZWallet",
+  "entry": "pack.json",
+  "permissions": [],
+  "networkDomains": [],
+  "pack": {
+    "fontFamily": "RobotoCondensed",
+    "regular": "fonts/RobotoCondensed-Regular.ttf",
+    "bold": "fonts/RobotoCondensed-Bold.ttf"
+  }
+}

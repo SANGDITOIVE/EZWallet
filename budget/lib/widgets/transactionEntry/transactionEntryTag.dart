@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/objectivesListPage.dart';
@@ -300,7 +301,7 @@ class TransactionTag extends StatelessWidget {
               text: name,
               fontSize: 12,
               fontWeight: FontWeight.w500,
-              textColor: getColor(context, "black").withOpacity(0.82),
+              textColor: ProTokens.of(context).textPrimary.withOpacity(0.82),
               maxLines:
                   appStateSettings["fadeTransactionNameOverflows"] == false
                       ? null
@@ -378,19 +379,13 @@ class SharedBudgetLabel extends StatelessWidget {
                     duration: Duration(milliseconds: 5000),
                     child: Icon(
                       transaction.sharedStatus == SharedStatus.waiting
-                          ? appStateSettings["outlinedIcons"]
-                              ? Icons.sync_outlined
-                              : Icons.sync_rounded
+                          ? Icons.sync_rounded
                           : transaction.transactionOwnerEmail !=
                                   appStateSettings["currentUserEmail"]
-                              ? appStateSettings["outlinedIcons"]
-                                  ? Icons.arrow_circle_down_outlined
-                                  : Icons.arrow_circle_down_rounded
-                              : appStateSettings["outlinedIcons"]
-                                  ? Icons.arrow_circle_up_outlined
-                                  : Icons.arrow_circle_up_rounded,
+                              ? Icons.arrow_circle_down_rounded
+                              : Icons.arrow_circle_up_rounded,
                       size: 14,
-                      color: getColor(context, "black").withOpacity(0.7),
+                      color: ProTokens.of(context).textPrimary.withOpacity(0.7),
                     ),
                   ),
                 )
@@ -399,14 +394,10 @@ class SharedBudgetLabel extends StatelessWidget {
                   child: Icon(
                     transaction.transactionOwnerEmail !=
                             appStateSettings["currentUserEmail"]
-                        ? appStateSettings["outlinedIcons"]
-                            ? Icons.arrow_circle_down_outlined
-                            : Icons.arrow_circle_down_rounded
-                        : appStateSettings["outlinedIcons"]
-                            ? Icons.arrow_circle_up_outlined
-                            : Icons.arrow_circle_up_rounded,
+                        ? Icons.arrow_circle_down_rounded
+                        : Icons.arrow_circle_up_rounded,
                     size: 14,
-                    color: getColor(context, "black").withOpacity(0.7),
+                    color: ProTokens.of(context).textPrimary.withOpacity(0.7),
                   ),
                 ),
           SizedBox(width: 2),
@@ -448,7 +439,7 @@ class SharedBudgetLabel extends StatelessWidget {
                                     snapshot.data!.name,
                                 fontSize: 12.5,
                                 textColor:
-                                    getColor(context, "black").withOpacity(0.7),
+                                    ProTokens.of(context).textPrimary.withOpacity(0.7),
                               );
                             }
                             return Container();

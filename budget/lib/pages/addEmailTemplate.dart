@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
@@ -177,7 +178,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
-              color: getColor(context, "lightDarkAccentHeavy"),
+              color: ProTokens.of(context).surfacePressed,
             ),
             child: Padding(
               padding: const EdgeInsetsDirectional.all(15),
@@ -234,7 +235,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
-              color: getColor(context, "lightDarkAccentHeavy"),
+              color: ProTokens.of(context).surfacePressed,
             ),
             child: Padding(
               padding: const EdgeInsetsDirectional.all(15),
@@ -308,7 +309,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
           Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
-              color: getColor(context, "lightDarkAccentHeavy"),
+              color: ProTokens.of(context).surfacePressed,
             ),
             child: Padding(
               padding: const EdgeInsetsDirectional.all(15),
@@ -467,7 +468,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
             child: TextFont(
               text: "Default Category",
-              textColor: getColor(context, "textLight"),
+              textColor: ProTokens.of(context).textSecondary,
               fontSize: 16,
             ),
           ),
@@ -477,7 +478,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
             child: TextFont(
               text:
                   "Categories are also automatically set based on the Associated Title.",
-              textColor: getColor(context, "textLight"),
+              textColor: ProTokens.of(context).textSecondary,
               fontSize: 11,
               maxLines: 5,
             ),
@@ -549,7 +550,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
                       title: "Select Message",
                       hasPadding: false,
                       child: EmailsList(
-                        backgroundColor: getColor(context, "white"),
+                        backgroundColor: ProTokens.of(context).surface,
                         messagesList: widget.messagesList,
                         onTap: (messageString) {
                           setMessageString(messageString);
@@ -660,7 +661,7 @@ class _AddEmailTemplateState extends State<AddEmailTemplate> {
                         horizontal: 18, vertical: 15),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadiusDirectional.circular(15),
-                      color: getColor(context, "lightDarkAccentHeavy"),
+                      color: ProTokens.of(context).surfacePressed,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -738,7 +739,7 @@ class TemplateInfoBox extends StatelessWidget {
       color: selectedText == "" ||
               (extraCheck != null && extraCheck!(selectedText) == false)
           ? Theme.of(context).colorScheme.selectableColorRed.withOpacity(0.5)
-          : getColor(context, "lightDarkAccent"),
+          : ProTokens.of(context).bgElevated,
       borderRadius: 15,
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(
@@ -773,7 +774,7 @@ class TemplateInfoBox extends StatelessWidget {
                 ? TextFont(
                     fontSize: 14,
                     text: extraCheckMessage ?? "",
-                    textColor: getColor(context, "black").withOpacity(0.9),
+                    textColor: ProTokens.of(context).textPrimary.withOpacity(0.9),
                     maxLines: 10,
                   )
                 : SizedBox.shrink(),
@@ -783,8 +784,8 @@ class TemplateInfoBox extends StatelessWidget {
               text: secondaryLabel,
               textColor: selectedText == "" ||
                       (extraCheck != null && extraCheck!(selectedText) == false)
-                  ? getColor(context, "black").withOpacity(0.5)
-                  : getColor(context, "textLight"),
+                  ? ProTokens.of(context).textPrimary.withOpacity(0.5)
+                  : ProTokens.of(context).textSecondary,
               maxLines: 10,
             )
           ],

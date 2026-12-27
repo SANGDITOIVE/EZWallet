@@ -308,9 +308,7 @@ Future<DeletePopupAction?> openDeletePopup(
     subtitle: subtitle,
     description: description,
     vapourBoundaryKey: enableVapour ? dialogVapourKey : null,
-    icon: appStateSettings["outlinedIcons"]
-        ? Icons.delete_outlined
-        : Icons.delete_rounded,
+    icon: Icons.delete_rounded,
     onCancel: () {
       popRoute(context, DeletePopupAction.Cancel);
     },
@@ -383,7 +381,7 @@ Future<T?> openPopupCustom<T extends Object?>(
                   ? dynamicPastel(
                       context, Theme.of(context).colorScheme.secondaryContainer,
                       amount: 0.5)
-                  : getColor(context, "lightDarkAccent"),
+                  : ProTokens.of(context).bgElevated,
               borderRadius: borderRadius ??
                   BorderRadiusDirectional.circular(
                       getPlatform() == PlatformOS.isIOS ? 10 : 25),
@@ -461,7 +459,7 @@ Future<T?> openLoadingPopup<T extends Object?>(BuildContext context) {
                   ? dynamicPastel(
                       context, Theme.of(context).colorScheme.secondaryContainer,
                       amount: 0.5)
-                  : getColor(context, "lightDarkAccent"),
+                  : ProTokens.of(context).bgElevated,
               borderRadius: BorderRadiusDirectional.circular(
                   getPlatform() == PlatformOS.isIOS ? 10 : 25),
             ),
@@ -494,9 +492,7 @@ Future openLoadingPopupTryCatch(
       openSnackbar(
         SnackbarMessage(
           title: "an-error-occured".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.warning_outlined
-              : Icons.warning_rounded,
+          icon: Icons.warning_rounded,
           description: e.toString(),
         ),
       );
@@ -539,9 +535,7 @@ void discardChangesPopup(context,
       context,
       title: "discard-changes".tr(),
       description: "discard-changes-description".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.warning_outlined
-          : Icons.warning_rounded,
+      icon: Icons.warning_rounded,
       onSubmitLabel: "discard".tr(),
       onSubmit: () async {
         if (onDiscard != null) await onDiscard();
@@ -593,7 +587,7 @@ class CodeBlock extends StatelessWidget {
                 fontSize: fontSize ?? 15,
                 fontFamily: "Inconsolata",
                 // fontFamilyFallback: <String>["monospace", "Courier"],
-                color: getColor(context, "black"),
+                color: ProTokens.of(context).textPrimary,
               ),
             ),
           ],

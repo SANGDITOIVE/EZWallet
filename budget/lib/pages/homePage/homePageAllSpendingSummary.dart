@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/homePage/homePageNetWorth.dart';
@@ -61,7 +62,7 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                         searchFilters:
                             SearchFilters(walletPks: walletPks ?? []),
                       ),
-                      textColor: getColor(context, "expenseAmount"),
+                      textColor: ProTokens.of(context).expense,
                       openPage: TransactionsSearchPage(
                         initialFilters: SearchFilters().copyWith(
                           dateTimeRange: getDateTimeRangeForPassedSearchFilters(
@@ -90,7 +91,7 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                         searchFilters:
                             SearchFilters(walletPks: walletPks ?? []),
                       ),
-                      textColor: getColor(context, "incomeAmount"),
+                      textColor: ProTokens.of(context).income,
                       openPage: TransactionsSearchPage(
                         initialFilters: SearchFilters().copyWith(
                           dateTimeRange: getDateTimeRangeForPassedSearchFilters(

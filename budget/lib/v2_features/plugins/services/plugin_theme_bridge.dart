@@ -1,5 +1,6 @@
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:flutter/material.dart';
 
 /// Snapshot of EZWallet's active theme tokens serialized for sandboxed WebView
@@ -92,7 +93,9 @@ class PluginThemeSnapshot {
   int get bgColorArgb => bgBase.value;
 
   Map<String, String> toCssTokensMap() {
+    final String effectiveFont = AssetPackRuntime.effectiveFontFamily;
     return <String, String>{
+      'fontFamily': effectiveFont,
       'bgBase': _toCssColor(bgBase),
       'bgElevated': _toCssColor(bgElevated),
       'bgElevated2': _toCssColor(bgElevated2),
@@ -188,7 +191,7 @@ html, body {
   padding: 0;
   background: var(--ez-bg);
   color: var(--ez-text);
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Roboto", "Segoe UI", system-ui, sans-serif;
+  font-family: "${AssetPackRuntime.effectiveFontFamily}", "Inter", -apple-system, BlinkMacSystemFont, "Roboto", system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;

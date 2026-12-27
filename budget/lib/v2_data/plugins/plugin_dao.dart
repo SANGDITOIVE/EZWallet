@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:drift/drift.dart';
 
 const int kMaxPluginKeyLength = 128;
@@ -51,23 +52,41 @@ extension PluginDao on FinanceDatabase {
         .getSingleOrNull();
   }
 
-  Future<void> upsertInstalledPlugin(InstalledPluginsCompanion entry) {
-    return into(installedPlugins).insertOnConflictUpdate(entry);
+  Future<void> upsertInstalledPlugin(InstalledPluginsCompanion entry) async {
+    await into(installedPlugins).insertOnConflictUpdate(entry);
+    final pluginId = entry.pluginId.present ? entry.pluginId.value : null;
+    if (pluginId != null && pluginId.isNotEmpty) {
+      final row = await getInstalledPlugin(pluginId);
+      if (row != null) {
+        await V2ChangelogRecorder.recordInstalledPluginUpsert(this, row);
+      }
+    }
   }
 
   Future<int> updateInstalledPluginFields(
     String pluginId,
     InstalledPluginsCompanion changes,
-  ) {
-    return (update(installedPlugins)
+  ) async {
+    final count = await (update(installedPlugins)
           ..where((t) => t.pluginId.equals(pluginId)))
         .write(changes);
+    if (count > 0) {
+      final row = await getInstalledPlugin(pluginId);
+      if (row != null) {
+        await V2ChangelogRecorder.recordInstalledPluginUpsert(this, row);
+      }
+    }
+    return count;
   }
 
-  Future<int> deleteInstalledPlugin(String pluginId) {
-    return (delete(installedPlugins)
+  Future<int> deleteInstalledPlugin(String pluginId) async {
+    final count = await (delete(installedPlugins)
           ..where((t) => t.pluginId.equals(pluginId)))
         .go();
+    if (count > 0) {
+      await V2ChangelogRecorder.recordInstalledPluginDelete(this, pluginId);
+    }
+    return count;
   }
 
   Future<void> markPluginActiveVerified(String pluginId) async {
@@ -79,6 +98,10 @@ extension PluginDao on FinanceDatabase {
         updatedAt: Value(DateTime.now()),
       ),
     );
+    final row = await getInstalledPlugin(pluginId);
+    if (row != null) {
+      await V2ChangelogRecorder.recordInstalledPluginUpsert(this, row);
+    }
   }
 
   Future<void> setPluginEnabled(String pluginId, bool enabled) async {
@@ -90,6 +113,10 @@ extension PluginDao on FinanceDatabase {
         updatedAt: Value(DateTime.now()),
       ),
     );
+    final row = await getInstalledPlugin(pluginId);
+    if (row != null) {
+      await V2ChangelogRecorder.recordInstalledPluginUpsert(this, row);
+    }
   }
 
   Future<String?> getPluginStorageValue(String pluginId, String key) async {
@@ -108,17 +135,36 @@ extension PluginDao on FinanceDatabase {
     return rows.map((r) => r.storageKey).toList(growable: false);
   }
 
-  Future<int> removePluginStorageKey(String pluginId, String key) {
-    return (delete(pluginStorageEntries)
+  Future<int> removePluginStorageKey(String pluginId, String key) async {
+    final count = await (delete(pluginStorageEntries)
           ..where(
               (t) => t.pluginId.equals(pluginId) & t.storageKey.equals(key)))
         .go();
+    if (count > 0) {
+      await V2ChangelogRecorder.recordPluginStorageDelete(
+        this,
+        pluginId,
+        key,
+      );
+    }
+    return count;
   }
 
-  Future<int> clearPluginStorage(String pluginId) {
-    return (delete(pluginStorageEntries)
+  Future<int> clearPluginStorage(String pluginId) async {
+    final keys = await listPluginStorageKeys(pluginId);
+    final count = await (delete(pluginStorageEntries)
           ..where((t) => t.pluginId.equals(pluginId)))
         .go();
+    if (count > 0) {
+      for (final key in keys) {
+        await V2ChangelogRecorder.recordPluginStorageDelete(
+          this,
+          pluginId,
+          key,
+        );
+      }
+    }
+    return count;
   }
 
   /// Stores [valueJson] for ([pluginId], [key]) enforcing exact UTF-8 byte and
@@ -187,6 +233,13 @@ extension PluginDao on FinanceDatabase {
         ),
       );
     });
+    final row = await (select(pluginStorageEntries)
+          ..where(
+              (t) => t.pluginId.equals(pluginId) & t.storageKey.equals(key)))
+        .getSingleOrNull();
+    if (row != null) {
+      await V2ChangelogRecorder.recordPluginStorageUpsert(this, row);
+    }
   }
 
   Future<List<OrphanedPluginStorageSummary>>
@@ -238,8 +291,17 @@ extension PluginDao on FinanceDatabase {
 
   Future<void> insertPluginProposalReceipt(
     PluginProposalReceiptsCompanion entry,
-  ) {
-    return into(pluginProposalReceipts).insertOnConflictUpdate(entry);
+  ) async {
+    await into(pluginProposalReceipts).insertOnConflictUpdate(entry);
+    final pluginId = entry.pluginId.present ? entry.pluginId.value : null;
+    final key =
+        entry.idempotencyKey.present ? entry.idempotencyKey.value : null;
+    if (pluginId != null && key != null) {
+      final row = await getPluginProposalReceipt(pluginId, key);
+      if (row != null) {
+        await V2ChangelogRecorder.recordPluginProposalReceiptUpsert(this, row);
+      }
+    }
   }
 
   Future<int> clearPluginProposalReceipts(String pluginId) {

@@ -136,19 +136,19 @@ class TabletReviewQueuePanel extends ConsumerWidget {
     final bool shouldAnimate = ProExperienceScope.shouldAnimate(context);
 
     final Color canvasBg = pro?.bgElevated2 ??
-        (isDark ? const Color(0xFF141418) : NotionColors.pureWhite);
+        (isDark ? const Color(0xFF141418) : ProTokens.light.surface);
     final Color borderColor = pro?.borderSubtle ??
         (isDark
             ? Colors.white.withOpacity(0.12)
-            : NotionColors.hairlineBorder);
+            : ProTokens.light.borderSubtle);
     final Color handleColor = pro?.textTertiary.withOpacity(0.45) ??
         (isDark
             ? Colors.white.withOpacity(0.24)
-            : NotionColors.inkBlack.withOpacity(0.18));
+            : ProTokens.light.textPrimary.withOpacity(0.18));
     final Color primaryText = pro?.textPrimary ??
-        (isDark ? Colors.white : NotionColors.inkBlack);
+        (isDark ? Colors.white : ProTokens.light.textPrimary);
     final Color mutedText = pro?.textSecondary ??
-        (isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite);
+        (isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary);
 
     final double maxPanelHeight =
         windowSize.height * DockTokens.reviewPanelMaxHeightRatio;
@@ -276,7 +276,7 @@ class TabletReviewQueuePanel extends ConsumerWidget {
                                           .primaryContainer)
                                   : (isDark
                                       ? Colors.white.withOpacity(0.08)
-                                      : NotionColors.paperRail),
+                                      : ProTokens.light.bgElevated),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
@@ -326,10 +326,10 @@ class TabletReviewQueuePanel extends ConsumerWidget {
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
                     decoration: BoxDecoration(
-                      color: NotionColors.marigold.withOpacity(0.14),
+                      color: ProTokens.light.warning.withOpacity(0.14),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: NotionColors.marigold.withOpacity(0.45),
+                        color: ProTokens.light.warning.withOpacity(0.45),
                       ),
                     ),
                     child: Row(
@@ -583,17 +583,17 @@ class _TabletViewModeSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color railBg = pro?.surface ??
-        (isDark ? Colors.white.withOpacity(0.08) : NotionColors.paperRail);
+        (isDark ? Colors.white.withOpacity(0.08) : ProTokens.light.bgElevated);
     final Color activeBg = pro?.bgElevated2 ??
-        (isDark ? const Color(0xFF222228) : NotionColors.pureWhite);
+        (isDark ? const Color(0xFF222228) : ProTokens.light.surface);
     final Color borderColor = pro?.borderSubtle ??
         (isDark
             ? Colors.white.withOpacity(0.12)
-            : NotionColors.hairlineBorder);
+            : ProTokens.light.borderSubtle);
     final Color activeFg = pro?.textPrimary ??
-        (isDark ? Colors.white : NotionColors.inkBlack);
+        (isDark ? Colors.white : ProTokens.light.textPrimary);
     final Color inactiveFg = pro?.textSecondary ??
-        (isDark ? const Color(0xFFA09D98) : NotionColors.graphite);
+        (isDark ? const Color(0xFFA09D98) : ProTokens.light.textSecondary);
 
     Widget tab({
       required bool selected,
@@ -778,12 +778,12 @@ class _TabletReviewCardState extends State<_TabletReviewCard> {
     final bool hasAmount = p.amountMinor > 0;
 
     final Color accentColor = !hasAmount
-        ? (pro?.warning ?? NotionColors.marigold)
+        ? (pro?.warning ?? ProTokens.light.warning)
         : (isTransfer
-            ? (pro?.info ?? NotionColors.signalBlue)
+            ? (pro?.info ?? ProTokens.light.info)
             : (isExpense
-                ? (pro?.expense ?? NotionColors.coral)
-                : (pro?.income ?? NotionColors.incomeGreen)));
+                ? (pro?.expense ?? ProTokens.light.expense)
+                : (pro?.income ?? ProTokens.light.income)));
 
     final String directionLabel = !hasAmount
         ? (isVi ? 'CẦN NHẬP SỐ TIỀN' : 'AMOUNT REQUIRED')
@@ -804,15 +804,15 @@ class _TabletReviewCardState extends State<_TabletReviewCard> {
         : 'v2.inbox.amount_required'.tr();
 
     final Color cardBg = pro?.surface ??
-        (isDark ? const Color(0xFF1C1C22) : NotionColors.paperWarmth);
+        (isDark ? const Color(0xFF1C1C22) : ProTokens.light.bgBase);
     final Color borderColor = pro?.borderSubtle ??
         (isDark
             ? Colors.white.withOpacity(0.10)
-            : NotionColors.hairlineBorder);
+            : ProTokens.light.borderSubtle);
     final Color titleColor = pro?.textPrimary ??
-        (isDark ? Colors.white : NotionColors.inkBlack);
+        (isDark ? Colors.white : ProTokens.light.textPrimary);
     final Color mutedColor = pro?.textSecondary ??
-        (isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite);
+        (isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary);
     final String? brandId =
         BrandTagCodec.extractBrandIdFromNote(p.sanitizedSnippet);
     final String snippet =
@@ -994,22 +994,22 @@ class _TabletReviewListRowState extends State<_TabletReviewListRow> {
     final bool isTransfer = item.isTransferPair;
     final bool hasAmount = p.amountMinor > 0;
     final Color accentColor = !hasAmount
-        ? (pro?.warning ?? NotionColors.marigold)
+        ? (pro?.warning ?? ProTokens.light.warning)
         : (isTransfer
-            ? (pro?.info ?? NotionColors.signalBlue)
+            ? (pro?.info ?? ProTokens.light.info)
             : (isExpense
-                ? (pro?.expense ?? NotionColors.coral)
-                : (pro?.income ?? NotionColors.incomeGreen)));
+                ? (pro?.expense ?? ProTokens.light.expense)
+                : (pro?.income ?? ProTokens.light.income)));
     final Color bg = pro?.surface ??
-        (isDark ? const Color(0xFF1C1C22) : NotionColors.paperWarmth);
+        (isDark ? const Color(0xFF1C1C22) : ProTokens.light.bgBase);
     final Color border = pro?.borderSubtle ??
         (isDark
             ? Colors.white.withOpacity(0.10)
-            : NotionColors.hairlineBorder);
+            : ProTokens.light.borderSubtle);
     final Color titleColor = pro?.textPrimary ??
-        (isDark ? Colors.white : NotionColors.inkBlack);
+        (isDark ? Colors.white : ProTokens.light.textPrimary);
     final Color mutedColor = pro?.textSecondary ??
-        (isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite);
+        (isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary);
 
     return RepaintBoundary(
       key: _rowVapourKey,

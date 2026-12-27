@@ -1,9 +1,9 @@
 {
-  "versionCode": 2502,
-  "versionName": "5.27.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.27.1%2B2502/ezwallet-5.27.1.2502.apk",
-  "sha256": "15153ab260304c5eb0ba2119c5087c6f9a94f885bf2d75280637d6f9ac33a428",
-  "changelog": "Cải tiến giao diện Tiện ích (Plugins):\n- Tạo banner video 16:9 tràn khung không còn viền hai bên.\n- Đổi toàn bộ 9 icon tiện ích sang dạng 2D đơn sắc nét thanh (tạo bằng Nano Banana 3), tự đổi màu theo chế độ sáng/tối.\n- Thêm mục Hướng dẫn sử dụng tối giản ngay trong menu ba chấm (⋮) khi mở từng tiện ích.\n- Ký lại toàn bộ gói tiện ích chính thức và cập nhật registry.json.",
+  "versionCode": 2503,
+  "versionName": "5.28.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.28.0+2503/ezwallet-5.28.0.2503.apk",
+  "sha256": "850fe966f35fa65cde25f974f44f5718f304c1c53730caf2953046319a0d6aa0",
+  "changelog": "Tối ưu dung lượng APK (155.83 MB → 55.20 MB, nhẹ hơn 64.6%), đồng bộ 100% icon EzLucide & hệ màu ProTokens, tách 8 gói icon/font thành tiện ích cài theo nhu cầu, đồng bộ toàn bộ dữ liệu Plugin + Backup/Restore + MCP Server, tối giản widget màn hình chính Sáng/Tối và hoàn thiện song ngữ Việt/Anh.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-27T04:15:11Z"
+  "publishedAt": "2026-12-27T09:56:11.7919218Z"
 }

@@ -49,14 +49,14 @@ Future<void> showPendingReviewPopup(
     backgroundColor: Colors.transparent,
     builder: (sheetCtx) {
       final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
-      final canvasBg = isDark ? const Color(0xFF121212) : NotionColors.paperWarmth;
+      final canvasBg = isDark ? const Color(0xFF121212) : ProTokens.light.bgBase;
       final borderColor = isDark
           ? Colors.white.withOpacity(0.10)
-          : NotionColors.hairlineBorder;
+          : ProTokens.light.borderSubtle;
       final handleColor = isDark
           ? Colors.white.withOpacity(0.22)
-          : NotionColors.inkBlack.withOpacity(0.16);
-      final mutedText = isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
+          : ProTokens.light.textPrimary.withOpacity(0.16);
+      final mutedText = isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary;
 
       return Container(
         height: MediaQuery.sizeOf(sheetCtx).height * 0.90,
@@ -106,7 +106,7 @@ Future<void> showPendingReviewPopup(
                               style: NotionTypography.pageTitle(
                                 color: isDark
                                     ? Colors.white
-                                    : NotionColors.inkBlack,
+                                    : ProTokens.light.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -183,8 +183,8 @@ class TopRightReviewSquareButton extends ConsumerWidget {
           child: Badge.count(
             count: pendingCount,
             isLabelVisible: pendingCount > 0,
-            backgroundColor: pro?.expense ?? NotionColors.coral,
-            textColor: NotionColors.pureWhite,
+            backgroundColor: pro?.expense ?? ProTokens.light.expense,
+            textColor: ProTokens.light.surface,
             child: Container(
               width: 38,
               height: 38,

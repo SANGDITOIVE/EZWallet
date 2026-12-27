@@ -258,9 +258,7 @@ class SubscriptionsPageState extends State<SubscriptionsPage> {
               DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.more_vert_outlined
-                    : Icons.more_vert_rounded,
+                icon: Icons.more_vert_rounded,
                 action: () {
                   openBottomSheet(
                     context,
@@ -391,8 +389,8 @@ class UpcomingTransactionDateHeader extends StatelessWidget {
                         child: TextFont(
                           fontSize: 17,
                           textColor: daysDifference > 0
-                              ? getColor(context, "unPaidOverdue")
-                              : getColor(context, "textLight"),
+                              ? ProTokens.of(context).expense
+                              : ProTokens.of(context).textSecondary,
                           text: " • " +
                               daysDifference.abs().toString() +
                               " " +
@@ -418,9 +416,7 @@ class UpcomingTransactionDateHeader extends StatelessWidget {
                   Row(
                     children: [
                       Icon(
-                        appStateSettings["outlinedIcons"]
-                            ? Icons.loop_outlined
-                            : Icons.loop_rounded,
+                        Icons.loop_rounded,
                         color: dynamicPastel(
                             context, Theme.of(context).colorScheme.primary,
                             amount: 0.4),
@@ -557,7 +553,7 @@ class TotalUpcomingHeaderPeriodSwitcher extends StatelessWidget {
                 fontSize: 30,
                 iconSize: 30,
                 iconWidth: 20,
-                textColor: getColor(context, "black"),
+                textColor: ProTokens.of(context).textPrimary,
               );
             },
           ),
@@ -598,8 +594,8 @@ class TotalUpcomingHeaderPeriodSwitcher extends StatelessWidget {
                   return isSelected ? pro.textOnAccent : pro.textSecondary;
                 }
                 return !isSelected
-                    ? getColor(context, "black").withOpacity(0.5)
-                    : getColor(context, "black");
+                    ? ProTokens.of(context).textPrimary.withOpacity(0.5)
+                    : ProTokens.of(context).textPrimary;
               }
 
               Widget buildTab({

@@ -193,7 +193,7 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
                   border: Border.all(
                     color: isDark
                         ? Colors.white.withOpacity(0.08)
-                        : NotionColors.hairlineBorder,
+                        : ProTokens.light.borderSubtle,
                   ),
                 ),
           child: Tappable(

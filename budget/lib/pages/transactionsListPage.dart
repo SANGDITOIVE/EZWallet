@@ -1,7 +1,7 @@
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/pages/transactionFilters.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/settings.dart';
@@ -143,10 +143,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
           padding: EdgeInsetsDirectional.all(15 - 8),
           icon: SelectedIconForIconButton(
             iconData: context.maybePro != null
-                ? LucideIcons.slidersHorizontal
-                : (appStateSettings["outlinedIcons"]
-                    ? Icons.filter_alt_outlined
-                    : Icons.filter_alt_rounded),
+                ? EzLucide.slidersHorizontal
+                : (Icons.filter_alt_rounded),
             isSelected: searchFilters.isClear() == false,
           ),
         ),
@@ -158,10 +156,8 @@ class TransactionsListPageState extends State<TransactionsListPage>
           },
           icon: Icon(
             context.maybePro != null
-                ? LucideIcons.search
-                : (appStateSettings["outlinedIcons"]
-                    ? Icons.search_outlined
-                    : Icons.search_rounded),
+                ? EzLucide.search
+                : (Icons.search_rounded),
             color: context.maybePro != null ? proIconColor(context) : null,
           ),
         ),
@@ -354,9 +350,7 @@ class AutoPayTransactionsSetting extends StatelessWidget {
     return SettingsContainer(
       title: "auto-mark-transactions".tr(),
       description: "auto-mark-transactions-description".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.check_circle_outlined
-          : Icons.check_circle_rounded,
+      icon: Icons.check_circle_rounded,
       onTap: () {
         openBottomSheet(
           context,
@@ -384,9 +378,7 @@ class ShowTransactionsMonthlySpendingSummarySettingToggle
             updateGlobalState: false, pagesNeedingRefresh: [1]);
       },
       initialValue: appStateSettings["showTransactionsMonthlySpendingSummary"],
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.balance_outlined
-          : Icons.balance_rounded,
+      icon: Icons.balance_rounded,
     );
   }
 }
@@ -406,9 +398,7 @@ class ShowTransactionsBalanceTransferTabSettingToggle extends StatelessWidget {
             updateGlobalState: false);
       },
       initialValue: appStateSettings["showTransactionsBalanceTransferTab"],
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.compare_arrows_outlined
-          : Icons.compare_arrows_rounded,
+      icon: Icons.compare_arrows_rounded,
     );
   }
 }
@@ -420,9 +410,7 @@ class NetSpendingDayTotalSetting extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainerDropdown(
       title: "date-banner-total".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.playlist_add_outlined
-          : Icons.playlist_add_rounded,
+      icon: Icons.playlist_add_rounded,
       initial: appStateSettings["netSpendingDayTotal"].toString(),
       items: ["false", "true"],
       onChanged: (value) async {

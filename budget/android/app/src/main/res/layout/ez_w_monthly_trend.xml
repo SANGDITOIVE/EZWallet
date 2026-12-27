@@ -3,7 +3,7 @@
     android:id="@+id/ez_widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/ez_card_material_cream"
+    android:background="@drawable/ez_card_light"
     android:clipToOutline="true">
 
     <ImageView
@@ -50,7 +50,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
-                android:background="@drawable/ez_pill_blue"
+                android:background="@drawable/ez_pill_light"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="2dp"
                 android:textSize="11sp"

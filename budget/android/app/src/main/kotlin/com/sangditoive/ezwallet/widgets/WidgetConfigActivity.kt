@@ -24,7 +24,7 @@ class WidgetConfigActivity : Activity() {
     private var providerClassName = EzWidgetType.NET_WORTH.providerClassName
 
     private lateinit var snapshot: EzWidgetSnapshot
-    private var selectedTheme = EzWidgetTheme.MATERIAL
+    private var selectedTheme = EzWidgetTheme.LIGHT
     private var hideAmounts = false
     private var selectedGoalPk: String? = null
     private var selectedTrendMonths = 6
@@ -126,30 +126,23 @@ class WidgetConfigActivity : Activity() {
         previewWrap.addView(previewImage)
         body.addView(previewWrap)
 
-        // Theme selector section
+        // Theme selector section (Minimal Light / Dark)
         body.addView(sectionLabel(snapshot.str("w_theme_label")))
         val themeRow1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val themeRow2 = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
-        }
         val themes = listOf(
-            EzWidgetTheme.MATERIAL to snapshot.str("w_theme_material"),
-            EzWidgetTheme.GOLDEN to snapshot.str("w_theme_golden"),
-            EzWidgetTheme.RAINY to snapshot.str("w_theme_rainy"),
-            EzWidgetTheme.NIGHT to snapshot.str("w_theme_night")
+            EzWidgetTheme.LIGHT to snapshot.str("w_theme_light"),
+            EzWidgetTheme.DARK to snapshot.str("w_theme_dark")
         )
         themes.forEachIndexed { idx, (theme, label) ->
             val card = buildThemeCard(theme, label).apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (idx % 2 == 0) marginEnd = dp(8)
+                    if (idx == 0) marginEnd = dp(8)
                 }
             }
             themeCards[theme] = card
-            if (idx < 2) themeRow1.addView(card) else themeRow2.addView(card)
+            themeRow1.addView(card)
         }
         body.addView(themeRow1)
-        body.addView(themeRow2)
 
         // Savings goal picker
         if (widgetType.hasGoalPicker && snapshot.goals.isNotEmpty()) {
@@ -281,7 +274,7 @@ class WidgetConfigActivity : Activity() {
                 layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(9) }
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
-                    setColor(if (theme == EzWidgetTheme.MATERIAL) Color.parseColor("#FFF4C7") else pal.bgBottom)
+                    setColor(pal.cardSurface)
                     setStroke(dp(2), pal.borderColor)
                 }
             }

@@ -191,7 +191,7 @@ class ToolsHubPage extends StatelessWidget {
           children: <Widget>[
             if (PluginHostChannel.isSupportedPlatform)
               SettingRow.nav(
-                title: 'Tiện ích mở rộng',
+                title: 'plugins.hub_title'.tr(),
                 icon: Icons.extension_rounded,
                 highlighted: highlightSettingId == 'tools.bill_splitter',
                 onTap: () {

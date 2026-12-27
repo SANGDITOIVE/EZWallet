@@ -29,7 +29,6 @@ import 'package:budget/pages/homePage/homePage.dart';
 import 'package:budget/pages/notificationsPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
 import 'package:budget/pages/onBoardingPage.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/pages/transactionsListPage.dart';
@@ -42,7 +41,6 @@ import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/quickActions.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/struct/syncClient.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
@@ -53,7 +51,6 @@ import 'package:budget/widgets/fab.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/iconButtonScaled.dart';
 import 'package:budget/widgets/importDB.dart';
-import 'package:budget/widgets/moreIcons.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/notificationsSettings.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -330,7 +327,6 @@ GlobalKey<ObjectivesListPageState> objectivesListPageStateKey = GlobalKey();
 GlobalKey<UpcomingOverdueTransactionsState>
     upcomingOverdueTransactionsStateKey = GlobalKey();
 GlobalKey<CreditDebtTransactionsState> creditDebtTransactionsKey = GlobalKey();
-GlobalKey<ProductsState> purchasesStateKey = GlobalKey();
 GlobalKey<AccountsPageState> accountsPageStateKey = GlobalKey();
 GlobalKey<GoogleAccountLoginButtonState> settingsGoogleAccountLoginButtonKey =
     GlobalKey();
@@ -358,10 +354,6 @@ Future<bool> runAllCloudFunctions(BuildContext context,
       loadingIndeterminateKey.currentState?.setVisibility(true);
       await parseEmailsInBackground(context, forceParse: true);
     }
-    loadingIndeterminateKey.currentState?.setVisibility(true);
-    await syncPendingQueueOnServer(); //sync before download
-    loadingIndeterminateKey.currentState?.setVisibility(true);
-    await getCloudBudgets();
     loadingIndeterminateKey.currentState?.setVisibility(true);
     await createBackupInBackground(context);
     loadingIndeterminateKey.currentState?.setVisibility(true);
@@ -665,12 +657,8 @@ class AddMoreThingsPopup extends StatelessWidget {
               return LayoutBuilder(builder: (context2, constraints) {
                 return Icon(
                   selection == "transfer-balance"
-                      ? appStateSettings["outlinedIcons"]
-                          ? Icons.compare_arrows_outlined
-                          : Icons.compare_arrows_rounded
-                      : appStateSettings["outlinedIcons"]
-                          ? Icons.library_add_outlined
-                          : Icons.library_add_rounded,
+                      ? Icons.compare_arrows_rounded
+                      : Icons.library_add_rounded,
                   color: Theme.of(context).colorScheme.primary,
                   size: constraints.maxWidth,
                 );
@@ -698,18 +686,14 @@ class AddMoreThingsPopup extends StatelessWidget {
                 }
                 return AddThing(
                   infoButton: IconButtonScaled(
-                    iconData: appStateSettings["outlinedIcons"]
-                        ? Icons.info_outlined
-                        : Icons.info_outline_rounded,
+                    iconData: Icons.info_outline_rounded,
                     iconSize: 14,
                     scale: 1.8,
                     padding: EdgeInsetsDirectional.all(5),
                     onTap: () {
                       openPopup(
                         context,
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.dynamic_feed_outlined
-                            : Icons.dynamic_feed_rounded,
+                        icon: Icons.dynamic_feed_rounded,
                         title: "most-common-transactions".tr(),
                         description:
                             "most-common-transactions-description".tr(),
@@ -882,12 +866,8 @@ class AddMoreThingsPopup extends StatelessWidget {
               return LayoutBuilder(builder: (context2, constraints) {
                 return Icon(
                   selection == "long-term"
-                      ? appStateSettings["outlinedIcons"]
-                          ? Icons.av_timer_outlined
-                          : Icons.av_timer_rounded
-                      : appStateSettings["outlinedIcons"]
-                          ? Icons.event_available_outlined
-                          : Icons.event_available_rounded,
+                      ? Icons.av_timer_rounded
+                      : Icons.event_available_rounded,
                   color: Theme.of(context).colorScheme.primary,
                   size: constraints.maxWidth,
                 );
@@ -929,9 +909,7 @@ class AddMoreThingsPopup extends StatelessWidget {
             getAvatar: (String selection) {
               return LayoutBuilder(builder: (context2, constraints) {
                 return Icon(
-                  appStateSettings["outlinedIcons"]
-                      ? Icons.punch_clock_outlined
-                      : Icons.punch_clock_rounded,
+                  Icons.punch_clock_rounded,
                   color: Theme.of(context).colorScheme.primary,
                   size: constraints.maxWidth,
                 );
@@ -948,9 +926,7 @@ class AddMoreThingsPopup extends StatelessWidget {
           iconScale: navBarIconsData["budgets"]!.iconScale,
         ),
         AddThing(
-          iconData: appStateSettings["outlinedIcons"]
-              ? Icons.document_scanner_outlined
-              : Icons.document_scanner_rounded,
+          iconData: Icons.document_scanner_rounded,
           title: "hc.scan-receipt-ocr".tr(),
           openPage: AddTransactionPage(
             routesToPopAfterDelete: RoutesToPopAfterDelete.None,

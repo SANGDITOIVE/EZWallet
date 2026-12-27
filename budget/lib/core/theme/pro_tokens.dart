@@ -11,6 +11,8 @@ import 'app_style.dart';
 /// - `ProTokens.pocketDark` (Pocket Glass chuyển thể tối — không có ảnh gốc tham chiếu)
 @immutable
 class ProTokens extends ThemeExtension<ProTokens> {
+  static ProTokens of(BuildContext context) => context.pro;
+
   const ProTokens({
     required this.brightness,
     this.style = ProStyle.okx,

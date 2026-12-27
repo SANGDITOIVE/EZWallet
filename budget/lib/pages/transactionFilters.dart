@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addObjectivePage.dart';
@@ -705,10 +705,8 @@ class _TransactionFiltersSelectionState
               },
               isOutlined: selectedFilters.subcategoryPks == null,
               icon: pro != null
-                  ? LucideIcons.circleHelp
-                  : (appStateSettings["outlinedIcons"]
-                      ? Icons.block_outlined
-                      : Icons.block_rounded),
+                  ? EzLucide.circleHelp
+                  : (Icons.block_rounded),
             ),
           ],
         ),
@@ -766,9 +764,9 @@ class _TransactionFiltersSelectionState
           getCustomBorderColor: (ExpenseIncome item) {
             Color? customBorderColor;
             if (item == ExpenseIncome.expense) {
-              customBorderColor = getColor(context, "expenseAmount");
+              customBorderColor = ProTokens.of(context).expense;
             } else if (item == ExpenseIncome.income) {
-              customBorderColor = getColor(context, "incomeAmount");
+              customBorderColor = ProTokens.of(context).income;
             }
             if (customBorderColor == null) return null;
             return dynamicPastel(
@@ -803,9 +801,9 @@ class _TransactionFiltersSelectionState
           getCustomBorderColor: (TransactionSpecialType? item) {
             Color? customBorderColor;
             if (item == TransactionSpecialType.credit) {
-              customBorderColor = getColor(context, "unPaidUpcoming");
+              customBorderColor = ProTokens.of(context).info;
             } else if (item == TransactionSpecialType.debt) {
-              customBorderColor = getColor(context, "unPaidOverdue");
+              customBorderColor = ProTokens.of(context).expense;
             }
             if (customBorderColor == null) return null;
             return dynamicPastel(
@@ -1289,9 +1287,7 @@ class _TransactionFiltersSelectionState
                   }
                 },
                 initialValue: selectedFilters.noteContains,
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.sticky_note_2_outlined
-                    : Icons.sticky_note_2_rounded,
+                icon: Icons.sticky_note_2_rounded,
               )
             ],
           ),
@@ -1414,14 +1410,14 @@ class AppliedFilterChips extends StatelessWidget {
     if (searchFilters.expenseIncome.contains(ExpenseIncome.expense)) {
       out.add(AppliedFilterChip(
         label: "expense".tr(),
-        customBorderColor: getColor(context, "expenseAmount"),
+        customBorderColor: ProTokens.of(context).expense,
         openFiltersSelection: openFiltersSelection,
       ));
     }
     if (searchFilters.expenseIncome.contains(ExpenseIncome.income)) {
       out.add(AppliedFilterChip(
         label: "income".tr(),
-        customBorderColor: getColor(context, "incomeAmount"),
+        customBorderColor: ProTokens.of(context).income,
         openFiltersSelection: openFiltersSelection,
       ));
     }
@@ -1429,13 +1425,13 @@ class AppliedFilterChips extends StatelessWidget {
     if (searchFilters.positiveCashFlow == false) {
       out.add(AppliedFilterChip(
         label: "outgoing".tr(),
-        customBorderColor: getColor(context, "expenseAmount"),
+        customBorderColor: ProTokens.of(context).expense,
         openFiltersSelection: openFiltersSelection,
       ));
     } else if (searchFilters.positiveCashFlow == true) {
       out.add(AppliedFilterChip(
         label: "incoming".tr(),
-        customBorderColor: getColor(context, "incomeAmount"),
+        customBorderColor: ProTokens.of(context).income,
         openFiltersSelection: openFiltersSelection,
       ));
     }
@@ -1444,9 +1440,9 @@ class AppliedFilterChips extends StatelessWidget {
         in searchFilters.transactionTypes) {
       Color? customBorderColor;
       if (transactionType == TransactionSpecialType.credit) {
-        customBorderColor = getColor(context, "unPaidUpcoming");
+        customBorderColor = ProTokens.of(context).info;
       } else if (transactionType == TransactionSpecialType.debt) {
-        customBorderColor = getColor(context, "unPaidOverdue");
+        customBorderColor = ProTokens.of(context).expense;
       }
       out.add(AppliedFilterChip(
         label: transactionTypeDisplayToEnum[transactionType]

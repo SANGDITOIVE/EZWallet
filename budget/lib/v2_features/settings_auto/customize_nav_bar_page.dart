@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:budget/main.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -288,7 +287,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
       case 'scheduled':
         return const Color(0xFF16A34A);
       default:
-        return NotionColors.notionBlue;
+        return Color(0xFF0075DE);
     }
   }
 
@@ -340,7 +339,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: NotionColors.notionBlue,
+                color: Color(0xFF0075DE),
               ),
             ),
           ),
@@ -388,7 +387,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: NotionColors.notionBlue.withOpacity(0.12),
+                                color: Color(0xFF0075DE).withOpacity(0.12),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -396,7 +395,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: NotionColors.notionBlue,
+                                  color: Color(0xFF0075DE),
                                 ),
                               ),
                             ),
@@ -647,11 +646,11 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
                 height: fabDiameter,
                 child: LiquidGlassCircle(
                   diameter: fabDiameter,
-                  tintColor: NotionColors.notionBlue,
+                  tintColor: Color(0xFF0075DE),
                   isDarkOverride: isDark,
                   child: Icon(
                     Icons.add_rounded,
-                    color: isDark ? Colors.white : NotionColors.notionBlue,
+                    color: isDark ? Colors.white : Color(0xFF0075DE),
                     size: 26,
                   ),
                 ),
@@ -681,14 +680,14 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
             margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
             decoration: BoxDecoration(
               color: isHovered
-                  ? NotionColors.notionBlue.withOpacity(0.18)
+                  ? Color(0xFF0075DE).withOpacity(0.18)
                   : (isDark
                       ? Colors.white.withOpacity(0.04)
                       : Colors.white.withOpacity(0.55)),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isHovered
-                    ? NotionColors.notionBlue
+                    ? Color(0xFF0075DE)
                     : (isDark
                         ? Colors.white.withOpacity(0.18)
                         : const Color(0xFFB8C7E0)),
@@ -703,7 +702,7 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
                     Icons.add_circle_outline_rounded,
                     size: 18,
                     color: isHovered
-                        ? NotionColors.notionBlue
+                        ? Color(0xFF0075DE)
                         : (isDark ? Colors.white54 : const Color(0xFF7B8CA6)),
                   ),
                   const SizedBox(height: 2),
@@ -715,7 +714,7 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
                         fontSize: 9.5,
                         fontWeight: FontWeight.w600,
                         color: isHovered
-                            ? NotionColors.notionBlue
+                            ? Color(0xFF0075DE)
                             : (isDark
                                 ? Colors.white54
                                 : const Color(0xFF7B8CA6)),
@@ -735,12 +734,12 @@ class _DemoLiquidGlassNavBar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
               color: isHovered
-                  ? NotionColors.notionBlue.withOpacity(0.18)
+                  ? Color(0xFF0075DE).withOpacity(0.18)
                   : (isDark ? const Color(0xFF2F3A4D) : Colors.white),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isHovered
-                    ? NotionColors.notionBlue
+                    ? Color(0xFF0075DE)
                     : (isDark
                         ? Colors.white.withOpacity(0.12)
                         : const Color(0xFFD5E1F3)),
@@ -945,7 +944,7 @@ class _DraggablePoolTabTile extends StatelessWidget {
               Icons.add_circle_outline_rounded,
               size: 20,
               color: canQuickAdd
-                  ? NotionColors.notionBlue
+                  ? Color(0xFF0075DE)
                   : (isDark ? Colors.white30 : const Color(0xFFCBD5E1)),
             ),
           ),
@@ -991,12 +990,12 @@ class _DragTabFeedbackPill extends StatelessWidget {
           color: isDark ? const Color(0xFF1F2937) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: NotionColors.notionBlue,
+            color: Color(0xFF0075DE),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: NotionColors.notionBlue.withOpacity(0.24),
+              color: Color(0xFF0075DE).withOpacity(0.24),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
@@ -1005,7 +1004,7 @@ class _DragTabFeedbackPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(iconData, size: 20, color: NotionColors.notionBlue),
+            Icon(iconData, size: 20, color: Color(0xFF0075DE)),
             const SizedBox(width: 8),
             Text(
               label,

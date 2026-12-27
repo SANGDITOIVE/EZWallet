@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 import '../../struct/databaseGlobal.dart';
@@ -70,18 +71,18 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
       final downloadAnyway = await showDialog<bool>(
         context: context,
         builder: (dlgCtx) => AlertDialog(
-          title: const Text('Cần kết nối Wi-Fi'),
+          title: Text('voice.wifi_required_title'.tr()),
           content: Text(
             'Đang bật "Chỉ tải khi có Wi-Fi". Model ${lang.modelTitle} nặng ~${lang.approxSizeMb + 2} MB.\n\nBạn muốn chờ Wi-Fi hay tải ngay bằng mạng hiện tại?',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dlgCtx).pop(false),
-              child: const Text('Để sau'),
+              child: Text('voice.later'.tr()),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dlgCtx).pop(true),
-              child: const Text('Tải ngay'),
+              child: Text('voice.download_now'.tr()),
             ),
           ],
         ),
@@ -118,11 +119,11 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dlgCtx).pop(false),
-            child: const Text('Hủy'),
+            child: Text('plugins.cancel'.tr()),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dlgCtx).pop(true),
-            child: const Text('Xóa'),
+            child: Text('voice.delete'.tr()),
           ),
         ],
       ),
@@ -156,12 +157,12 @@ class _VoiceSettingsSectionState extends State<VoiceSettingsSection> {
             ),
             SegmentedButton<VoiceLanguage>(
               showSelectedIcon: false,
-              segments: const [
+              segments: [
                 ButtonSegment<VoiceLanguage>(
                   value: VoiceLanguage.vi,
-                  label: Text('Tiếng Việt'),
+                  label: Text('voice.lang_vi'.tr()),
                 ),
-                ButtonSegment<VoiceLanguage>(
+                const ButtonSegment<VoiceLanguage>(
                   value: VoiceLanguage.en,
                   label: Text('English'),
                 ),
@@ -368,7 +369,7 @@ class _ModelRow extends StatelessWidget {
                 const SizedBox(width: 8),
                 if (isDownloadingThis)
                   IconButton(
-                    tooltip: 'Hủy tải',
+                    tooltip: 'voice.cancel_download'.tr(),
                     visualDensity: VisualDensity.compact,
                     onPressed: onCancel,
                     icon: const Icon(Icons.close_rounded, size: 19),
@@ -384,7 +385,7 @@ class _ModelRow extends StatelessWidget {
                       ),
                       const SizedBox(width: 2),
                       IconButton(
-                        tooltip: 'Xóa model',
+                        tooltip: 'voice.delete_model'.tr(),
                         visualDensity: VisualDensity.compact,
                         onPressed: onDelete,
                         icon: const Icon(Icons.delete_outline_rounded, size: 19),
@@ -399,7 +400,7 @@ class _ModelRow extends StatelessWidget {
                           horizontal: 12, vertical: 6),
                     ),
                     onPressed: otherBusy ? null : onDownload,
-                    child: const Text('Tải trước'),
+                    child: Text('voice.predownload'.tr()),
                   ),
               ],
             ),

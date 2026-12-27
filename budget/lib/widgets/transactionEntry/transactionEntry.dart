@@ -274,7 +274,7 @@ class TransactionEntry extends StatelessWidget {
       globalSelectedID.value[listID ?? "0"] = [];
     }
 
-    // getColor(context, "unPaidUpcoming");
+    // ProTokens.of(context).info;
     Color iconColor = dynamicPastel(
         context, Theme.of(context).colorScheme.primary,
         amount: 0.3);
@@ -439,7 +439,7 @@ class TransactionEntry extends StatelessWidget {
                 text: cleanNoteText.replaceAll("\n", ", "),
                 fontSize: fontSize - 4,
                 maxLines: 2,
-                textColor: getColor(context, "textLight").withOpacity(0.7),
+                textColor: ProTokens.of(context).textSecondary.withOpacity(0.7),
               ),
             ),
         ],
@@ -633,7 +633,7 @@ class TransactionEntry extends StatelessWidget {
                               .secondaryContainer
                               .withOpacity(0.8)
                           : categoryTintColor!.withOpacity(0.2)
-                      : getColor(context, "black").withOpacity(0.1);
+                      : ProTokens.of(context).textPrimary.withOpacity(0.1);
                   bool checkVisibilityForAnimation =
                       recentlyAddedTransactionInfo.value.transactionPk ==
                               transaction.transactionPk &&

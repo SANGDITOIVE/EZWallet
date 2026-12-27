@@ -208,16 +208,16 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final maxSheetHeight = MediaQuery.sizeOf(context).height * 0.88;
-    final canvasBg = isDark ? const Color(0xFF141414) : NotionColors.paperWarmth;
-    final fieldBg = isDark ? const Color(0xFF1E1E1E) : NotionColors.pureWhite;
+    final canvasBg = isDark ? const Color(0xFF141414) : ProTokens.light.bgBase;
+    final fieldBg = isDark ? const Color(0xFF1E1E1E) : ProTokens.light.surface;
     final borderColor = isDark
         ? Colors.white.withOpacity(0.10)
-        : NotionColors.hairlineBorder;
-    final titleColor = isDark ? Colors.white : NotionColors.inkBlack;
+        : ProTokens.light.borderSubtle;
+    final titleColor = isDark ? Colors.white : ProTokens.light.textPrimary;
     final ProTokens? pro = context.maybePro;
     final Color accent = pro?.accent ?? Theme.of(context).colorScheme.primary;
     final Color accentSoft = accent.withOpacity(isDark ? 0.18 : 0.12);
-    final bodyColor = isDark ? const Color(0xFFB5B2AD) : NotionColors.graphite;
+    final bodyColor = isDark ? const Color(0xFFB5B2AD) : ProTokens.light.textSecondary;
 
     InputDecoration notionFieldDecoration(String label, {String? suffix}) =>
         InputDecoration(
@@ -266,7 +266,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                 decoration: BoxDecoration(
                   color: isDark
                       ? Colors.white.withOpacity(0.22)
-                      : NotionColors.inkBlack.withOpacity(0.16),
+                      : ProTokens.light.textPrimary.withOpacity(0.16),
                   borderRadius: BorderRadius.circular(NotionMetrics.radiusPill),
                 ),
               ),
@@ -395,14 +395,14 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                     Container(
                       decoration: BoxDecoration(
                         color: _isRefund
-                            ? NotionColors.incomeGreen
+                            ? ProTokens.light.income
                                 .withOpacity(isDark ? 0.16 : 0.10)
                             : fieldBg,
                         borderRadius:
                             BorderRadius.circular(NotionMetrics.radiusCard),
                         border: Border.all(
                           color: _isRefund
-                              ? NotionColors.incomeGreen.withOpacity(0.45)
+                              ? ProTokens.light.income.withOpacity(0.45)
                               : borderColor,
                           width: 1,
                         ),
@@ -833,15 +833,15 @@ class _NotionSelectChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final bg = selected
         ? accent.withOpacity(isDark ? 0.22 : 0.14)
-        : (isDark ? const Color(0xFF1E1E1E) : NotionColors.pureWhite);
+        : (isDark ? const Color(0xFF1E1E1E) : ProTokens.light.surface);
     final fg = selected
         ? accent
-        : (isDark ? const Color(0xFFD0CEC9) : NotionColors.charcoal);
+        : (isDark ? const Color(0xFFD0CEC9) : ProTokens.light.textPrimary);
     final border = selected
         ? accent.withOpacity(0.45)
         : (isDark
             ? Colors.white.withOpacity(0.10)
-            : NotionColors.hairlineBorder);
+            : ProTokens.light.borderSubtle);
 
     return GestureDetector(
       onTap: onTap,

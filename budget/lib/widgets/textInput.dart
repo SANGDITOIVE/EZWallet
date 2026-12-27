@@ -160,7 +160,7 @@ class TextInput extends StatelessWidget {
                         ? pro.bgElevated
                         : (appStateSettings["materialYou"]
                             ? Theme.of(context).colorScheme.secondaryContainer
-                            : getColor(context, "canvasContainer"))),
+                            : ProTokens.of(context).bgElevated)),
             borderRadius: resolvedBorderRadius,
             border: pro != null && bubbly != false
                 ? Border.all(color: pro.borderSubtle, width: 1.0)
@@ -220,7 +220,7 @@ class TextInput extends StatelessWidget {
                   amount: 0.2, inverse: false),
               decoration: new InputDecoration(
                 counterText: "",
-                hintStyle: TextStyle(color: getColor(context, "textLight")),
+                hintStyle: TextStyle(color: ProTokens.of(context).textSecondary),
                 alignLabelWithHint: true,
                 prefix: prefix != null ? TextFont(text: prefix ?? "") : null,
                 suffix: suffix != null ? TextFont(text: suffix ?? "") : null,
@@ -276,7 +276,7 @@ class TextInput extends StatelessWidget {
                                       .colorScheme
                                       .primary
                                       .withOpacity(0.2)
-                                  : getColor(context, "lightDarkAccentHeavy")),
+                                  : ProTokens.of(context).surfacePressed),
                           width: pro != null ? 1.0 : 2,
                         ),
                       )

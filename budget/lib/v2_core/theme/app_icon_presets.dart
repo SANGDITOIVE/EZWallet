@@ -59,7 +59,7 @@ class AppIconPreset {
 abstract final class AppIconPresets {
   static const AppIconPreset classicBlue = AppIconPreset(
     id: AppIconId.classicBlue,
-    assetPath: 'assets/icon/icon_classic_blue.png',
+    assetPath: 'assets/icon/icon.png',
     titleVi: 'Xanh Classic',
     titleEn: 'Classic Blue',
     subtitleVi: 'Bản làm lại 3D',

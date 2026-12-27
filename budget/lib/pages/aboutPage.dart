@@ -47,7 +47,7 @@ class AboutPageState extends State<AboutPage> {
         ? dynamicPastel(
             context, Theme.of(context).colorScheme.secondaryContainer,
             amountLight: 0.2, amountDark: 0.6)
-        : getColor(context, "lightDarkAccent");
+        : ProTokens.of(context).bgElevated;
 
     final ProTokens pro = context.pro;
     Widget ezwalletInformation = Column(
@@ -132,7 +132,7 @@ class AboutPageState extends State<AboutPage> {
                 ? "Ứng dụng quản lý tài chính cá nhân thông minh, tối giản và ưu tiên quyền riêng tư."
                 : "Smart, minimalist personal finance & expense tracker built with privacy first.",
             fontSize: 14,
-            textColor: getColor(context, "textLight"),
+            textColor: ProTokens.of(context).textSecondary,
             textAlign: TextAlign.center,
             maxLines: 4,
           ),
@@ -433,9 +433,7 @@ class AboutPageState extends State<AboutPage> {
                         child: Row(
                           children: [
                             Icon(
-                              appStateSettings["outlinedIcons"]
-                                  ? Icons.delete_sweep_outlined
-                                  : Icons.delete_sweep_rounded,
+                              Icons.delete_sweep_rounded,
                               size: 25,
                               color: Theme.of(context).colorScheme.secondary,
                             ),
@@ -448,11 +446,9 @@ class AboutPageState extends State<AboutPage> {
                               ),
                             ),
                             Icon(
-                              appStateSettings["outlinedIcons"]
-                                  ? Icons.keyboard_arrow_right_outlined
-                                  : Icons.keyboard_arrow_right_rounded,
+                              Icons.keyboard_arrow_right_rounded,
                               size: 22,
-                              color: getColor(context, "black").withOpacity(0.3),
+                              color: ProTokens.of(context).textPrimary.withOpacity(0.3),
                             ),
                           ],
                         ),
@@ -488,7 +484,7 @@ class _AboutBullet extends StatelessWidget {
             child: TextFont(
               text: text,
               fontSize: 13.5,
-              textColor: getColor(context, "textLight"),
+              textColor: ProTokens.of(context).textSecondary,
               maxLines: 5,
             ),
           ),
@@ -576,9 +572,7 @@ void deleteAllDataFlow(BuildContext context) {
     context,
     title: "erase-everything".tr(),
     description: "erase-everything-description".tr(),
-    icon: appStateSettings["outlinedIcons"]
-        ? Icons.warning_outlined
-        : Icons.warning_rounded,
+    icon: Icons.warning_rounded,
     onExtraLabel2: "erase-synced-data-and-cloud-backups".tr(),
     onExtra2: () {
       popRoute(context);
@@ -633,9 +627,7 @@ void deleteAllDataFlow(BuildContext context) {
         context,
         title: "erase-everything-warning".tr(),
         description: "erase-everything-warning-description".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_amber_outlined
-            : Icons.warning_amber_rounded,
+        icon: Icons.warning_amber_rounded,
         onSubmit: () async {
           popRoute(context);
           clearDatabase(context);
@@ -675,9 +667,7 @@ class AboutLinks extends StatelessWidget {
               context: context,
               isExternalLink: false,
               onTap: () => _openEZwalletFaqSheet(context),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.live_help_outlined
-                  : Icons.live_help_rounded,
+              icon: Icons.live_help_rounded,
               text: "guide-and-faq".tr(),
             ),
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
@@ -686,9 +676,7 @@ class AboutLinks extends StatelessWidget {
               isExternalLink: false,
               onTap: () =>
                   openBottomSheet(context, RatingPopup(), fullSnap: true),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.rate_review_outlined
-                  : Icons.rate_review_rounded,
+              icon: Icons.rate_review_rounded,
               text: "feedback".tr(),
             ),
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
@@ -696,9 +684,7 @@ class AboutLinks extends StatelessWidget {
               context: context,
               isExternalLink: false,
               onTap: () => showChangelogForce(context),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.list_alt_outlined
-                  : Icons.list_alt_rounded,
+              icon: Icons.list_alt_rounded,
               text: "changelog".tr(),
             ),
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
@@ -706,9 +692,7 @@ class AboutLinks extends StatelessWidget {
               context: context,
               isExternalLink: false,
               onTap: () => openOnBoarding(context),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.door_front_door_outlined
-                  : Icons.door_front_door_rounded,
+              icon: Icons.door_front_door_rounded,
               text: "view-app-intro".tr(),
             ),
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
@@ -719,9 +703,7 @@ class AboutLinks extends StatelessWidget {
                 context,
                 LegalDocType.privacyPolicy,
               ),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.policy_outlined
-                  : Icons.policy_rounded,
+              icon: Icons.policy_rounded,
               text: "privacy-policy".tr(),
             ),
             const HorizontalBreak(padding: EdgeInsetsDirectional.zero),
@@ -732,9 +714,7 @@ class AboutLinks extends StatelessWidget {
                 context,
                 LegalDocType.termsOfUse,
               ),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.gavel_outlined
-                  : Icons.gavel_rounded,
+              icon: Icons.gavel_rounded,
               text: context.locale.languageCode == 'vi'
                   ? "Điều khoản sử dụng"
                   : "Terms of Use",
@@ -744,9 +724,7 @@ class AboutLinks extends StatelessWidget {
               context: context,
               isExternalLink: false,
               onTap: () => openLicensesPage(context),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.account_balance_outlined
-                  : Icons.account_balance_rounded,
+              icon: Icons.account_balance_rounded,
               text: "view-licenses-and-legalese".tr(),
             ),
           ],
@@ -786,14 +764,10 @@ class AboutLinks extends StatelessWidget {
             ),
             Icon(
               isExternalLink
-                  ? appStateSettings["outlinedIcons"]
-                      ? Icons.open_in_new_outlined
-                      : Icons.open_in_new_rounded
-                  : appStateSettings["outlinedIcons"]
-                      ? Icons.keyboard_arrow_right_outlined
-                      : Icons.keyboard_arrow_right_rounded,
+                  ? Icons.open_in_new_rounded
+                  : Icons.keyboard_arrow_right_rounded,
               size: 22,
-              color: getColor(context, "black").withOpacity(0.3),
+              color: ProTokens.of(context).textPrimary.withOpacity(0.3),
             ),
           ],
         ),
@@ -928,7 +902,7 @@ class AboutInfoBox extends StatelessWidget {
                 ? dynamicPastel(
                     context, Theme.of(context).colorScheme.secondaryContainer,
                     amountLight: 0.2, amountDark: 0.6)
-                : getColor(context, "lightDarkAccent")),
+                : ProTokens.of(context).bgElevated),
         borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(
@@ -948,7 +922,7 @@ class AboutInfoBox extends StatelessWidget {
                   text: link ?? "",
                   fontSize: 14,
                   textAlign: TextAlign.center,
-                  textColor: getColor(context, "textLight"),
+                  textColor: ProTokens.of(context).textSecondary,
                   maxLines: 1,
                 ),
               for (String item in list ?? [])
@@ -956,7 +930,7 @@ class AboutInfoBox extends StatelessWidget {
                   text: item,
                   fontSize: 14,
                   textAlign: TextAlign.center,
-                  textColor: listTextColor ?? getColor(context, "textLight"),
+                  textColor: listTextColor ?? ProTokens.of(context).textSecondary,
                   maxLines: 10,
                 ),
             ],
@@ -1033,7 +1007,7 @@ class _FaqTile extends StatelessWidget {
           TextFont(
             text: a,
             fontSize: 13.5,
-            textColor: getColor(context, "textLight"),
+            textColor: ProTokens.of(context).textSecondary,
             maxLines: 6,
           ),
         ],
@@ -1256,7 +1230,7 @@ class _GingerLabAuthorCardState extends State<GingerLabAuthorCard>
                                   child: TextFont(
                                     text: _whisperText!,
                                     fontSize: 12.5,
-                                    textColor: getColor(context, "textLight"),
+                                    textColor: ProTokens.of(context).textSecondary,
                                     textAlign: TextAlign.center,
                                     maxLines: 2,
                                   ),
@@ -1323,7 +1297,7 @@ void _openGingerLabSheet(
                 ? "Studio phát triển ứng dụng độc lập tại ${EzWalletPublisherInfo.regionVi} — tập trung xây dựng những sản phẩm tối giản, ưu tiên quyền riêng tư và hữu ích mỗi ngày."
                 : "Independent app studio based in ${EzWalletPublisherInfo.regionEn} — crafting minimalist, privacy-first tools for everyday life.",
             fontSize: 14,
-            textColor: getColor(context, "textLight"),
+            textColor: ProTokens.of(context).textSecondary,
             textAlign: TextAlign.center,
             maxLines: 5,
           ),

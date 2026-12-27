@@ -48,7 +48,6 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
         false, //still in testing, overflow transaction titles use fade instead of "..."
     "circularProgressRotation":
         false, // still in testing, offsets the circular progress to align with pie chart sections
-    "forceFullDarkBackground": false,
     // FullScreen is added if the section has its own preference when full screen (double column)
     "futureTransactionDaysHomePage": 4,
     "homePageTransactionsListIncomeAndExpenseOnly": true,
@@ -227,9 +226,6 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showMethodAdded": false,
     "showBackupLimit": false,
     "outlinedIcons": false,
-    "premiumPopupAddTransactionCount": -5,
-    "premiumPopupAddTransactionLastShown": DateTime.now().toString(),
-    "premiumPopupFreeSeen": false,
     "previewDemo": false,
     "purchaseID": null,
     "showAccountLabelTagInTransactionEntry": false,

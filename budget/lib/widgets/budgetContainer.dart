@@ -1,6 +1,5 @@
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
-import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/pages/transactionFilters.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/defaultPreferences.dart';
@@ -22,7 +21,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sa3_liquid/sa3_liquid.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:async/async.dart' show StreamZip;
@@ -233,9 +231,7 @@ class BudgetContainer extends StatelessWidget {
                                           budgetPk: budget.budgetPk),
                                     );
                                   },
-                                  icon: appStateSettings["outlinedIcons"]
-                                      ? Icons.history_outlined
-                                      : Icons.history_rounded,
+                                  icon: Icons.history_rounded,
                                   color: dynamicPastel(
                                       context,
                                       HexColor(budget.colour,
@@ -363,10 +359,7 @@ class BudgetContainer extends StatelessWidget {
                 amountDark: 0.6,
                 amountLight: 0.75,
               )
-        : getColor(
-            context,
-            "lightDarkAccentHeavyLight",
-          );
+        : ProTokens.of(context).surface;
     return Container(
       decoration: BoxDecoration(
         boxShadow: boxShadowCheck(boxShadowGeneral(context)),
@@ -436,7 +429,7 @@ class DaySpending extends StatelessWidget {
                   budgetRange.end.difference(DateTime.now().justDay()).inDays +
                       1;
               return TextFont(
-                textColor: getColor(context, "black").withAlpha(80),
+                textColor: ProTokens.of(context).textPrimary.withAlpha(80),
                 text: isOutOfRange
                     ? ""
                     : getAmountPerDayString(
@@ -540,26 +533,16 @@ class AnimatedGooBackground extends StatelessWidget {
       transform: Matrix4.skewX(0.001),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white.withAlpha(200),
-        ),
-        child: PlasmaRenderer(
-          key: ValueKey(key),
-          type: PlasmaType.infinity,
-          particles: 10,
-          color: Theme.of(context).brightness == Brightness.light
-              ? this.color.withOpacity(0.1)
-              : this.color.withOpacity(0.3),
-          blur: 0.3,
-          size: 1.3,
-          speed: 3.3,
-          offset: 0,
-          blendMode: BlendMode.multiply,
-          particleType: ParticleType.atlas,
-          variation1: 0,
-          variation2: 0,
-          variation3: 0,
-          rotation:
-              (randomInt[0] % (randomOffset > 0 ? randomOffset : 1)).toDouble(),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              this.color.withOpacity(
+                  Theme.of(context).brightness == Brightness.light ? 0.18 : 0.32),
+              this.color.withOpacity(
+                  Theme.of(context).brightness == Brightness.light ? 0.06 : 0.12),
+            ],
+          ),
         ),
       ),
     );
@@ -749,9 +732,8 @@ class BudgetProgress extends StatelessWidget {
                                             amountLight: 0.87,
                                             amountDark: 0.75)
                                     : large
-                                        ? getColor(context, "lightDarkAccent")
-                                        : getColor(
-                                            context, "lightDarkAccentHeavy"))),
+                                        ? ProTokens.of(context).bgElevated
+                                        : ProTokens.of(context).surfacePressed)),
                       ),
                     ),
                     if (ghostPercent > 0)
@@ -1050,7 +1032,7 @@ class _TodayIndicatorState extends State<TodayIndicator> {
                             color:
                                 Theme.of(context).brightness == Brightness.light
                                     ? Color(0xFF1F1F1F)
-                                    : getColor(context, "black")),
+                                    : ProTokens.of(context).textPrimary),
                         child: Padding(
                           padding: EdgeInsetsDirectional.only(
                               top: 3, end: 5, start: 5, bottom: 3),
@@ -1059,7 +1041,7 @@ class _TodayIndicatorState extends State<TodayIndicator> {
                               textAlign: TextAlign.center,
                               text: "today".tr(),
                               fontSize: widget.large ? 10 : 9,
-                              textColor: getColor(context, "white"),
+                              textColor: ProTokens.of(context).surface,
                             ),
                             data: MediaQuery.of(context)
                                 .copyWith(textScaleFactor: 1.0),
@@ -1079,7 +1061,7 @@ class _TodayIndicatorState extends State<TodayIndicator> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadiusDirectional.vertical(
                           bottom: Radius.circular(5)),
-                      color: getColor(context, "black").withOpacity(0.4),
+                      color: ProTokens.of(context).textPrimary.withOpacity(0.4),
                     ),
                   ),
                 ),
@@ -1099,7 +1081,7 @@ class _TodayIndicatorState extends State<TodayIndicator> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadiusDirectional.vertical(
                     bottom: Radius.circular(5)),
-                color: getColor(context, "black").withOpacity(0.4),
+                color: ProTokens.of(context).textPrimary.withOpacity(0.4),
               ),
             ),
           ),
@@ -1232,9 +1214,7 @@ class _BudgetSpenderSummaryState extends State<BudgetSpenderSummary> {
                       }
                     }
                   },
-                  onLongPress: () {
-                    memberPopup(context, spender.member);
-                  },
+                  onLongPress: () {},
                   color: Colors.transparent,
                   child: AnimatedContainer(
                     curve: Curves.easeInOut,
@@ -1267,8 +1247,8 @@ class _BudgetSpenderSummaryState extends State<BudgetSpenderSummary> {
                               : spender.amount / totalSpent * 100,
                           progressBackgroundColor:
                               selectedMember == spender.member
-                                  ? getColor(context, "white")
-                                  : getColor(context, "lightDarkAccentHeavy"),
+                                  ? ProTokens.of(context).surface
+                                  : ProTokens.of(context).surfacePressed,
                           color: Theme.of(context).colorScheme.primary,
                           size: widget.isLarge ? 28 : 28,
                           insetPadding: widget.isLarge ? 23 : 18,
@@ -1299,9 +1279,9 @@ class _BudgetSpenderSummaryState extends State<BudgetSpenderSummary> {
                                       "hc.percent-of-budget".tr(),
                                   fontSize: 14,
                                   textColor: selectedMember == spender.member
-                                      ? getColor(context, "black")
+                                      ? ProTokens.of(context).textPrimary
                                           .withOpacity(0.4)
-                                      : getColor(context, "textLight"),
+                                      : ProTokens.of(context).textSecondary,
                                 )
                               ],
                             ),
@@ -1342,9 +1322,9 @@ class _BudgetSpenderSummaryState extends State<BudgetSpenderSummary> {
                                       fontSize: 14,
                                       textColor:
                                           selectedMember == spender.member
-                                              ? getColor(context, "black")
+                                              ? ProTokens.of(context).textPrimary
                                                   .withOpacity(0.4)
-                                              : getColor(context, "textLight"),
+                                              : ProTokens.of(context).textSecondary,
                                     );
                                   }
                                   return SizedBox.shrink();

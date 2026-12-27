@@ -82,7 +82,7 @@ class DropdownSelectState extends State<DropdownSelect> {
           bottom: widget.compact ? 2 : 10),
       decoration: BoxDecoration(
         color: widget.backgroundColor == null
-            ? (pro?.bgElevated ?? getColor(context, "lightDarkAccent"))
+            ? (pro?.bgElevated ?? ProTokens.of(context).bgElevated)
             : widget.backgroundColor,
         borderRadius: BorderRadiusDirectional.circular(10),
         border: pro != null && widget.backgroundColor == null
@@ -93,19 +93,17 @@ class DropdownSelectState extends State<DropdownSelect> {
         key: _dropdownButtonKey,
         underline: Container(),
         style: TextStyle(
-            color: pro?.textPrimary ?? getColor(context, "black"),
+            color: pro?.textPrimary ?? ProTokens.of(context).textPrimary,
             fontSize: 15),
         dropdownColor: widget.backgroundColor == null
-            ? (pro?.bgElevated2 ?? getColor(context, "lightDarkAccent"))
+            ? (pro?.bgElevated2 ?? ProTokens.of(context).bgElevated)
             : widget.backgroundColor,
         isDense: true,
         value: currentValue ?? widget.initial,
         elevation: 15,
         iconSize: 32,
         borderRadius: BorderRadius.circular(10),
-        icon: Icon(appStateSettings["outlinedIcons"]
-            ? Icons.arrow_drop_down_outlined
-            : Icons.arrow_drop_down_rounded),
+        icon: Icon(Icons.arrow_drop_down_rounded),
         onChanged: (String? value) {
           widget.onChanged(value ?? widget.items[0]);
           setState(() {
@@ -124,7 +122,7 @@ class DropdownSelectState extends State<DropdownSelect> {
               fontWeight: widget.boldedValues.contains(value)
                   ? FontWeight.bold
                   : FontWeight.normal,
-              textColor: getColor(context, "black")
+              textColor: ProTokens.of(context).textPrimary
                   .withOpacity(widget.faintValues.contains(value) ? 0.3 : 1),
             ),
             value: value,
@@ -290,9 +288,7 @@ class CustomPopupMenuButton extends StatelessWidget {
               }
             },
             icon: Icon(
-              appStateSettings["outlinedIcons"]
-                  ? Icons.more_vert_outlined
-                  : Icons.more_vert_rounded,
+              Icons.more_vert_rounded,
               color: dynamicPastel(
                 context,
                 Theme.of(context).colorScheme.onSecondaryContainer,

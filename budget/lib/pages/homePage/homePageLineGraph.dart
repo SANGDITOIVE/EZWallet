@@ -111,10 +111,10 @@ class HomePageLineGraph extends StatelessWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadiusDirectional.all(
                       Radius.circular(NotionMetrics.radiusCard)),
-                  color: getColor(context, "lightDarkAccentHeavyLight"),
+                  color: ProTokens.of(context).surface,
                   border: Border.all(
                     color: isLight
-                        ? NotionColors.hairlineBorder
+                        ? ProTokens.light.borderSubtle
                         : Colors.white.withOpacity(0.08),
                     width: 1,
                   ),

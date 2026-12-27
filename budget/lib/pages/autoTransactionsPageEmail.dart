@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:budget/v2_core/config/feature_flags.dart';
@@ -244,9 +245,7 @@ class _AutoTransactionsPageNotificationsState
                   child: StatusBox(
                     title: "Notification Configuration Missing",
                     description: "Please add a configuration.",
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.warning_outlined
-                        : Icons.warning_rounded,
+                    icon: Icons.warning_rounded,
                     color: Theme.of(context).colorScheme.error,
                   ),
                 );
@@ -373,9 +372,7 @@ class _AutoTransactionsPageEmailState extends State<AutoTransactionsPageEmail> {
           description:
               "Parse Gmail emails on app launch. Every email is only scanned once.",
           initialValue: canReadEmails,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.mark_email_unread_outlined
-              : Icons.mark_email_unread_rounded,
+          icon: Icons.mark_email_unread_rounded,
         ),
         IgnorePointer(
           ignoring: !canReadEmails,
@@ -560,9 +557,7 @@ Future<void> parseEmailsInBackground(context,
           SnackbarMessage(
             title: templateFound!.templateName + ": " + "From Email",
             description: title,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.payments_outlined
-                : Icons.payments_rounded,
+            icon: Icons.payments_rounded,
           ),
         );
         // TODO have setting so they can choose if the emails are markes as read
@@ -599,9 +594,7 @@ Future<void> parseEmailsInBackground(context,
             title: "Scanned " + results.messages!.length.toString() + " emails",
             description: newEmailCount.toString() +
                 pluralString(newEmailCount == 1, " new email"),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.mark_email_unread_outlined
-                : Icons.mark_email_unread_rounded,
+            icon: Icons.mark_email_unread_rounded,
             onTap: () {
               pushRoute(context, AutoTransactionsPageEmail());
             },
@@ -743,9 +736,7 @@ class _GmailApiScreenState extends State<GmailApiScreen> {
                 updateGlobalState: false,
               );
             },
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.format_list_numbered_outlined
-                : Icons.format_list_numbered_rounded,
+            icon: Icons.format_list_numbered_rounded,
           ),
           Padding(
             padding:
@@ -767,9 +758,7 @@ class _GmailApiScreenState extends State<GmailApiScreen> {
                     child: StatusBox(
                       title: "Email Configuration Missing",
                       description: "Please add a configuration.",
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.warning_outlined
-                          : Icons.warning_rounded,
+                      icon: Icons.warning_rounded,
                       color: Theme.of(context).colorScheme.error,
                     ),
                   );
@@ -845,7 +834,7 @@ class ScannerTemplateEntry extends StatelessWidget {
         button: (openContainer) {
           return Tappable(
             borderRadius: 15,
-            color: getColor(context, "lightDarkAccent"),
+            color: ProTokens.of(context).bgElevated,
             onTap: openContainer,
             child: Padding(
               padding: const EdgeInsetsDirectional.only(
@@ -888,9 +877,7 @@ class ScannerTemplateEntry extends StatelessWidget {
                         );
                       }
                     },
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.delete_outlined
-                        : Icons.delete_rounded,
+                    icon: Icons.delete_rounded,
                   )
                 ],
               ),
@@ -968,7 +955,7 @@ class EmailsList extends StatelessWidget {
                               .selectableColorGreen
                               .withOpacity(0.5)
                           : backgroundColor ??
-                              getColor(context, "lightDarkAccent"),
+                              ProTokens.of(context).bgElevated,
                   onTap: () {
                     if (onTap != null) onTap!(messageString);
                     if (onTap == null)

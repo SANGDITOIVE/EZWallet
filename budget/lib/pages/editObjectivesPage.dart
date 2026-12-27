@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:async';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
@@ -100,9 +101,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                 label: widget.objectiveType == ObjectiveType.loan
                     ? "loans.add-loan-title".tr()
                     : "add-goal".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
+                icon: Icons.add_rounded,
                 action: () => pushRoute(
                   context,
                   AddObjectivePage(
@@ -114,9 +113,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
               DropdownItemMenu(
                 id: "settings",
                 label: "settings".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.more_vert_outlined
-                    : Icons.more_vert_rounded,
+                icon: Icons.more_vert_rounded,
                 action: () => openBottomSheet(
                   context,
                   PopupFramework(hasPadding: false, child: ObjectiveSettings()),
@@ -139,9 +136,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                   labelText: widget.objectiveType == ObjectiveType.loan
                       ? "loans.search-placeholder".tr()
                       : "search-goals-placeholder".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.search_outlined
-                      : Icons.search_rounded,
+                  icon: Icons.search_rounded,
                   onSubmitted: (value) {
                     setState(() {
                       searchValue = value;
@@ -199,12 +194,8 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                     return EditRowEntry(
                       key: ValueKey(objective.objectivePk),
                       extraIcon: objective.archived
-                          ? appStateSettings["outlinedIcons"]
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_off_rounded
-                          : appStateSettings["outlinedIcons"]
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_rounded,
+                          ? Icons.visibility_off_rounded
+                          : Icons.visibility_rounded,
                       onExtra: () async {
                         Objective updatedObjective = objective.copyWith(
                           archived: !objective.archived,
@@ -285,9 +276,9 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                               ObjectiveType.loan &&
                                           !getIsDifferenceOnlyLoan(objective)
                                       ? (objective.income
-                                          ? getColor(context, "incomeAmount")
-                                          : getColor(context, "expenseAmount"))
-                                      : getColor(context, "black")
+                                          ? ProTokens.of(context).income
+                                          : ProTokens.of(context).expense)
+                                      : ProTokens.of(context).textPrimary
                                           .withOpacity(0.65),
                                   fontWeight: widget.objectiveType ==
                                           ObjectiveType.loan
@@ -326,7 +317,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                                 convertToMoney(allWallets,
                                                     objectiveAmount),
                                         fontSize: 13.5,
-                                        textColor: getColor(context, "black")
+                                        textColor: ProTokens.of(context).textPrimary
                                             .withOpacity(0.65),
                                         maxLines: 2,
                                       );
@@ -368,7 +359,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                           : (amountSpentLabel +
                                               amountRemainingLabel),
                                       fontSize: 14,
-                                      textColor: getColor(context, "black")
+                                      textColor: ProTokens.of(context).textPrimary
                                           .withOpacity(0.65),
                                       maxLines: 2,
                                     );
@@ -395,7 +386,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                 //                     .toLowerCase()),
                                 //         fontSize: 14,
                                 //         textColor:
-                                //             getColor(context, "black")
+                                //             ProTokens.of(context).textPrimary
                                 //                 .withOpacity(0.65),
                                 //       );
                                 //     } else {
@@ -404,7 +395,7 @@ class _EditObjectivesPageState extends State<EditObjectivesPage> {
                                 //         text: "/ transactions",
                                 //         fontSize: 14,
                                 //         textColor:
-                                //             getColor(context, "black")
+                                //             ProTokens.of(context).textPrimary
                                 //                 .withOpacity(0.65),
                                 //       );
                                 //     }
@@ -485,9 +476,7 @@ Future<DeletePopupAction?> deleteObjectivePopup(
         description: objective.type == ObjectiveType.loan
             ? "delete-loan-warning".tr()
             : "delete-goal-warning".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_outlined
-            : Icons.warning_rounded,
+        icon: Icons.warning_rounded,
         onCancel: () {
           popRoute(context, false);
         },

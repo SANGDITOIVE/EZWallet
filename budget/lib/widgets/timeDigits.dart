@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
@@ -55,7 +56,7 @@ class TimeDigits extends StatelessWidget {
             ? dynamicPastel(
                 context, Theme.of(context).colorScheme.secondaryContainer,
                 amountLight: 0, amountDark: 0.6)
-            : getColor(context, "lightDarkAccent"));
+            : ProTokens.of(context).bgElevated);
     return Row(
       textDirection: ui.TextDirection.ltr,
       children: [

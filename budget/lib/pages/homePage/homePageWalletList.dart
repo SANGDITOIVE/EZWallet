@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -32,7 +33,7 @@ class HomePageWalletList extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadiusDirectional.circular(borderRadius),
             child: Tappable(
-              color: getColor(context, "lightDarkAccentHeavyLight"),
+              color: ProTokens.of(context).surface,
               borderRadius: borderRadius,
               onLongPress: () async {
                 await openBottomSheet(

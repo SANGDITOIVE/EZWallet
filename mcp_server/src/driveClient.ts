@@ -4,12 +4,16 @@ import path from 'node:path';
 import { resolveDriveConfigFromEnvOrFile } from './config.js';
 import { mergeSnapshotWithOps } from './hlc.js';
 import type {
+  AssetPackPrefs,
   DeltaOp,
   DriveFile,
   DriveStore,
   LedgerSnapshot,
   McpInboxPayload,
   NormalizedBudget,
+  NormalizedPluginState,
+  NormalizedStockConfig,
+  NormalizedStockTrade,
   NormalizedTransaction,
   ReadThroughState,
 } from './types.js';
@@ -359,6 +363,13 @@ export class ReadThroughLedgerReader {
     const walletMap = new Map<string, string>();
     const categoryMap = new Map<string, string>();
     const budgets: NormalizedBudget[] = [];
+    const stockConfigs: NormalizedStockConfig[] = [];
+    const stockTrades: NormalizedStockTrade[] = [];
+    const plugins: NormalizedPluginState[] = [];
+    let assetPackPrefs: AssetPackPrefs = {
+      activeIconPack: '',
+      activeFontPack: '',
+    };
 
     for (const rec of Object.values(merged.entities)) {
       const d = rec.data ?? {};
@@ -440,6 +451,57 @@ export class ReadThroughLedgerReader {
                 FRIENDLY_CATEGORY_NAMES[p.categoryId] ?? p.categoryId
               );
             }
+          }
+          break;
+        }
+        case 'wallet_stock_config': {
+          stockConfigs.push({
+            walletPk: String(d.wallet_pk ?? rec.entity_id),
+            accountType: String(d.account_type ?? 'securities'),
+            ...(d.broker_brand_id
+              ? { brokerBrandId: String(d.broker_brand_id) }
+              : {}),
+            buyFeeRatePct: Number(d.buy_fee_rate_pct ?? 0.15),
+            sellFeeRatePct: Number(d.sell_fee_rate_pct ?? 0.15),
+            sellTaxRatePct: Number(d.sell_tax_rate_pct ?? 0.1),
+            deleted: d.deleted === true,
+          });
+          break;
+        }
+        case 'stock_trade': {
+          if (d.deleted === true) break;
+          stockTrades.push({
+            id: String(d.id ?? rec.entity_id),
+            walletFk: String(d.wallet_fk ?? ''),
+            symbol: String(d.symbol ?? '').toUpperCase(),
+            side: String(d.side ?? 'buy').toLowerCase(),
+            quantity: Math.round(Number(d.quantity ?? 0)),
+            priceVnd: Math.round(Number(d.price_vnd ?? 0)),
+            grossAmountVnd: Math.round(Number(d.gross_amount_vnd ?? 0)),
+            feeVnd: Math.round(Number(d.fee_vnd ?? 0)),
+            taxVnd: Math.round(Number(d.tax_vnd ?? 0)),
+            executedAt: String(d.executed_at ?? ''),
+            deleted: d.deleted === true,
+          });
+          break;
+        }
+        case 'installed_plugin': {
+          plugins.push({
+            id: String(d.plugin_id ?? rec.entity_id),
+            name: String(d.name ?? rec.entity_id),
+            version: String(d.active_version ?? ''),
+            enabled: d.enabled !== false,
+            state: String(d.install_state ?? 'active'),
+            official: d.is_official_signed === true,
+          });
+          break;
+        }
+        case 'app_prefs': {
+          if (rec.entity_id === 'asset_packs') {
+            assetPackPrefs = {
+              activeIconPack: String(d.active_icon_pack_id ?? ''),
+              activeFontPack: String(d.active_font_pack_id ?? ''),
+            };
           }
           break;
         }
@@ -535,6 +597,10 @@ export class ReadThroughLedgerReader {
       wallets,
       categories,
       budgets,
+      stockConfigs,
+      stockTrades,
+      plugins,
+      assetPackPrefs,
       knownIdempotencyKeys,
       knownEntityIds,
     };

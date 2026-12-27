@@ -1,7 +1,7 @@
 {
   "payload": {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-27T04:06:32Z",
+    "generatedAt": "2026-12-27T09:26:39Z",
     "revokedPlugins": [],
     "plugins": [
       {
@@ -23,7 +23,7 @@
         "archiveSha256": "eb860006d3e88d8beeab89d88685c9f7d419c23e5b3e4a7cfbe3da7c4f328aa6",
         "packageSha256": "e7277abe1d219356db7e2da9f66e85fc0fccca491b6cafa695ed8cff8b66c5c2",
         "sizeBytes": 13747,
-        "signature": "MEUCIQCEXxMTq6pI0w+ENokv6iOHaELu47mwGkQ/7DP0uWuxPAIgHdJLuzJkW3fHkU+sxul/cLFFMz0Z1tLm9zHrHwK5H8k="
+        "signature": "MEUCIQDbpqu3sPOiHG0DBKtz8lC0RT0FU081r916NZGRN6xkAgIgNhEl2b9SQiDbQGNtlAOil6BIcpgg1y5CoVKr7JMbCLc="
       },
       {
         "id": "compound-fire-planner",
@@ -43,7 +43,7 @@
         "archiveSha256": "6120e221b13349474634a8af425514935f1bd9ff512df251ce0cd1d8264aeff7",
         "packageSha256": "d1d3a18f4761753b37295d4a809c7c27268ccd4e2bcc43fb42624a142a30e7e3",
         "sizeBytes": 9660,
-        "signature": "MEQCIH/DZ1oRjQTOFg1t5eqAp5Bi+WUuax2U4EOF7rSCqlfbAiAL8eiaM733uYvdRIl31Hiv4jfk5Xs0Q+YHNm9QdosQXg=="
+        "signature": "MEUCIQDL4mpu9p247eCRWmAMDNGuvi1GVKqemC3exbNymbD4qAIgYnpjGHz4S6NY6bX84T+k9shSzFR2ni8kcda3g8wNI0Y="
       },
       {
         "id": "impulse-buy-blocker",
@@ -64,7 +64,7 @@
         "archiveSha256": "3346067c32b63dafcac8636ec593ae3aa247cac224146b6a6a3a04c584fd8519",
         "packageSha256": "d69d2ff55e3ee1e989d6f6f19fc3de7c0cb25055e9aaca262a35284125a8c2d1",
         "sizeBytes": 9200,
-        "signature": "MEYCIQD0t1T36kmkScNUMszqgJyA+l4m95JICyKa1ZxjjuKizgIhAPa++vLbkIUmJJDvKVKcjyBtfZ9bYjqyt09LNXGrtFjU"
+        "signature": "MEUCIQDOwGN5xuTIgjqF/XN9hZstU+dpgH8nk+GL7EkKFn52CQIgIm63+KQCEA7TPiu9HVZpirM4+J+XTEH8KIDb+oht0tM="
       },
       {
         "id": "loan-installment-lab",
@@ -85,7 +85,7 @@
         "archiveSha256": "782bcacebeb42ebaf75341039e86bd36c08f2907a74135ebb03eaeb6cea8b5ba",
         "packageSha256": "b7bf6339e6d6d4f23cf05fd335b24e128237bd670cbf830927e9b6716d56cc8a",
         "sizeBytes": 10762,
-        "signature": "MEYCIQDJf9B+k1I5DwROoyp9MYVvcPO0a4Z7B2NH+I07Bkk0swIhAMUaYF+06vcIcI7aLKDttPmvk04HJSvHP0UaPC/JGXdR"
+        "signature": "MEUCIQCigTbjhZCw66jFQtN+5vhkJvYtjlJeRvNt+I7n12jh/wIgJa/Wcm9JC5SF48KydwdagD5E9f7Qq5E+6Q2ZbU5bSoQ="
       },
       {
         "id": "vn-salary-tax-calc",
@@ -106,7 +106,7 @@
         "archiveSha256": "9f4d021a240d2e5837442734c0be9a58cce9c5c8f8c37056a69136effe37fbcc",
         "packageSha256": "58f91ddb5463e96fefbfc98a862beeed287b7ad295d62a0628ecaaffd5f0bc20",
         "sizeBytes": 7770,
-        "signature": "MEUCIQDyCA6CEOoYbYlI7ty+GLM9a41G+J0fMt428p6sg4YxPAIgL29KJfxedAJeFBPtq7BZhMS24+Hf6q+dVtrkshYsG00="
+        "signature": "MEUCIQDkFXRBmNsQYtU20xxGy7U+TuB1KmhQbJQkNrOLj8lOmwIgc6YQkdnwpUCKm6Cm/dOPvYRV8Zy97vzTHpKZRd/5mB8="
       },
       {
         "id": "financial-health-wrapped",
@@ -127,7 +127,7 @@
         "archiveSha256": "8969698b6a551152cc63298f4a070562af1401c645fdff674d7a8a33488ccea0",
         "packageSha256": "0ed257e53944512dfceab0822adddd656fa74a276b8b103bf132689d31068035",
         "sizeBytes": 9523,
-        "signature": "MEYCIQCxQc6b2jiOBpJS+7IeUc+YHdxTcslNQnm25FoZUxiUywIhAKhPW3Nh+wAkO0gtSoSPbiQqSPQkC1JyNWnIiBEFWO9J"
+        "signature": "MEUCIBNcyVmHA4+tK6w1LhXH4RH8Zjyn5shrTOvYeTycJpUCAiEAk2AEQC4ad/cGfrjX2YiUe04dlwdg93nCdsnnxP1zoiY="
       },
       {
         "id": "vehicle-utility-tracker",
@@ -149,7 +149,7 @@
         "archiveSha256": "280d2a6560c5c21be991d9de57c8ebc451713e36d16a3ad17c49fc946d708e8b",
         "packageSha256": "d8302be2c02c064a926347df60e34b3b7fae4764b6d751bab05f7fcfda4c09bc",
         "sizeBytes": 9686,
-        "signature": "MEQCIAoBWhYhunybJsf8iscFT+HPBM8I+qLiT/nZIqW8jNzCAiBdyuyRbtSipBrdJzVNLbpJaOaIdH8zXbaPBSxtWWJ4/g=="
+        "signature": "MEUCIB63QlfsZI83LIZZqJMQbbkLs0pLopGd5rMaJ2sznI7hAiEAsa8jKtvTYlhVNP1ny+BhlrFDAuVWIRTNlm5qrTEiGjk="
       },
       {
         "id": "gold-savings-vault",
@@ -173,7 +173,7 @@
         "archiveSha256": "8cf3971ffe165b98e4014a2be8e000a74ad4cacefb64152a33977b816d68e893",
         "packageSha256": "dbfd23e0840f7d9fda57745b732a2abce01ea81dfa60286f612ea7f814a5f0f2",
         "sizeBytes": 9986,
-        "signature": "MEQCIAVgpEFTQTFgu7abZKUUK8km/RN0Y4iZJUPeyLBbIxUmAiATNowHhDZan8k5gyWLS8JtQAmCP/zHjQOBu41pq4n2fQ=="
+        "signature": "MEUCIGuqpVrtqd8LrzNVjQHWatA3facoGXLwfi7aZumecbvaAiEA6Xa1iVjirbVkTkjyI6rFh0d5VzdYmj0CXZm4LX7u8o4="
       },
       {
         "id": "crypto-price-tracker",
@@ -195,7 +195,7 @@
         "archiveSha256": "df052ee00d605c6d141eb8681b74d2c98beb5fe514588f9aaa992d87cfef461c",
         "packageSha256": "a5ce3a18ee50ec17b0e59723c7b082c82e38e214693e9b19f9d765607bda226a",
         "sizeBytes": 11332,
-        "signature": "MEYCIQDgniTzn8gDDSK7UqE6RDyK5A3UqthXa7lhqxbD+Lk7tgIhAI+k6p1qrw/fgEnfuPYRrALATtEvL0z9D6ESlIrlCl8s"
+        "signature": "MEYCIQDgW0qLlfNJYuNhELOX8fE3vGEj4Yfi0zt2/pHnWoHM6AIhAPeXTEaLPEupI6sd2knHgR8G620BSs4cJwJvz/zVid04"
       },
       {
         "id": "offline-sandbox-demo",
@@ -217,9 +217,137 @@
         "archiveSha256": "09bfd77d5fd1679a46b8a1aa355604c397e13a6780fcda81c9c3f83f72c9284e",
         "packageSha256": "bdd2b9b52f2ca77324123f5c1dd0f35c5e0757753b9c1b083b8b25c686270afe",
         "sizeBytes": 6117,
-        "signature": "MEUCID5bYTjZp9oxzBNLKBYivEJbqylkLp2QLBZ67DICWmUXAiEAgxXBaLrJTpGlWg1U80t0VkHpab2zQjK7bp0qM5IipIg="
+        "signature": "MEQCIDiO7ycerPOtW4gQPXJFWamdIKQA4ytm2WcKSD7EDfJeAiBDsHuC7eeDE6USpKOrDo4m7p9Ey4/0rQJqBO9+VxljLg=="
+      },
+      {
+        "id": "icon-pack-classic-color",
+        "name": "Icon Danh Mục Màu Cổ Điển",
+        "version": "1.0.0",
+        "description": "Bộ 277 icon danh mục màu sắc cổ điển đầy đủ (ẩm thực, di chuyển, hóa đơn, mua sắm...).",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/icon-pack-classic-color-1.0.0.ezplugin",
+        "archiveSha256": "d7d5a21a417e053d4ef23874fc1c97dcc510a7557ba806b2666653d1b6a81390",
+        "packageSha256": "5bd35dc02a72ce28ae80d5800e878c0596078cb3a9e2ea5cee05de2ee346b31d",
+        "sizeBytes": 1458132,
+        "signature": "MEYCIQDm3tT4ZrGEc/Zgzx3Dqv5emz5YTDp63BX8UHrOx6w89gIhALrIKmvZYPND/5uIIwYGrvn/MX5IaZHkSRrpzGOOOz8/",
+        "kind": "icon_pack"
+      },
+      {
+        "id": "icon-pack-pro-3d",
+        "name": "Bộ Icon 3D Pro",
+        "version": "1.0.0",
+        "description": "Bộ 18 icon nổi 3D dành cho thẻ tiện ích và màn hình chính EZWallet.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/icon-pack-pro-3d-1.0.0.ezplugin",
+        "archiveSha256": "c847f3d52ebb9e1e5e7bf862b1a23edccddae8698f368e3c610670fd77755e49",
+        "packageSha256": "77a4f8a86829c36738aef2c3fc4dab85d33dbb080060335f2bd9769e7ccd6ee2",
+        "sizeBytes": 93765,
+        "signature": "MEQCIHZ9KnAZN5RztbLwBjy5senpaszyewp2LNqQyFIjH9cDAiAOq+cQYdxFsFJTs0W9rP/0VIM82f1zNSQGq1nybMCUUA==",
+        "kind": "icon_pack"
+      },
+      {
+        "id": "icon-pack-festive-fun",
+        "name": "Trang Trí Lễ Hội",
+        "version": "1.0.0",
+        "description": "Phụ kiện mũ tiệc và mũ Giáng sinh trang trí tên người dùng trên trang chủ.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/icon-pack-festive-fun-1.0.0.ezplugin",
+        "archiveSha256": "6e322df6dc546f5ef74e8d53f0274225c6003bd6195ed3a84dc36617a99d1345",
+        "packageSha256": "702a40bb5e75ac9d270b173473f2f61cf5a4c6fd4a3f0d7cde6887dbc09770b6",
+        "sizeBytes": 42355,
+        "signature": "MEUCIQDn5S6MF+yYHGnC0Qc9zx5wy+/q1+O3Uo2lmV9NLMX7mAIgTUzvAsZncigCFJ78wf75VG1HEeF7ru4BUY6Ifd6cByw=",
+        "kind": "icon_pack"
+      },
+      {
+        "id": "icon-pack-material-symbols",
+        "name": "Material Symbols Rounded",
+        "version": "1.0.0",
+        "description": "Bộ icon Material Symbols bo tròn hiện đại cho toàn bộ danh mục và điều hướng.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/icon-pack-material-symbols-1.0.0.ezplugin",
+        "archiveSha256": "eb443bfeeff5c317825b55e7a844a7950bf8be08025642d03ac0fa89c5901f60",
+        "packageSha256": "0f7746f0bf48aea554b6732c18925fed44cb5c1edad298c43392bea74d55e6bc",
+        "sizeBytes": 266867,
+        "signature": "MEUCIQDzieG2YNLo49P7HZ9lnofPuTN29K0lomwVTLdkfgiLnAIgBzCvQxq13Ya9DKmdz3H9cGMhxTJwhnDuj5fevFncZX0=",
+        "kind": "icon_pack"
+      },
+      {
+        "id": "font-pack-avenir",
+        "name": "Font Avenir",
+        "version": "1.0.0",
+        "description": "Kiểu chữ hình học thanh lịch, dễ đọc trên màn hình sáng và tối.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/font-pack-avenir-1.0.0.ezplugin",
+        "archiveSha256": "5f74b00c328930b6546a128122ba35080b257e7b26d0a73e5d6214721c54e8d6",
+        "packageSha256": "b6f44fc4372a34f9f8739be5055aee278a8e4c7b0679ff8c158cd96ca431e047",
+        "sizeBytes": 41115,
+        "signature": "MEUCICxQ14XwBfoTRi3anAGqS048JRKQ/Xq2iIk4vqb8Ej3wAiEA/EGvCGpH5ncAUOYWC+UwjTFgMfQXH52QxOitOqrgCcw=",
+        "kind": "font_pack"
+      },
+      {
+        "id": "font-pack-dm-sans",
+        "name": "Font DM Sans",
+        "version": "1.0.0",
+        "description": "Kiểu chữ sans-serif tối giản chuẩn ứng dụng tài chính hiện đại.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/font-pack-dm-sans-1.0.0.ezplugin",
+        "archiveSha256": "14024a5e782c48290e27f03d1eebfcf5e643ef6a679963460ff5eead2fb6dc7e",
+        "packageSha256": "161a6f27044435bc29183269536caa00b4abd0aa829dc22134d24f600f276cc3",
+        "sizeBytes": 78863,
+        "signature": "MEQCIEmwr9eh97jlJliu6uJrwK4BotQagLAElU2dn1tlPSZpAiBw9oTcilOqDP3uqLmCKZTdpBjuEG0GRhyBfkhZQdqSJA==",
+        "kind": "font_pack"
+      },
+      {
+        "id": "font-pack-metropolis",
+        "name": "Font Metropolis",
+        "version": "1.0.0",
+        "description": "Kiểu chữ đô thị sắc nét, nhỏ gọn cho mật độ thông tin cao.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/font-pack-metropolis-1.0.0.ezplugin",
+        "archiveSha256": "c10bb2ea25b0da82de2d4c5cb13d949dd182e0bcdbfe2ca50f8ee8ede8cc908d",
+        "packageSha256": "d5f5474f7218106d1ac8cfc4cf1b916ba962a063c3176aa8636a7c3c719fc873",
+        "sizeBytes": 36618,
+        "signature": "MEUCID74Ia3byl0lHQ+WRxZHragnYH289eSnoX1uhquwmkxcAiEA672o5FendLbWyjyYSEi+oZEh5CDtgq0A6pXCJe2uTF0=",
+        "kind": "font_pack"
+      },
+      {
+        "id": "font-pack-roboto-condensed",
+        "name": "Font Roboto Condensed",
+        "version": "1.0.0",
+        "description": "Kiểu chữ hẹp ngang tối ưu cho danh sách số liệu dài.",
+        "author": "EZWallet",
+        "reviewedAt": "2026-12-27",
+        "permissions": [],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/font-pack-roboto-condensed-1.0.0.ezplugin",
+        "archiveSha256": "aa789e8d3bdca82e48228f3e9c784c0e866bfdb01a50d6bcee1ef927696ca1df",
+        "packageSha256": "e8f7bd21533968a62dba0672f7af8a76c0c9bffeceb11aa4d2b8ed23c517c424",
+        "sizeBytes": 174726,
+        "signature": "MEUCIQCxQWohKy3ez1QeOPIZVhTtPry/87EVCJxrCknBw/d9dAIgEL01T/1CQfX3tbGVCAythKKAX51jLL0F+xlG9zZlFYA=",
+        "kind": "font_pack"
       }
     ]
   },
-  "signature": "MEQCIACOFMkAf/2BrPbbUHLwIXZSIuzvf2cOOxb1Rh/0/j01AiBQxHJoxSf631t3ipN81EGKfDt8xSR6VZHqTnOy9GyIeg=="
+  "signature": "MEYCIQCpz8BqIGcQIm+DRMBrAZrnDkPuPrSbZNWO24/9V/LQvAIhAJ9P+FulJiTTxIZtLn2vEzVR9gfQXZkNvqLNBv3cVzde"
 }

@@ -43,6 +43,14 @@ OFFICIAL_PLUGIN_DIRS = [
     ("gold_savings_vault", "2026-12-27"),
     ("crypto_price_tracker", "2026-12-27"),
     ("offline_sandbox_demo", "2026-12-27"),
+    ("icon_pack_classic_color", "2026-12-27"),
+    ("icon_pack_pro_3d", "2026-12-27"),
+    ("icon_pack_festive_fun", "2026-12-27"),
+    ("icon_pack_material_symbols", "2026-12-27"),
+    ("font_pack_avenir", "2026-12-27"),
+    ("font_pack_dm_sans", "2026-12-27"),
+    ("font_pack_metropolis", "2026-12-27"),
+    ("font_pack_roboto_condensed", "2026-12-27"),
 ]
 
 OUTPUT_DIR = REPO_ROOT / "plugins"
@@ -292,23 +300,24 @@ def main() -> int:
             if not ec.verify_bytes(PUBLIC_KEY_FILE, signing_payload, signature_b64):
                 raise RuntimeError(f"Self-verify failed for {plugin_id}@{version}")
 
-            entries.append(
-                {
-                    "id": plugin_id,
-                    "name": manifest["name"],
-                    "version": version,
-                    "description": manifest.get("description", ""),
-                    "author": manifest.get("author", "EZWallet Official"),
-                    "reviewedAt": reviewed_at,
-                    "permissions": permissions,
-                    "networkDomains": network_domains,
-                    "downloadUrl": f"{DOWNLOAD_BASE_URL}/{out_name}",
-                    "archiveSha256": archive_sha256,
-                    "packageSha256": package_sha256,
-                    "sizeBytes": out_zip.stat().st_size,
-                    "signature": signature_b64,
-                }
-            )
+            entry_obj = {
+                "id": plugin_id,
+                "name": manifest["name"],
+                "version": version,
+                "description": manifest.get("description", ""),
+                "author": manifest.get("author", "EZWallet Official"),
+                "reviewedAt": reviewed_at,
+                "permissions": permissions,
+                "networkDomains": network_domains,
+                "downloadUrl": f"{DOWNLOAD_BASE_URL}/{out_name}",
+                "archiveSha256": archive_sha256,
+                "packageSha256": package_sha256,
+                "sizeBytes": out_zip.stat().st_size,
+                "signature": signature_b64,
+            }
+            if manifest.get("kind") and manifest.get("kind") != "app":
+                entry_obj["kind"] = manifest["kind"]
+            entries.append(entry_obj)
             print(
                 f"Packed & verified: {out_name} ({out_zip.stat().st_size} bytes) "
                 f"archiveSha256={archive_sha256[:12]}..."

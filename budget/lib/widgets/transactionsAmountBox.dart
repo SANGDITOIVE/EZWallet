@@ -51,14 +51,14 @@ class TransactionsAmountBox extends StatelessWidget {
     final Widget innerCard = OpenContainerNavigation(
         closedColor: pro != null
             ? Colors.transparent
-            : getColor(context, "lightDarkAccentHeavyLight"),
+            : ProTokens.of(context).surface,
         openPage: openPage ?? SizedBox.shrink(),
         borderRadius: NotionMetrics.radiusCard,
         button: (openContainer) {
           return Tappable(
             color: pro != null
                 ? Colors.transparent
-                : getColor(context, "lightDarkAccentHeavyLight"),
+                : ProTokens.of(context).surface,
             borderRadius: NotionMetrics.radiusCard,
             onTap: () {
               if (openPage != null) openContainer();
@@ -82,8 +82,8 @@ class TransactionsAmountBox extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       textColor: pro?.textSecondary ??
                           (isLight
-                              ? NotionColors.graphite
-                              : getColor(context, "black")),
+                              ? ProTokens.light.textSecondary
+                              : ProTokens.of(context).textPrimary),
                     ),
                     const SizedBox(height: 6),
                     DoubleTotalWithCountStreamBuilder(
@@ -159,7 +159,7 @@ class TransactionsAmountBox extends StatelessWidget {
                                       : "transactions".tr().toLowerCase()),
                               fontSize: 12,
                               textAlign: TextAlign.center,
-                              textColor: getColor(context, "textLight"),
+                              textColor: ProTokens.of(context).textSecondary,
                             ),
                           ],
                         );
@@ -183,7 +183,7 @@ class TransactionsAmountBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(NotionMetrics.radiusCard),
         border: Border.all(
           color: isLight
-              ? NotionColors.hairlineBorder
+              ? ProTokens.light.borderSubtle
               : Colors.white.withOpacity(0.08),
           width: 1,
         ),

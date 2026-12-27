@@ -14,10 +14,7 @@ import 'package:system_theme/system_theme.dart';
 //import 'package:budget/colors.dart';
 //getColor(context, "lightDarkAccent")
 
-Color getColor(BuildContext context, String colorName) {
-  return Theme.of(context).extension<AppColors>()?.colors[colorName] ??
-      Colors.red;
-}
+// Legacy `getColor(context, key)` removed — all UI uses `ProTokens.of(context)`.
 
 AppColors getAppColors({
   required Brightness brightness,
@@ -35,7 +32,7 @@ AppColors getAppColors({
   return brightness == Brightness.light
       ? AppColors(
           colors: {
-            "white": NotionColors.pureWhite,
+            "white": ProTokens.light.surface,
             "black": resolvedTokens.textPrimary,
             "textLight": resolvedTokens.textSecondary,
             "lightDarkAccent": resolvedTokens.surfaceAlt,
@@ -340,7 +337,7 @@ bool isGrayScale(Color color, {int threshold = 10}) {
 }
 
 /// Classic đã được gỡ bỏ; ứng dụng luôn chạy trên nền Pro (Web3 / Pocket Glass).
-bool isProStyleActive() => true;
+// Classic theme removed; Pro theme is always active.
 
 /// Trả về phong cách con Pro hiện hành (mặc định Web3/`okx`).
 ProStyle getActiveProStyle() {
@@ -527,7 +524,7 @@ class CustomColorTheme extends StatelessWidget {
   final Color? accentColor;
   @override
   Widget build(BuildContext context) {
-    if (accentColor == null || isProStyleActive()) return child;
+    return child;
 
     final Brightness b = determineBrightnessTheme(context);
     final AppThemeTokens baseTokens =

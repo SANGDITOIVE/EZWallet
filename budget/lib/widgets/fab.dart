@@ -3,7 +3,6 @@ import 'package:budget/core/motion/pressable.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -59,7 +58,7 @@ class _AddFABState extends State<AddFAB> {
     final Color iconColor = widget.colorIcon ??
         (pro != null && widget.color == null
             ? pro.textOnAccent
-            : (isDark ? NotionColors.pureWhite : bgColor));
+            : (isDark ? ProTokens.light.surface : bgColor));
 
     return Tooltip(
       message: widget.tooltip ?? "",
@@ -112,9 +111,7 @@ class _AddFABState extends State<AddFAB> {
                     ),
                     child: Center(
                       child: Icon(
-                        appStateSettings["outlinedIcons"]
-                            ? Icons.add_outlined
-                            : Icons.add_rounded,
+                        Icons.add_rounded,
                         size: 28,
                         color: iconColor,
                       ),
@@ -126,9 +123,7 @@ class _AddFABState extends State<AddFAB> {
                     isPressed: _isPressed,
                     isDarkOverride: isDark,
                     child: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.add_outlined
-                          : Icons.add_rounded,
+                      Icons.add_rounded,
                       size: 28,
                       color: iconColor,
                       shadows: [

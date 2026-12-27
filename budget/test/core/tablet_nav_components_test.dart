@@ -2,7 +2,6 @@ import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/layout/nav_tokens.dart';
 import 'package:budget/core/motion/motion_tokens.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
-import 'package:budget/widgets/adaptive_nav/action_orb.dart';
 import 'package:budget/widgets/adaptive_nav/floating_nav_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -123,11 +122,6 @@ Widget _buildMockupFrame({
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    TabletActionOrb(
-                      tooltip: 'Add transaction',
-                      onPressed: onAdd,
-                    ),
-                    const SizedBox(height: NavTokens.actionOrbGapToPill),
                     TabletFloatingNavPill(
                       items: items,
                       selectedId: selectedId,
@@ -147,22 +141,6 @@ Widget _buildMockupFrame({
 
 void main() {
   final skins = <String, ThemeData>{
-    'classic_light': ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF2563EB),
-        brightness: Brightness.light,
-      ),
-    ),
-    'classic_dark': ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF2563EB),
-        brightness: Brightness.dark,
-      ),
-    ),
     'okx_light': ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
@@ -224,12 +202,7 @@ void main() {
       await tester.pump();
       expect(lastTab, 'transactions');
 
-      await tester.tap(find.byIcon(Icons.add_rounded));
-      await tester.pump();
-      expect(addTaps, 1);
-
       expect(find.bySemanticsLabel('Main navigation'), findsOneWidget);
-      expect(find.byType(TabletActionOrb), findsOneWidget);
       expect(find.byType(TabletFloatingNavPill), findsOneWidget);
     });
 
@@ -254,11 +227,6 @@ void main() {
         expect(find.text('Transactions'), findsOneWidget);
         expect(find.text('Summary'), findsOneWidget);
         expect(find.text('More'), findsOneWidget);
-
-        // Enforce 48dp minimum touch targets on orb and pill
-        final orbSize = tester.getSize(find.byType(TabletActionOrb));
-        expect(orbSize.width, greaterThanOrEqualTo(48));
-        expect(orbSize.height, greaterThanOrEqualTo(48));
 
         final pillSize = tester.getSize(find.byType(TabletFloatingNavPill));
         expect(pillSize.width, NavTokens.verticalPillWidth);

@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -35,13 +36,11 @@ class IncomeOutcomeArrow extends StatelessWidget {
           clipBehavior: Clip.hardEdge,
           alignment: AlignmentDirectional.center,
           child: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.arrow_drop_down_outlined
-                : Icons.arrow_drop_down_rounded,
+            Icons.arrow_drop_down_rounded,
             color: color == null
                 ? (isIncome
-                    ? getColor(context, "incomeAmount")
-                    : getColor(context, "expenseAmount"))
+                    ? ProTokens.of(context).income
+                    : ProTokens.of(context).expense)
                 : color,
             size: iconSize,
           ),
@@ -94,10 +93,10 @@ class AmountWithColorAndArrow extends StatelessWidget {
             ? (getTextColor!(totalSpent) ?? textColor)
             : textColor) ??
         (totalSpent == 0
-            ? getColor(context, "black")
+            ? ProTokens.of(context).textPrimary
             : totalSpent > 0
-                ? getColor(context, "incomeAmount")
-                : getColor(context, "expenseAmount"));
+                ? ProTokens.of(context).income
+                : ProTokens.of(context).expense);
 
     bool finalShowIncomeArrow = showIncomeArrow || alwaysShowArrow;
     double finalNumber = finalShowIncomeArrow

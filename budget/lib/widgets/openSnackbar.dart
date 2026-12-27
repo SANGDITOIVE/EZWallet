@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 
@@ -20,11 +21,11 @@ openSnackbar(SnackbarMessage message, {bool postIfQueue = true}) {
   //             ? dynamicPastel(context, Theme.of(context).colorScheme.error,
   //                 amountLight: 0.5)
   //             : (textColor == null
-  //                 ? getColor(context, "black")
+  //                 ? ProTokens.of(context).textPrimary
   //                 : textColor),
   //       ),
   //       backgroundColor: backgroundColor == null
-  //           ? getColor(context, "lightDarkAccent")Heavy
+  //           ? ProTokens.of(context).bgElevatedHeavy
   //           : backgroundColor),
   // );
   return;

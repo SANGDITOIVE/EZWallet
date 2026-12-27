@@ -1,7 +1,10 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/syncClient.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
+import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/widgets/openSnackbar.dart';
@@ -19,9 +22,7 @@ Future<String?> importDBFileFromDevice(BuildContext context) async {
     openSnackbar(SnackbarMessage(
       title: "error-importing".tr(),
       description: "no-file-selected".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.warning_outlined
-          : Icons.warning_rounded,
+      icon: Icons.warning_rounded,
     ));
     return null;
   }
@@ -32,9 +33,7 @@ Future<String?> importDBFileFromDevice(BuildContext context) async {
     openSnackbar(SnackbarMessage(
       title: "import-warning".tr(),
       description: "import-warning-description".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.warning_outlined
-          : Icons.warning_rounded,
+      icon: Icons.warning_rounded,
     ));
   }
 
@@ -48,6 +47,13 @@ Future<String?> importDBFileFromDevice(BuildContext context) async {
     Uint8List fileBytes = await file.readAsBytes();
     await overwriteDefaultDB(fileBytes);
   }
+  if (!kIsWeb) {
+    try {
+      final pm = PluginManager(database);
+      await pm.reconcile();
+      await AssetPackRuntime.restoreFromSettings(db: database, manager: pm);
+    } catch (_) {}
+  }
   await resetLanguageToSystem(context);
   await updateSettings("databaseJustImported", true,
       pagesNeedingRefresh: [], updateGlobalState: false);
@@ -59,9 +65,7 @@ Future importDB(BuildContext context, {ignoreOverwriteWarning = false}) async {
       ? true
       : await openPopup(
           context,
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.warning_outlined
-              : Icons.warning_rounded,
+          icon: Icons.warning_rounded,
           title: "data-overwrite-warning".tr(),
           description: "data-overwrite-warning-description".tr(),
           onCancel: () {
@@ -76,9 +80,7 @@ Future importDB(BuildContext context, {ignoreOverwriteWarning = false}) async {
   if (result == true) {
     await openPopup(
       context,
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.file_open_outlined
-          : Icons.file_open_rounded,
+      icon: Icons.file_open_rounded,
       title: "select-backup-file".tr(),
       description: "select-backup-file-description".tr(),
       onSubmit: () {
@@ -114,9 +116,7 @@ class ImportDB extends StatelessWidget {
         await importDB(context);
       },
       title: "import-data-file".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.download_outlined
-          : Icons.download_rounded,
+      icon: Icons.download_rounded,
     );
   }
 }

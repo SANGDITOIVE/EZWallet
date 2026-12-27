@@ -491,7 +491,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                       ? widget.color.withOpacity(0.7)
                       : dynamicPastel(
                           context,
-                          getColor(context, "white"),
+                          ProTokens.of(context).surface,
                           inverse: true,
                           amountLight: 0.2,
                           amountDark: 0.05,
@@ -553,7 +553,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                         TextSpan(
                           text: startAndEndDateString,
                           style: TextStyle(
-                            color: getColor(context, "black").withOpacity(0.8),
+                            color: ProTokens.of(context).textPrimary.withOpacity(0.8),
                             fontWeight: FontWeight.bold,
                             fontSize: 12,
                             fontFamilyFallback: ['Inter'],
@@ -566,7 +566,7 @@ class _BudgetHistoryLineGraphState extends State<_BudgetHistoryLineGraph> {
                         style: TextStyle(
                           color: lineBarSpot.bar.color ==
                                   lightenPastel(widget.color, amount: 0.3)
-                              ? getColor(context, "black").withOpacity(0.8)
+                              ? ProTokens.of(context).textPrimary.withOpacity(0.8)
                               : lineBarSpot.bar.color,
                           fontWeight: FontWeight.bold,
                           fontSize: 12,

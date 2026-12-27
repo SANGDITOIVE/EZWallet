@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "style": "images",
+  "count": 2,
+  "icons": {
+    "party-hat": "icons/party-hat.png",
+    "santa-hat": "icons/santa-hat.png"
+  }
+}

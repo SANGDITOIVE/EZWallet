@@ -150,10 +150,10 @@ class _ButtonState extends State<Button> with TickerProviderStateMixin {
                     ? (pro != null
                         ? pro.surfacePressed
                         : isLight
-                            ? NotionColors.paperPressed
+                            ? ProTokens.light.surfacePressed
                             : (appStateSettings["materialYou"]
                                 ? Colors.grey
-                                : getColor(context, "lightDarkAccentHeavy")))
+                                : ProTokens.of(context).surfacePressed))
                     : widget.color ?? defaultButtonBg,
             onHighlightChanged: (value) {
               if (appStateSettings["appAnimations"] == AppAnimations.all.index)
@@ -228,7 +228,7 @@ class TappableOpacityButtonBreak extends StatelessWidget {
       color: color ??
           (appStateSettings["materialYou"]
               ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
-              : getColor(context, "lightDarkAccentHeavy")),
+              : ProTokens.of(context).surfacePressed),
     );
   }
 }

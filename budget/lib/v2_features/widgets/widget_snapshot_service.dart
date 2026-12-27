@@ -770,7 +770,7 @@ class WidgetSyncCoordinator {
   static bool _pendingAgain = false;
 
   static void scheduleRefresh({
-    Duration delay = const Duration(milliseconds: 350),
+    Duration delay = const Duration(milliseconds: 500),
   }) {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     _debounceTimer?.cancel();

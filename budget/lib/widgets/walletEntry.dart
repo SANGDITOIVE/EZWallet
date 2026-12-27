@@ -12,6 +12,7 @@ import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
+import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/db/vnd_amount_mapper.dart';
 import 'package:budget/v2_features/stocks/pages/securities_wallet_detail_page.dart';
 import 'package:budget/v2_features/stocks/stock_providers.dart';
@@ -31,7 +32,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' as riverpod;
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/colors.dart';
-import 'package:provider/provider.dart';
 import 'package:budget/widgets/countNumber.dart';
 
 class WalletEntry extends StatelessWidget {
@@ -65,7 +65,7 @@ class WalletEntry extends StatelessWidget {
           if (walletCurrency == 'vnd' || deltaVnd == 0) {
             deltaInWalletCurrency = deltaVnd;
           } else {
-            final allWallets = Provider.of<AllWallets>(context, listen: false);
+            final allWallets = ref.read(allWalletsOrEmptyProvider);
             final vndToPrimary =
                 amountRatioToPrimaryCurrency(allWallets, 'vnd');
             final walletToPrimary =
@@ -109,7 +109,7 @@ class WalletEntry extends StatelessWidget {
               return Tappable(
                 color: pro != null
                     ? Colors.transparent
-                    : getColor(context, "lightDarkAccentHeavyLight"),
+                    : ProTokens.of(context).surface,
                 borderRadius: NotionMetrics.radiusCard,
                 child: AnimatedContainer(
                   decoration: BoxDecoration(
@@ -123,7 +123,7 @@ class WalletEntry extends StatelessWidget {
                           : (pro != null
                               ? pro.borderSubtle
                               : (isLight
-                                  ? NotionColors.hairlineBorder
+                                  ? ProTokens.light.borderSubtle
                                   : Colors.white.withOpacity(0.08))),
                     ),
                   ),
@@ -200,7 +200,7 @@ class WalletEntry extends StatelessWidget {
                                 textAlign: TextAlign.start,
                                 text: subtitleText,
                                 fontSize: isSecurities ? 11 : 12,
-                                textColor: getColor(context, "textLight"),
+                                textColor: ProTokens.of(context).textSecondary,
                                 maxLines: 1,
                               ),
                             ],
@@ -217,8 +217,7 @@ class WalletEntry extends StatelessWidget {
                     final stepId = DemoTourController.instance.currentStepId;
                     if (stepId == 't4_s2') {
                       setPrimaryWallet(walletWithDetails.wallet.walletPk,
-                          allWallets:
-                              Provider.of<AllWallets>(context, listen: false));
+                          allWallets: ref.read(allWalletsOrEmptyProvider));
                       pushRoute(
                         context,
                         WalletDetailsPage(wallet: walletWithDetails.wallet),
@@ -229,8 +228,7 @@ class WalletEntry extends StatelessWidget {
                     }
                     if (stepId == 't5_s1') {
                       setPrimaryWallet(walletWithDetails.wallet.walletPk,
-                          allWallets:
-                              Provider.of<AllWallets>(context, listen: false));
+                          allWallets: ref.read(allWalletsOrEmptyProvider));
                       openContainer();
                       return;
                     }
@@ -239,8 +237,7 @@ class WalletEntry extends StatelessWidget {
                     openContainer();
                   } else {
                     setPrimaryWallet(walletWithDetails.wallet.walletPk,
-                        allWallets:
-                            Provider.of<AllWallets>(context, listen: false));
+                        allWallets: ref.read(allWalletsOrEmptyProvider));
                   }
                 },
                 onLongPress: () {
@@ -292,7 +289,7 @@ class WalletEntryRow extends StatelessWidget {
           if (walletCurrency == 'vnd' || deltaVnd == 0) {
             deltaInWalletCurrency = deltaVnd;
           } else {
-            final allWallets = Provider.of<AllWallets>(context, listen: false);
+            final allWallets = ref.read(allWalletsOrEmptyProvider);
             final vndToPrimary =
                 amountRatioToPrimaryCurrency(allWallets, 'vnd');
             final walletToPrimary =
@@ -312,7 +309,7 @@ class WalletEntryRow extends StatelessWidget {
               ? WalletDetailsPage(
                   wallet: null,
                   initialSearchFilters: SearchFilters(
-                    walletPks: Provider.of<AllWallets>(context)
+                    walletPks: ref.watch(allWalletsOrEmptyProvider)
                         .list
                         .where((wallet) =>
                             wallet.currency ==
@@ -326,7 +323,7 @@ class WalletEntryRow extends StatelessWidget {
                       walletPk: walletWithDetails.wallet.walletPk)
                   : WatchedWalletDetailsPage(
                       walletPk: walletWithDetails.wallet.walletPk)),
-          closedColor: getColor(context, "lightDarkAccentHeavyLight"),
+          closedColor: ProTokens.of(context).surface,
           button: (openContainer) {
             return Tappable(
               color: Colors.transparent,
@@ -437,7 +434,7 @@ class WalletEntryRow extends StatelessWidget {
                                                 : walletWithDetails.wallet.name,
                                             style: TextStyle(
                                               fontSize: 18,
-                                              color: getColor(context, "black"),
+                                              color: ProTokens.of(context).textPrimary,
                                               fontFamily:
                                                   getResolvedFontFamily(),
                                               fontFamilyFallback: ['Inter'],
@@ -453,8 +450,7 @@ class WalletEntryRow extends StatelessWidget {
                                                   ")",
                                               style: TextStyle(
                                                 fontSize: 15,
-                                                color: getColor(
-                                                    context, "textLight"),
+                                                color: ProTokens.of(context).textSecondary,
                                                 fontFamily:
                                                     getResolvedFontFamily(),
                                                 fontFamilyFallback: ['Inter'],
@@ -489,8 +485,7 @@ class WalletEntryRow extends StatelessWidget {
                   openContainer();
                 } else {
                   setPrimaryWallet(walletWithDetails.wallet.walletPk,
-                      allWallets:
-                          Provider.of<AllWallets>(context, listen: false));
+                      allWallets: ref.read(allWalletsOrEmptyProvider));
                 }
               },
               onLongPress: () async {
@@ -546,7 +541,7 @@ class _SecuritiesBadgePill extends StatelessWidget {
   }
 }
 
-class AmountAccount extends StatelessWidget {
+class AmountAccount extends riverpod.ConsumerWidget {
   const AmountAccount({
     required this.walletWithDetails,
     required this.textAlign,
@@ -561,7 +556,8 @@ class AmountAccount extends StatelessWidget {
   final double? overrideAmount;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, riverpod.WidgetRef ref) {
+    final allWallets = ref.watch(allWalletsOrEmptyProvider);
     final double rawTotal =
         overrideAmount ?? (walletWithDetails.totalSpent ?? 0);
     double? roundedWalletWithTotal = (double.tryParse(
@@ -570,11 +566,11 @@ class AmountAccount extends StatelessWidget {
     Color textColor =
         appStateSettings["accountColorfulAmountsWithArrows"] == true
             ? roundedWalletWithTotal == 0
-                ? getColor(context, "black")
+                ? ProTokens.of(context).textPrimary
                 : rawTotal > 0
-                    ? getColor(context, "incomeAmount")
-                    : getColor(context, "expenseAmount")
-            : getColor(context, "black");
+                    ? ProTokens.of(context).income
+                    : ProTokens.of(context).expense
+            : ProTokens.of(context).textPrimary;
     double finalTotal =
         appStateSettings["accountColorfulAmountsWithArrows"] == true
             ? rawTotal.abs()
@@ -606,13 +602,13 @@ class AmountAccount extends StatelessWidget {
             return TextFont(
               textAlign: textAlign,
               text: convertToMoney(
-                Provider.of<AllWallets>(context),
+                allWallets,
                 number,
                 finalNumber: finalTotal,
                 currencyKey: walletWithDetails.wallet.currency,
                 decimals: walletWithDetails.wallet.decimals,
                 addCurrencyName:
-                    Provider.of<AllWallets>(context).allContainSameCurrency() ==
+                    allWallets.allContainSameCurrency() ==
                         false,
               ),
               textColor: textColor,

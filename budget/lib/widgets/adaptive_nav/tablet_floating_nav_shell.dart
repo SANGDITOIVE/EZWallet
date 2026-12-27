@@ -27,7 +27,7 @@ import 'package:budget/widgets/adaptive_nav/tablet_nav_skin.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 
 /// Current root stacked index mirrored for the tablet Dock so selection is
 /// always derived from navigation state rather than separate sidebar memory.
@@ -293,7 +293,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
       BubbleItemData(
         id: 'add_expense',
         label: 'expense'.tr(),
-        icon: pro != null ? LucideIcons.trendingDown : Icons.trending_down_rounded,
+        icon: pro != null ? EzLucide.trendingDown : Icons.trending_down_rounded,
         accentColor: expenseColor,
         onTap: () {
           final BuildContext? ctx = navCtx();
@@ -304,7 +304,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
       BubbleItemData(
         id: 'add_income',
         label: 'income'.tr(),
-        icon: pro != null ? LucideIcons.trendingUp : Icons.trending_up_rounded,
+        icon: pro != null ? EzLucide.trendingUp : Icons.trending_up_rounded,
         accentColor: incomeColor,
         onTap: () {
           final BuildContext? ctx = navCtx();
@@ -315,7 +315,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
       BubbleItemData(
         id: 'add_transfer',
         label: 'transfer'.tr(),
-        icon: pro != null ? LucideIcons.arrowLeftRight : Icons.swap_horiz_rounded,
+        icon: pro != null ? EzLucide.arrowLeftRight : Icons.swap_horiz_rounded,
         accentColor: transferColor,
         onTap: () {
           final BuildContext? ctx = navCtx();
@@ -326,7 +326,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
       BubbleItemData(
         id: 'add_scan',
         label: isVi ? 'Quét HĐ' : 'Scan',
-        icon: pro != null ? LucideIcons.camera : Icons.camera_alt_rounded,
+        icon: pro != null ? EzLucide.camera : Icons.camera_alt_rounded,
         onTap: () {
           final BuildContext? ctx = navCtx();
           if (ctx == null) return;
@@ -339,7 +339,7 @@ class _AdaptiveNavShellState extends State<AdaptiveNavShell>
       BubbleItemData(
         id: 'add_voice',
         label: isVi ? 'Giọng nói' : 'Voice',
-        icon: pro != null ? LucideIcons.mic : Icons.mic_rounded,
+        icon: pro != null ? EzLucide.mic : Icons.mic_rounded,
         accentColor: const Color(0xFFDC2626),
         dismissOnTap: false,
         isActive: _voiceController.isActive,

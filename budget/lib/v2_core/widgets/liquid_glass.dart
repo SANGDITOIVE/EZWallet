@@ -166,7 +166,7 @@ class LiquidGlassSurface extends StatelessWidget {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final BorderRadius radius =
         customBorderRadius ?? BorderRadius.circular(borderRadius);
-    final Color effectiveTint = tintColor ?? NotionColors.notionBlue;
+    final Color effectiveTint = tintColor ?? Color(0xFF0075DE);
 
     final List<Color> bodyColors;
     final List<Color> rimColors;
@@ -340,7 +340,7 @@ class LiquidGlassCircle extends StatelessWidget {
     super.key,
     required this.diameter,
     required this.child,
-    this.tintColor = NotionColors.notionBlue,
+    this.tintColor = const Color(0xFF0075DE),
     this.blurSigma = 2.2,
     this.isPressed = false,
     this.isDarkOverride,

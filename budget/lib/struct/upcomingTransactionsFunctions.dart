@@ -60,9 +60,7 @@ Future createNewSubscriptionTransaction(
           SnackbarMessage(
             title: "end-date-reached".tr(),
             description: "for".tr().capitalizeFirst + " " + transactionName,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.event_available_outlined
-                : Icons.event_available_rounded,
+            icon: Icons.event_available_rounded,
           ),
         );
         return;
@@ -92,9 +90,7 @@ Future createNewSubscriptionTransaction(
             SnackbarMessage(
               title: "goal-reached".tr(),
               description: "for".tr().capitalizeFirst + " " + objective.name,
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.event_available_outlined
-                  : Icons.event_available_rounded,
+              icon: Icons.event_available_rounded,
             ),
           );
           return;
@@ -120,9 +116,7 @@ Future createNewSubscriptionTransaction(
           description: "created-new-for".tr() +
               " " +
               getWordedDateShort(newDate, lowerCaseTodayTomorrow: true),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.event_repeat_outlined
-              : Icons.event_repeat_rounded,
+          icon: Icons.event_repeat_rounded,
           onTap: () {
             pushRoute(
               context,
@@ -245,9 +239,7 @@ Future openPayPopup(
               includeYear: transaction.endDate?.year != DateTime.now().year);
   return await openPopup(
     context,
-    icon: appStateSettings["outlinedIcons"]
-        ? Icons.check_circle_outlined
-        : Icons.check_circle_rounded,
+    icon: Icons.check_circle_rounded,
     title: (transaction.income ? "deposit".tr() : "pay".tr()) + "?",
     subtitle: transactionName,
     description: (transaction.income
@@ -368,9 +360,7 @@ Future openPayDebtCreditPopup(
   String transactionName = await getTransactionLabel(transaction);
   return await openPopup(
     context,
-    icon: appStateSettings["outlinedIcons"]
-        ? Icons.check_circle_outlined
-        : Icons.check_circle_rounded,
+    icon: Icons.check_circle_rounded,
     title: (transaction.type == TransactionSpecialType.credit
             ? "collect".tr()
             : transaction.type == TransactionSpecialType.debt
@@ -522,9 +512,7 @@ Future openRemoveSkipPopup(
   String transactionName = await getTransactionLabel(transaction);
   return await openPopup(
     context,
-    icon: appStateSettings["outlinedIcons"]
-        ? Icons.unpublished_outlined
-        : Icons.unpublished_rounded,
+    icon: Icons.unpublished_rounded,
     title: "remove-skip".tr() + "?",
     subtitle: transactionName,
     description: "remove-skip-description".tr(),
@@ -551,9 +539,7 @@ Future openUnpayPopup(
 }) async {
   String transactionName = await getTransactionLabel(transaction);
   return await openPopup(context,
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.unpublished_outlined
-          : Icons.unpublished_rounded,
+      icon: Icons.unpublished_rounded,
       title: "remove-payment".tr() + "?",
       subtitle: transactionName,
       description: "remove-payment-description".tr(),
@@ -586,9 +572,7 @@ Future openUnpayDebtCreditPopup(
   String transactionName = await getTransactionLabel(transaction);
   return await openPopup(
     context,
-    icon: appStateSettings["outlinedIcons"]
-        ? Icons.unpublished_outlined
-        : Icons.unpublished_rounded,
+    icon: Icons.unpublished_rounded,
     title: "remove-payment".tr() + "?",
     subtitle: transactionName,
     description: "remove-payment-description".tr(),

@@ -36,6 +36,7 @@ class OfficialPluginEntry {
   final String packageSha256;
   final int sizeBytes;
   final String signature;
+  final PluginKind kind;
 
   const OfficialPluginEntry({
     required this.id,
@@ -51,6 +52,7 @@ class OfficialPluginEntry {
     required this.packageSha256,
     required this.sizeBytes,
     required this.signature,
+    this.kind = PluginKind.app,
   });
 
   bool get hasNetworkAccess =>
@@ -106,6 +108,7 @@ class OfficialPluginEntry {
       packageSha256: _str(json, 'packageSha256').toLowerCase(),
       sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
       signature: _str(json, 'signature'),
+      kind: PluginKind.fromWire(json['kind'] as String?),
     );
   }
 

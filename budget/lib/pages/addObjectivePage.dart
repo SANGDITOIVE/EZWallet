@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addCategoryPage.dart';
@@ -5,7 +6,6 @@ import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/objectivesListPage.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -392,9 +392,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
       }
       Future.delayed(Duration.zero, () async {
         if (widget.objective == null) {
-          bool result = await premiumPopupObjectives(context,
-              objectiveType: objectiveType);
-          if (result == true && objectiveType != ObjectiveType.loan) {
+          if (objectiveType != ObjectiveType.loan) {
             openBottomSheet(
               context,
               fullSnap: false,
@@ -437,10 +435,10 @@ class _AddObjectivePageState extends State<AddObjectivePage>
   Widget _buildLoanFormCard(BuildContext context, {required Widget child}) {
     return Container(
       decoration: BoxDecoration(
-        color: getColor(context, "lightDarkAccentHeavyLight"),
+        color: ProTokens.of(context).surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: getColor(context, "black").withOpacity(0.07),
+          color: ProTokens.of(context).textPrimary.withOpacity(0.07),
           width: 1,
         ),
       ),
@@ -492,7 +490,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   TextFont(
                     text: label,
                     fontSize: 12,
-                    textColor: getColor(context, "black").withOpacity(0.55),
+                    textColor: ProTokens.of(context).textPrimary.withOpacity(0.55),
                     maxLines: 1,
                   ),
                   SizedBox(height: 2),
@@ -502,8 +500,8 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                     fontWeight:
                         isPlaceholder ? FontWeight.normal : FontWeight.w600,
                     textColor: isPlaceholder
-                        ? getColor(context, "black").withOpacity(0.4)
-                        : getColor(context, "black"),
+                        ? ProTokens.of(context).textPrimary.withOpacity(0.4)
+                        : ProTokens.of(context).textPrimary,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -516,7 +514,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
               Icon(
                 Icons.chevron_right_rounded,
                 size: 20,
-                color: getColor(context, "black").withOpacity(0.35),
+                color: ProTokens.of(context).textPrimary.withOpacity(0.35),
               ),
           ],
         ),
@@ -528,8 +526,8 @@ class _AddObjectivePageState extends State<AddObjectivePage>
     final AllWallets allWallets = Provider.of<AllWallets>(context);
     final TransactionWallet? currentWallet =
         allWallets.indexedByPk[selectedWalletPk];
-    final Color greenColor = getColor(context, "incomeAmount");
-    final Color redColor = getColor(context, "expenseAmount");
+    final Color greenColor = ProTokens.of(context).income;
+    final Color redColor = ProTokens.of(context).expense;
     final Color activeDirectionColor = selectedIncome ? greenColor : redColor;
     final String? currencyKey = currentWallet?.currency;
     final String formattedAmount = convertToMoney(
@@ -575,7 +573,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   size: 18,
                   color: isSelected
                       ? accent
-                      : getColor(context, "black").withOpacity(0.55),
+                      : ProTokens.of(context).textPrimary.withOpacity(0.55),
                 ),
                 SizedBox(width: 6),
                 Flexible(
@@ -585,7 +583,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                     textColor: isSelected
                         ? accent
-                        : getColor(context, "black").withOpacity(0.65),
+                        : ProTokens.of(context).textPrimary.withOpacity(0.65),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -612,7 +610,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   Container(
                     padding: const EdgeInsetsDirectional.all(4),
                     decoration: BoxDecoration(
-                      color: getColor(context, "black").withOpacity(0.05),
+                      color: ProTokens.of(context).textPrimary.withOpacity(0.05),
                       borderRadius: BorderRadius.circular(15),
                     ),
                     child: Row(
@@ -654,7 +652,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                   : "loans.direction-borrowed-hint".tr(),
                           fontSize: 12.5,
                           textColor:
-                              getColor(context, "black").withOpacity(0.65),
+                              ProTokens.of(context).textPrimary.withOpacity(0.65),
                           maxLines: 2,
                         ),
                       ),
@@ -730,7 +728,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                               fontSize: selectedAmount == 0 ? 22 : 34,
                               fontWeight: FontWeight.bold,
                               textColor: selectedAmount == 0
-                                  ? getColor(context, "black").withOpacity(0.35)
+                                  ? ProTokens.of(context).textPrimary.withOpacity(0.35)
                                   : activeDirectionColor,
                               maxLines: 1,
                               autoSizeText: true,
@@ -754,7 +752,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                 child: TextFont(
                                   text: "loans.current-principal-edit-hint".tr(),
                                   fontSize: 13,
-                                  textColor: getColor(context, "black")
+                                  textColor: ProTokens.of(context).textPrimary
                                       .withOpacity(0.68),
                                   maxLines: 3,
                                 ),
@@ -795,7 +793,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                           SizedBox(height: 10),
                           Divider(
                             height: 1,
-                            color: getColor(context, "black").withOpacity(0.07),
+                            color: ProTokens.of(context).textPrimary.withOpacity(0.07),
                           ),
                           SizedBox(height: 6),
                           Tappable(
@@ -819,7 +817,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                     text: "loans.total-offset-section".tr(),
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
-                                    textColor: getColor(context, "black")
+                                    textColor: ProTokens.of(context).textPrimary
                                         .withOpacity(0.75),
                                   ),
                                   Icon(
@@ -827,7 +825,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                         ? Icons.keyboard_arrow_up_rounded
                                         : Icons.keyboard_arrow_down_rounded,
                                     size: 20,
-                                    color: getColor(context, "black")
+                                    color: ProTokens.of(context).textPrimary
                                         .withOpacity(0.5),
                                   ),
                                 ],
@@ -913,7 +911,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                             fontSize: 13,
                                             textAlign: TextAlign.center,
                                             textColor:
-                                                getColor(context, "black")
+                                                ProTokens.of(context).textPrimary
                                                     .withOpacity(0.55),
                                             maxLines: 3,
                                           );
@@ -947,7 +945,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                     text: "loans.person-or-name".tr(),
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    textColor: getColor(context, "black").withOpacity(0.6),
+                    textColor: ProTokens.of(context).textPrimary.withOpacity(0.6),
                   ),
                   SizedBox(height: 8),
                   Row(
@@ -1007,7 +1005,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   Divider(
                     height: 1,
                     indent: 60,
-                    color: getColor(context, "black").withOpacity(0.07),
+                    color: ProTokens.of(context).textPrimary.withOpacity(0.07),
                   ),
                   _buildLoanDetailRow(
                     context: context,
@@ -1029,7 +1027,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                               Icons.close_rounded,
                               size: 19,
                               color:
-                                  getColor(context, "black").withOpacity(0.5),
+                                  ProTokens.of(context).textPrimary.withOpacity(0.5),
                             ),
                             onPressed: () {
                               setSelectedEndDate(null);
@@ -1040,7 +1038,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   Divider(
                     height: 1,
                     indent: 60,
-                    color: getColor(context, "black").withOpacity(0.07),
+                    color: ProTokens.of(context).textPrimary.withOpacity(0.07),
                   ),
                 ],
                 _buildLoanDetailRow(
@@ -1065,7 +1063,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   Divider(
                     height: 1,
                     indent: 60,
-                    color: getColor(context, "black").withOpacity(0.07),
+                    color: ProTokens.of(context).textPrimary.withOpacity(0.07),
                   ),
                   _buildLoanDetailRow(
                     context: context,
@@ -1100,7 +1098,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   Divider(
                     height: 1,
                     indent: 60,
-                    color: getColor(context, "black").withOpacity(0.07),
+                    color: ProTokens.of(context).textPrimary.withOpacity(0.07),
                   ),
                   Padding(
                     padding:
@@ -1112,7 +1110,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                           text: "loans.note-optional".tr(),
                           fontSize: 12,
                           textColor:
-                              getColor(context, "black").withOpacity(0.55),
+                              ProTokens.of(context).textPrimary.withOpacity(0.55),
                         ),
                         SizedBox(height: 6),
                         TextInput(
@@ -1136,7 +1134,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   Divider(
                     height: 1,
                     indent: 60,
-                    color: getColor(context, "black").withOpacity(0.07),
+                    color: ProTokens.of(context).textPrimary.withOpacity(0.07),
                   ),
                   Padding(
                     padding: const EdgeInsetsDirectional.symmetric(
@@ -1174,7 +1172,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                               TextFont(
                                 text: "loans.difference-mode-hint".tr(),
                                 fontSize: 11.5,
-                                textColor: getColor(context, "black")
+                                textColor: ProTokens.of(context).textPrimary
                                     .withOpacity(0.55),
                                 maxLines: 2,
                               ),
@@ -1221,7 +1219,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                         text: "loans.appearance-optional".tr(),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        textColor: getColor(context, "black").withOpacity(0.6),
+                        textColor: ProTokens.of(context).textPrimary.withOpacity(0.6),
                       ),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -1233,7 +1231,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                   const EdgeInsetsDirectional.only(end: 6),
                               child: Tappable(
                                 borderRadius: 999,
-                                color: getColor(context, "black")
+                                color: ProTokens.of(context).textPrimary
                                     .withOpacity(0.06),
                                 onTap: () {
                                   setState(() {
@@ -1251,7 +1249,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                   child: Icon(
                                     Icons.close_rounded,
                                     size: 15,
-                                    color: getColor(context, "black")
+                                    color: ProTokens.of(context).textPrimary
                                         .withOpacity(0.65),
                                   ),
                                 ),
@@ -1402,9 +1400,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                   label: widget.objective?.type == ObjectiveType.loan
                       ? "delete-loan".tr()
                       : "delete-goal".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.delete_outlined
-                      : Icons.delete_rounded,
+                  icon: Icons.delete_rounded,
                   action: () {
                     deleteObjectivePopup(
                       context,
@@ -1599,9 +1595,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                           });
                           determineBottomButton();
                         },
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.hourglass_empty_outlined
-                            : Icons.hourglass_empty_rounded,
+                        icon: Icons.hourglass_empty_rounded,
                         color: isDifferenceOnlyLoan == false
                             ? null
                             : Theme.of(context).colorScheme.tertiaryContainer,
@@ -1810,16 +1804,12 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                     padding:
                                         const EdgeInsetsDirectional.symmetric(
                                             horizontal: 20 - 5.0),
-                                    iconData: appStateSettings["outlinedIcons"]
-                                        ? Icons.exposure_outlined
-                                        : Icons.exposure_rounded,
+                                    iconData: Icons.exposure_rounded,
                                     iconScale: 1,
                                     text: "total-offset".tr(),
                                     infoButton: IconButtonScaled(
                                       iconData:
-                                          appStateSettings["outlinedIcons"]
-                                              ? Icons.info_outlined
-                                              : Icons.info_outline_rounded,
+                                          Icons.info_outline_rounded,
                                       iconSize: 16,
                                       scale: 1.6,
                                       onTap: () {
@@ -1829,9 +1819,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                           description:
                                               "total-offset-description".tr(),
                                           icon:
-                                              appStateSettings["outlinedIcons"]
-                                                  ? Icons.exposure_outlined
-                                                  : Icons.exposure_rounded,
+                                              Icons.exposure_rounded,
                                           onSubmit: () {
                                             popRoute(context);
                                           },
@@ -1938,8 +1926,7 @@ class _AddObjectivePageState extends State<AddObjectivePage>
                                                   ),
                                               fontSize: 14.5,
                                               textAlign: TextAlign.center,
-                                              textColor: getColor(
-                                                  context, "textLight"),
+                                              textColor: ProTokens.of(context).textSecondary,
                                               maxLines: 4,
                                             );
                                           },
@@ -1987,9 +1974,7 @@ class SelectObjectiveTypePopup extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 20),
                   text: "savings-goal".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.savings_outlined
-                      : Icons.savings_rounded,
+                  iconData: Icons.savings_rounded,
                   onTap: () {
                     setObjectiveIncome(true);
                     popRoute(context);
@@ -2026,9 +2011,7 @@ class SelectObjectiveTypePopup extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 20),
                   text: "expense-goal".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.request_quote_outlined
-                      : Icons.request_quote_rounded,
+                  iconData: Icons.request_quote_rounded,
                   onTap: () async {
                     setObjectiveIncome(false);
                     popRoute(context);
@@ -2174,9 +2157,7 @@ class _InstallmentObjectivePopupState extends State<InstallmentObjectivePopup> {
     Widget editTransferDetails = Column(
       children: [
         TextInput(
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.title_outlined
-              : Icons.title_rounded,
+          icon: Icons.title_rounded,
           autoFocus: false,
           onChanged: (text) async {
             selectedTitle = text;
@@ -2463,9 +2444,7 @@ class _InstallmentObjectivePopupState extends State<InstallmentObjectivePopup> {
                         title: "cannot-create-installment".tr(),
                         description:
                             "missing-installment-period-and-amount".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.warning_amber_outlined
-                            : Icons.warning_amber_rounded,
+                        icon: Icons.warning_amber_rounded,
                       ),
                     );
                   },

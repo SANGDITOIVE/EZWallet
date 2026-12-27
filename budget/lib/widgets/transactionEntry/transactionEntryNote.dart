@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -40,13 +41,13 @@ class TransactionEntryNote extends StatelessWidget {
       margin: EdgeInsetsDirectional.symmetric(horizontal: 15),
       decoration: BoxDecoration(
         borderRadius: BorderRadiusDirectional.circular(10),
-        color: getColor(context, "lightDarkAccent"),
+        color: ProTokens.of(context).bgElevated,
         boxShadow: boxShadowCheck(
           [
             BoxShadow(
               color: Theme.of(context).brightness == Brightness.light
-                  ? getColor(context, "shadowColorLight").withOpacity(0.12)
-                  : getColor(context, "shadowColorLight").withOpacity(0.1),
+                  ? ProTokens.of(context).shadowAmbient.color.withOpacity(0.12)
+                  : ProTokens.of(context).shadowAmbient.color.withOpacity(0.1),
               blurRadius: 6,
               offset: Offset(0, 4),
               spreadRadius: 4,
@@ -55,7 +56,7 @@ class TransactionEntryNote extends StatelessWidget {
         ),
       ),
       textStyle: TextStyle(
-        color: getColor(context, "black"),
+        color: ProTokens.of(context).textPrimary,
         fontFamily: getResolvedFontFamily(),
         fontFamilyFallback: ['Inter'],
       ),
@@ -74,9 +75,7 @@ class TransactionEntryNote extends StatelessWidget {
                 padding: 2,
               )
             : Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.sticky_note_2_outlined
-                    : Icons.sticky_note_2_rounded,
+                Icons.sticky_note_2_rounded,
                 size: 22,
                 color: iconColor,
               ),

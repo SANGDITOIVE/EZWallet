@@ -1,0 +1,16 @@
+{
+  "id": "font-pack-dm-sans",
+  "name": "Font DM Sans",
+  "version": "1.0.0",
+  "kind": "font_pack",
+  "description": "Kiểu chữ sans-serif tối giản chuẩn ứng dụng tài chính hiện đại.",
+  "author": "EZWallet",
+  "entry": "pack.json",
+  "permissions": [],
+  "networkDomains": [],
+  "pack": {
+    "fontFamily": "DMSans",
+    "regular": "fonts/DMSans-Regular.ttf",
+    "bold": "fonts/DMSans-Bold.ttf"
+  }
+}

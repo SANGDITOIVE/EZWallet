@@ -77,7 +77,7 @@ class _HomePagePieChartState extends State<HomePagePieChart>
           },
           color: pro != null
               ? Colors.transparent
-              : getColor(context, "lightDarkAccentHeavyLight"),
+              : ProTokens.of(context).surface,
           child: LayoutBuilder(builder: (context, constraints) {
                 if (constraints.maxWidth < 320 * 2 + 50) {
                   return Padding(
@@ -210,8 +210,8 @@ class IncomeOutcomeArrowPageIndicator extends StatelessWidget {
               width: 30,
               isIncome: isIncome,
               color: isIncome
-                  ? getColor(context, "incomeAmount")
-                  : getColor(context, "expenseAmount"),
+                  ? ProTokens.of(context).income
+                  : ProTokens.of(context).expense,
             ),
           ),
         );
@@ -408,8 +408,8 @@ class _PieChartHomeAndCategorySummaryState
                               s.subCategorySpendingIndexedByMainCategoryPk,
                           todayPercent: 0,
                           overSpentColor: category.total > 0
-                              ? getColor(context, "incomeAmount")
-                              : getColor(context, "expenseAmount"),
+                              ? ProTokens.of(context).income
+                              : ProTokens.of(context).expense,
                           showIncomeExpenseIcons: true,
                           onLongPress: (TransactionCategory category,
                               CategoryBudgetLimit? categoryBudgetLimit) {
@@ -538,8 +538,7 @@ class _PieChartHomeAndCategorySummaryState
                                                 });
                                               }
                                             },
-                                            middleColor: getColor(context,
-                                                "lightDarkAccentHeavyLight"),
+                                            middleColor: ProTokens.of(context).surface,
                                           ),
                                         ),
                                         if (snapshot.data!.length <= 0)

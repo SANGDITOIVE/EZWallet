@@ -1078,9 +1078,9 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
           ),
         ],
         const SizedBox(height: 16),
-        const SettingGroupCard(
-          title: 'Giọng nói (Offline)',
-          children: <Widget>[
+        SettingGroupCard(
+          title: 'voice.section_title'.tr(),
+          children: const <Widget>[
             Padding(
               padding: EdgeInsets.all(16),
               child: VoiceSettingsSection(),

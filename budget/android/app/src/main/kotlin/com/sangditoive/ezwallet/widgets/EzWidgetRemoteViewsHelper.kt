@@ -271,89 +271,22 @@ object EzWidgetRemoteViewsHelper {
     }
 
     private fun applyThemeChrome(views: RemoteViews, type: EzWidgetType, palette: EzWidgetPalette) {
-        val bgRes = when (palette.theme) {
-            EzWidgetTheme.MATERIAL -> when (type) {
-                EzWidgetType.ADD_TRANSACTION,
-                EzWidgetType.WEEKLY_SPENDING -> R.drawable.ez_card_material_yellow
-                EzWidgetType.TRANSFER,
-                EzWidgetType.SAVINGS_GOAL -> R.drawable.ez_card_material_mint
-                EzWidgetType.TODAY_SPENDING,
-                EzWidgetType.LOANS -> R.drawable.ez_card_material_lavender
-                EzWidgetType.NET_WORTH,
-                EzWidgetType.SHORTCUTS,
-                EzWidgetType.DASHBOARD -> R.drawable.ez_card_material_blue
-                EzWidgetType.BUDGET,
-                EzWidgetType.CATEGORIES,
-                EzWidgetType.SUBSCRIPTIONS -> R.drawable.ez_card_material_peach
-                EzWidgetType.INCOME_EXPENSE,
-                EzWidgetType.MONTHLY_TREND -> R.drawable.ez_card_material_cream
-            }
-            EzWidgetTheme.GOLDEN -> R.drawable.ez_card_golden
-            EzWidgetTheme.RAINY -> R.drawable.ez_card_rainy
-            EzWidgetTheme.NIGHT -> R.drawable.ez_card_night
-        }
+        val bgRes = if (palette.isDark) R.drawable.ez_card_dark else R.drawable.ez_card_light
         views.setInt(R.id.ez_widget_container, "setBackgroundResource", bgRes)
-
-        if (palette.theme != EzWidgetTheme.MATERIAL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val artRes = when (palette.theme) {
-                EzWidgetTheme.GOLDEN -> R.drawable.ez_bg_golden
-                EzWidgetTheme.RAINY -> R.drawable.ez_bg_rainy
-                EzWidgetTheme.NIGHT -> R.drawable.ez_bg_night
-                EzWidgetTheme.MATERIAL -> 0
-            }
-            val strokeRes = when (palette.theme) {
-                EzWidgetTheme.GOLDEN -> R.drawable.ez_stroke_golden
-                EzWidgetTheme.RAINY -> R.drawable.ez_stroke_rainy
-                EzWidgetTheme.NIGHT -> R.drawable.ez_stroke_night
-                EzWidgetTheme.MATERIAL -> 0
-            }
-            views.setImageViewResource(R.id.ez_widget_bg_art, artRes)
-            views.setViewVisibility(R.id.ez_widget_bg_art, View.VISIBLE)
-            views.setImageViewResource(R.id.ez_widget_stroke_overlay, strokeRes)
-            views.setViewVisibility(R.id.ez_widget_stroke_overlay, View.VISIBLE)
-        } else {
-            views.setViewVisibility(R.id.ez_widget_bg_art, View.GONE)
-            views.setViewVisibility(R.id.ez_widget_stroke_overlay, View.GONE)
-        }
+        views.setViewVisibility(R.id.ez_widget_bg_art, View.GONE)
+        views.setViewVisibility(R.id.ez_widget_stroke_overlay, View.GONE)
     }
 
-    private fun subcardBgRes(theme: EzWidgetTheme): Int = when (theme) {
-        EzWidgetTheme.MATERIAL -> R.drawable.ez_subcard_material
-        EzWidgetTheme.GOLDEN -> R.drawable.ez_subcard_golden
-        EzWidgetTheme.RAINY -> R.drawable.ez_subcard_rainy
-        EzWidgetTheme.NIGHT -> R.drawable.ez_subcard_night
-    }
+    private fun subcardBgRes(theme: EzWidgetTheme): Int =
+        if (theme == EzWidgetTheme.DARK) R.drawable.ez_subcard_dark else R.drawable.ez_subcard_light
 
-    private fun pillBgRes(theme: EzWidgetTheme): Int = when (theme) {
-        EzWidgetTheme.MATERIAL -> R.drawable.ez_pill_blue
-        EzWidgetTheme.GOLDEN -> R.drawable.ez_pill_mint
-        EzWidgetTheme.RAINY -> R.drawable.ez_pill_rainy
-        EzWidgetTheme.NIGHT -> R.drawable.ez_pill_night
-    }
+    private fun pillBgRes(theme: EzWidgetTheme): Int =
+        if (theme == EzWidgetTheme.DARK) R.drawable.ez_pill_dark else R.drawable.ez_pill_light
 
     private fun bindHeader(views: RemoteViews, title: String, palette: EzWidgetPalette, showCornerBadge: Boolean = true) {
         views.setTextViewText(R.id.ez_title, title)
         views.setTextColor(R.id.ez_title, palette.textPrimary)
-        if (!showCornerBadge || palette.theme == EzWidgetTheme.MATERIAL) {
-            views.setViewVisibility(R.id.ez_corner_badge, View.GONE)
-            return
-        }
-        views.setViewVisibility(R.id.ez_corner_badge, View.VISIBLE)
-        when (palette.theme) {
-            EzWidgetTheme.GOLDEN -> {
-                views.setImageViewResource(R.id.ez_corner_badge, R.drawable.ez_crown_badge)
-                views.setInt(R.id.ez_corner_badge, "setColorFilter", Color.TRANSPARENT)
-            }
-            EzWidgetTheme.RAINY -> {
-                views.setImageViewResource(R.id.ez_corner_badge, R.drawable.ez_ic_umbrella)
-                views.setInt(R.id.ez_corner_badge, "setColorFilter", palette.textPrimary)
-            }
-            EzWidgetTheme.NIGHT -> {
-                views.setImageViewResource(R.id.ez_corner_badge, R.drawable.ez_ic_moon_star)
-                views.setInt(R.id.ez_corner_badge, "setColorFilter", palette.primary)
-            }
-            EzWidgetTheme.MATERIAL -> Unit
-        }
+        views.setViewVisibility(R.id.ez_corner_badge, View.GONE)
     }
 
     private fun bindEmptyState(views: RemoteViews, message: String, palette: EzWidgetPalette) {
@@ -380,15 +313,8 @@ object EzWidgetRemoteViewsHelper {
 
     // #1 Add Transaction
     private fun bindAddTx(views: RemoteViews, palette: EzWidgetPalette, snapshot: EzWidgetSnapshot, widthDp: Int) {
-        val circleBg = when (palette.theme) {
-            EzWidgetTheme.MATERIAL -> R.drawable.ez_circle_material_primary
-            EzWidgetTheme.GOLDEN -> R.drawable.ez_circle_golden_primary
-            else -> R.drawable.ez_circle_plain_primary
-        }
-        views.setInt(R.id.ez_add_circle_bg, "setBackgroundResource", circleBg)
-        val plusTint = if (palette.theme == EzWidgetTheme.NIGHT || palette.theme == EzWidgetTheme.GOLDEN) {
-            Color.parseColor("#1D2D44")
-        } else Color.WHITE
+        views.setInt(R.id.ez_add_circle_bg, "setBackgroundResource", R.drawable.ez_circle_plain_primary)
+        val plusTint = if (palette.isDark) Color.parseColor("#191919") else Color.WHITE
         views.setInt(R.id.ez_add_icon, "setColorFilter", plusTint)
         views.setTextViewText(R.id.ez_add_label, snapshot.str("w_add_tx"))
         views.setTextColor(R.id.ez_add_label, palette.textPrimary)
@@ -397,8 +323,7 @@ object EzWidgetRemoteViewsHelper {
 
     // #2 Transfer
     private fun bindTransfer(views: RemoteViews, palette: EzWidgetPalette, snapshot: EzWidgetSnapshot, widthDp: Int) {
-        val arrowColor = if (palette.theme == EzWidgetTheme.MATERIAL) palette.borderColor else palette.income
-        views.setInt(R.id.ez_transfer_icon, "setColorFilter", arrowColor)
+        views.setInt(R.id.ez_transfer_icon, "setColorFilter", palette.primary)
         views.setTextViewText(R.id.ez_transfer_label, snapshot.str("w_transfer"))
         views.setTextColor(R.id.ez_transfer_label, palette.textPrimary)
         views.setTextViewTextSize(R.id.ez_transfer_label, TypedValue.COMPLEX_UNIT_SP, if (widthDp >= 130) 13.5f else 12f)
@@ -475,35 +400,15 @@ object EzWidgetRemoteViewsHelper {
         }
         views.setTextViewTextSize(R.id.ez_nw_amount, TypedValue.COMPLEX_UNIT_SP, amtSp)
 
-        val subText = if (palette.theme != EzWidgetTheme.MATERIAL && !snapshot.netWorthDeltaLabel.isNullOrBlank()) {
-            if (config.hideAmounts) snapshot.netWorthCountLabel else snapshot.netWorthDeltaLabel
+        val subText = if (!snapshot.netWorthDeltaLabel.isNullOrBlank() && !config.hideAmounts) {
+            snapshot.netWorthDeltaLabel
         } else {
             snapshot.netWorthCountLabel
         }
         views.setTextViewText(R.id.ez_nw_pill, subText)
         views.setTextColor(R.id.ez_nw_pill, palette.chipText)
         views.setInt(R.id.ez_nw_pill, "setBackgroundResource", pillBgRes(palette.theme))
-
-        if (widthDp < 120 || palette.theme == EzWidgetTheme.MATERIAL) {
-            views.setViewVisibility(R.id.ez_nw_badge, View.GONE)
-        } else {
-            views.setViewVisibility(R.id.ez_nw_badge, View.VISIBLE)
-            when (palette.theme) {
-                EzWidgetTheme.GOLDEN -> {
-                    views.setImageViewResource(R.id.ez_nw_badge, R.drawable.ez_crown_badge)
-                    views.setInt(R.id.ez_nw_badge, "setColorFilter", Color.TRANSPARENT)
-                }
-                EzWidgetTheme.RAINY -> {
-                    views.setImageViewResource(R.id.ez_nw_badge, R.drawable.ez_ic_umbrella)
-                    views.setInt(R.id.ez_nw_badge, "setColorFilter", Color.parseColor("#2563EB"))
-                }
-                EzWidgetTheme.NIGHT -> {
-                    views.setImageViewResource(R.id.ez_nw_badge, R.drawable.ez_ic_moon_star)
-                    views.setInt(R.id.ez_nw_badge, "setColorFilter", palette.primary)
-                }
-                EzWidgetTheme.MATERIAL -> Unit
-            }
-        }
+        views.setViewVisibility(R.id.ez_nw_badge, View.GONE)
     }
 
     // #7 Income / Expense
@@ -519,44 +424,23 @@ object EzWidgetRemoteViewsHelper {
         val expStr = snapshot.maskIfHidden(snapshot.monthExpenseFormatted, config.hideAmounts)
         val balStr = snapshot.maskIfHidden(snapshot.monthBalanceFormatted, config.hideAmounts)
 
-        if (palette.theme == EzWidgetTheme.MATERIAL) {
-            views.setViewVisibility(R.id.ez_ie_cols, View.VISIBLE)
-            views.setViewVisibility(R.id.ez_ie_bars, View.GONE)
-            val valIds = listOf(R.id.ez_ie_val_0, R.id.ez_ie_val_1, R.id.ez_ie_val_2)
-            val lblIds = listOf(R.id.ez_ie_lbl_0, R.id.ez_ie_lbl_1, R.id.ez_ie_lbl_2)
-            val iconIds = listOf(R.id.ez_ie_icon_0, R.id.ez_ie_icon_1, R.id.ez_ie_icon_2)
-            val vals = listOf(incStr, expStr, balStr)
-            val lbls = listOf(snapshot.str("w_income"), snapshot.str("w_expense"), snapshot.str("w_balance"))
-            val cols = listOf(palette.income, palette.expense, palette.balance)
-            val valSp = if (widthDp < 170) 11.5f else 13.5f
+        views.setViewVisibility(R.id.ez_ie_cols, View.VISIBLE)
+        views.setViewVisibility(R.id.ez_ie_bars, View.GONE)
+        val valIds = listOf(R.id.ez_ie_val_0, R.id.ez_ie_val_1, R.id.ez_ie_val_2)
+        val lblIds = listOf(R.id.ez_ie_lbl_0, R.id.ez_ie_lbl_1, R.id.ez_ie_lbl_2)
+        val iconIds = listOf(R.id.ez_ie_icon_0, R.id.ez_ie_icon_1, R.id.ez_ie_icon_2)
+        val vals = listOf(incStr, expStr, balStr)
+        val lbls = listOf(snapshot.str("w_income"), snapshot.str("w_expense"), snapshot.str("w_balance"))
+        val cols = listOf(palette.income, palette.expense, palette.balance)
+        val valSp = if (widthDp < 170) 11.5f else 13.5f
 
-            for (i in 0 until 3) {
-                views.setInt(iconIds[i], "setColorFilter", cols[i])
-                views.setTextViewText(valIds[i], vals[i])
-                views.setTextColor(valIds[i], cols[i])
-                views.setTextViewTextSize(valIds[i], TypedValue.COMPLEX_UNIT_SP, valSp)
-                views.setTextViewText(lblIds[i], lbls[i])
-                views.setTextColor(lblIds[i], palette.textSecondary)
-            }
-        } else {
-            views.setViewVisibility(R.id.ez_ie_cols, View.GONE)
-            views.setViewVisibility(R.id.ez_ie_bars, View.VISIBLE)
-
-            val maxFlow = max(1.0, max(snapshot.monthIncomeRaw, kotlin.math.abs(snapshot.monthExpenseRaw)))
-            val incPct = ((snapshot.monthIncomeRaw / maxFlow) * 100).roundToInt().coerceIn(5, 100)
-            val expPct = ((kotlin.math.abs(snapshot.monthExpenseRaw) / maxFlow) * 100).roundToInt().coerceIn(5, 100)
-
-            views.setTextViewText(R.id.ez_ie_bar_lbl_0, snapshot.str("w_income"))
-            views.setTextColor(R.id.ez_ie_bar_lbl_0, palette.textSecondary)
-            views.setTextViewText(R.id.ez_ie_bar_val_0, incStr)
-            views.setTextColor(R.id.ez_ie_bar_val_0, palette.textPrimary)
-            views.setProgressBar(R.id.ez_ie_progress_0, 100, incPct, false)
-
-            views.setTextViewText(R.id.ez_ie_bar_lbl_1, snapshot.str("w_expense"))
-            views.setTextColor(R.id.ez_ie_bar_lbl_1, palette.textSecondary)
-            views.setTextViewText(R.id.ez_ie_bar_val_1, expStr)
-            views.setTextColor(R.id.ez_ie_bar_val_1, palette.textPrimary)
-            views.setProgressBar(R.id.ez_ie_progress_1, 100, expPct, false)
+        for (i in 0 until 3) {
+            views.setInt(iconIds[i], "setColorFilter", cols[i])
+            views.setTextViewText(valIds[i], vals[i])
+            views.setTextColor(valIds[i], cols[i])
+            views.setTextViewTextSize(valIds[i], TypedValue.COMPLEX_UNIT_SP, valSp)
+            views.setTextViewText(lblIds[i], lbls[i])
+            views.setTextColor(lblIds[i], palette.textSecondary)
         }
     }
 
@@ -742,25 +626,12 @@ object EzWidgetRemoteViewsHelper {
         )
         views.setImageViewBitmap(R.id.ez_goal_chart_img, chartBmp)
 
-        val showMascot = palette.theme == EzWidgetTheme.MATERIAL && widthDp >= 145
-        views.setViewVisibility(R.id.ez_goal_mascot, if (showMascot) View.VISIBLE else View.GONE)
-
-        if (palette.theme == EzWidgetTheme.GOLDEN) {
-            // Golden shows jar; move % pill text over center lightly or show reached below
-            views.setTextViewText(R.id.ez_goal_pct, "${pct.toInt()}%")
-            views.setTextColor(R.id.ez_goal_pct, Color.parseColor("#1C1917"))
-            views.setViewVisibility(R.id.ez_goal_reached, View.GONE)
-        } else {
-            views.setTextViewText(R.id.ez_goal_pct, "${pct.toInt()}%")
-            views.setTextColor(R.id.ez_goal_pct, palette.textPrimary)
-            if (showMascot) {
-                views.setViewVisibility(R.id.ez_goal_reached, View.GONE)
-            } else {
-                views.setTextViewText(R.id.ez_goal_reached, snapshot.str("w_reached"))
-                views.setTextColor(R.id.ez_goal_reached, palette.textSecondary)
-                views.setViewVisibility(R.id.ez_goal_reached, View.VISIBLE)
-            }
-        }
+        views.setViewVisibility(R.id.ez_goal_mascot, View.GONE)
+        views.setTextViewText(R.id.ez_goal_pct, "${pct.toInt()}%")
+        views.setTextColor(R.id.ez_goal_pct, palette.textPrimary)
+        views.setTextViewText(R.id.ez_goal_reached, snapshot.str("w_reached"))
+        views.setTextColor(R.id.ez_goal_reached, palette.textSecondary)
+        views.setViewVisibility(R.id.ez_goal_reached, View.VISIBLE)
 
         val curStr = snapshot.maskIfHidden(goal.currentFormatted, config.hideAmounts)
         val tgtStr = snapshot.maskIfHidden(goal.targetFormatted, config.hideAmounts)
@@ -982,14 +853,7 @@ object EzWidgetRemoteViewsHelper {
         }
         views.setTextViewTextSize(R.id.ez_dash_nw_amt, TypedValue.COMPLEX_UNIT_SP, nwSp)
 
-        val mascotRes = when (palette.theme) {
-            EzWidgetTheme.MATERIAL -> R.drawable.ez_mascot_material
-            EzWidgetTheme.GOLDEN -> R.drawable.ez_mascot_golden
-            EzWidgetTheme.RAINY -> R.drawable.ez_mascot_rainy
-            EzWidgetTheme.NIGHT -> R.drawable.ez_mascot_night
-        }
-        views.setImageViewResource(R.id.ez_dash_mascot, mascotRes)
-        views.setViewVisibility(R.id.ez_dash_mascot, if (widthDp < 140) View.GONE else View.VISIBLE)
+        views.setViewVisibility(R.id.ez_dash_mascot, View.GONE)
 
         // Quick Actions
         views.setTextViewText(R.id.ez_dash_qa_lbl, snapshot.str("w_quick_actions"))

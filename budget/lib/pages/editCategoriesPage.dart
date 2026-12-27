@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -86,9 +87,7 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
               DropdownItemMenu(
                 id: "add-category",
                 label: "add-category".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.add_outlined
-                    : Icons.add_rounded,
+                icon: Icons.add_rounded,
                 action: () => pushRoute(
                   context,
                   AddCategoryPage(
@@ -116,9 +115,7 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
               padding: const EdgeInsetsDirectional.only(bottom: 8.0),
               child: TextInput(
                 labelText: "search-categories-placeholder".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.search_outlined
-                    : Icons.search_rounded,
+                icon: Icons.search_rounded,
                 onSubmitted: (value) {
                   setState(() {
                     searchValue = value;
@@ -331,7 +328,7 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                                                     : "expense".tr(),
                                             fontSize: 14,
                                             textColor:
-                                                getColor(context, "black")
+                                                ProTokens.of(context).textPrimary
                                                     .withOpacity(0.65),
                                           ),
                                           TextFont(
@@ -351,7 +348,7 @@ class _EditCategoriesPageState extends State<EditCategoriesPage> {
                                                         .toLowerCase()),
                                             fontSize: 14,
                                             textColor:
-                                                getColor(context, "black")
+                                                ProTokens.of(context).textPrimary
                                                     .withOpacity(0.65),
                                           ),
                                         ],
@@ -501,17 +498,13 @@ class RefreshButtonState extends State<RefreshButton>
               child: widget.iconOnly == true
                   ? Icon(
                       widget.customIcon ??
-                          (appStateSettings["outlinedIcons"]
-                              ? Icons.refresh_outlined
-                              : Icons.refresh_rounded),
+                          (Icons.refresh_rounded),
                       color: Theme.of(context).colorScheme.secondary,
                     )
                   : IconButton(
                       padding: widget.padding ?? EdgeInsetsDirectional.all(15),
                       icon: Icon(widget.customIcon ??
-                          (appStateSettings["outlinedIcons"]
-                              ? Icons.refresh_outlined
-                              : Icons.refresh_rounded)),
+                          (Icons.refresh_rounded)),
                       color: Theme.of(context).colorScheme.secondary,
                       onPressed: () => _onTap(),
                       visualDensity: widget.visualDensity,
@@ -560,9 +553,7 @@ Future<DeletePopupAction?> deleteCategoryPopup(
         description: isSubCategory
             ? "delete-subcategory-merge-warning".tr()
             : "delete-category-merge-warning".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_outlined
-            : Icons.warning_rounded,
+        icon: Icons.warning_rounded,
         onCancel: () {
           popRoute(context, false);
         },
@@ -629,9 +620,7 @@ void mergeCategoryPopup(
               context,
               title: "merge-into".tr() + " " + category.name + "?",
               description: "merge-into-description-categories".tr(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.merge_outlined
-                  : Icons.merge_rounded,
+              icon: Icons.merge_rounded,
               onSubmit: () async {
                 popRoute(context, true);
               },
@@ -653,9 +642,7 @@ void mergeCategoryPopup(
                 openSnackbar(
                   SnackbarMessage(
                     title: "merged-category".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.merge_outlined
-                        : Icons.merge_rounded,
+                    icon: Icons.merge_rounded,
                     description: categoryOriginal.name + " → " + category.name,
                   ),
                 );
@@ -689,9 +676,7 @@ void mergeSubcategoryPopup(
               context,
               title: "merge-into".tr() + " " + subcategory.name + "?",
               description: "merge-into-description-subcategories".tr(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.merge_outlined
-                  : Icons.merge_rounded,
+              icon: Icons.merge_rounded,
               onSubmit: () async {
                 popRoute(context, true);
               },
@@ -713,9 +698,7 @@ void mergeSubcategoryPopup(
                 openSnackbar(
                   SnackbarMessage(
                     title: "merged-subcategory".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.merge_outlined
-                        : Icons.merge_rounded,
+                    icon: Icons.merge_rounded,
                     description:
                         subcategoryOriginal.name + " → " + subcategory.name,
                   ),
@@ -738,9 +721,7 @@ void makeMainCategoryPopup(
     context,
     title: "make-main-category-question".tr(),
     description: "make-main-category-description".tr(),
-    icon: appStateSettings["outlinedIcons"]
-        ? Icons.move_down_outlined
-        : Icons.move_down_rounded,
+    icon: Icons.move_down_rounded,
     onSubmit: () async {
       popRoute(context, true);
     },
@@ -761,9 +742,7 @@ void makeMainCategoryPopup(
       openSnackbar(
         SnackbarMessage(
           title: "main-category-created".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.inbox_outlined
-              : Icons.inbox_rounded,
+          icon: Icons.inbox_rounded,
           description: subcategoryOriginal.name,
         ),
       );
@@ -791,9 +770,7 @@ void makeSubCategoryPopup(
               context,
               title: "make-subcategory-of".tr() + " " + category.name + "?",
               description: "make-subcategory-description-categories".tr(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.move_up_outlined
-                  : Icons.move_up_rounded,
+              icon: Icons.move_up_rounded,
               onSubmit: () async {
                 popRoute(context, true);
               },
@@ -815,9 +792,7 @@ void makeSubCategoryPopup(
                 openSnackbar(
                   SnackbarMessage(
                     title: "subcategory-created".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.move_to_inbox_outlined
-                        : Icons.move_to_inbox_rounded,
+                    icon: Icons.move_to_inbox_rounded,
                     description: categoryOriginal.name + " → " + category.name,
                   ),
                 );

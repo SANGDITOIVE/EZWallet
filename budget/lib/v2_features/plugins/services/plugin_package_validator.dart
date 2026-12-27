@@ -7,10 +7,20 @@ import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-const int kMaxPluginArchiveBytes = 5 * 1024 * 1024; // 5 MB compressed
-const int kMaxPluginUncompressedBytes = 5 * 1024 * 1024; // 5 MB total
-const int kMaxPluginFileCount = 50;
+const int kMaxPluginArchiveBytes = 10 * 1024 * 1024; // 10 MB compressed (asset packs)
+const int kMaxPluginUncompressedBytes = 5 * 1024 * 1024; // 5 MB default (app/font_pack)
+const int kMaxIconPackUncompressedBytes = 10 * 1024 * 1024; // 10 MB for icon_pack
+const int kMaxPluginFileCount = 50; // default (app/font_pack)
+const int kMaxIconPackFileCount = 400; // for icon_pack
 const int kMaxPluginSingleFileBytes = 2 * 1024 * 1024; // 2 MB per file
+const Set<String> kAllowedAssetPackExtensions = {
+  '.ttf',
+  '.otf',
+  '.png',
+  '.webp',
+  '.svg',
+  '.json',
+};
 
 class ValidatedPluginPackage {
   final PluginManifest manifest;
@@ -81,10 +91,10 @@ class PluginPackageValidator {
         );
       }
 
-      if (files.length >= kMaxPluginFileCount) {
+      if (files.length >= kMaxIconPackFileCount) {
         throw const PluginValidationException(
           'TOO_MANY_FILES',
-          'Gói plugin vượt quá giới hạn $kMaxPluginFileCount tệp.',
+          'Gói plugin vượt quá giới hạn $kMaxIconPackFileCount tệp.',
         );
       }
 
@@ -101,10 +111,10 @@ class PluginPackageValidator {
       }
 
       totalBytes += fileBytes.length;
-      if (totalBytes > kMaxPluginUncompressedBytes) {
+      if (totalBytes > kMaxIconPackUncompressedBytes) {
         throw const PluginValidationException(
           'UNCOMPRESSED_SIZE_EXCEEDED',
-          'Tổng dung lượng sau giải nén vượt quá $kMaxPluginUncompressedBytes bytes.',
+          'Tổng dung lượng sau giải nén vượt quá $kMaxIconPackUncompressedBytes bytes.',
         );
       }
 
@@ -131,11 +141,63 @@ class PluginPackageValidator {
 
     final manifest = PluginManifest.fromJsonString(manifestStr);
 
-    if (!files.containsKey(manifest.entry)) {
+    final int maxFilesForKind = manifest.kind == PluginKind.iconPack
+        ? kMaxIconPackFileCount
+        : kMaxPluginFileCount;
+    final int maxBytesForKind = manifest.kind == PluginKind.iconPack
+        ? kMaxIconPackUncompressedBytes
+        : kMaxPluginUncompressedBytes;
+
+    if (files.length > maxFilesForKind) {
       throw PluginValidationException(
-        'MISSING_ENTRY_FILE',
-        'Không tìm thấy tệp khởi chạy "${manifest.entry}" trong gói plugin.',
+        'TOO_MANY_FILES',
+        'Gói plugin vượt quá giới hạn $maxFilesForKind tệp.',
       );
+    }
+    if (totalBytes > maxBytesForKind) {
+      throw PluginValidationException(
+        'UNCOMPRESSED_SIZE_EXCEEDED',
+        'Tổng dung lượng sau giải nén vượt quá $maxBytesForKind bytes.',
+      );
+    }
+
+    if (manifest.kind == PluginKind.app) {
+      if (!files.containsKey(manifest.entry)) {
+        throw PluginValidationException(
+          'MISSING_ENTRY_FILE',
+          'Không tìm thấy tệp khởi chạy "${manifest.entry}" trong gói plugin.',
+        );
+      }
+    } else {
+      for (final filePath in files.keys) {
+        if (filePath == 'manifest.json') continue;
+        final ext = p.extension(filePath).toLowerCase();
+        if (!kAllowedAssetPackExtensions.contains(ext)) {
+          throw PluginValidationException(
+            'DISALLOWED_ASSET_EXTENSION',
+            'Tệp "$filePath" có định dạng "$ext" không được phép trong gói tài nguyên.',
+          );
+        }
+      }
+      if (!files.containsKey(manifest.entry)) {
+        throw PluginValidationException(
+          'MISSING_ENTRY_FILE',
+          'Không tìm thấy tệp mô tả "${manifest.entry}" trong gói tài nguyên.',
+        );
+      }
+      // Validate referenced font/mapping files exist inside archive.
+      for (final key in const ['fontFile', 'regular', 'bold', 'mappingFile']) {
+        final ref = manifest.pack[key];
+        if (ref is String && ref.trim().isNotEmpty) {
+          final normRef = PluginManifest.normalizeEntryPath(ref.trim());
+          if (!files.containsKey(normRef)) {
+            throw PluginValidationException(
+              'MISSING_PACK_ASSET',
+              'Không tìm thấy tài nguyên "$normRef" được khai báo trong pack.$key.',
+            );
+          }
+        }
+      }
     }
 
     final packageSha256 = computeFileMapSha256(files);

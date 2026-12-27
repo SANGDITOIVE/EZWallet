@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/demoModeManager.dart';
@@ -14,6 +15,7 @@ import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/pages/plugin_webview_page.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_registry_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
@@ -599,14 +601,14 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   _sheetActionTile(
                     t,
                     icon: Icons.open_in_new_rounded,
-                    label: 'Mở tiện ích',
+                    label: 'plugins.open'.tr(),
                     onTap: () => Navigator.of(ctx).pop('open'),
                   ),
                 if (hasUpdate)
                   _sheetActionTile(
                     t,
                     icon: Icons.system_update_rounded,
-                    label: 'Cập nhật bản mới',
+                    label: 'plugins.update_new'.tr(),
                     color: t.income,
                     onTap: () => Navigator.of(ctx).pop('update'),
                   ),
@@ -616,7 +618,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   _sheetActionTile(
                     t,
                     icon: Icons.download_rounded,
-                    label: 'Cài lại',
+                    label: 'plugins.reinstall'.tr(),
                     onTap: () => Navigator.of(ctx).pop('reinstall'),
                   ),
                 if (!isMissing && !isRevoked)
@@ -631,14 +633,14 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                 _sheetActionTile(
                   t,
                   icon: Icons.info_outline_rounded,
-                  label: 'Thông tin & Quyền',
+                  label: 'plugins.info_permissions'.tr(),
                   onTap: () => Navigator.of(ctx).pop('info'),
                 ),
                 Divider(color: t.borderSubtle, height: 12),
                 _sheetActionTile(
                   t,
                   icon: Icons.delete_outline_rounded,
-                  label: 'Gỡ bỏ',
+                  label: 'plugins.uninstall'.tr(),
                   color: t.expense,
                   onTap: () => Navigator.of(ctx).pop('uninstall'),
                 ),
@@ -946,7 +948,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                                 shape: const StadiumBorder(),
                               ),
                               onPressed: () => Navigator.of(ctx).pop(false),
-                              child: const Text('Hủy'),
+                              child: Text('plugins.cancel'.tr()),
                             ),
                           ),
                         ),
@@ -1040,7 +1042,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                           shape: const StadiumBorder(),
                         ),
                         onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('Hủy'),
+                        child: Text('plugins.cancel'.tr()),
                       ),
                     ),
                   ),
@@ -1078,6 +1080,38 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   }
 
   Future<void> _openPlugin(InstalledPlugin plugin) async {
+    try {
+      final manifest = PluginManifest.fromJsonString(plugin.manifestJson);
+      if (manifest.kind == PluginKind.iconPack) {
+        final active =
+            AssetPackRuntime.activeIconPack.value.pluginId == plugin.pluginId;
+        if (active) {
+          await AssetPackRuntime.deactivateIconPack();
+          _showToast('Đã tắt gói icon — trở về Lucide mặc định.');
+        } else {
+          await AssetPackRuntime.activateIconPack(plugin, manager: _manager);
+          _showToast('Đã áp dụng gói icon "${plugin.name}".');
+        }
+        if (mounted) setState(() {});
+        return;
+      }
+      if (manifest.kind == PluginKind.fontPack) {
+        final active =
+            AssetPackRuntime.activeFontPack.value.pluginId == plugin.pluginId;
+        if (active) {
+          await AssetPackRuntime.deactivateFontPack();
+          _showToast('Đã tắt gói font — trở về Inter mặc định.');
+        } else {
+          await AssetPackRuntime.activateFontPack(plugin, manager: _manager);
+          _showToast('Đã áp dụng font "${plugin.name}" cho toàn bộ ứng dụng.');
+        }
+        if (mounted) setState(() {});
+        return;
+      }
+    } catch (e) {
+      _showToast('Không thể áp dụng gói tài nguyên: $e');
+      return;
+    }
     if (DemoModeManager.isActive &&
         plugin.pluginId == PluginManager.kSamplePluginId) {
       DemoTourController.instance
@@ -1283,7 +1317,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           ),
           _buildSegmentItem(
             t,
-            label: 'Khám phá',
+            label: 'plugins.explore'.tr(),
             selected: _activeTab == 1,
             onTap: () => setState(() => _activeTab = 1),
           ),
@@ -1399,7 +1433,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Làm mới',
+            tooltip: 'plugins.refresh'.tr(),
             onPressed: _busy
                 ? null
                 : () => _refresh(runReconcile: true, fetchCatalog: true),
@@ -1622,6 +1656,9 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       description = PluginCatalogMeta.forId(plugin.pluginId).shortTagline;
     }
 
+    final bool isActivePack =
+        plugin.pluginId == AssetPackRuntime.activeIconPack.value.pluginId ||
+            plugin.pluginId == AssetPackRuntime.activeFontPack.value.pluginId;
     String? statusNote;
     Color? statusColor;
     if (isRevoked) {
@@ -1633,6 +1670,9 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     } else if (!plugin.enabled) {
       statusNote = 'Đang tắt';
       statusColor = t.textTertiary;
+    } else if (isActivePack) {
+      statusNote = 'Đang dùng';
+      statusColor = t.income;
     } else if (hasUpdate) {
       statusNote = 'Bản mới';
       statusColor = t.income;
@@ -1708,7 +1748,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                 ),
               ),
               IconButton(
-                tooltip: 'Tùy chọn',
+                tooltip: 'plugins.options'.tr(),
                 onPressed: _busy ? null : () => _showPluginActionsSheet(plugin),
                 icon: Icon(Icons.more_horiz_rounded, color: t.textSecondary),
               ),
@@ -1867,14 +1907,14 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   onPressed: _busy
                       ? null
                       : () => _refresh(runReconcile: false, fetchCatalog: true),
-                  child: const Text('Thử lại'),
+                  child: Text('plugins.retry'.tr()),
                 ),
               ),
               if (DemoModeManager.isActive && !hasSampleInstalled) ...[
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: _busy ? null : () => _installSample(),
-                  child: const Text('Cài bản mẫu'),
+                  child: Text('plugins.install_sample'.tr()),
                 ),
               ],
             ],

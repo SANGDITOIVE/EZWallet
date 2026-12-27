@@ -174,7 +174,7 @@ class OutlinedContainer extends StatelessWidget {
                   ? (filled ? pro.borderStrong : pro.borderSubtle)
                   : (appStateSettings["materialYou"]
                       ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
-                      : getColor(context, "lightDarkAccentHeavy"))),
+                      : ProTokens.of(context).surfacePressed)),
           width: pro != null ? 1.0 : 2,
         ),
         gradient: pro != null && !filled ? pro.gradCard : null,

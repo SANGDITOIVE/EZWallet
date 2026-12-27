@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
@@ -85,8 +86,8 @@ class _CategoryLimitsState extends State<CategoryLimits> {
                           TextFont(
                             fontSize: 15,
                             textColor: isOver
-                                ? getColor(context, "expenseAmount")
-                                : getColor(context, "black").withOpacity(
+                                ? ProTokens.of(context).expense
+                                : ProTokens.of(context).textPrimary.withOpacity(
                                     appStateSettings["increaseTextContrast"] ==
                                             true
                                         ? 0.7
@@ -116,8 +117,8 @@ class _CategoryLimitsState extends State<CategoryLimits> {
                             child: TextFont(
                               fontSize: 15,
                               textColor: isOver
-                                  ? getColor(context, "expenseAmount")
-                                  : getColor(context, "textLight"),
+                                  ? ProTokens.of(context).expense
+                                  : ProTokens.of(context).textSecondary,
                               text: (widget.isAbsoluteSpendingLimit
                                       ? (convertToMoney(
                                           Provider.of<AllWallets>(context),
@@ -272,7 +273,7 @@ class CategoryLimitEntry extends StatelessWidget {
                           : (categoryLimitAmount / budgetLimit) * 100)
                       : categoryLimitAmount,
                   progressBackgroundColor:
-                      getColor(context, "lightDarkAccentHeavy"),
+                      ProTokens.of(context).surfacePressed,
                   size: 28,
                   insetPadding: 18,
                 ),
@@ -310,7 +311,7 @@ class CategoryLimitEntry extends StatelessWidget {
                                     ? "of-category".tr().toLowerCase()
                                     : "of-budget".tr().toLowerCase())),
                         fontSize: 14,
-                        textColor: getColor(context, "textLight"),
+                        textColor: ProTokens.of(context).textSecondary,
                       ),
                     ],
                   ),
@@ -405,8 +406,8 @@ class CategoryLimitEntry extends StatelessWidget {
                           return TextFont(
                             fontSize: 15,
                             textColor: isOver
-                                ? getColor(context, "expenseAmount")
-                                : getColor(context, "textLight"),
+                                ? ProTokens.of(context).expense
+                                : ProTokens.of(context).textSecondary,
                             text: isAbsoluteSpendingLimit
                                 ? (convertToMoney(
                                         Provider.of<AllWallets>(context),
@@ -544,7 +545,7 @@ class SubCategoriesContainer extends StatelessWidget {
               border: Border.all(
                 color: (appStateSettings["materialYou"]
                     ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
-                    : getColor(context, "lightDarkAccentHeavy")),
+                    : ProTokens.of(context).surfacePressed),
                 width: 2,
               ),
               borderRadius: BorderRadiusDirectional.circular(15),

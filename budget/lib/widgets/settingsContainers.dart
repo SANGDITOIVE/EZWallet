@@ -285,9 +285,7 @@ class MoreChevron extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Icon(
-      appStateSettings["outlinedIcons"]
-          ? Icons.chevron_right_outlined
-          : Icons.chevron_right_rounded,
+      Icons.chevron_right_rounded,
       size: size,
       color: color,
     );
@@ -404,7 +402,7 @@ class SettingsContainerOutlined extends StatelessWidget {
           border: Border.all(
             color: (appStateSettings["materialYou"]
                 ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
-                : getColor(context, "lightDarkAccentHeavy")),
+                : ProTokens.of(context).surfacePressed),
             width: 2,
           ),
           borderRadius: BorderRadiusDirectional.circular(10),
@@ -432,7 +430,7 @@ class SettingsContainerOutlined extends StatelessWidget {
             TextFont(
               text: title,
               fontSize: 13,
-              textColor: getColor(context, "black").withOpacity(0.8),
+              textColor: ProTokens.of(context).textPrimary.withOpacity(0.8),
               maxLines: 2,
               autoSizeText: true,
               overflow: TextOverflow.ellipsis,
@@ -468,7 +466,7 @@ class SettingsContainerOutlined extends StatelessWidget {
                   maxLines: 5,
                   overflow: TextOverflow.ellipsis,
                   textColor: appStateSettings["increaseTextContrast"]
-                      ? getColor(context, "textLight")
+                      ? ProTokens.of(context).textSecondary
                       : Theme.of(context)
                           .colorScheme
                           .secondary
@@ -484,7 +482,7 @@ class SettingsContainerOutlined extends StatelessWidget {
           border: Border.all(
             color: (appStateSettings["materialYou"]
                 ? Theme.of(context).colorScheme.secondary.withOpacity(0.5)
-                : getColor(context, "lightDarkAccentHeavy")),
+                : ProTokens.of(context).surfacePressed),
             width: 2,
           ),
           borderRadius: BorderRadiusDirectional.circular(10),

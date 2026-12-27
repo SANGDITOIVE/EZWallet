@@ -182,7 +182,7 @@ class HeatMap extends StatelessWidget {
     final int totalDays = pointsOffsetFixed.length;
     final int totalWeeks = (totalDays / 7).ceil();
     final Color backgroundColor =
-        getColor(context, "lightDarkAccentHeavyLight");
+        ProTokens.of(context).surface;
     final ProTokens? pro = context.maybePro;
     final DateTime now = DateTime.now();
     // T11: Clamp heatmap cell size strictly square on tablet (never stretch).
@@ -245,9 +245,7 @@ class HeatMap extends StatelessWidget {
                             child: ButtonIcon(
                               padding: EdgeInsetsDirectional.zero,
                               size: dayWidth * 2 + dayPadding * 4,
-                              icon: appStateSettings["outlinedIcons"]
-                                  ? Icons.history_outlined
-                                  : Icons.history_rounded,
+                              icon: Icons.history_rounded,
                               onTap: () {
                                 loadMoreMonths!(1);
                               },
@@ -395,16 +393,16 @@ Color getHeatMapColor({
     return defaultColor ??
         (appStateSettings["materialYou"]
             ? Theme.of(context).colorScheme.onSecondary.withOpacity(0.6)
-            : getColor(context, "lightDarkAccent").withOpacity(0.6));
+            : ProTokens.of(context).bgElevated.withOpacity(0.6));
   } else if (amount < 0) {
-    return getColor(context, "expenseAmount").withOpacity(
+    return ProTokens.of(context).expense.withOpacity(
       (minimumOpacityThreshold +
           (((1 - subtractedOpacityThreshold) / 4) *
                   (getRangeIndex(maxExpense, minExpense, amount) + 1))
               .clamp(0, 1)),
     );
   } else {
-    return getColor(context, "incomeAmount").withOpacity(
+    return ProTokens.of(context).income.withOpacity(
       (minimumOpacityThreshold +
           (((1 - subtractedOpacityThreshold) / 4) *
                   (getRangeIndex(minIncome, maxIncome, amount) + 1))

@@ -1,8 +1,11 @@
 // Path: lib/core/theme/pro_assets.dart
+import 'dart:io';
+
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:flutter/material.dart';
 
-/// Type-safe registry of EZWallet Pro 3D WebP studio renders (Dark + Light).
-/// Assets live under `assets/pro_3d/` and are pre-compressed WebP (~89 KB total).
+/// Registry of EZWallet Pro 3D WebP renders resolved dynamically from the
+/// `icon-pack-pro-3d` plugin when installed and active (keeps APK lean).
 @immutable
 class ProAssets {
   const ProAssets({required this.isDark});
@@ -15,8 +18,7 @@ class ProAssets {
     );
   }
 
-  String _pick(String base) =>
-      'assets/pro_3d/${base}_${isDark ? 'dark' : 'light'}.webp';
+  String _pick(String base) => '${base}_${isDark ? 'dark' : 'light'}.webp';
 
   String get headerDiscs => _pick('header_discs');
   String get heroNetWorth => _pick('hero_networth');
@@ -28,29 +30,10 @@ class ProAssets {
   String get bentoTrend => _pick('bento_trend');
   String get bentoDonut => _pick('bento_donut');
 
-  /// All 18 bundled asset paths (used by asset-existence regression tests).
-  static const List<String> allBundledPaths = <String>[
-    'assets/pro_3d/header_discs_dark.webp',
-    'assets/pro_3d/header_discs_light.webp',
-    'assets/pro_3d/hero_networth_dark.webp',
-    'assets/pro_3d/hero_networth_light.webp',
-    'assets/pro_3d/banner_overview_dark.webp',
-    'assets/pro_3d/banner_overview_light.webp',
-    'assets/pro_3d/badge_ez_dark.webp',
-    'assets/pro_3d/badge_ez_light.webp',
-    'assets/pro_3d/empty_tx_dark.webp',
-    'assets/pro_3d/empty_tx_light.webp',
-    'assets/pro_3d/empty_search_dark.webp',
-    'assets/pro_3d/empty_search_light.webp',
-    'assets/pro_3d/bento_cashflow_dark.webp',
-    'assets/pro_3d/bento_cashflow_light.webp',
-    'assets/pro_3d/bento_trend_dark.webp',
-    'assets/pro_3d/bento_trend_light.webp',
-    'assets/pro_3d/bento_donut_dark.webp',
-    'assets/pro_3d/bento_donut_light.webp',
-  ];
+  static const List<String> allBundledPaths = <String>[];
 
-  /// Helper that renders a bundled Pro 3D WebP with caching and clean fit.
+  /// Renders the image from the active `icon-pack-pro-3d` plugin if active,
+  /// otherwise renders an empty zero-cost box cleanly.
   static Widget image(
     String path, {
     double? width,
@@ -60,8 +43,12 @@ class ProAssets {
     AlignmentGeometry alignment = Alignment.center,
     BorderRadius? borderRadius,
   }) {
-    final Widget img = Image.asset(
-      path,
+    final File? file = AssetPackRuntime.activeIconPack.value.resolveImageFile(path);
+    if (file == null) {
+      return SizedBox(width: width, height: height);
+    }
+    final Widget img = Image.file(
+      file,
       width: width,
       height: height,
       cacheWidth: cacheWidth,

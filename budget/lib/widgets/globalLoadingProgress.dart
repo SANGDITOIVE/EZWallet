@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/widgets/navigationSidebar.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -41,7 +42,7 @@ class GlobalLoadingProgressState extends State<GlobalLoadingProgress> {
               color: getBottomNavbarBackgroundColor(
                 brightness: Theme.of(context).brightness,
                 colorScheme: Theme.of(context).colorScheme,
-                lightDarkAccent: getColor(context, "lightDarkAccent"),
+                lightDarkAccent: ProTokens.of(context).bgElevated,
               ),
               height: loadingBarHeight,
             ),
@@ -146,7 +147,7 @@ class IndeterminateProgressBar extends StatelessWidget {
       backgroundColor: getBottomNavbarBackgroundColor(
         brightness: Theme.of(context).brightness,
         colorScheme: Theme.of(context).colorScheme,
-        lightDarkAccent: getColor(context, "lightDarkAccent"),
+        lightDarkAccent: ProTokens.of(context).bgElevated,
       ),
       minHeight: 3,
     );

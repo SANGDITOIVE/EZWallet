@@ -97,9 +97,7 @@ class LogPage extends StatelessWidget {
               updateSettings("logging", value, updateGlobalState: false);
             },
             initialValue: appStateSettings["logging"] == true,
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.summarize_outlined
-                : Icons.summarize_rounded,
+            icon: Icons.summarize_rounded,
           ),
         ),
         SliverPadding(

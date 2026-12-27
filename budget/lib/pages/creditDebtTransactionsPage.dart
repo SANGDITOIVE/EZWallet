@@ -309,8 +309,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                                                 text: "loans.you-lent".tr(),
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w600,
-                                                textColor: getColor(
-                                                        context, "black")
+                                                textColor: ProTokens.of(context).textPrimary
                                                     .withOpacity(0.68),
                                                 maxLines: 1,
                                                 overflow:
@@ -335,7 +334,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                                               fontWeight: FontWeight.bold,
                                               textColor: lentDisplay > 0
                                                   ? greenColor
-                                                  : getColor(context, "black")
+                                                  : ProTokens.of(context).textPrimary
                                                       .withOpacity(0.55),
                                               maxLines: 1,
                                             ),
@@ -349,7 +348,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                               Container(
                                 width: 1,
                                 height: 48,
-                                color: getColor(context, "black")
+                                color: ProTokens.of(context).textPrimary
                                     .withOpacity(0.08),
                               ),
                               Expanded(
@@ -396,8 +395,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                                                 text: "loans.you-owe".tr(),
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w600,
-                                                textColor: getColor(
-                                                        context, "black")
+                                                textColor: ProTokens.of(context).textPrimary
                                                     .withOpacity(0.68),
                                                 maxLines: 1,
                                                 overflow:
@@ -422,7 +420,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                                               fontWeight: FontWeight.bold,
                                               textColor: borrowedDisplay > 0
                                                   ? redColor
-                                                  : getColor(context, "black")
+                                                  : ProTokens.of(context).textPrimary
                                                       .withOpacity(0.55),
                                               maxLines: 1,
                                             ),
@@ -438,7 +436,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                           Divider(
                             height: 1,
                             thickness: 1,
-                            color: getColor(context, "black").withOpacity(0.07),
+                            color: ProTokens.of(context).textPrimary.withOpacity(0.07),
                           ),
                           Padding(
                             padding: const EdgeInsetsDirectional.symmetric(
@@ -455,7 +453,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                                       TextFont(
                                         text: netLabel + ": ",
                                         fontSize: 12.5,
-                                        textColor: getColor(context, "black")
+                                        textColor: ProTokens.of(context).textPrimary
                                             .withOpacity(0.6),
                                         maxLines: 1,
                                       ),
@@ -488,7 +486,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: getColor(context, "black")
+                                    color: ProTokens.of(context).textPrimary
                                         .withOpacity(0.06),
                                     borderRadius: BorderRadius.circular(999),
                                   ),
@@ -502,7 +500,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                                                 .toLowerCase()),
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
-                                    textColor: getColor(context, "black")
+                                    textColor: ProTokens.of(context).textPrimary
                                         .withOpacity(0.65),
                                   ),
                                 ),
@@ -596,17 +594,13 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
           buildTab(
             index: 0,
             label: "loans.one-time".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.event_available_outlined
-                : Icons.event_available_rounded,
+            icon: Icons.event_available_rounded,
           ),
           SizedBox(width: 4),
           buildTab(
             index: 1,
             label: "loans.long-term".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.av_timer_outlined
-                : Icons.av_timer_rounded,
+            icon: Icons.av_timer_rounded,
           ),
         ],
       ),
@@ -742,7 +736,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                       TextFont(
                         text: "loans.empty-one-time-subtitle".tr(),
                         fontSize: 13.5,
-                        textColor: getColor(context, "black").withOpacity(0.6),
+                        textColor: ProTokens.of(context).textPrimary.withOpacity(0.6),
                         textAlign: TextAlign.center,
                         maxLines: 3,
                       ),
@@ -753,9 +747,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                             _tabController.animateTo(1);
                           },
                           icon: Icon(
-                            appStateSettings["outlinedIcons"]
-                                ? Icons.av_timer_outlined
-                                : Icons.av_timer_rounded,
+                            Icons.av_timer_rounded,
                             size: 18,
                           ),
                           label: TextFont(
@@ -871,9 +863,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                   controller: _searchController,
                   padding: EdgeInsetsDirectional.zero,
                   labelText: "loans.search-placeholder".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.search_outlined
-                      : Icons.search_rounded,
+                  icon: Icons.search_rounded,
                   focusNode: _searchFocusNode,
                   onSubmitted: (value) {
                     _searchDebounce?.cancel();
@@ -934,9 +924,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                 icon: Icon(
                   isSearchOpen
                       ? Icons.close_rounded
-                      : (appStateSettings["outlinedIcons"]
-                          ? Icons.search_outlined
-                          : Icons.search_rounded),
+                      : (Icons.search_rounded),
                   color: context.appTokens.textPrimary,
                 ),
               ),
@@ -958,9 +946,7 @@ class CreditDebtTransactionsState extends State<CreditDebtTransactions>
                       );
                     },
                     icon: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.edit_outlined
-                          : Icons.edit_rounded,
+                      Icons.edit_rounded,
                       color: context.appTokens.textPrimary,
                     ),
                   );
@@ -1091,9 +1077,7 @@ class AddLoanPopup extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 18),
                   text: "long-term-loan".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.av_timer_outlined
-                      : Icons.av_timer_rounded,
+                  iconData: Icons.av_timer_rounded,
                   onTap: () {
                     popRoute(context);
                     pushRoute(
@@ -1129,9 +1113,7 @@ class AddLoanPopup extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 18),
                   text: "one-time-loan".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.event_available_outlined
-                      : Icons.event_available_rounded,
+                  iconData: Icons.event_available_rounded,
                   onTap: () {
                     popRoute(context);
                     pushRoute(

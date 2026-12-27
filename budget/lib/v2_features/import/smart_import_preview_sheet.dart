@@ -252,7 +252,7 @@ class _GroqAiSettingsSheetState extends State<GroqAiSettingsSheet> {
         _aiEnabled ? _slots.where((s) => s.enabled && s.isConfigured).length : 0;
 
     return PopupFramework(
-      title: 'Cấu hình AI đa nhà cung cấp',
+      title: 'ai.multi_provider_config_title'.tr(),
       subtitle:
           'Thêm tối đa $kMaxAiApiSlots API của nhiều AI khác nhau để tự dự phòng. AI xử lý 80% OCR hóa đơn/chuyển khoản và kiểm duyệt 15% khâu cuối thông báo.',
       child: Column(
@@ -778,9 +778,7 @@ class _SmartImportPreviewSheetState extends State<SmartImportPreviewSheet> {
       }
       openPopup(
         context,
-        icon: appStateSettings['outlinedIcons'] == true
-            ? Icons.error_outlined
-            : Icons.error_rounded,
+        icon: Icons.error_rounded,
         title: 'csv-error'.tr(),
         description: e.toString(),
         onSubmitLabel: 'ok'.tr(),
@@ -820,9 +818,7 @@ class _SmartImportPreviewSheetState extends State<SmartImportPreviewSheet> {
 
     openPopup(
       context,
-      icon: appStateSettings['outlinedIcons'] == true
-          ? Icons.check_circle_outline_outlined
-          : Icons.check_circle_outline_rounded,
+      icon: Icons.check_circle_outline_rounded,
       title: '${'done'.tr()}!',
       description: parts.join('\n'),
       onSubmitLabel: 'ok'.tr(),

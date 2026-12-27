@@ -7,7 +7,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/categoryIcon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -35,10 +35,10 @@ void main() {
           reason: 'Missing Lucide mapping for category icon "${icon.id}"',
         );
       }
-      expect(lucideNavIconForKey('home'), LucideIcons.house);
-      expect(lucideNavIconForKey('transactions'), LucideIcons.walletCards);
-      expect(lucideNavIconForKey('loans'), LucideIcons.handCoins);
-      expect(lucideNavIconForKey('more'), LucideIcons.ellipsis);
+      expect(lucideNavIconForKey('home'), EzLucide.house);
+      expect(lucideNavIconForKey('transactions'), EzLucide.walletCards);
+      expect(lucideNavIconForKey('loans'), EzLucide.handCoins);
+      expect(lucideNavIconForKey('more'), EzLucide.ellipsis);
     });
 
     testWidgets(
@@ -79,7 +79,7 @@ void main() {
         await tester.pump();
 
         final Icon darkIcon = tester.widget<Icon>(find.byType(Icon));
-        expect(darkIcon.icon, LucideIcons.utensils);
+        expect(darkIcon.icon, EzLucide.utensils);
         expect(darkIcon.color, ProTokens.dark.brandLime);
 
         // Ensure ListTile title is NOT crushed to 1-char vertical wrap
@@ -110,7 +110,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final Icon lightIcon = tester.widget<Icon>(find.byType(Icon));
-        expect(lightIcon.icon, LucideIcons.utensils);
+        expect(lightIcon.icon, EzLucide.utensils);
         expect(lightIcon.color, ProTokens.light.textPrimary);
       },
     );

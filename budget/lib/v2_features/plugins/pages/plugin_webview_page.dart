@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/core/motion/motion_navigation.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
@@ -172,7 +173,7 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
               side: BorderSide(color: t.borderSubtle),
             ),
             action: SnackBarAction(
-              label: 'Mở Inbox duyệt ngay',
+              label: 'plugins.open_inbox_now'.tr(),
               textColor: t.income,
               onPressed: () {
                 if (!mounted) return;
@@ -755,7 +756,7 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
         ),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Tùy chọn plugin',
+            tooltip: 'plugins.webview_options'.tr(),
             color: t.bgElevated2,
             icon: Icon(Icons.more_vert_rounded, color: t.textPrimary),
             shape: RoundedRectangleBorder(
@@ -795,7 +796,7 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
                   children: [
                     Icon(Icons.refresh_rounded, size: 18, color: t.textPrimary),
                     const SizedBox(width: 10),
-                    Text('Tải lại', style: TextStyle(color: t.textPrimary)),
+                    Text('plugins.reload'.tr(), style: TextStyle(color: t.textPrimary)),
                   ],
                 ),
               ),

@@ -1,0 +1,16 @@
+{
+  "id": "icon-pack-festive-fun",
+  "name": "Trang Trí Lễ Hội",
+  "version": "1.0.0",
+  "kind": "icon_pack",
+  "description": "Phụ kiện mũ tiệc và mũ Giáng sinh trang trí tên người dùng trên trang chủ.",
+  "author": "EZWallet",
+  "entry": "pack.json",
+  "permissions": [],
+  "networkDomains": [],
+  "pack": {
+    "style": "images",
+    "assetDir": "icons",
+    "mappingFile": "pack.json"
+  }
+}

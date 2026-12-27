@@ -1,5 +1,6 @@
 import 'package:budget/core/layout/window_size_class.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
@@ -173,6 +174,8 @@ class PartyHat extends StatelessWidget {
       hatIcon = "santa-hat.png";
     }
     if (hatIcon == null) return child;
+    final hatFile = AssetPackRuntime.activeIconPack.value.resolveImageFile(hatIcon);
+    if (hatFile == null) return child;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -182,8 +185,8 @@ class PartyHat extends StatelessWidget {
           top: -16.6,
           child: Transform.rotate(
             angle: -0.24,
-            child: Image.asset(
-              "assets/icons/fun/" + hatIcon,
+            child: Image.file(
+              hatFile,
               width: size,
             ),
           ),

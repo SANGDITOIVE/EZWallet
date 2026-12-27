@@ -11,9 +11,7 @@ import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editAssociatedTitlesPage.dart';
 import 'package:budget/pages/editWalletsPage.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/settingsPage.dart';
-import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/pages/transactionsListPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/navBarIconsData.dart';
@@ -616,13 +614,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       // recentlyAddedTransactionID.value =
 
-      if (widget.transaction == null &&
-          appStateSettings["purchaseID"] == null) {
-        updateSettings("premiumPopupAddTransactionCount",
-            (appStateSettings["premiumPopupAddTransactionCount"] ?? 0) + 1,
-            updateGlobalState: false);
-      }
-
       if (mounted) {
         showDistortionWaveOverlay(
           context,
@@ -641,18 +632,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         openSnackbar(SnackbarMessage(
           title: "cannot-create-transaction".tr(),
           description: "category-no-longer-exists".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.warning_amber_outlined
-              : Icons.warning_amber_rounded,
+          icon: Icons.warning_amber_rounded,
         ));
         clearSelectedCategory();
       } else {
         openSnackbar(SnackbarMessage(
           title: "cannot-create-transaction".tr(),
           description: e.toString(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.warning_amber_outlined
-              : Icons.warning_amber_rounded,
+          icon: Icons.warning_amber_rounded,
         ));
       }
       return false;
@@ -841,7 +828,6 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             _scanReceiptAndPrefill();
             return;
           }
-          await premiumPopupAddTransaction(context);
           if (!mounted) return;
           if (widget.startInitialAddTransactionSequence == false) return;
           if (appStateSettings["askForTransactionTitle"]) {
@@ -1208,7 +1194,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     }
     return isDark
         ? const Color(0xFF1C1C1E)
-        : getColor(context, "lightDarkAccentHeavyLight");
+        : ProTokens.of(context).surface;
   }
 
   Color _cardBorderColor(BuildContext context) {
@@ -1224,7 +1210,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   }
 
   Color _mutedTextColor(BuildContext context) {
-    return getColor(context, "black").withOpacity(0.56);
+    return ProTokens.of(context).textPrimary.withOpacity(0.56);
   }
 
   Color _semanticAccentColor(BuildContext context) {
@@ -1232,12 +1218,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
         selectedType == TransactionSpecialType.debt ||
         selectedType == TransactionSpecialType.credit) {
       return selectedIncome
-          ? getColor(context, "unPaidOverdue")
-          : getColor(context, "unPaidUpcoming");
+          ? ProTokens.of(context).expense
+          : ProTokens.of(context).info;
     }
     return selectedIncome
-        ? getColor(context, "incomeAmount")
-        : getColor(context, "expenseAmount");
+        ? ProTokens.of(context).income
+        : ProTokens.of(context).expense;
   }
 
   String _formatTime(BuildContext context, DateTime dateTime) {
@@ -1274,9 +1260,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
   IconData _getSpecialTypeIcon(TransactionSpecialType? type) {
     if (type == null) {
-      return appStateSettings["outlinedIcons"]
-          ? Icons.check_circle_outlined
-          : Icons.check_circle_rounded;
+      return Icons.check_circle_rounded;
     }
     return getTransactionTypeIcon(type);
   }
@@ -1567,11 +1551,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             }
             popRoute(context);
           },
-          onLongPress: (String? item) {
-            if (item != null) {
-              memberPopup(context, item);
-            }
-          },
+          onLongPress: (String? item) {},
         ),
       ),
     );
@@ -1855,7 +1835,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                         isPlaceholder ? FontWeight.w500 : FontWeight.w600,
                     textColor: isPlaceholder
                         ? _mutedTextColor(context)
-                        : getColor(context, "black"),
+                        : ProTokens.of(context).textPrimary,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1865,9 +1845,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             const SizedBox(width: 8),
             trailing ??
                 Icon(
-                  appStateSettings["outlinedIcons"]
-                      ? Icons.chevron_right_outlined
-                      : Icons.chevron_right_rounded,
+                  Icons.chevron_right_rounded,
                   size: 20,
                   color: _mutedTextColor(context),
                 ),
@@ -1968,14 +1946,14 @@ class _AddTransactionPageState extends State<AddTransactionPage>
     final Color expenseColor = isAddedToLoanObjective ||
             selectedType == TransactionSpecialType.debt ||
             selectedType == TransactionSpecialType.credit
-        ? getColor(context, "unPaidUpcoming")
-        : getColor(context, "expenseAmount");
+        ? ProTokens.of(context).info
+        : ProTokens.of(context).expense;
 
     final Color incomeColor = isAddedToLoanObjective ||
             selectedType == TransactionSpecialType.debt ||
             selectedType == TransactionSpecialType.credit
-        ? getColor(context, "unPaidOverdue")
-        : getColor(context, "incomeAmount");
+        ? ProTokens.of(context).expense
+        : ProTokens.of(context).income;
 
     return GestureDetector(
       onLongPress: () async {
@@ -2032,9 +2010,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   context: context,
                   isSelected: false,
                   label: "transfer".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.compare_arrows_outlined
-                      : Icons.compare_arrows_rounded,
+                  icon: Icons.compare_arrows_rounded,
                   activeColor: Theme.of(context).colorScheme.primary,
                   compact: true,
                   onTap: openTransferBalancePopup,
@@ -2193,7 +2169,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                           letterSpacing: -0.6,
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: selectedAmount == null
-                              ? getColor(context, "black").withOpacity(0.32)
+                              ? ProTokens.of(context).textPrimary.withOpacity(0.32)
                               : accentColor,
                         ),
                       ),
@@ -2285,9 +2261,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                         .primary
                         .withOpacity(isDark ? 0.18 : 0.10),
                     child: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.category_outlined
-                          : Icons.category_rounded,
+                      Icons.category_rounded,
                       size: 20,
                       color: Theme.of(context).colorScheme.primary,
                     ),
@@ -2370,9 +2344,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                 backgroundColor: categoryAccentColor
                                     .withOpacity(isDark ? 0.16 : 0.10),
                                 child: Icon(
-                                  appStateSettings["outlinedIcons"]
-                                      ? Icons.subdirectory_arrow_right_outlined
-                                      : Icons.subdirectory_arrow_right_rounded,
+                                  Icons.subdirectory_arrow_right_rounded,
                                   size: 20,
                                   color: categoryAccentColor,
                                 ),
@@ -2405,9 +2377,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                     backgroundColor:
                         walletAccentColor.withOpacity(isDark ? 0.22 : 0.13),
                     child: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.account_balance_wallet_outlined
-                          : Icons.account_balance_wallet_rounded,
+                      Icons.account_balance_wallet_rounded,
                       size: 20,
                       color: walletAccentColor,
                     ),
@@ -2443,9 +2413,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   .primary
                   .withOpacity(isDark ? 0.18 : 0.10),
               child: Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.calendar_today_outlined
-                    : Icons.calendar_today_rounded,
+                Icons.calendar_today_rounded,
                 size: 19,
                 color: Theme.of(context).colorScheme.primary,
               ),
@@ -2484,9 +2452,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                 openSnackbar(
                   SnackbarMessage(
                     title: "date-reset".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.today_outlined
-                        : Icons.today_rounded,
+                    icon: Icons.today_rounded,
                     description: "set-to-current-date-and-time".tr(),
                   ),
                 );
@@ -2527,9 +2493,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.access_time_outlined
-                          : Icons.access_time_rounded,
+                      Icons.access_time_rounded,
                       size: 15,
                       color:
                           Theme.of(context).colorScheme.onSecondaryContainer,
@@ -2879,12 +2843,10 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                             .colorScheme
                             .primary
                             .withOpacity(isDark ? 0.22 : 0.13)
-                        : getColor(context, "black")
+                        : ProTokens.of(context).textPrimary
                             .withOpacity(isDark ? 0.08 : 0.05),
                     child: Icon(
-                      appStateSettings["outlinedIcons"]
-                          ? Icons.tune_outlined
-                          : Icons.tune_rounded,
+                      Icons.tune_rounded,
                       size: 20,
                       color: hasActiveAdvanced
                           ? Theme.of(context).colorScheme.primary
@@ -2963,9 +2925,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                             child: Padding(
                               padding: const EdgeInsets.all(4),
                               child: Icon(
-                                appStateSettings["outlinedIcons"]
-                                    ? Icons.info_outlined
-                                    : Icons.info_outline_rounded,
+                                Icons.info_outline_rounded,
                                 size: 18,
                                 color: _mutedTextColor(context),
                               ),
@@ -3001,7 +2961,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                   color: isSelected
                                       ? activeColor
                                           .withOpacity(isDark ? 0.24 : 0.14)
-                                      : getColor(context, "black")
+                                      : ProTokens.of(context).textPrimary
                                           .withOpacity(isDark ? 0.06 : 0.04),
                                   onLongPress:
                                       openSelectSpecialTransactionTypeInfo,
@@ -3073,7 +3033,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                               : FontWeight.w500,
                                           textColor: isSelected
                                               ? activeColor
-                                              : getColor(context, "black")
+                                              : ProTokens.of(context).textPrimary
                                                   .withOpacity(0.82),
                                           maxLines: 1,
                                         ),
@@ -3119,7 +3079,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                             backgroundColor: currentBudget != null
                                 ? budgetColor
                                     .withOpacity(isDark ? 0.22 : 0.13)
-                                : getColor(context, "black")
+                                : ProTokens.of(context).textPrimary
                                     .withOpacity(isDark ? 0.08 : 0.05),
                             child: Icon(
                               navBarIconsData["budgets"]!.iconData,
@@ -3155,9 +3115,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                               .primary
                               .withOpacity(isDark ? 0.18 : 0.10),
                           child: Icon(
-                            appStateSettings["outlinedIcons"]
-                                ? Icons.person_outlined
-                                : Icons.person_rounded,
+                            Icons.person_rounded,
                             size: 20,
                             color: Theme.of(context).colorScheme.primary,
                           ),
@@ -3205,7 +3163,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                               backgroundColor: currentGoal != null
                                   ? goalColor
                                       .withOpacity(isDark ? 0.22 : 0.13)
-                                  : getColor(context, "black")
+                                  : ProTokens.of(context).textPrimary
                                       .withOpacity(isDark ? 0.08 : 0.05),
                               child: Icon(
                                 navBarIconsData["goals"]!.iconData,
@@ -3253,7 +3211,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                           leading: _buildIconBadge(
                             backgroundColor: currentLoan != null
                                 ? loanColor.withOpacity(isDark ? 0.22 : 0.13)
-                                : getColor(context, "black")
+                                : ProTokens.of(context).textPrimary
                                     .withOpacity(isDark ? 0.08 : 0.05),
                             child: Icon(
                               navBarIconsData["loans"]?.iconData ??
@@ -3298,16 +3256,12 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                                     .colorScheme
                                     .primary
                                     .withOpacity(isDark ? 0.18 : 0.10)
-                                : getColor(context, "black")
+                                : ProTokens.of(context).textPrimary
                                     .withOpacity(isDark ? 0.08 : 0.05),
                             child: Icon(
                               selectedPaid
-                                  ? (appStateSettings["outlinedIcons"]
-                                      ? Icons.check_circle_outlined
-                                      : Icons.check_circle_rounded)
-                                  : (appStateSettings["outlinedIcons"]
-                                      ? Icons.cancel_outlined
-                                      : Icons.cancel_rounded),
+                                  ? (Icons.check_circle_rounded)
+                                  : (Icons.cancel_rounded),
                               size: 20,
                               color: selectedPaid
                                   ? Theme.of(context).colorScheme.primary
@@ -3366,17 +3320,15 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                           context: context,
                           leading: _buildIconBadge(
                             backgroundColor: selectedExcludedBudgetPks.isNotEmpty
-                                ? getColor(context, "warningOrange")
+                                ? ProTokens.of(context).warning
                                     .withOpacity(isDark ? 0.22 : 0.14)
-                                : getColor(context, "black")
+                                : ProTokens.of(context).textPrimary
                                     .withOpacity(isDark ? 0.08 : 0.05),
                             child: Icon(
-                              appStateSettings["outlinedIcons"]
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_off_rounded,
+                              Icons.visibility_off_rounded,
                               size: 19,
                               color: selectedExcludedBudgetPks.isNotEmpty
-                                  ? getColor(context, "warningOrange")
+                                  ? ProTokens.of(context).warning
                                   : _mutedTextColor(context),
                             ),
                           ),
@@ -3619,9 +3571,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               tooltip: "addtx.scan-receipt".tr(),
               onPressed: _scanReceiptAndPrefill,
               icon: Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.document_scanner_outlined
-                    : Icons.document_scanner_rounded,
+                Icons.document_scanner_rounded,
               ),
             ),
           if (widget.transaction != null)
@@ -3651,9 +3601,7 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                   }
                 },
                 icon: Icon(
-                  appStateSettings["outlinedIcons"]
-                      ? Icons.file_copy_outlined
-                      : Icons.file_copy_rounded,
+                  Icons.file_copy_rounded,
                 ),
               ),
             ),
@@ -3671,10 +3619,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
                 );
               },
               icon: Icon(
-                appStateSettings["outlinedIcons"]
-                    ? Icons.delete_outlined
-                    : Icons.delete_rounded,
-                color: getColor(context, "expenseAmount"),
+                Icons.delete_rounded,
+                color: ProTokens.of(context).expense,
               ),
             ),
         ],
@@ -3763,12 +3709,8 @@ class SelectIncludeAmount extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingsContainerSwitch(
       icon: selectedPaid
-          ? appStateSettings["outlinedIcons"]
-              ? Icons.check_circle_outlined
-              : Icons.check_circle_rounded
-          : appStateSettings["outlinedIcons"]
-              ? Icons.cancel_outlined
-              : Icons.cancel_rounded,
+          ? Icons.check_circle_rounded
+          : Icons.cancel_rounded,
       title: "include-amount".tr(),
       enableBorderRadius: true,
       backgroundColor:
@@ -3799,9 +3741,7 @@ class SelectedWalletButton extends StatelessWidget {
           children: [
             ButtonIcon(
               onTap: onTap,
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.account_balance_wallet_outlined
-                  : Icons.account_balance_wallet_rounded,
+              icon: Icons.account_balance_wallet_rounded,
               size: 41,
             ),
             SizedBox(width: 15),
@@ -3872,9 +3812,7 @@ class _DateButtonState extends State<DateButton> {
           openSnackbar(
             SnackbarMessage(
               title: "date-reset".tr(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.today_outlined
-                  : Icons.today_rounded,
+              icon: Icons.today_rounded,
               description: "set-to-current-date-and-time".tr(),
             ),
           );
@@ -3908,9 +3846,7 @@ class _DateButtonState extends State<DateButton> {
             IgnorePointer(
               child: ButtonIcon(
                 onTap: () {},
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.calendar_month_outlined
-                    : Icons.calendar_month_rounded,
+                icon: Icons.calendar_month_rounded,
                 size: 41,
               ),
             ),
@@ -4083,9 +4019,7 @@ class _SelectTitleState extends State<SelectTitle> {
       outsideExtraWidget: customDateTimeSelected
           ? null
           : OutsideExtraWidgetIconButton(
-              iconData: appStateSettings["outlinedIcons"]
-                  ? Icons.calendar_month_outlined
-                  : Icons.calendar_month_rounded,
+              iconData: Icons.calendar_month_rounded,
               onPressed: () async {
                 DateTime? dateTimeSelected =
                     await selectDateAndTimeSequence(context, selectedDateTime);
@@ -4133,7 +4067,7 @@ class _SelectTitleState extends State<SelectTitle> {
                   },
                   timeBackgroundColor: (appStateSettings["materialYou"]
                       ? Theme.of(context).colorScheme.secondaryContainer
-                      : getColor(context, "canvasContainer")),
+                      : ProTokens.of(context).bgElevated),
                 ),
               ),
             ),
@@ -4142,9 +4076,7 @@ class _SelectTitleState extends State<SelectTitle> {
               ? [widget.customTitleInputWidgetBuilder!(enterTitleFocus)]
               : [
                   TextInput(
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.title_outlined
-                        : Icons.title_rounded,
+                    icon: Icons.title_rounded,
                     initialValue: widget.selectedTitle,
                     autoFocus: true,
                     focusNode: enterTitleFocus,
@@ -4480,9 +4412,7 @@ class _SelectTextState extends State<SelectText> {
                 textCapitalization: widget.textCapitalization,
                 icon: widget.icon != null
                     ? widget.icon
-                    : appStateSettings["outlinedIcons"]
-                        ? Icons.title_outlined
-                        : Icons.title_rounded,
+                    : Icons.title_rounded,
                 initialValue: widget.selectedText,
                 autoFocus: widget.autoFocus,
                 readOnly: widget.readOnly,
@@ -4559,7 +4489,7 @@ class _EnterTextButtonState extends State<EnterTextButton> {
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 19),
       child: Tappable(
-        color: getColor(context, "canvasContainer"),
+        color: ProTokens.of(context).bgElevated,
         onTap: () {
           openBottomSheet(
             context,
@@ -5024,7 +4954,7 @@ class HorizontalBreak extends StatelessWidget {
       margin: padding,
       height: 2,
       decoration: BoxDecoration(
-        color: color ?? getColor(context, "dividerColor"),
+        color: color ?? ProTokens.of(context).borderSubtle,
         borderRadius: BorderRadiusDirectional.all(Radius.circular(15)),
       ),
     );
@@ -5200,9 +5130,7 @@ class SelectTransactionTypePopup extends StatelessWidget {
               setTransactionType(null);
               popRoute(context);
             },
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.check_circle_outlined
-                : Icons.check_circle_rounded,
+            icon: Icons.check_circle_rounded,
           ),
         TransactionTypeInfoEntry(
           selectedTransactionType: selectedTransactionType,
@@ -5300,7 +5228,7 @@ class SelectTransactionTypePopup extends StatelessWidget {
                   Theme.of(context).colorScheme.secondaryContainer,
                   amount: 0.5,
                 )
-              : getColor(context, "canvasContainer"),
+              : ProTokens.of(context).bgElevated,
           borderRadius: getPlatform() == PlatformOS.isIOS ? 10 : 15,
           child: Padding(
             padding: const EdgeInsetsDirectional.symmetric(vertical: 15),
@@ -5535,9 +5463,7 @@ Future<MainAndSubcategory> selectCategorySequence(
                             : 66,
                         child: Center(
                           child: Icon(
-                            appStateSettings["outlinedIcons"]
-                                ? Icons.block_outlined
-                                : Icons.block_rounded,
+                            Icons.block_rounded,
                             size: 40,
                           ),
                         ),
@@ -5648,9 +5574,7 @@ class _SelectCategoryWithIncomeExpenseSelectorState
                             ? "only-income-categories".tr()
                             : "only-expense-categories".tr())
                         : "show-all-categories".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.grid_on_outlined
-                        : Icons.grid_on_rounded,
+                    icon: Icons.grid_on_rounded,
                     action: () {
                       if (selectedIncome == null) {
                         setSelectedIncome(widget.selectedIncomeInitial);
@@ -5667,9 +5591,7 @@ class _SelectCategoryWithIncomeExpenseSelectorState
                   DropdownItemMenu(
                     id: "reorder-categories",
                     label: "reorder-categories".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.flip_to_front_outlined
-                        : Icons.flip_to_front_rounded,
+                    icon: Icons.flip_to_front_rounded,
                     action: () async {
                       popRoute(context);
                       openBottomSheet(context, ReorderCategoriesPopup());
@@ -5857,7 +5779,7 @@ class LinkInNotes extends StatelessWidget {
           darkenPastel(
             (appStateSettings["materialYou"]
                 ? Theme.of(context).colorScheme.secondaryContainer
-                : getColor(context, "canvasContainer")),
+                : ProTokens.of(context).bgElevated),
             amount:
                 Theme.of(context).brightness == Brightness.light ? 0.07 : 0.25,
           ),
@@ -5868,9 +5790,7 @@ class LinkInNotes extends StatelessWidget {
           children: [
             Icon(
               iconData ??
-                  (appStateSettings["outlinedIcons"]
-                      ? Icons.link_outlined
-                      : Icons.link_rounded),
+                  (Icons.link_rounded),
             ),
             SizedBox(width: 10),
             Expanded(
@@ -5972,9 +5892,7 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
               borderRadius: BorderRadius.zero,
               padding: EdgeInsetsDirectional.zero,
               labelText: "notes-placeholder".tr(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.sticky_note_2_outlined
-                  : Icons.sticky_note_2_rounded,
+              icon: Icons.sticky_note_2_rounded,
               controller: widget.noteInputController,
               keyboardType: TextInputType.multiline,
               maxLines: null,
@@ -6003,19 +5921,15 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
                     amount: 0.1,
                     inverse: true,
                   )
-                : getColor(context, "lightDarkAccent"),
+                : ProTokens.of(context).bgElevated,
           ),
           LinkInNotes(
             color: (appStateSettings["materialYou"]
                 ? Theme.of(context).colorScheme.secondaryContainer
-                : getColor(context, "canvasContainer")),
+                : ProTokens.of(context).bgElevated),
             link: "add-attachment".tr(),
-            iconData: appStateSettings["outlinedIcons"]
-                ? Icons.attachment_outlined
-                : Icons.attachment_rounded,
-            iconDataAfter: appStateSettings["outlinedIcons"]
-                ? Icons.add_outlined
-                : Icons.add_rounded,
+            iconData: Icons.attachment_rounded,
+            iconDataAfter: Icons.add_rounded,
             onTap: () async {
               openBottomSheet(
                 context,
@@ -6041,9 +5955,7 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
                                   padding: EdgeInsetsDirectional.symmetric(
                                       horizontal: 20, vertical: 20),
                                   text: "take-photo".tr(),
-                                  iconData: appStateSettings["outlinedIcons"]
-                                      ? Icons.camera_alt_outlined
-                                      : Icons.camera_alt_rounded,
+                                  iconData: Icons.camera_alt_rounded,
                                   onTap: () async {
                                     popRoute(context);
                                     if (await checkLockedFeatureIfInDemoMode(
@@ -6073,9 +5985,7 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
                                   padding: EdgeInsetsDirectional.symmetric(
                                       horizontal: 20, vertical: 20),
                                   text: "select-photo".tr(),
-                                  iconData: appStateSettings["outlinedIcons"]
-                                      ? Icons.photo_library_outlined
-                                      : Icons.photo_library_rounded,
+                                  iconData: Icons.photo_library_rounded,
                                   onTap: () async {
                                     popRoute(context);
                                     if (await checkLockedFeatureIfInDemoMode(
@@ -6103,9 +6013,7 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
                                 padding: EdgeInsetsDirectional.symmetric(
                                     horizontal: 20, vertical: 20),
                                 text: "select-file".tr(),
-                                iconData: appStateSettings["outlinedIcons"]
-                                    ? Icons.file_open_outlined
-                                    : Icons.file_open_rounded,
+                                iconData: Icons.file_open_rounded,
                                 onTap: () async {
                                   popRoute(context);
                                   if (await checkLockedFeatureIfInDemoMode(
@@ -6149,9 +6057,7 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
                                   padding: const EdgeInsetsDirectional.only(
                                       end: 3, start: 5),
                                   child: IconButtonScaled(
-                                    iconData: appStateSettings["outlinedIcons"]
-                                        ? Icons.photo_outlined
-                                        : Icons.photo_rounded,
+                                    iconData: Icons.photo_rounded,
                                     iconSize: 16,
                                     scale: 1.6,
                                     onTap: () async {
@@ -6194,17 +6100,13 @@ class _TransactionNotesTextInputState extends State<TransactionNotesTextInput> {
                                 padding: const EdgeInsetsDirectional.only(
                                     end: 11, start: 5),
                                 child: IconButtonScaled(
-                                  iconData: appStateSettings["outlinedIcons"]
-                                      ? Icons.remove_outlined
-                                      : Icons.remove_rounded,
+                                  iconData: Icons.remove_rounded,
                                   iconSize: 16,
                                   scale: 1.6,
                                   onTap: () {
                                     openPopup(
                                       context,
-                                      icon: appStateSettings["outlinedIcons"]
-                                          ? Icons.link_off_outlined
-                                          : Icons.link_off_rounded,
+                                      icon: Icons.link_off_rounded,
                                       title: "remove-link-question".tr(),
                                       description:
                                           "remove-link-description".tr(),
@@ -6601,9 +6503,7 @@ class _TitleInputState extends State<TitleInput> {
                 borderRadius: BorderRadius.zero,
                 padding: EdgeInsetsDirectional.zero,
                 labelText: widget.labelText ?? "title-placeholder".tr(),
-                icon: appStateSettings["outlinedIcons"]
-                    ? Icons.title_outlined
-                    : Icons.title_rounded,
+                icon: Icons.title_rounded,
                 controller: _titleInputController,
                 onChanged: (text) async {
                   widget.setSelectedTitle(text);
@@ -6667,7 +6567,7 @@ class _TitleInputState extends State<TitleInput> {
                                   ? Theme.of(context)
                                       .colorScheme
                                       .secondaryContainer
-                                  : getColor(context, "canvasContainer"),
+                                  : ProTokens.of(context).bgElevated,
                               child: Tappable(
                                 borderRadius: 0,
                                 color: Colors.transparent,
@@ -6760,18 +6660,12 @@ class _TitleInputState extends State<TitleInput> {
                                                       .symmetric(
                                                       horizontal: 7.5),
                                               child: Icon(
-                                                appStateSettings[
-                                                        "outlinedIcons"]
-                                                    ? Icons.category_outlined
-                                                    : Icons.category_rounded,
+                                                Icons.category_rounded,
                                                 size: 20,
                                               ),
                                             )
                                           : IconButtonScaled(
-                                              iconData: appStateSettings[
-                                                      "outlinedIcons"]
-                                                  ? Icons.clear_outlined
-                                                  : Icons.clear_rounded,
+                                              iconData: Icons.clear_rounded,
                                               iconSize: 18,
                                               scale: 1.1,
                                               onTap: () async {

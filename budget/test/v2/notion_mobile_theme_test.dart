@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
@@ -34,17 +35,17 @@ void main() {
   test('Notion light theme enforces transparent Scaffold for root AppBackground, Paper Warmth canvas, Pure White cards, 1px hairline border, and Notion Blue CTA', () {
     final theme = getLightTheme();
     expect(theme.scaffoldBackgroundColor, Colors.transparent);
-    expect(theme.colorScheme.background, NotionColors.paperWarmth);
-    expect(theme.colorScheme.surface, NotionColors.pureWhite.withOpacity(0.92));
-    expect(theme.colorScheme.primary, NotionColors.notionBlue);
+    expect(theme.colorScheme.background, ProTokens.light.bgBase);
+    expect(theme.colorScheme.surface, ProTokens.light.surface.withOpacity(0.92));
+    expect(theme.colorScheme.primary, Color(0xFF0075DE));
     expect(
       theme.colorScheme.secondaryContainer,
       Color.alphaBlend(
-        NotionColors.notionBlue.withOpacity(0.14),
-        NotionColors.pureWhite.withOpacity(0.92),
+        Color(0xFF0075DE).withOpacity(0.14),
+        ProTokens.light.surface.withOpacity(0.92),
       ),
     );
-    expect(theme.cardTheme.color, NotionColors.pureWhite.withOpacity(0.92));
+    expect(theme.cardTheme.color, ProTokens.light.surface.withOpacity(0.92));
     expect(theme.cardTheme.elevation, 0);
 
     final shape = theme.cardTheme.shape as RoundedRectangleBorder;
@@ -56,20 +57,20 @@ void main() {
     expect(appColors.colors['lightDarkAccent'], const Color(0xFFEFEDEA));
     expect(
       appColors.colors['lightDarkAccentHeavyLight'],
-      NotionColors.pureWhite.withOpacity(0.92),
+      ProTokens.light.surface.withOpacity(0.92),
     );
-    expect(appColors.colors['dividerColor'], NotionColors.hairlineBorder);
+    expect(appColors.colors['dividerColor'], ProTokens.light.borderSubtle);
   });
 
   test('V2Theme.light aligns with Notion mobile tokens', () {
     final theme = V2Theme.light();
     final v2 = theme.extension<V2Colors>()!;
-    expect(v2.surfaceBase, NotionColors.paperWarmth);
-    expect(v2.surfaceElevated, NotionColors.pureWhite);
-    expect(v2.accent, NotionColors.notionBlue);
-    expect(v2.borderSubtle, NotionColors.hairlineBorder);
-    expect(v2.textPrimary, NotionColors.inkBlack);
-    expect(v2.textSecondary, NotionColors.graphite);
+    expect(v2.surfaceBase, ProTokens.light.bgBase);
+    expect(v2.surfaceElevated, ProTokens.light.surface);
+    expect(v2.accent, Color(0xFF0075DE));
+    expect(v2.borderSubtle, ProTokens.light.borderSubtle);
+    expect(v2.textPrimary, ProTokens.light.textPrimary);
+    expect(v2.textSecondary, ProTokens.light.textSecondary);
   });
 
   testWidgets('V2GlassContainer renders flat Notion card with 12px radius, 1px border, zero shadow in light mode', (tester) async {
@@ -91,7 +92,7 @@ void main() {
       ).first,
     );
     final decoration = container.decoration as BoxDecoration;
-    expect(decoration.color, NotionColors.pureWhite.withOpacity(0.92));
+    expect(decoration.color, ProTokens.light.surface.withOpacity(0.92));
     expect(decoration.borderRadius, BorderRadius.circular(12));
     expect(decoration.boxShadow, isEmpty);
   });
@@ -142,12 +143,12 @@ void main() {
 
     final plusIcon = find.byIcon(Icons.add_rounded);
     expect(plusIcon, findsOneWidget);
-    expect(tester.widget<Icon>(plusIcon).color, NotionColors.notionBlue);
+    expect(tester.widget<Icon>(plusIcon).color, Color(0xFF0075DE));
 
     final glassCircle = tester.widget<LiquidGlassCircle>(
       find.ancestor(of: plusIcon, matching: find.byType(LiquidGlassCircle)),
     );
-    expect(glassCircle.tintColor, NotionColors.notionBlue);
+    expect(glassCircle.tintColor, Color(0xFF0075DE));
   });
 
   testWidgets('Button inside bottom-aligned Stack Row stays compact instead of filling screen height', (tester) async {

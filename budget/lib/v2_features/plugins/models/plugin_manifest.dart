@@ -10,7 +10,27 @@ class PluginValidationException implements Exception {
   String toString() => 'PluginValidationException($code): $message';
 }
 
-/// Strictly validated manifest for Phase 0 & Phase 1 non-financial plugins.
+enum PluginKind {
+  app('app'),
+  iconPack('icon_pack'),
+  fontPack('font_pack');
+
+  const PluginKind(this.wireValue);
+  final String wireValue;
+
+  static PluginKind fromWire(String? raw) {
+    switch ((raw ?? '').trim().toLowerCase()) {
+      case 'icon_pack':
+        return PluginKind.iconPack;
+      case 'font_pack':
+        return PluginKind.fontPack;
+      default:
+        return PluginKind.app;
+    }
+  }
+}
+
+/// Strictly validated manifest for EZWallet plugins (app, icon_pack, font_pack).
 /// Rules mirror `PluginPaths.kt` on Android.
 class PluginManifest {
   static final RegExp pluginIdPattern =
@@ -61,6 +81,8 @@ class PluginManifest {
   final List<String> permissions;
   final List<String> networkDomains;
   final String author;
+  final PluginKind kind;
+  final Map<String, dynamic> pack;
 
   const PluginManifest({
     required this.id,
@@ -71,7 +93,12 @@ class PluginManifest {
     required this.permissions,
     required this.networkDomains,
     required this.author,
+    this.kind = PluginKind.app,
+    this.pack = const <String, dynamic>{},
   });
+
+  bool get isAssetPack =>
+      kind == PluginKind.iconPack || kind == PluginKind.fontPack;
 
   bool get hasNetworkAccess =>
       permissions.contains('network.public') && networkDomains.isNotEmpty;
@@ -131,13 +158,26 @@ class PluginManifest {
       );
     }
 
-    final entry = normalizeEntryPath(_requireString(json, 'entry').trim());
-    if (!entry.toLowerCase().endsWith('.html')) {
-      throw PluginValidationException(
-        'INVALID_ENTRY',
-        'Tệp khởi chạy (entry) phải có đuôi .html ($entry).',
-      );
+    final kind = PluginKind.fromWire(json['kind'] as String?);
+    final rawEntry = json['entry'];
+    final String entry;
+    if (kind == PluginKind.app) {
+      entry = normalizeEntryPath(_requireString(json, 'entry').trim());
+      if (!entry.toLowerCase().endsWith('.html')) {
+        throw PluginValidationException(
+          'INVALID_ENTRY',
+          'Tệp khởi chạy (entry) phải có đuôi .html ($entry).',
+        );
+      }
+    } else if (rawEntry is String && rawEntry.trim().isNotEmpty) {
+      entry = normalizeEntryPath(rawEntry.trim());
+    } else {
+      entry = 'pack.json';
     }
+
+    final rawPack = json['pack'];
+    final Map<String, dynamic> pack =
+        rawPack is Map ? Map<String, dynamic>.from(rawPack) : const {};
 
     final rawDescription = json['description'];
     final description = rawDescription is String ? rawDescription.trim() : '';
@@ -229,6 +269,8 @@ class PluginManifest {
       permissions: List.unmodifiable(permissions),
       networkDomains: List.unmodifiable(networkDomains),
       author: author,
+      kind: kind,
+      pack: Map.unmodifiable(pack),
     );
   }
 
@@ -320,6 +362,8 @@ class PluginManifest {
         'permissions': permissions,
         'networkDomains': networkDomains,
         'author': author,
+        if (kind != PluginKind.app) 'kind': kind.wireValue,
+        if (pack.isNotEmpty) 'pack': pack,
       };
 
   String toJsonString() => jsonEncode(toJson());

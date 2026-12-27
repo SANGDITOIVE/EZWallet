@@ -1,8 +1,8 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:async';
 
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
-import 'package:budget/struct/firebaseAuthGlobal.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/animatedExpanded.dart';
@@ -20,7 +20,6 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:in_app_review/in_app_review.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
 
@@ -74,7 +73,7 @@ class _RatingPopupState extends State<RatingPopup> {
                 : 60,
             color: appStateSettings["materialYou"]
                 ? Theme.of(context).colorScheme.primary.withOpacity(0.7)
-                : getColor(context, "starYellow"),
+                : ProTokens.of(context).warning,
           ),
           SizedBox(height: 15),
           ClipRRect(
@@ -109,20 +108,16 @@ class _RatingPopupState extends State<RatingPopup> {
                             amount: 0.1,
                             inverse: true,
                           )
-                        : getColor(context, "lightDarkAccent"),
+                        : ProTokens.of(context).bgElevated,
                   ),
                 if (appStateSettings["showFAQAndHelpLink"] == true)
                   LinkInNotes(
                     color: (appStateSettings["materialYou"]
                         ? Theme.of(context).colorScheme.secondaryContainer
-                        : getColor(context, "canvasContainer")),
+                        : ProTokens.of(context).bgElevated),
                     link: "guide-and-faq".tr(),
-                    iconData: appStateSettings["outlinedIcons"]
-                        ? Icons.live_help_outlined
-                        : Icons.live_help_rounded,
-                    iconDataAfter: appStateSettings["outlinedIcons"]
-                        ? Icons.open_in_new_outlined
-                        : Icons.open_in_new_rounded,
+                    iconData: Icons.live_help_rounded,
+                    iconDataAfter: Icons.open_in_new_rounded,
                     onTap: () async {
                       openUrl("https://github.com/SANGDITOIVE/EZWallet#readme");
                     },
@@ -167,9 +162,7 @@ class _RatingPopupState extends State<RatingPopup> {
                   _feedbackControllerEmail.text == "") {
                 dynamic result = await openPopup(
                   context,
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.email_outlined
-                      : Icons.email_rounded,
+                  icon: Icons.email_rounded,
                   title: "provide-email-question".tr(),
                   description: "provide-email-question-description".tr(),
                   onCancelLabel: "submit-anyway".tr(),
@@ -216,29 +209,11 @@ Future<bool> shareFeedback(String feedbackText, String feedbackType,
   }
 
   try {
-    FirebaseFirestore? db = await firebaseGetDBInstanceAnonymous();
-    if (db == null) {
-      throw ("Can't connect to db");
-    }
-    Map<String, dynamic> feedbackEntry = {
-      "stars": (selectedStars ?? -1) + 1,
-      "feedback": feedbackText,
-      "dateTime": DateTime.now(),
-      "feedbackType": feedbackType,
-      "email": feedbackEmail,
-      "platform": getPlatform().toString(),
-      "appVersion": getVersionString(),
-    };
-
-    DocumentReference feedbackCreatedOnCloud =
-        await db.collection("feedback").add(feedbackEntry);
-
+    await openUrl("https://github.com/SANGDITOIVE/EZWallet/issues/new");
     openSnackbar(SnackbarMessage(
         title: "feedback-shared".tr(),
         description: "thank-you".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.rate_review_outlined
-            : Icons.rate_review_rounded,
+        icon: Icons.rate_review_rounded,
         timeout: Duration(milliseconds: 2500)));
   } catch (e) {
     print(e.toString());
@@ -249,9 +224,7 @@ Future<bool> shareFeedback(String feedbackText, String feedbackType,
     openSnackbar(SnackbarMessage(
         title: "hc.error-sharing-feedback".tr(),
         description: "hc.please-try-again-later".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.warning_outlined
-            : Icons.warning_rounded,
+        icon: Icons.warning_rounded,
         timeout: Duration(milliseconds: 2500)));
   }
   loadingIndeterminateKey.currentState?.setVisibility(false);
@@ -298,9 +271,7 @@ class ScalingStars extends StatelessWidget {
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
                   child: Icon(
-                    appStateSettings["outlinedIcons"]
-                        ? Icons.star_outlined
-                        : Icons.star_rounded,
+                    Icons.star_rounded,
                     key: ValueKey(i <= (selectedStars ?? -1)),
                     size: size,
                     color: selectedStars != null && i <= (selectedStars ?? 0)
@@ -310,7 +281,7 @@ class ScalingStars extends StatelessWidget {
                                 .colorScheme
                                 .secondary
                                 .withOpacity(0.2)
-                            : getColor(context, "lightDarkAccentHeavy"),
+                            : ProTokens.of(context).surfacePressed,
                   ),
                 ),
               ),

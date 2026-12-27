@@ -1,0 +1,16 @@
+{
+  "id": "font-pack-metropolis",
+  "name": "Font Metropolis",
+  "version": "1.0.0",
+  "kind": "font_pack",
+  "description": "Kiểu chữ đô thị sắc nét, nhỏ gọn cho mật độ thông tin cao.",
+  "author": "EZWallet",
+  "entry": "pack.json",
+  "permissions": [],
+  "networkDomains": [],
+  "pack": {
+    "fontFamily": "Metropolis",
+    "regular": "fonts/Metropolis-Regular.otf",
+    "bold": "fonts/Metropolis-Bold.otf"
+  }
+}

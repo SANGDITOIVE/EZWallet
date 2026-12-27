@@ -44,9 +44,7 @@ Future<String?> getPhotoAndUpload({required ImageSource source}) async {
       SnackbarMessage(
         title: "error-attaching-file".tr(),
         description: e.toString(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.error_outlined
-            : Icons.error_rounded,
+        icon: Icons.error_rounded,
       ),
     );
   });
@@ -94,9 +92,7 @@ Future<String?> getFileAndUpload() async {
       SnackbarMessage(
         title: "error-attaching-file".tr(),
         description: e.toString(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.error_outlined
-            : Icons.error_rounded,
+        icon: Icons.error_rounded,
       ),
     );
   });

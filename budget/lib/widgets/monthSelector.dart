@@ -172,10 +172,10 @@ class MonthSelectorState extends State<MonthSelector> {
                                           : getMonth(currentDateTime);
                                   final Color activeColor = pro != null
                                       ? pro.textPrimary
-                                      : getColor(context, "black");
+                                      : ProTokens.of(context).textPrimary;
                                   final Color inactiveColor = pro != null
                                       ? pro.textTertiary
-                                      : getColor(context, "textLight");
+                                      : ProTokens.of(context).textSecondary;
                                   return Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     crossAxisAlignment:
@@ -223,16 +223,14 @@ class MonthSelectorState extends State<MonthSelector> {
                                                   fontSize: 9,
                                                   text: currentDateTime.year
                                                       .toString(),
-                                                  textColor: getColor(
-                                                      context, "black"),
+                                                  textColor: ProTokens.of(context).textPrimary,
                                                 )
                                               : TextFont(
                                                   key: ValueKey(2),
                                                   fontSize: 9,
                                                   text: currentDateTime.year
                                                       .toString(),
-                                                  textColor: getColor(
-                                                      context, "textLight"),
+                                                  textColor: ProTokens.of(context).textSecondary,
                                                 ),
                                         ),
                                     ],
@@ -264,8 +262,7 @@ class MonthSelectorState extends State<MonthSelector> {
                                                   amountDark: 0.5,
                                                   amountLight: 0,
                                                 )
-                                              : getColor(
-                                                  context, "lightDarkAccent"),
+                                              : ProTokens.of(context).bgElevated,
                                         ),
                                         width: 75,
                                         height: 7,
@@ -288,7 +285,7 @@ class MonthSelectorState extends State<MonthSelector> {
                                       amountDark: 0.5,
                                       amountLight: 0,
                                     )
-                                  : getColor(context, "lightDarkAccent"),
+                                  : ProTokens.of(context).bgElevated,
                             ),
                           ),
                           PositionedDirectional(
@@ -313,7 +310,7 @@ class MonthSelectorState extends State<MonthSelector> {
                                             topStart: Radius.circular(40),
                                           ),
                                     color: context.maybePro?.brandLimeText ??
-                                        getColor(context, "black"),
+                                        ProTokens.of(context).textPrimary,
                                   ),
                                   width: context.maybePro != null ? 44 : 100,
                                   height: context.maybePro != null ? 3 : 4,
@@ -360,9 +357,7 @@ class MonthSelectorState extends State<MonthSelector> {
                             child: Transform.scale(
                               scale: 1.5,
                               child: Icon(
-                                appStateSettings["outlinedIcons"]
-                                    ? Icons.arrow_left_outlined
-                                    : Icons.arrow_left_rounded,
+                                Icons.arrow_left_rounded,
                                 color: Theme.of(context).brightness ==
                                         Brightness.dark
                                     ? Colors.white
@@ -409,9 +404,7 @@ class MonthSelectorState extends State<MonthSelector> {
                             child: Transform.scale(
                               scale: 1.5,
                               child: Icon(
-                                appStateSettings["outlinedIcons"]
-                                    ? Icons.arrow_right_outlined
-                                    : Icons.arrow_right_rounded,
+                                Icons.arrow_right_rounded,
                                 color: Theme.of(context).brightness ==
                                         Brightness.dark
                                     ? Colors.white

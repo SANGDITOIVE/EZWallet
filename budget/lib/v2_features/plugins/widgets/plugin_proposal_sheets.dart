@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_features/plugins/models/plugin_transaction_proposal.dart';
 import 'package:budget/v2_features/plugins/services/plugin_ai_bridge_service.dart';
@@ -99,7 +100,7 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                       Expanded(
                         child: _directionPill(
                           t,
-                          label: 'Chi tiêu',
+                          label: 'plugins.proposal_expense'.tr(),
                           selected: direction == 'expense',
                           activeColor: t.expense,
                           activeBg: t.expenseSoft,
@@ -112,7 +113,7 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                       Expanded(
                         child: _directionPill(
                           t,
-                          label: 'Thu nhập',
+                          label: 'plugins.proposal_income'.tr(),
                           selected: direction == 'income',
                           activeColor: t.income,
                           activeBg: t.incomeSoft,
@@ -127,13 +128,13 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                   _sheetTextField(
                     t,
                     controller: titleCtrl,
-                    label: 'Tiêu đề',
+                    label: 'plugins.proposal_title'.tr(),
                   ),
                   const SizedBox(height: 10),
                   _sheetTextField(
                     t,
                     controller: amountCtrl,
-                    label: 'Số tiền',
+                    label: 'plugins.proposal_amount'.tr(),
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     tabularNumbers: true,
@@ -142,7 +143,7 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                     const SizedBox(height: 10),
                     _sheetDropdown<String>(
                       t,
-                      label: 'Ví',
+                      label: 'plugins.proposal_wallet'.tr(),
                       value: selectedWalletId,
                       items: wallets
                           .map(
@@ -165,7 +166,7 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                     const SizedBox(height: 10),
                     _sheetDropdown<String>(
                       t,
-                      label: 'Danh mục',
+                      label: 'plugins.proposal_category'.tr(),
                       value: selectedCategoryId,
                       items: dirCategories
                           .map(
@@ -246,7 +247,7 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                   _sheetTextField(
                     t,
                     controller: noteCtrl,
-                    label: 'Ghi chú (tùy chọn)',
+                    label: 'plugins.proposal_note_optional'.tr(),
                   ),
                   const SizedBox(height: 18),
                   Row(

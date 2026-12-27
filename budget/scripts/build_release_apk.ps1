@@ -41,10 +41,14 @@ try {
     }
 
     Write-Host "Building signed release APK v$VersionName ($VersionCode)..." -ForegroundColor Cyan
+    $debugInfoDir = Join-Path $projectRoot "build\debug-info"
+    New-Item -ItemType Directory -Path $debugInfoDir -Force | Out-Null
     $buildArgs = @(
         "build", "apk", "--release",
         "--build-name=$VersionName",
-        "--build-number=$VersionCode"
+        "--build-number=$VersionCode",
+        "--obfuscate",
+        "--split-debug-info=$debugInfoDir"
     )
     $oauthDefines = Join-Path $projectRoot "oauth_defines.json"
     if (Test-Path $oauthDefines) {
@@ -69,15 +73,16 @@ try {
     Copy-Item -Path $sourceApk -Destination $destApk -Force
 
     $sha256 = (Get-FileHash -Path $destApk -Algorithm SHA256).Hash.ToLowerInvariant()
+    $githubAssetFileName = $apkFileName -replace '\+', '.'
     $cleanBase = $ApkBaseUrl.TrimEnd("/")
     if ([string]::IsNullOrWhiteSpace($cleanBase) -and -not [string]::IsNullOrWhiteSpace($GithubRepo)) {
         $cleanRepo = $GithubRepo.TrimEnd("/")
         $cleanBase = "$cleanRepo/releases/download/v$VersionName+$VersionCode"
     }
     $apkUrl = if ([string]::IsNullOrWhiteSpace($cleanBase)) {
-        "https://REPLACE_WITH_YOUR_HOST/$apkFileName"
+        "https://REPLACE_WITH_YOUR_HOST/$githubAssetFileName"
     } else {
-        "$cleanBase/$apkFileName"
+        "$cleanBase/$githubAssetFileName"
     }
 
     $manifest = [ordered]@{
@@ -93,6 +98,14 @@ try {
     $manifestJson = $manifest | ConvertTo-Json -Depth 4
     $manifestPath = Join-Path $distDir "version.json"
     [System.IO.File]::WriteAllText($manifestPath, $manifestJson, [System.Text.UTF8Encoding]::new($false))
+
+    # Keep only the 3 newest APKs in build\release-dist to prevent disk bloat
+    $oldApks = Get-ChildItem -LiteralPath $distDir -Filter "ezwallet-*.apk" -File |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -Skip 3
+    foreach ($oldApk in $oldApks) {
+        Remove-Item -LiteralPath $oldApk.FullName -Force -ErrorAction SilentlyContinue
+    }
 
     Write-Host ""
     Write-Host "Build thanh cong!" -ForegroundColor Green

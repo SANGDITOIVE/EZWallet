@@ -449,10 +449,10 @@ class _AndroidPermissionsAndSyncPageState
   }
 
   Widget _buildVoiceSection(BuildContext context) {
-    return const _SectionCard(
-      title: 'Giọng nói (Offline)',
+    return _SectionCard(
+      title: 'voice.section_title'.tr(),
       subtitle: 'Sherpa-ONNX (Silero VAD + Zipformer / Moonshine)',
-      child: Padding(
+      child: const Padding(
         padding: EdgeInsets.only(top: 12),
         child: VoiceSettingsSection(),
       ),
@@ -466,7 +466,7 @@ class _AndroidPermissionsAndSyncPageState
         AiProviderConfig.activeSlots(sharedPreferences).length;
 
     return _SectionCard(
-      title: 'Trợ lý AI đa nhà cung cấp',
+      title: 'ai.multi_provider_title'.tr(),
       statusChip: _StatusChip(
         label: activeCount > 0
             ? '$activeCount/$kMaxAiApiSlots API bật'

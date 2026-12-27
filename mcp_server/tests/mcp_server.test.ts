@@ -424,3 +424,119 @@ test('Credentials loader reads saved ~/.ezwallet-mcp.json fallback and prefers e
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('get_stock_portfolio computes weighted cost basis, fees, taxes, and realized P&L', async () => {
+  const store = new InMemoryDriveStore();
+  store.snapshot = {
+    version: 1,
+    compacted_at: '2026-12-20T00:00:00.000Z',
+    last_hlc: '0001766000000000-00003-devA',
+    entities: {
+      'wallet_stock_config:sec1': {
+        entity_type: 'wallet_stock_config',
+        entity_id: 'sec1',
+        hlc_timestamp: '0001766000000000-00001-devA',
+        op_id: 'op1',
+        deleted: false,
+        data: { wallet_pk: 'sec1', account_type: 'securities', buy_fee_rate_pct: 0.15 },
+      },
+      'stock_trade:t1': {
+        entity_type: 'stock_trade',
+        entity_id: 't1',
+        hlc_timestamp: '0001766000000000-00002-devA',
+        op_id: 'op2',
+        deleted: false,
+        data: {
+          id: 't1',
+          wallet_fk: 'sec1',
+          symbol: 'FPT',
+          side: 'buy',
+          quantity: 100,
+          price_vnd: 100000,
+          gross_amount_vnd: 10000000,
+          fee_vnd: 15000,
+          tax_vnd: 0,
+          executed_at: '2026-12-01T02:00:00.000Z',
+          deleted: false,
+        },
+      },
+      'stock_trade:t2': {
+        entity_type: 'stock_trade',
+        entity_id: 't2',
+        hlc_timestamp: '0001766000000000-00003-devA',
+        op_id: 'op3',
+        deleted: false,
+        data: {
+          id: 't2',
+          wallet_fk: 'sec1',
+          symbol: 'FPT',
+          side: 'sell',
+          quantity: 40,
+          price_vnd: 120000,
+          gross_amount_vnd: 4800000,
+          fee_vnd: 7200,
+          tax_vnd: 4800,
+          executed_at: '2026-12-10T02:00:00.000Z',
+          deleted: false,
+        },
+      },
+    },
+  };
+
+  const tools = createFinanceTools(store);
+  const portfolio = await tools.get_stock_portfolio({ symbol: 'fpt' });
+  assert.equal(portfolio.wallet_count, 1);
+  const holdings = portfolio.holdings as Array<Record<string, unknown>>;
+  assert.equal(holdings.length, 1);
+  assert.equal(holdings[0].symbol, 'FPT');
+  assert.equal(holdings[0].quantity, 60);
+  assert.equal(holdings[0].fees_vnd, 22200);
+  assert.equal(holdings[0].taxes_vnd, 4800);
+  assert.ok(Number(holdings[0].realized_pnl_vnd) > 700000);
+});
+
+test('list_plugins_state returns installed plugins and active asset pack prefs', async () => {
+  const store = new InMemoryDriveStore();
+  store.snapshot = {
+    version: 1,
+    compacted_at: '2026-12-20T00:00:00.000Z',
+    last_hlc: '0001766000000000-00002-devA',
+    entities: {
+      'installed_plugin:icon-pack-pro-3d': {
+        entity_type: 'installed_plugin',
+        entity_id: 'icon-pack-pro-3d',
+        hlc_timestamp: '0001766000000000-00001-devA',
+        op_id: 'op1',
+        deleted: false,
+        data: {
+          plugin_id: 'icon-pack-pro-3d',
+          name: 'Pro 3D Icons',
+          active_version: '1.0.0',
+          enabled: true,
+          install_state: 'active',
+          is_official_signed: true,
+        },
+      },
+      'app_prefs:asset_packs': {
+        entity_type: 'app_prefs',
+        entity_id: 'asset_packs',
+        hlc_timestamp: '0001766000000000-00002-devA',
+        op_id: 'op2',
+        deleted: false,
+        data: {
+          active_icon_pack_id: 'icon-pack-pro-3d',
+          active_font_pack_id: 'font-pack-dm-sans',
+        },
+      },
+    },
+  };
+
+  const tools = createFinanceTools(store);
+  const res = await tools.list_plugins_state();
+  assert.equal(res.active_icon_pack, 'icon-pack-pro-3d');
+  assert.equal(res.active_font_pack, 'font-pack-dm-sans');
+  const plugins = res.plugins as Array<Record<string, unknown>>;
+  assert.equal(plugins.length, 1);
+  assert.equal(plugins[0].id, 'icon-pack-pro-3d');
+  assert.equal(plugins[0].official, true);
+});

@@ -1,17 +1,16 @@
 enum EzWidgetTheme {
-  material('material'),
-  golden('golden'),
-  rainy('rainy'),
-  night('night');
+  light('light'),
+  dark('dark');
 
   final String id;
   const EzWidgetTheme(this.id);
 
   static EzWidgetTheme fromId(String? id) {
-    for (final theme in values) {
-      if (theme.id == id) return theme;
+    final normalized = id?.toLowerCase();
+    if (normalized == 'dark' || normalized == 'night') {
+      return EzWidgetTheme.dark;
     }
-    return EzWidgetTheme.material;
+    return EzWidgetTheme.light;
   }
 }
 

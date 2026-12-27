@@ -2,7 +2,7 @@
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/categoryVectorIcons.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 
 /// Resolves the canonical Pro theme icon foreground color:
 /// - Pro Dark: Electric Lime (`#C3FF26`, "xanh nõn chuối")
@@ -19,228 +19,228 @@ Color proIconColor(BuildContext context, {Color? fallback}) {
 /// used exclusively when Pro Theme is active.
 const Map<String, IconData> kLucideCategoryIcons = <String, IconData>{
   // Group IDs
-  'food': LucideIcons.utensils,
-  'transport': LucideIcons.car,
-  'housing': LucideIcons.house,
-  'shopping': LucideIcons.shoppingBag,
-  'entertainment': LucideIcons.film,
-  'health': LucideIcons.heart,
-  'education': LucideIcons.graduationCap,
-  'finance': LucideIcons.landmark,
-  'income': LucideIcons.banknote,
-  'loans': LucideIcons.handshake,
-  'family': LucideIcons.users,
-  'travel': LucideIcons.plane,
-  'gifts': LucideIcons.gift,
-  'work': LucideIcons.briefcase,
-  'other': LucideIcons.layoutGrid,
+  'food': EzLucide.utensils,
+  'transport': EzLucide.car,
+  'housing': EzLucide.house,
+  'shopping': EzLucide.shoppingBag,
+  'entertainment': EzLucide.film,
+  'health': EzLucide.heart,
+  'education': EzLucide.graduationCap,
+  'finance': EzLucide.landmark,
+  'income': EzLucide.banknote,
+  'loans': EzLucide.handshake,
+  'family': EzLucide.users,
+  'travel': EzLucide.plane,
+  'gifts': EzLucide.gift,
+  'work': EzLucide.briefcase,
+  'other': EzLucide.layoutGrid,
 
   // Food & Drink
-  'restaurant': LucideIcons.utensils,
-  'local_cafe': LucideIcons.coffee,
-  'coffee': LucideIcons.coffee,
-  'local_bar': LucideIcons.beer,
-  'liquor': LucideIcons.wine,
-  'fastfood': LucideIcons.sandwich,
-  'local_pizza': LucideIcons.pizza,
-  'ramen_dining': LucideIcons.soup,
-  'bakery_dining': LucideIcons.croissant,
-  'cake': LucideIcons.cake,
-  'icecream': LucideIcons.iceCreamCone,
-  'local_grocery_store': LucideIcons.shoppingCart,
-  'breakfast_dining': LucideIcons.eggFried,
-  'lunch_dining': LucideIcons.utensilsCrossed,
-  'dinner_dining': LucideIcons.utensils,
+  'restaurant': EzLucide.utensils,
+  'local_cafe': EzLucide.coffee,
+  'coffee': EzLucide.coffee,
+  'local_bar': EzLucide.beer,
+  'liquor': EzLucide.wine,
+  'fastfood': EzLucide.sandwich,
+  'local_pizza': EzLucide.pizza,
+  'ramen_dining': EzLucide.soup,
+  'bakery_dining': EzLucide.croissant,
+  'cake': EzLucide.cake,
+  'icecream': EzLucide.iceCreamCone,
+  'local_grocery_store': EzLucide.shoppingCart,
+  'breakfast_dining': EzLucide.eggFried,
+  'lunch_dining': EzLucide.utensilsCrossed,
+  'dinner_dining': EzLucide.utensils,
 
   // Transport
-  'directions_car': LucideIcons.car,
-  'two_wheeler': LucideIcons.bike,
-  'directions_bus': LucideIcons.bus,
-  'train': LucideIcons.trainFront,
-  'subway': LucideIcons.tramFront,
-  'local_taxi': LucideIcons.carTaxiFront,
-  'local_gas_station': LucideIcons.fuel,
-  'ev_station': LucideIcons.zap,
-  'local_parking': LucideIcons.squareParking,
-  'pedal_bike': LucideIcons.bike,
-  'electric_scooter': LucideIcons.zap,
-  'car_repair': LucideIcons.wrench,
-  'local_car_wash': LucideIcons.sparkles,
-  'commute': LucideIcons.navigation,
+  'directions_car': EzLucide.car,
+  'two_wheeler': EzLucide.bike,
+  'directions_bus': EzLucide.bus,
+  'train': EzLucide.trainFront,
+  'subway': EzLucide.tramFront,
+  'local_taxi': EzLucide.carTaxiFront,
+  'local_gas_station': EzLucide.fuel,
+  'ev_station': EzLucide.zap,
+  'local_parking': EzLucide.squareParking,
+  'pedal_bike': EzLucide.bike,
+  'electric_scooter': EzLucide.zap,
+  'car_repair': EzLucide.wrench,
+  'local_car_wash': EzLucide.sparkles,
+  'commute': EzLucide.navigation,
 
   // Housing & Utilities
-  'home': LucideIcons.house,
-  'apartment': LucideIcons.building2,
-  'bolt': LucideIcons.zap,
-  'water_drop': LucideIcons.droplets,
-  'wifi': LucideIcons.wifi,
-  'phone_android': LucideIcons.smartphone,
-  'receipt_long': LucideIcons.receiptText,
-  'local_fire_department': LucideIcons.flame,
-  'cleaning_services': LucideIcons.sparkles,
-  'weekend': LucideIcons.sofa,
-  'chair': LucideIcons.armchair,
-  'bed': LucideIcons.bed,
-  'kitchen': LucideIcons.cookingPot,
-  'build': LucideIcons.hammer,
+  'home': EzLucide.house,
+  'apartment': EzLucide.building2,
+  'bolt': EzLucide.zap,
+  'water_drop': EzLucide.droplets,
+  'wifi': EzLucide.wifi,
+  'phone_android': EzLucide.smartphone,
+  'receipt_long': EzLucide.receiptText,
+  'local_fire_department': EzLucide.flame,
+  'cleaning_services': EzLucide.sparkles,
+  'weekend': EzLucide.sofa,
+  'chair': EzLucide.armchair,
+  'bed': EzLucide.bed,
+  'kitchen': EzLucide.cookingPot,
+  'build': EzLucide.hammer,
 
   // Shopping
-  'shopping_bag': LucideIcons.shoppingBag,
-  'shopping_cart': LucideIcons.shoppingCart,
-  'storefront': LucideIcons.store,
-  'checkroom': LucideIcons.shirt,
-  'watch': LucideIcons.watch,
-  'diamond': LucideIcons.gem,
-  'local_mall': LucideIcons.shoppingBag,
-  'local_offer': LucideIcons.tag,
-  'redeem': LucideIcons.gift,
-  'inventory_2': LucideIcons.package,
-  'local_shipping': LucideIcons.truck,
-  'devices': LucideIcons.laptop,
+  'shopping_bag': EzLucide.shoppingBag,
+  'shopping_cart': EzLucide.shoppingCart,
+  'storefront': EzLucide.store,
+  'checkroom': EzLucide.shirt,
+  'watch': EzLucide.watch,
+  'diamond': EzLucide.gem,
+  'local_mall': EzLucide.shoppingBag,
+  'local_offer': EzLucide.tag,
+  'redeem': EzLucide.gift,
+  'inventory_2': EzLucide.package,
+  'local_shipping': EzLucide.truck,
+  'devices': EzLucide.laptop,
 
   // Entertainment
-  'movie': LucideIcons.film,
-  'music_note': LucideIcons.music,
-  'sports_esports': LucideIcons.gamepad2,
-  'theater_comedy': LucideIcons.drama,
-  'live_tv': LucideIcons.tv,
-  'headphones': LucideIcons.headphones,
-  'camera_alt': LucideIcons.camera,
-  'celebration': LucideIcons.partyPopper,
-  'nightlife': LucideIcons.moonStar,
-  'casino': LucideIcons.dices,
-  'mic': LucideIcons.mic,
-  'palette': LucideIcons.palette,
-  'local_activity': LucideIcons.ticket,
+  'movie': EzLucide.film,
+  'music_note': EzLucide.music,
+  'sports_esports': EzLucide.gamepad2,
+  'theater_comedy': EzLucide.drama,
+  'live_tv': EzLucide.tv,
+  'headphones': EzLucide.headphones,
+  'camera_alt': EzLucide.camera,
+  'celebration': EzLucide.partyPopper,
+  'nightlife': EzLucide.moonStar,
+  'casino': EzLucide.dices,
+  'mic': EzLucide.mic,
+  'palette': EzLucide.palette,
+  'local_activity': EzLucide.ticket,
 
   // Health & Fitness
-  'favorite': LucideIcons.heart,
-  'local_hospital': LucideIcons.hospital,
-  'medical_services': LucideIcons.stethoscope,
-  'medication': LucideIcons.pill,
-  'fitness_center': LucideIcons.dumbbell,
-  'spa': LucideIcons.flower2,
-  'self_improvement': LucideIcons.personStanding,
-  'directions_run': LucideIcons.footprints,
-  'pool': LucideIcons.waves,
-  'sports_soccer': LucideIcons.trophy,
-  'sports_tennis': LucideIcons.trophy,
-  'content_cut': LucideIcons.scissors,
-  'face_retouching_natural': LucideIcons.smile,
+  'favorite': EzLucide.heart,
+  'local_hospital': EzLucide.hospital,
+  'medical_services': EzLucide.stethoscope,
+  'medication': EzLucide.pill,
+  'fitness_center': EzLucide.dumbbell,
+  'spa': EzLucide.flower2,
+  'self_improvement': EzLucide.personStanding,
+  'directions_run': EzLucide.footprints,
+  'pool': EzLucide.waves,
+  'sports_soccer': EzLucide.trophy,
+  'sports_tennis': EzLucide.trophy,
+  'content_cut': EzLucide.scissors,
+  'face_retouching_natural': EzLucide.smile,
 
   // Education
-  'school': LucideIcons.graduationCap,
-  'menu_book': LucideIcons.bookOpen,
-  'auto_stories': LucideIcons.bookMarked,
-  'edit_note': LucideIcons.notebookPen,
-  'science': LucideIcons.flaskConical,
-  'translate': LucideIcons.languages,
-  'calculate': LucideIcons.calculator,
-  'psychology': LucideIcons.brain,
-  'library_books': LucideIcons.library,
+  'school': EzLucide.graduationCap,
+  'menu_book': EzLucide.bookOpen,
+  'auto_stories': EzLucide.bookMarked,
+  'edit_note': EzLucide.notebookPen,
+  'science': EzLucide.flaskConical,
+  'translate': EzLucide.languages,
+  'calculate': EzLucide.calculator,
+  'psychology': EzLucide.brain,
+  'library_books': EzLucide.library,
 
   // Finance & Banking
-  'account_balance': LucideIcons.landmark,
-  'account_balance_wallet': LucideIcons.wallet,
-  'credit_card': LucideIcons.creditCard,
-  'savings': LucideIcons.piggyBank,
-  'trending_up': LucideIcons.trendingUp,
-  'show_chart': LucideIcons.activity,
-  'pie_chart': LucideIcons.chartPie,
-  'swap_horiz': LucideIcons.arrowLeftRight,
-  'balance': LucideIcons.scale,
-  'currency_exchange': LucideIcons.badgeDollarSign,
-  'currency_bitcoin': LucideIcons.bitcoin,
-  'shield': LucideIcons.shield,
-  'verified_user': LucideIcons.shieldCheck,
-  'percent': LucideIcons.percent,
+  'account_balance': EzLucide.landmark,
+  'account_balance_wallet': EzLucide.wallet,
+  'credit_card': EzLucide.creditCard,
+  'savings': EzLucide.piggyBank,
+  'trending_up': EzLucide.trendingUp,
+  'show_chart': EzLucide.activity,
+  'pie_chart': EzLucide.chartPie,
+  'swap_horiz': EzLucide.arrowLeftRight,
+  'balance': EzLucide.scale,
+  'currency_exchange': EzLucide.badgeDollarSign,
+  'currency_bitcoin': EzLucide.bitcoin,
+  'shield': EzLucide.shield,
+  'verified_user': EzLucide.shieldCheck,
+  'percent': EzLucide.percent,
 
   // Income & Salary
-  'payments': LucideIcons.banknote,
-  'attach_money': LucideIcons.dollarSign,
-  'paid': LucideIcons.coins,
-  'monetization_on': LucideIcons.badgeDollarSign,
-  'price_check': LucideIcons.receipt,
-  'point_of_sale': LucideIcons.store,
-  'store': LucideIcons.store,
-  'emoji_events': LucideIcons.trophy,
-  'workspace_premium': LucideIcons.award,
-  'sell': LucideIcons.tag,
+  'payments': EzLucide.banknote,
+  'attach_money': EzLucide.dollarSign,
+  'paid': EzLucide.coins,
+  'monetization_on': EzLucide.badgeDollarSign,
+  'price_check': EzLucide.receipt,
+  'point_of_sale': EzLucide.store,
+  'store': EzLucide.store,
+  'emoji_events': EzLucide.trophy,
+  'workspace_premium': EzLucide.award,
+  'sell': EzLucide.tag,
 
   // Loans & Debt
-  'handshake': LucideIcons.handshake,
-  'request_quote': LucideIcons.fileText,
-  'credit_score': LucideIcons.fileCheck,
-  'receipt': LucideIcons.receipt,
-  'real_estate_agent': LucideIcons.house,
-  'gavel': LucideIcons.gavel,
-  'schedule': LucideIcons.clock,
-  'event_repeat': LucideIcons.repeat,
-  'sync_alt': LucideIcons.refreshCw,
+  'handshake': EzLucide.handshake,
+  'request_quote': EzLucide.fileText,
+  'credit_score': EzLucide.fileCheck,
+  'receipt': EzLucide.receipt,
+  'real_estate_agent': EzLucide.house,
+  'gavel': EzLucide.gavel,
+  'schedule': EzLucide.clock,
+  'event_repeat': EzLucide.repeat,
+  'sync_alt': EzLucide.refreshCw,
 
   // Family & Pets
-  'family_restroom': LucideIcons.users,
-  'child_care': LucideIcons.baby,
-  'child_friendly': LucideIcons.baby,
-  'stroller': LucideIcons.baby,
-  'pets': LucideIcons.pawPrint,
-  'elderly': LucideIcons.user,
-  'groups': LucideIcons.users,
-  'people': LucideIcons.users,
-  'person': LucideIcons.user,
-  'toys': LucideIcons.gamepad2,
+  'family_restroom': EzLucide.users,
+  'child_care': EzLucide.baby,
+  'child_friendly': EzLucide.baby,
+  'stroller': EzLucide.baby,
+  'pets': EzLucide.pawPrint,
+  'elderly': EzLucide.user,
+  'groups': EzLucide.users,
+  'people': EzLucide.users,
+  'person': EzLucide.user,
+  'toys': EzLucide.gamepad2,
 
   // Travel
-  'flight': LucideIcons.plane,
-  'hotel': LucideIcons.hotel,
-  'luggage': LucideIcons.luggage,
-  'beach_access': LucideIcons.umbrella,
-  'landscape': LucideIcons.mountain,
-  'explore': LucideIcons.compass,
-  'map': LucideIcons.map,
-  'directions_boat': LucideIcons.ship,
-  'hiking': LucideIcons.footprints,
-  'attractions': LucideIcons.ticket,
-  'public': LucideIcons.globe,
+  'flight': EzLucide.plane,
+  'hotel': EzLucide.hotel,
+  'luggage': EzLucide.luggage,
+  'beach_access': EzLucide.umbrella,
+  'landscape': EzLucide.mountain,
+  'explore': EzLucide.compass,
+  'map': EzLucide.map,
+  'directions_boat': EzLucide.ship,
+  'hiking': EzLucide.footprints,
+  'attractions': EzLucide.ticket,
+  'public': EzLucide.globe,
 
   // Gifts & Charity
-  'card_giftcard': LucideIcons.gift,
-  'volunteer_activism': LucideIcons.heartHandshake,
-  'local_florist': LucideIcons.flower2,
-  'favorite_border': LucideIcons.heart,
-  'church': LucideIcons.church,
-  'temple_buddhist': LucideIcons.landmark,
-  'loyalty': LucideIcons.award,
-  'stars': LucideIcons.star,
+  'card_giftcard': EzLucide.gift,
+  'volunteer_activism': EzLucide.heartHandshake,
+  'local_florist': EzLucide.flower2,
+  'favorite_border': EzLucide.heart,
+  'church': EzLucide.church,
+  'temple_buddhist': EzLucide.landmark,
+  'loyalty': EzLucide.award,
+  'stars': EzLucide.star,
 
   // Work & Tech
-  'business_center': LucideIcons.briefcase,
-  'laptop': LucideIcons.laptop,
-  'computer': LucideIcons.monitor,
-  'smartphone': LucideIcons.smartphone,
-  'cloud': LucideIcons.cloud,
-  'code': LucideIcons.code,
-  'print': LucideIcons.printer,
-  'mail': LucideIcons.mail,
-  'headset_mic': LucideIcons.headset,
-  'memory': LucideIcons.cpu,
-  'subscriptions': LucideIcons.playSquare,
+  'business_center': EzLucide.briefcase,
+  'laptop': EzLucide.laptop,
+  'computer': EzLucide.monitor,
+  'smartphone': EzLucide.smartphone,
+  'cloud': EzLucide.cloud,
+  'code': EzLucide.code,
+  'print': EzLucide.printer,
+  'mail': EzLucide.mail,
+  'headset_mic': EzLucide.headset,
+  'memory': EzLucide.cpu,
+  'subscriptions': EzLucide.playSquare,
 
   // Other
-  'category': LucideIcons.layoutGrid,
-  'star': LucideIcons.star,
-  'flag': LucideIcons.flag,
-  'bookmark': LucideIcons.bookmark,
-  'label': LucideIcons.tag,
-  'lightbulb': LucideIcons.lightbulb,
-  'auto_awesome': LucideIcons.sparkles,
-  'lock': LucideIcons.lock,
-  'key': LucideIcons.key,
-  'eco': LucideIcons.leaf,
-  'construction': LucideIcons.construction,
-  'more_horiz': LucideIcons.ellipsis,
-  'help_outline': LucideIcons.circleHelp,
-  'push_pin': LucideIcons.pin,
+  'category': EzLucide.layoutGrid,
+  'star': EzLucide.star,
+  'flag': EzLucide.flag,
+  'bookmark': EzLucide.bookmark,
+  'label': EzLucide.tag,
+  'lightbulb': EzLucide.lightbulb,
+  'auto_awesome': EzLucide.sparkles,
+  'lock': EzLucide.lock,
+  'key': EzLucide.key,
+  'eco': EzLucide.leaf,
+  'construction': EzLucide.construction,
+  'more_horiz': EzLucide.ellipsis,
+  'help_outline': EzLucide.circleHelp,
+  'push_pin': EzLucide.pin,
 };
 
 /// Resolves a Lucide icon for any category `iconName` (supports `"mi:<id>"`,
@@ -278,46 +278,46 @@ IconData lucideCategoryIconFor(
       ? suggested.substring(kVectorIconPrefix.length)
       : suggested;
   return kLucideCategoryIcons[suggestedId] ??
-      (isIncome ? LucideIcons.banknote : LucideIcons.layoutGrid);
+      (isIncome ? EzLucide.banknote : EzLucide.layoutGrid);
 }
 
 /// Crisp Lucide icon mapping for Pro Theme bottom navigation bar slots.
 IconData? lucideNavIconForKey(String key) {
   switch (key) {
     case 'home':
-      return LucideIcons.house;
+      return EzLucide.house;
     case 'transactions':
-      return LucideIcons.walletCards;
+      return EzLucide.walletCards;
     case 'analytics':
-      return LucideIcons.chartColumn;
+      return EzLucide.chartColumn;
     case 'budgets':
     case 'budgetDetails':
-      return LucideIcons.chartPie;
+      return EzLucide.chartPie;
     case 'goals':
     case 'goalsDetails':
-      return LucideIcons.target;
+      return EzLucide.target;
     case 'subscriptions':
-      return LucideIcons.repeat;
+      return EzLucide.repeat;
     case 'scheduled':
-      return LucideIcons.calendarClock;
+      return EzLucide.calendarClock;
     case 'loans':
-      return LucideIcons.handCoins;
+      return EzLucide.handCoins;
     case 'notifications':
-      return LucideIcons.bell;
+      return EzLucide.bell;
     case 'allSpending':
-      return LucideIcons.receiptText;
+      return EzLucide.receiptText;
     case 'settings':
-      return LucideIcons.settings;
+      return EzLucide.settings;
     case 'more':
-      return LucideIcons.ellipsis;
+      return EzLucide.ellipsis;
     case 'about':
-      return LucideIcons.circleHelp;
+      return EzLucide.circleHelp;
     case 'accountDetails':
-      return LucideIcons.wallet;
+      return EzLucide.wallet;
     case 'categoriesDetails':
-      return LucideIcons.layoutGrid;
+      return EzLucide.layoutGrid;
     case 'titlesDetails':
-      return LucideIcons.fileText;
+      return EzLucide.fileText;
     default:
       return null;
   }

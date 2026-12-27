@@ -11,7 +11,7 @@ import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/demo_feature_tour.dart';
 import 'package:budget/pages/demo/demo_tour_controller.dart';
 import 'package:budget/pages/demo/demo_tour_targets.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
@@ -537,13 +537,13 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
         unawaited(_stt.prewarm(downloaded));
         _showOverlayToast(
           icon: Icons.check_circle_rounded,
-          title: 'Đã tải xong model giọng nói',
+          title: 'voice.downloaded_title'.tr(),
           description: _voiceLang.modelTitle,
         );
       } else if (st.phase == VoiceDownloadPhase.error) {
         _showOverlayToast(
           icon: Icons.error_outline_rounded,
-          title: 'Không thể tải model giọng nói',
+          title: 'voice.download_failed_title'.tr(),
           description: st.errorMessage ?? 'Vui lòng kiểm tra kết nối mạng.',
           isError: true,
         );
@@ -574,8 +574,8 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       if (!granted) {
         _showOverlayToast(
           icon: Icons.mic_off_rounded,
-          title: 'Cần quyền truy cập Micro',
-          description: 'Hãy cấp quyền Micro trong cài đặt để ghi âm.',
+          title: 'voice.mic_perm_title'.tr(),
+          description: 'voice.mic_perm_desc'.tr(),
           isError: true,
         );
         return;
@@ -586,7 +586,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
         if (!mounted) return;
         _showOverlayToast(
           icon: Icons.error_outline_rounded,
-          title: 'Không thể khởi tạo nhận diện giọng nói',
+          title: 'voice.init_failed_title'.tr(),
           description: e.toString(),
           isError: true,
         );
@@ -622,8 +622,8 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
         setState(() => _voicePhase = _QuickVoicePhase.idle);
         _showOverlayToast(
           icon: Icons.mic_off_rounded,
-          title: 'Cần quyền truy cập Micro',
-          description: 'Hãy cấp quyền Micro trong cài đặt để ghi âm.',
+          title: 'voice.mic_perm_title'.tr(),
+          description: 'voice.mic_perm_desc'.tr(),
           isError: true,
         );
         return;
@@ -640,7 +640,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       setState(() => _voicePhase = _QuickVoicePhase.idle);
       _showOverlayToast(
         icon: Icons.error_outline_rounded,
-        title: 'Không thể mở Micro',
+        title: 'voice.mic_open_failed_title'.tr(),
         description: e.toString(),
         isError: true,
       );
@@ -662,8 +662,8 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
       setState(() => _voicePhase = _QuickVoicePhase.idle);
       _showOverlayToast(
         icon: Icons.mic_none_rounded,
-        title: 'Không nghe rõ giọng nói',
-        description: 'Vui lòng thử nói lại rõ số tiền.',
+        title: 'voice.unclear_title'.tr(),
+        description: 'voice.unclear_desc'.tr(),
       );
       return;
     }
@@ -939,8 +939,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                   ? null
                                                   : (isDark
                                                       ? const Color(0xFF161616)
-                                                      : NotionColors
-                                                          .pureWhite)),
+                                                      : ProTokens.light.surface)),
                                           border: Border.all(
                                             width: 1,
                                             color: isRecording
@@ -954,8 +953,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                     : (isDark
                                                         ? Colors.white
                                                             .withOpacity(0.14)
-                                                        : NotionColors
-                                                            .hairlineBorder)),
+                                                        : ProTokens.light.borderSubtle)),
                                           ),
                                           boxShadow: isRecording
                                               ? [
@@ -1048,7 +1046,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                     _QuickClusterButton(
                                                                   icon: pro !=
                                                                           null
-                                                                      ? LucideIcons
+                                                                      ? EzLucide
                                                                           .trendingDown
                                                                       : Icons
                                                                           .trending_down_rounded,
@@ -1056,8 +1054,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                       .tr(),
                                                                   accent: pro
                                                                           ?.expense ??
-                                                                      NotionColors
-                                                                          .coral,
+                                                                      ProTokens.light.expense,
                                                                   onTap: () {
                                                                     HapticService
                                                                         .instance
@@ -1086,7 +1083,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                     _QuickClusterButton(
                                                                   icon: pro !=
                                                                           null
-                                                                      ? LucideIcons
+                                                                      ? EzLucide
                                                                           .trendingUp
                                                                       : Icons
                                                                           .trending_up_rounded,
@@ -1095,8 +1092,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                           .tr(),
                                                                   accent: pro
                                                                           ?.income ??
-                                                                      NotionColors
-                                                                          .incomeGreen,
+                                                                      ProTokens.light.income,
                                                                   onTap: () {
                                                                     HapticService
                                                                         .instance
@@ -1131,7 +1127,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                       _QuickClusterButton(
                                                                     icon: pro !=
                                                                             null
-                                                                        ? LucideIcons
+                                                                        ? EzLucide
                                                                             .arrowLeftRight
                                                                         : Icons
                                                                             .swap_horiz_rounded,
@@ -1139,8 +1135,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                         .tr(),
                                                                     accent: pro
                                                                             ?.info ??
-                                                                        NotionColors
-                                                                            .notionBlue,
+                                                                        Color(0xFF0075DE),
                                                                     onTap: () {
                                                                       HapticService
                                                                           .instance
@@ -1200,24 +1195,24 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                                               BorderRadius.circular(NotionMetrics.radiusButton),
                                                                           color: pro != null
                                                                               ? (pro.isDark ? pro.brandLimeSoft : pro.bgElevated)
-                                                                              : (isDark ? primary.withOpacity(0.18) : NotionColors.skyTint),
+                                                                              : (isDark ? primary.withOpacity(0.18) : Color(0xFFE6F3FE)),
                                                                           border:
                                                                               Border.all(
                                                                             color: pro != null
                                                                                 ? (pro.isDark ? pro.brandLime.withOpacity(0.32) : pro.borderSubtle)
-                                                                                : (isDark ? primary.withOpacity(0.32) : NotionColors.hairlineBorder),
+                                                                                : (isDark ? primary.withOpacity(0.32) : ProTokens.light.borderSubtle),
                                                                           ),
                                                                         ),
                                                                         child:
                                                                             Icon(
                                                                           pro != null
-                                                                              ? LucideIcons.camera
+                                                                              ? EzLucide.camera
                                                                               : Icons.camera_alt_rounded,
                                                                           size:
                                                                               20,
                                                                           color: pro != null
                                                                               ? proIconColor(context)
-                                                                              : (isDark ? primary : NotionColors.notionBlue),
+                                                                              : (isDark ? primary : Color(0xFF0075DE)),
                                                                         ),
                                                                       ),
                                                                     ),
@@ -1354,7 +1349,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                                                               ? Icons
                                                                   .stop_rounded
                                                               : (pro != null
-                                                                  ? LucideIcons
+                                                                  ? EzLucide
                                                                       .mic
                                                                   : Icons
                                                                       .mic_rounded),
@@ -1452,7 +1447,7 @@ class _QuickAddBottomOverlayState extends State<_QuickAddBottomOverlay> {
                               ? VoiceRecordingBlock.swiftMemoRed
                               : (isDark
                                   ? Colors.white
-                                  : NotionColors.notionBlue),
+                                  : Color(0xFF0075DE)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -2295,7 +2290,7 @@ Future<void> showCategoryFirstTransactionPopup(
                 decoration: BoxDecoration(
                   color: isDark
                       ? const Color(0xFF161618)
-                      : NotionColors.pureWhite,
+                      : ProTokens.light.surface,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
                     color: isDark
@@ -2755,7 +2750,7 @@ class _CategoryFirstTransactionFormPageState
                           suffixIcon: IconButton(
                             icon: Icon(
                               context.maybePro != null
-                                  ? LucideIcons.calculator
+                                  ? EzLucide.calculator
                                   : Icons.calculate_outlined,
                               color: context.maybePro != null
                                   ? proIconColor(context)

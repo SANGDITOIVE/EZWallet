@@ -226,7 +226,6 @@ void main() {
       appStateSettings[ProSettingKeys.appStyle] = 'pro';
       appStateSettings[ProSettingKeys.proStyle] = 'okx';
       appStateSettings[ProSettingKeys.appBrightness] = 'light';
-      expect(isProStyleActive(), true);
       expect(getEffectiveThemeMode(), ThemeMode.light);
 
       final ThemeData proLight = getLightTheme();

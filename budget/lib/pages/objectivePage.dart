@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addObjectivePage.dart';
@@ -155,14 +156,14 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
     final bool isLent = widget.objective.income;
     final bool isDiffLoan = getIsDifferenceOnlyLoan(widget.objective);
     final AllWallets allWallets = Provider.of<AllWallets>(context);
-    final Color greenColor = getColor(context, "incomeAmount");
-    final Color redColor = getColor(context, "expenseAmount");
+    final Color greenColor = ProTokens.of(context).income;
+    final Color redColor = ProTokens.of(context).expense;
     final Color semanticAccent = isLent ? greenColor : redColor;
     final Color progressColor = widget.objective.colour != null &&
             widget.objective.colour!.isNotEmpty
         ? HexColor(widget.objective.colour, defaultColor: semanticAccent)
         : semanticAccent;
-    final Color cardColor = getColor(context, "lightDarkAccentHeavyLight");
+    final Color cardColor = ProTokens.of(context).surface;
 
     final double remainingAmount = (objectiveAmount - totalAmount) < 0
         ? 0
@@ -183,7 +184,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
     final double diffBalance =
         getDifferenceOfLoan(widget.objective, totalAmount, objectiveAmount);
     final Color diffColor = isSettled
-        ? getColor(context, "black")
+        ? ProTokens.of(context).textPrimary
         : diffBalance < 0
             ? greenColor
             : redColor;
@@ -228,7 +229,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
               color: cardColor,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: getColor(context, "black").withOpacity(0.07),
+                color: ProTokens.of(context).textPrimary.withOpacity(0.07),
                 width: 1,
               ),
               boxShadow: boxShadowCheck(boxShadowGeneral(context)),
@@ -270,7 +271,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                 isOverdue ? FontWeight.w600 : FontWeight.normal,
                             textColor: isOverdue
                                 ? redColor
-                                : getColor(context, "black").withOpacity(0.58),
+                                : ProTokens.of(context).textPrimary.withOpacity(0.58),
                             maxLines: 2,
                           ),
                         ],
@@ -301,7 +302,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                           fontWeight: FontWeight.w600,
                           textColor: isSettled
                               ? greenColor
-                              : getColor(context, "black").withOpacity(0.58),
+                              : ProTokens.of(context).textPrimary.withOpacity(0.58),
                         ),
                         SizedBox(height: 4),
                         Row(
@@ -356,7 +357,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                       value: clampedProgress,
                       minHeight: 8,
                       backgroundColor:
-                          getColor(context, "black").withOpacity(0.08),
+                          ProTokens.of(context).textPrimary.withOpacity(0.08),
                       valueColor: AlwaysStoppedAnimation<Color>(progressColor),
                     ),
                   ),
@@ -367,7 +368,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: getColor(context, "black").withOpacity(0.04),
+                      color: ProTokens.of(context).textPrimary.withOpacity(0.04),
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: IntrinsicHeight(
@@ -382,7 +383,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                       ? "loans.collected".tr()
                                       : "loans.repaid".tr(),
                                   fontSize: 12,
-                                  textColor: getColor(context, "black")
+                                  textColor: ProTokens.of(context).textPrimary
                                       .withOpacity(0.55),
                                 ),
                                 SizedBox(height: 3),
@@ -399,7 +400,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                           VerticalDivider(
                             width: 18,
                             thickness: 1,
-                            color: getColor(context, "black").withOpacity(0.08),
+                            color: ProTokens.of(context).textPrimary.withOpacity(0.08),
                           ),
                           Expanded(
                             child: Column(
@@ -408,7 +409,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                 TextFont(
                                   text: "loans.total-principal".tr(),
                                   fontSize: 12,
-                                  textColor: getColor(context, "black")
+                                  textColor: ProTokens.of(context).textPrimary
                                       .withOpacity(0.55),
                                 ),
                                 SizedBox(height: 3),
@@ -442,7 +443,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                     fontSize: 12.5,
                     textColor: isOverdue
                         ? redColor
-                        : getColor(context, "black").withOpacity(0.6),
+                        : ProTokens.of(context).textPrimary.withOpacity(0.6),
                     maxLines: 2,
                   ),
                 ],
@@ -521,7 +522,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(15),
                       border: Border.all(
-                        color: getColor(context, "black").withOpacity(0.12),
+                        color: ProTokens.of(context).textPrimary.withOpacity(0.12),
                         width: 1,
                       ),
                     ),
@@ -541,7 +542,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                 : "loans.add-more-borrowed".tr(),
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
-                            textColor: getColor(context, "black"),
+                            textColor: ProTokens.of(context).textPrimary,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -576,7 +577,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: getColor(context, "black").withOpacity(0.06),
+                      color: ProTokens.of(context).textPrimary.withOpacity(0.06),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: TextFont(
@@ -587,7 +588,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                               : "transactions".tr().toLowerCase()),
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      textColor: getColor(context, "black").withOpacity(0.65),
+                      textColor: ProTokens.of(context).textPrimary.withOpacity(0.65),
                     ),
                   );
                 },
@@ -628,13 +629,10 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
       },
     );
     Color? pageBackgroundColor =
-        Theme.of(context).brightness == Brightness.dark &&
-                appStateSettings["forceFullDarkBackground"]
-            ? Colors.black
-            : appStateSettings["materialYou"]
-                ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
-                    amount: 0.92)
-                : null;
+        appStateSettings["materialYou"]
+            ? dynamicPastel(context, Theme.of(context).colorScheme.primary,
+                amount: 0.92)
+            : null;
     String pageId = widget.objective.objectivePk;
     return WillPopScope(
       onWillPop: () async {
@@ -676,9 +674,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                     label: widget.objective.type == ObjectiveType.loan
                         ? "loans.edit-loan-title".tr()
                         : "edit-goal".tr(),
-                    icon: appStateSettings["outlinedIcons"]
-                        ? Icons.edit_outlined
-                        : Icons.edit_rounded,
+                    icon: Icons.edit_rounded,
                     action: () {
                       pushRoute(
                         context,
@@ -717,7 +713,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                 Theme.of(context).colorScheme.secondaryContainer,
             appBarBackgroundColorStart:
                 Theme.of(context).colorScheme.secondaryContainer,
-            textColor: getColor(context, "black"),
+            textColor: ProTokens.of(context).textPrimary,
             dragDownToDismiss: true,
             slivers: [
               SliverToBoxAdapter(
@@ -878,8 +874,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                                     textColor:
                                                         percentageTowardsGoal ==
                                                                 1
-                                                            ? getColor(context,
-                                                                "black")
+                                                            ? ProTokens.of(context).textPrimary
                                                             : getDifferenceOfLoan(
                                                                       widget
                                                                           .objective,
@@ -887,14 +882,8 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                                                       objectiveAmount,
                                                                     ) <
                                                                     0
-                                                                ? getColor(
-                                                                    context,
-                                                                    "unPaidUpcoming",
-                                                                  )
-                                                                : getColor(
-                                                                    context,
-                                                                    "unPaidOverdue",
-                                                                  ),
+                                                                ? ProTokens.of(context).info
+                                                                : ProTokens.of(context).expense,
                                                   )
                                                 : Row(
                                                     mainAxisAlignment:
@@ -908,10 +897,8 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                                         fontSize: 18,
                                                         textColor: totalAmount >=
                                                                 objectiveAmount
-                                                            ? getColor(context,
-                                                                "incomeAmount")
-                                                            : getColor(context,
-                                                                "black"),
+                                                            ? ProTokens.of(context).income
+                                                            : ProTokens.of(context).textPrimary,
                                                       ),
                                                       Padding(
                                                         padding:
@@ -928,9 +915,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                                             context: context,
                                                           ),
                                                           fontSize: 13,
-                                                          textColor: getColor(
-                                                                  context,
-                                                                  "black")
+                                                          textColor: ProTokens.of(context).textPrimary
                                                               .withOpacity(0.4),
                                                         ),
                                                       ),
@@ -965,7 +950,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                                   ? "to-collect".tr()
                                                   : "to-pay".tr())),
                                       fontSize: 18,
-                                      textColor: getColor(context, "black"),
+                                      textColor: ProTokens.of(context).textPrimary,
                                     ),
                                   if (getIsDifferenceOnlyLoan(widget.objective))
                                     numberTransactionsWidget,
@@ -1075,9 +1060,7 @@ class _ObjectivePageContentState extends State<_ObjectivePageContent> {
                                   context: context,
                                   initialObjective: widget.objective);
                             },
-                            icon: appStateSettings["outlinedIcons"]
-                                ? Icons.punch_clock_outlined
-                                : Icons.punch_clock_rounded,
+                            icon: Icons.punch_clock_rounded,
                             text: "setup-installment-payments".tr(),
                             color: dynamicPastel(
                               context,

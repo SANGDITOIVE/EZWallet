@@ -1,16 +1,14 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editBudgetLimitsPage.dart';
 import 'package:budget/pages/editBudgetPage.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/pages/settingsPage.dart';
-import 'package:budget/pages/sharedBudgetSettings.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
-import 'package:budget/struct/shareBudget.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/dropdownSelect.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -238,36 +236,27 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
     if (selectedShared == true &&
         widget.budget == null &&
         appStateSettings["sharedBudgets"] == true) {
-      openLoadingPopup(context);
-      bool result2 = await shareBudget(createdBudget, context);
-      popRoute(context);
-      if (result2 == false) {
-        Future.delayed(Duration.zero, () {
-          openPopup(
-            context,
-            title: "hc.no-connection".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.signal_wifi_connected_no_internet_4_outlined
-                : Icons.signal_wifi_connected_no_internet_4_rounded,
-            description: "hc.shared-budget-online-only".tr(),
-            onSubmit: () {
-              popRoute(context);
-            },
-            onSubmitLabel: "ok".tr(),
-          );
-        });
-        loadingIndeterminateKey.currentState?.setVisibility(false);
-        return;
-      }
+      Future.delayed(Duration.zero, () {
+        openPopup(
+          context,
+          title: "hc.no-connection".tr(),
+          icon: Icons.signal_wifi_connected_no_internet_4_rounded,
+          description: "hc.shared-budget-online-only".tr(),
+          onSubmit: () {
+            popRoute(context);
+          },
+          onSubmitLabel: "ok".tr(),
+        );
+      });
+      loadingIndeterminateKey.currentState?.setVisibility(false);
+      return;
     }
     loadingIndeterminateKey.currentState?.setVisibility(false);
     if (result == -1 && appStateSettings["sharedBudgets"] == true) {
       openPopup(
         context,
         title: "hc.no-connection".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.signal_wifi_connected_no_internet_4_outlined
-            : Icons.signal_wifi_connected_no_internet_4_rounded,
+        icon: Icons.signal_wifi_connected_no_internet_4_rounded,
         description: "hc.shared-category-online-only".tr(),
         onCancel: () {
           popRoute(context);
@@ -360,8 +349,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
     super.initState();
     Future.delayed(Duration.zero, () async {
       if (widget.budget == null) {
-        bool result = await premiumPopupBudgets(context);
-        if (result == true && widget.isAddedOnlyBudget != true) {
+        if (widget.isAddedOnlyBudget != true) {
           dynamic result = await openBottomSheet(
             context,
             fullSnap: false,
@@ -521,9 +509,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
       openPopup(
         context,
         title: "balance-correction-selected".tr(),
-        icon: appStateSettings["outlinedIcons"]
-            ? Icons.bar_chart_outlined
-            : Icons.bar_chart_rounded,
+        icon: Icons.bar_chart_rounded,
         description: "balance-correction-selected-info".tr(),
         onSubmit: () {
           popRoute(context);
@@ -618,9 +604,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                 DropdownItemMenu(
                   id: "duplicate-budget",
                   label: "duplicate-budget".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.copy_outlined
-                      : Icons.copy_rounded,
+                  icon: Icons.copy_rounded,
                   action: () async {
                     Budget savedBudget = await createBudget();
                     duplicateBudgetPopup(
@@ -635,9 +619,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                 DropdownItemMenu(
                   id: "delete-budget",
                   label: "delete-budget".tr(),
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.delete_outlined
-                      : Icons.delete_rounded,
+                  icon: Icons.delete_rounded,
                   action: () {
                     deleteBudgetPopup(
                       context,
@@ -781,9 +763,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                         context,
                         title: "increase-budget-warning".tr(),
                         description: "increase-budget-warning-description".tr(),
-                        icon: appStateSettings["outlinedIcons"]
-                            ? Icons.warning_outlined
-                            : Icons.warning_rounded,
+                        icon: Icons.warning_rounded,
                         onSubmitLabel: "ok".tr(),
                         onSubmit: () {
                           popRoute(context);
@@ -871,9 +851,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                       title: selectedIncome
                           ? "set-saving-goals".tr()
                           : "set-spending-goals".tr(),
-                      icon: appStateSettings["outlinedIcons"]
-                          ? Icons.fact_check_outlined
-                          : Icons.fact_check_rounded,
+                      icon: Icons.fact_check_rounded,
                       iconScale: 1,
                       isWideOutlined: true,
                     ),
@@ -909,9 +887,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                             padding: EdgeInsetsDirectional.zero,
                             visualDensity: VisualDensity.compact,
                             icon: Icon(
-                              appStateSettings["outlinedIcons"]
-                                  ? Icons.info_outlined
-                                  : Icons.info_outline_rounded,
+                              Icons.info_outline_rounded,
                               size: 19,
                             ),
                             onPressed: openBudgetTypeInfo,
@@ -987,9 +963,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                                 padding: EdgeInsetsDirectional.zero,
                                 visualDensity: VisualDensity.compact,
                                 icon: Icon(
-                                  appStateSettings["outlinedIcons"]
-                                      ? Icons.info_outlined
-                                      : Icons.info_outline_rounded,
+                                  Icons.info_outline_rounded,
                                   size: 19,
                                 ),
                                 onPressed: openTransactionsToIncludeInfo,
@@ -1158,7 +1132,7 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
                       child: TextFont(
                         text: "added-budget-description".tr(),
                         fontSize: 14,
-                        textColor: getColor(context, "textLight"),
+                        textColor: ProTokens.of(context).textSecondary,
                         maxLines: 5,
                         textAlign: TextAlign.center,
                       ),
@@ -1263,11 +1237,6 @@ class _AddBudgetPageState extends State<AddBudgetPage> {
           ),
         ],
         listWidgets: [
-          widget.budget != null && widget.budget!.sharedKey != null
-              ? SharedBudgetSettings(
-                  budget: widget.budget!,
-                )
-              : SizedBox.shrink(),
           SizedBox(height: 13),
           Container(height: 70),
         ],
@@ -1881,7 +1850,7 @@ class _BudgetDetailsState extends State<BudgetDetails> {
                           text: text,
                           fontSize: 14.5,
                           maxLines: 4,
-                          textColor: getColor(context, "textLight"),
+                          textColor: ProTokens.of(context).textSecondary,
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -1915,9 +1884,7 @@ class SelectBudgetIncomeTypePopup extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 20),
                   text: "savings-budget".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.savings_outlined
-                      : Icons.savings_rounded,
+                  iconData: Icons.savings_rounded,
                   onTap: () {
                     setBudgetIncome(true);
                     popRoute(context);
@@ -1945,9 +1912,7 @@ class SelectBudgetIncomeTypePopup extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 20),
                   text: "expense-budget".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.request_quote_outlined
-                      : Icons.request_quote_rounded,
+                  iconData: Icons.request_quote_rounded,
                   onTap: () async {
                     setBudgetIncome(false);
                     popRoute(context);
@@ -1998,9 +1963,7 @@ class SelectBudgetTypePopup extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 20),
                   text: "added-only".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.folder_outlined
-                      : Icons.folder_rounded,
+                  iconData: Icons.folder_rounded,
                   onTap: () {
                     setBudgetType("Added Only");
                     popRoute(context, "Added Only");
@@ -2038,9 +2001,7 @@ class SelectBudgetTypePopup extends StatelessWidget {
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 20),
                   text: "all-transactions".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.category_outlined
-                      : Icons.category_rounded,
+                  iconData: Icons.category_rounded,
                   onTap: () async {
                     setBudgetType("All Transactions");
                     popRoute(context, "All Transactions");
@@ -2154,9 +2115,7 @@ class _ViewBudgetTransactionFilterInfoState
                   padding: EdgeInsetsDirectional.symmetric(
                       horizontal: 20, vertical: 20),
                   text: "default".tr(),
-                  iconData: appStateSettings["outlinedIcons"]
-                      ? Icons.check_circle_outlined
-                      : Icons.check_circle_rounded,
+                  iconData: Icons.check_circle_rounded,
                   onTap: () {
                     if (widget.popOnDefault == true &&
                         selectedBudgetFilters.contains(BudgetTransactionFilters
@@ -2185,9 +2144,7 @@ class _ViewBudgetTransactionFilterInfoState
                   "include-income-description-2".tr(),
                 ),
               ],
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.arrow_drop_up_outlined
-                  : Icons.arrow_drop_up_rounded,
+              icon: Icons.arrow_drop_up_rounded,
               onTap: onTap,
             ),
           if (widget.isIncomeBudget == true)
@@ -2204,9 +2161,7 @@ class _ViewBudgetTransactionFilterInfoState
                   "include-expense-description-2".tr(),
                 ),
               ],
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.arrow_drop_down_outlined
-                  : Icons.arrow_drop_down_rounded,
+              icon: Icons.arrow_drop_down_rounded,
               onTap: onTap,
             ),
           FilterTypeInfoEntry(
@@ -2220,9 +2175,7 @@ class _ViewBudgetTransactionFilterInfoState
                 "include-debt-and-credit-description-1".tr(),
               ),
             ],
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.archive_outlined
-                : Icons.archive_rounded,
+            icon: Icons.archive_rounded,
             onTap: onTap,
           ),
           FilterTypeInfoEntry(
@@ -2236,9 +2189,7 @@ class _ViewBudgetTransactionFilterInfoState
                 "added-to-other-budgets-description-1".tr(),
               ),
             ],
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.add_outlined
-                : Icons.add_rounded,
+            icon: Icons.add_rounded,
             onTap: onTap,
           ),
           FilterTypeInfoEntry(
@@ -2251,9 +2202,7 @@ class _ViewBudgetTransactionFilterInfoState
                 "added-to-goal-description-1".tr(),
               ),
             ],
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.savings_outlined
-                : Icons.savings_rounded,
+            icon: Icons.savings_rounded,
             onTap: onTap,
           ),
           if (hasCorrectionCategory == true)
@@ -2268,9 +2217,7 @@ class _ViewBudgetTransactionFilterInfoState
                   "balance-correction-description-1".tr(),
                 ),
               ],
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.bar_chart_outlined
-                  : Icons.bar_chart_rounded,
+              icon: Icons.bar_chart_rounded,
               onTap: onTap,
             ),
         ],

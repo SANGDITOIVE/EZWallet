@@ -532,9 +532,7 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
                                                   context, EditHomePage());
                                             },
                                             icon: Icon(
-                                              appStateSettings["outlinedIcons"]
-                                                  ? Icons.more_vert_outlined
-                                                  : Icons.more_vert_rounded,
+                                              Icons.more_vert_rounded,
                                               color: tokens.textPrimary,
                                             ),
                                           ),
@@ -620,7 +618,7 @@ class _HomePageRatingBoxState extends State<HomePageRatingBox> {
                 decoration: BoxDecoration(
                   borderRadius:
                       BorderRadiusDirectional.all(Radius.circular(15)),
-                  color: getColor(context, "lightDarkAccentHeavyLight"),
+                  color: ProTokens.of(context).surface,
                   boxShadow: boxShadowCheck(boxShadowGeneral(context)),
                 ),
                 child: Column(
@@ -659,7 +657,7 @@ class _HomePageRatingBoxState extends State<HomePageRatingBox> {
                         }
                       },
                       size: 50,
-                      color: getColor(context, "starYellow"),
+                      color: ProTokens.of(context).warning,
                       loop: true,
                       loopDelay: Duration(milliseconds: 1900),
                     ),

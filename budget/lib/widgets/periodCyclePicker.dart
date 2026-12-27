@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addBudgetPage.dart';
@@ -48,9 +49,7 @@ class _PeriodCyclePickerState extends State<PeriodCyclePicker> {
           CycleTypeEntry(
             cycleSettingsExtension: widget.cycleSettingsExtension,
             title: "all-time".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.apps_outlined
-                : Icons.apps_rounded,
+            icon: Icons.apps_rounded,
             cycle: CycleType.allTime,
             onTap: () {
               setState(() {
@@ -62,9 +61,7 @@ class _PeriodCyclePickerState extends State<PeriodCyclePicker> {
         CycleTypeEntry(
           cycleSettingsExtension: widget.cycleSettingsExtension,
           title: "cycle".tr(),
-          icon: appStateSettings["outlinedIcons"]
-              ? Icons.timelapse_outlined
-              : Icons.timelapse_rounded,
+          icon: Icons.timelapse_rounded,
           cycle: CycleType.cycle,
           onTap: () {
             setState(() {
@@ -84,9 +81,7 @@ class _PeriodCyclePickerState extends State<PeriodCyclePicker> {
           CycleTypeEntry(
             cycleSettingsExtension: widget.cycleSettingsExtension,
             title: "past-days".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.today_outlined
-                : Icons.today_rounded,
+            icon: Icons.today_rounded,
             cycle: CycleType.pastDays,
             onTap: () {
               setState(() {
@@ -102,9 +97,7 @@ class _PeriodCyclePickerState extends State<PeriodCyclePicker> {
           CycleTypeEntry(
             cycleSettingsExtension: widget.cycleSettingsExtension,
             title: "date-range".tr(),
-            icon: appStateSettings["outlinedIcons"]
-                ? Icons.date_range_outlined
-                : Icons.date_range_rounded,
+            icon: Icons.date_range_rounded,
             cycle: CycleType.dateRange,
             onTap: () {
               setState(() {
@@ -477,9 +470,9 @@ class _CyclePeriodSelectionState extends State<CyclePeriodSelection> {
               textColor: Theme.of(context).brightness == Brightness.dark &&
                       appStateSettings["materialYou"] == false &&
                       widget.selected
-                  ? getColor(context, "black").withOpacity(
+                  ? ProTokens.of(context).textPrimary.withOpacity(
                       0.5) //Fix contrast when selected and not material you and dark mode
-                  : getColor(context, "textLight"),
+                  : ProTokens.of(context).textSecondary,
               textAlign: TextAlign.center,
             ),
           );

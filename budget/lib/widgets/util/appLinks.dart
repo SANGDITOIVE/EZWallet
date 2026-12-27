@@ -185,9 +185,7 @@ Future<Transaction?> processAddTransactionFromParams(
     openSnackbar(SnackbarMessage(
       title: "category-not-selected".tr(),
       description: "all-transactions-require-a-category".tr(),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.warning_amber_outlined
-          : Icons.warning_amber_rounded,
+      icon: Icons.warning_amber_rounded,
     ));
     return null;
   }
@@ -220,9 +218,7 @@ Future<Transaction?> processAddTransactionFromParams(
     openSnackbar(SnackbarMessage(
       title: "added-transaction".tr(),
       description: await getTransactionLabel(transactionJustAdded),
-      icon: appStateSettings["outlinedIcons"]
-          ? Icons.post_add_outlined
-          : Icons.post_add_rounded,
+      icon: Icons.post_add_rounded,
     ));
     return transactionJustAdded;
   }
@@ -305,9 +301,7 @@ Future executeAppLink(BuildContext? context, Uri uri,
             openSnackbar(SnackbarMessage(
               title: "error-parsing-json".tr(),
               description: e.toString(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.warning_outlined
-                  : Icons.warning_rounded,
+              icon: Icons.warning_rounded,
             ));
           }
         } else {
@@ -337,9 +331,7 @@ Future executeAppLink(BuildContext? context, Uri uri,
             openSnackbar(SnackbarMessage(
               title: "error-parsing-json".tr(),
               description: e.toString(),
-              icon: appStateSettings["outlinedIcons"]
-                  ? Icons.warning_outlined
-                  : Icons.warning_rounded,
+              icon: Icons.warning_rounded,
             ));
           }
         } else {

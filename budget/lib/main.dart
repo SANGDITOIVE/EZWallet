@@ -16,6 +16,7 @@ import 'package:budget/v2_core/widgets/app_background.dart';
 import 'package:budget/v2_core/widgets/distortion_wave.dart';
 import 'package:budget/v2_core/widgets/splash_config.dart';
 import 'package:budget/v2_core/widgets/splash_intro_overlay.dart';
+import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
@@ -52,6 +53,8 @@ import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/globalLoadingProgress.dart';
 import 'package:budget/struct/scrollBehaviorOverride.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
+import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
 import 'package:budget/struct/initializeNotifications.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -60,16 +63,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:budget/colors.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:device_preview/device_preview.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
-import 'firebase_options.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 // Requires hot restart when changed
-bool enableDevicePreview = false && kDebugMode;
 bool allowDebugFlags = true || kIsWeb;
 bool allowDangerousDebugFlags = kDebugMode;
 
@@ -161,16 +160,6 @@ void main() async {
       _splashConfigGlobal = null;
     }
 
-    if (kEnableLegacyFirebaseSync) {
-      try {
-        await Firebase.initializeApp(
-          options: DefaultFirebaseOptions.currentPlatform,
-        );
-      } catch (e) {
-        debugPrint('Firebase initialization skipped/failed safely: $e');
-      }
-    }
-
     await localizationFuture;
     database = await dbFuture;
     entireAppLoaded = false;
@@ -184,6 +173,14 @@ void main() async {
 
     try {
       await initializeSettings();
+    try {
+      await AssetPackRuntime.restoreFromSettings(
+        db: database,
+        manager: PluginManager(database),
+      ).timeout(const Duration(seconds: 2));
+    } catch (e) {
+      debugPrint('AssetPackRuntime.restoreFromSettings non-fatal: $e');
+    }
     } catch (e) {
       debugPrint('initializeSettings fallback to defaults: $e');
       appStateSettings = await getDefaultPreferences();
@@ -294,8 +291,7 @@ class App extends StatelessWidget {
       showPerformanceOverlay: kProfileMode,
       localizationsDelegates: context.localizationDelegates,
       supportedLocales: context.supportedLocales,
-      locale:
-          enableDevicePreview ? DevicePreview.locale(context) : context.locale,
+      locale: context.locale,
       shortcuts: shortcuts,
       actions: keyboardIntents,
       themeAnimationDuration:
@@ -482,6 +478,9 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
     unawaited(_deferredBootstrapV2());
     V2ChangelogRecorder.onDatabaseChangedForWidgets = () {
       if (DemoModeManager.isActive) return;
+      if (mounted) {
+        ref.read(ledgerRevisionProvider.notifier).state++;
+      }
       WidgetSyncCoordinator.scheduleRefresh();
     };
     if (kEnableV2DeltaSync) {
@@ -714,12 +713,9 @@ class _RootDbProviderScopeState extends State<_RootDbProviderScope> {
       overrides: [
         v2DatabaseProvider.overrideWithValue(database),
       ],
-      child: DevicePreview(
-        enabled: enableDevicePreview,
-        builder: (context) => InitializeLocalizations(
-          child: RestartApp(
-            child: InitializeApp(key: appStateKey),
-          ),
+      child: InitializeLocalizations(
+        child: RestartApp(
+          child: InitializeApp(key: appStateKey),
         ),
       ),
     );

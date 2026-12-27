@@ -1,6 +1,5 @@
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
-import 'package:budget/pages/premiumPage.dart';
 import 'package:budget/struct/languageMap.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
@@ -48,51 +47,6 @@ void main() {
       expect(icons['allSpending']?.navigationIndexedStackIndex, 7);
       expect(icons['analytics']?.navigationIndexedStackIndex, 19);
       expect(icons['more']?.labelShort, 'more-short');
-    });
-
-    testWidgets(
-        'Pro features unlocked: hidePremiumPopup true, PremiumBanner empty, LockedFeature & FadeOutAndLockFeature unlocked',
-        (tester) async {
-      expect(hidePremiumPopup(), isTrue);
-      expect(premiumPopupEnabled, isFalse);
-
-      var actionCalled = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData.light().copyWith(
-            extensions: [
-              getAppColors(
-                brightness: Brightness.light,
-                themeData: ThemeData.light(),
-                accentColor: Colors.blue,
-              ),
-            ],
-          ),
-          home: Scaffold(
-            body: Column(
-              children: [
-                const PremiumBanner(),
-                LockedFeature(
-                  showLock: true,
-                  actionAfter: () => actionCalled = true,
-                  child: const Text('Custom Color Picker'),
-                ),
-                const FadeOutAndLockFeature(
-                  child: Text('Full Spending History Graph'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-
-      expect(find.byIcon(Icons.lock_rounded), findsNothing);
-      expect(find.byIcon(Icons.lock_outlined), findsNothing);
-      expect(find.text('Full Spending History Graph'), findsOneWidget);
-      await tester.tap(find.byType(LockedFeature));
-      await tester.pump();
-      expect(actionCalled, isTrue);
-      expect(tester.takeException(), isNull);
     });
 
     testWidgets(

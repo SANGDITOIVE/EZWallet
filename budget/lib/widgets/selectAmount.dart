@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'dart:io';
 import 'dart:math';
 
@@ -22,7 +23,7 @@ import 'package:math_expressions/math_expressions.dart';
 import 'package:budget/colors.dart';
 import 'package:provider/provider.dart';
 import 'package:budget/struct/currencyFunctions.dart';
-import 'package:universal_io/io.dart';
+import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:budget/core/haptics/haptic_service.dart';
 
@@ -861,9 +862,7 @@ class _SelectAmountState extends State<SelectAmount> {
                                     setSelectedWallet(result);
                                   }
                                 },
-                                iconData: appStateSettings["outlinedIcons"]
-                                    ? Icons.expand_more_outlined
-                                    : Icons.expand_more_rounded,
+                                iconData: Icons.expand_more_rounded,
                               )
                             : null,
                         extraWidgetAfter: SelectChipsAddButtonExtraWidget(
@@ -1053,8 +1052,8 @@ class NumberPadAmount extends StatelessWidget {
                       color: appStateSettings["materialYou"]
                           ? Theme.of(context).colorScheme.secondaryContainer
                           : Theme.of(context).brightness == Brightness.light
-                              ? getColor(context, "lightDarkAccentHeavy")
-                              : getColor(context, "lightDarkAccentHeavyLight"),
+                              ? ProTokens.of(context).surfacePressed
+                              : ProTokens.of(context).surface,
                       child: extraWidgetAboveNumbers!,
                     ),
                   Row(
@@ -1242,8 +1241,8 @@ class CalculatorButton extends StatelessWidget {
     Color buttonColor = appStateSettings["materialYou"]
         ? Theme.of(context).colorScheme.secondaryContainer
         : Theme.of(context).brightness == Brightness.light
-            ? getColor(context, "lightDarkAccentHeavy")
-            : getColor(context, "lightDarkAccentHeavyLight");
+            ? ProTokens.of(context).surfacePressed
+            : ProTokens.of(context).surface;
     return Expanded(
       child: Transform.scale(
         scale: 1.01,
@@ -1266,9 +1265,7 @@ class CalculatorButton extends StatelessWidget {
                   height: height,
                   child: Center(
                     child: label == "<"
-                        ? Icon(appStateSettings["outlinedIcons"]
-                            ? Icons.backspace_outlined
-                            : Icons.backspace_rounded)
+                        ? Icon(Icons.backspace_rounded)
                         : TextFont(
                             fontSize: 24,
                             text: label,

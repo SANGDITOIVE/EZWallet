@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
@@ -62,8 +63,8 @@ Color getLoanAccentColor(
     return Theme.of(context).colorScheme.primary;
   }
   return isLent
-      ? getColor(context, "incomeAmount")
-      : getColor(context, "expenseAmount");
+      ? ProTokens.of(context).income
+      : ProTokens.of(context).expense;
 }
 
 class LoanAvatar extends StatelessWidget {
@@ -171,8 +172,8 @@ class LoanDirectionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color accent = isLent
-        ? getColor(context, "incomeAmount")
-        : getColor(context, "expenseAmount");
+        ? ProTokens.of(context).income
+        : ProTokens.of(context).expense;
     return Container(
       padding: EdgeInsetsDirectional.symmetric(
         horizontal: compact ? 8 : 10,
@@ -261,9 +262,7 @@ class ObjectivesListPageState extends State<ObjectivesListPage> {
             );
           },
           icon: Icon(
-            appStateSettings["outlinedIcons"]
-                ? Icons.edit_outlined
-                : Icons.edit_rounded,
+            Icons.edit_rounded,
             color: Theme.of(context).colorScheme.onSecondaryContainer,
           ),
         ),
@@ -279,9 +278,7 @@ class ObjectivesListPageState extends State<ObjectivesListPage> {
               );
             },
             icon: Icon(
-              appStateSettings["outlinedIcons"]
-                  ? Icons.add_outlined
-                  : Icons.add_rounded,
+              Icons.add_rounded,
               color: Theme.of(context).colorScheme.onSecondaryContainer,
             ),
           ),
@@ -365,7 +362,7 @@ class ObjectiveList extends StatelessWidget {
                   TextFont(
                     text: "loans.empty-long-term-subtitle".tr(),
                     fontSize: 13.5,
-                    textColor: getColor(context, "black").withOpacity(0.6),
+                    textColor: ProTokens.of(context).textPrimary.withOpacity(0.6),
                     textAlign: TextAlign.center,
                     maxLines: 3,
                   ),
@@ -472,7 +469,7 @@ class ObjectiveList extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(bottom: 8.0),
                       child: TextFont(
                         text: "example-goals".tr(),
-                        textColor: getColor(context, "black").withOpacity(0.25),
+                        textColor: ProTokens.of(context).textPrimary.withOpacity(0.25),
                         fontSize: 16,
                         textAlign: TextAlign.center,
                       ),
@@ -662,13 +659,13 @@ class ObjectiveContainer extends StatelessWidget {
   Widget _buildLoanCard(BuildContext context) {
     final bool isLent = objective.income;
     final Color semanticAccent = isLent
-        ? getColor(context, "incomeAmount")
-        : getColor(context, "expenseAmount");
+        ? ProTokens.of(context).income
+        : ProTokens.of(context).expense;
     final Color progressColor = objective.colour != null &&
             objective.colour!.isNotEmpty
         ? HexColor(objective.colour, defaultColor: semanticAccent)
         : semanticAccent;
-    final Color cardColor = getColor(context, "lightDarkAccentHeavyLight");
+    final Color cardColor = ProTokens.of(context).surface;
 
     return WatchTotalAndAmountOfObjective(
       objective: objective,
@@ -709,7 +706,7 @@ class ObjectiveContainer extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: getColor(context, "black").withOpacity(0.07),
+              color: ProTokens.of(context).textPrimary.withOpacity(0.07),
               width: 1,
             ),
             boxShadow: boxShadowCheck(boxShadowGeneral(context)),
@@ -772,8 +769,8 @@ class ObjectiveContainer extends StatelessWidget {
                                       ? FontWeight.w600
                                       : FontWeight.normal,
                                   textColor: isOverdue
-                                      ? getColor(context, "expenseAmount")
-                                      : getColor(context, "black")
+                                      ? ProTokens.of(context).expense
+                                      : ProTokens.of(context).textPrimary
                                           .withOpacity(0.55),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -802,8 +799,8 @@ class ObjectiveContainer extends StatelessWidget {
                                       : "loans.remaining".tr(),
                                   fontSize: 12,
                                   textColor: isSettled
-                                      ? getColor(context, "incomeAmount")
-                                      : getColor(context, "black")
+                                      ? ProTokens.of(context).income
+                                      : ProTokens.of(context).textPrimary
                                           .withOpacity(0.55),
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -816,7 +813,7 @@ class ObjectiveContainer extends StatelessWidget {
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
                                   textColor: isSettled
-                                      ? getColor(context, "incomeAmount")
+                                      ? ProTokens.of(context).income
                                       : semanticAccent,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -854,7 +851,7 @@ class ObjectiveContainer extends StatelessWidget {
                           value: clampedProgress,
                           minHeight: 6,
                           backgroundColor:
-                              getColor(context, "black").withOpacity(0.08),
+                              ProTokens.of(context).textPrimary.withOpacity(0.08),
                           valueColor:
                               AlwaysStoppedAnimation<Color>(progressColor),
                         ),
@@ -873,7 +870,7 @@ class ObjectiveContainer extends StatelessWidget {
                                   convertToMoney(allWallets, totalAmount),
                               fontSize: 12.5,
                               textColor:
-                                  getColor(context, "black").withOpacity(0.65),
+                                  ProTokens.of(context).textPrimary.withOpacity(0.65),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -884,7 +881,7 @@ class ObjectiveContainer extends StatelessWidget {
                                 convertToMoney(allWallets, objectiveAmount),
                             fontSize: 12.5,
                             textColor:
-                                getColor(context, "black").withOpacity(0.45),
+                                ProTokens.of(context).textPrimary.withOpacity(0.45),
                             maxLines: 1,
                           ),
                         ],
@@ -912,7 +909,7 @@ class ObjectiveContainer extends StatelessWidget {
     Color containerColor =
         getPlatform() == PlatformOS.isIOS && forceAndroidBubbleDesign == false
             ? Theme.of(context).colorScheme.background
-            : getColor(context, "lightDarkAccentHeavyLight");
+            : ProTokens.of(context).surface;
     EdgeInsetsDirectional containerPadding = EdgeInsetsDirectional.only(
       start:
           getPlatform() == PlatformOS.isIOS && forceAndroidBubbleDesign == false
@@ -1013,7 +1010,7 @@ class ObjectiveContainer extends StatelessWidget {
                                                   text: content,
                                                   fontSize: 15,
                                                   textColor:
-                                                      getColor(context, "black")
+                                                      ProTokens.of(context).textPrimary
                                                           .withOpacity(0.65),
                                                   maxLines: 1,
                                                 );
@@ -1092,7 +1089,7 @@ class ObjectiveContainer extends StatelessWidget {
                                                             .toLowerCase()))),
                                             fontSize: 15,
                                             textColor:
-                                                getColor(context, "black")
+                                                ProTokens.of(context).textPrimary
                                                     .withOpacity(0.65),
                                           ),
                                         );
@@ -1121,16 +1118,13 @@ class ObjectiveContainer extends StatelessWidget {
                                       textColor: objective.type ==
                                               ObjectiveType.loan
                                           ? totalAmount >= objectiveAmount
-                                              ? getColor(context, "black")
+                                              ? ProTokens.of(context).textPrimary
                                               : objective.income
-                                                  ? getColor(
-                                                      context, "unPaidUpcoming")
-                                                  : getColor(
-                                                      context, "unPaidOverdue")
+                                                  ? ProTokens.of(context).info
+                                                  : ProTokens.of(context).expense
                                           : totalAmount >= objectiveAmount
-                                              ? getColor(
-                                                  context, "incomeAmount")
-                                              : getColor(context, "black"),
+                                              ? ProTokens.of(context).income
+                                              : ProTokens.of(context).textPrimary,
                                     ),
                                     Padding(
                                       padding: const EdgeInsetsDirectional.only(
@@ -1142,7 +1136,7 @@ class ObjectiveContainer extends StatelessWidget {
                                           context: context,
                                         ),
                                         fontSize: 15,
-                                        textColor: getColor(context, "black")
+                                        textColor: ProTokens.of(context).textPrimary
                                             .withOpacity(0.3),
                                       ),
                                     ),
@@ -1174,7 +1168,7 @@ class ObjectiveContainer extends StatelessWidget {
                                         DateTime.now().year,
                                   ),
                                   fontSize: 12,
-                                  textColor: getColor(context, "black")
+                                  textColor: ProTokens.of(context).textPrimary
                                       .withOpacity(0.3),
                                 ),
                               ),
@@ -1215,7 +1209,7 @@ class ObjectiveContainer extends StatelessWidget {
                                         DateTime.now().year,
                                   ),
                                   fontSize: 12,
-                                  textColor: getColor(context, "black")
+                                  textColor: ProTokens.of(context).textPrimary
                                       .withOpacity(0.3),
                                 ),
                               ),
@@ -1279,7 +1273,7 @@ class ObjectiveContainerDifferenceLoan extends StatelessWidget {
     Color containerColor =
         getPlatform() == PlatformOS.isIOS && forceAndroidBubbleDesign == false
             ? Theme.of(context).colorScheme.background
-            : getColor(context, "lightDarkAccentHeavyLight");
+            : ProTokens.of(context).surface;
     Widget child = WatchTotalAndAmountOfObjective(
       objective: objective,
       builder: (objectiveAmount, totalAmount, percentageTowardsGoal) {
@@ -1370,7 +1364,7 @@ class ObjectiveContainerDifferenceLoan extends StatelessWidget {
                                                     .tr()
                                                     .toLowerCase()),
                                         fontSize: 14,
-                                        textColor: getColor(context, "black")
+                                        textColor: ProTokens.of(context).textPrimary
                                             .withOpacity(0.65),
                                       );
                                     },
@@ -1390,21 +1384,15 @@ class ObjectiveContainerDifferenceLoan extends StatelessWidget {
                             text: amountSpentLabel,
                             fontSize: 20,
                             textColor: percentageTowardsGoal == 1
-                                ? getColor(context, "black")
+                                ? ProTokens.of(context).textPrimary
                                 : getDifferenceOfLoan(
                                           objective,
                                           totalAmount,
                                           objectiveAmount,
                                         ) <
                                         0
-                                    ? getColor(
-                                        context,
-                                        "incomeAmount",
-                                      )
-                                    : getColor(
-                                        context,
-                                        "expenseAmount",
-                                      ),
+                                    ? ProTokens.of(context).income
+                                    : ProTokens.of(context).expense,
                           ),
                           SizedBox(height: 1),
                           Padding(
@@ -1421,7 +1409,7 @@ class ObjectiveContainerDifferenceLoan extends StatelessWidget {
                                           : "loans.to-collect".tr()),
                               fontSize: 13,
                               textColor:
-                                  getColor(context, "black").withOpacity(0.65),
+                                  ProTokens.of(context).textPrimary.withOpacity(0.65),
                             ),
                           ),
                         ],

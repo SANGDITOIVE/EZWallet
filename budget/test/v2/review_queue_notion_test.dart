@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/v2_core/theme/notion_tokens.dart';
 import 'package:budget/v2_core/theme/v2_theme.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_controller.dart';
@@ -41,7 +42,7 @@ class _FakeInboxController extends StateNotifier<InboxSwipeState>
   }
 
   @override
-  Future<void> refresh() async {}
+  Future<void> refresh({bool skipVoiceSync = false}) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -98,7 +99,7 @@ void main() {
             localizationsDelegates: context.localizationDelegates,
             theme: V2Theme.light(),
             home: Scaffold(
-              backgroundColor: NotionColors.paperWarmth,
+              backgroundColor: ProTokens.light.bgBase,
               body: child,
             ),
           ),

@@ -745,6 +745,138 @@ class V2ChangelogRecorder {
     );
   }
 
+  static Map<String, dynamic> installedPluginPayload(InstalledPlugin p) {
+    return <String, dynamic>{
+      'plugin_id': p.pluginId,
+      'name': p.name,
+      'active_version': p.activeVersion,
+      'previous_version': p.previousVersion,
+      'pending_version': p.pendingVersion,
+      'install_state': p.installState,
+      'active_verified': p.activeVerified,
+      'is_official_signed': p.isOfficialSigned,
+      'enabled': p.enabled,
+      'manifest_json': p.manifestJson,
+      'package_sha256': p.packageSha256,
+      'installed_at': p.installedAt.toUtc().toIso8601String(),
+      'updated_at': p.updatedAt.toUtc().toIso8601String(),
+    };
+  }
+
+  static Future<void> recordInstalledPluginUpsert(
+    FinanceDatabase db,
+    InstalledPlugin p, {
+    bool notify = true,
+  }) {
+    return _appendOp(
+      db,
+      entityType: 'installed_plugin',
+      entityId: p.pluginId,
+      opType: 'upsert',
+      payload: installedPluginPayload(p),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordInstalledPluginDelete(
+    FinanceDatabase db,
+    String pluginId, {
+    bool notify = true,
+  }) {
+    return recordDelete(
+      db,
+      entityType: 'installed_plugin',
+      entityId: pluginId,
+      notify: notify,
+    );
+  }
+
+  static Map<String, dynamic> pluginStoragePayload(PluginStorageEntry e) {
+    return <String, dynamic>{
+      'plugin_id': e.pluginId,
+      'storage_key': e.storageKey,
+      'value_json': e.valueJson,
+      'byte_size': e.byteSize,
+      'updated_at': e.updatedAt.toUtc().toIso8601String(),
+    };
+  }
+
+  static Future<void> recordPluginStorageUpsert(
+    FinanceDatabase db,
+    PluginStorageEntry e, {
+    bool notify = true,
+  }) {
+    return _appendOp(
+      db,
+      entityType: 'plugin_storage',
+      entityId: '${e.pluginId}::${e.storageKey}',
+      opType: 'upsert',
+      payload: pluginStoragePayload(e),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordPluginStorageDelete(
+    FinanceDatabase db,
+    String pluginId,
+    String storageKey, {
+    bool notify = true,
+  }) {
+    return recordDelete(
+      db,
+      entityType: 'plugin_storage',
+      entityId: '$pluginId::$storageKey',
+      notify: notify,
+    );
+  }
+
+  static Map<String, dynamic> pluginProposalReceiptPayload(
+    PluginProposalReceipt r,
+  ) {
+    return <String, dynamic>{
+      'plugin_id': r.pluginId,
+      'idempotency_key': r.idempotencyKey,
+      'target_type': r.targetType,
+      'target_id': r.targetId,
+      'created_at': r.createdAt.toUtc().toIso8601String(),
+    };
+  }
+
+  static Future<void> recordPluginProposalReceiptUpsert(
+    FinanceDatabase db,
+    PluginProposalReceipt r, {
+    bool notify = true,
+  }) {
+    return _appendOp(
+      db,
+      entityType: 'plugin_proposal_receipt',
+      entityId: '${r.pluginId}::${r.idempotencyKey}',
+      opType: 'upsert',
+      payload: pluginProposalReceiptPayload(r),
+      notify: notify,
+    );
+  }
+
+  static Future<void> recordAssetPackPrefsUpsert(
+    FinanceDatabase db, {
+    required String activeIconPackId,
+    required String activeFontPackId,
+    bool notify = true,
+  }) {
+    return _appendOp(
+      db,
+      entityType: 'app_prefs',
+      entityId: 'asset_packs',
+      opType: 'upsert',
+      payload: <String, dynamic>{
+        'active_icon_pack_id': activeIconPackId,
+        'active_font_pack_id': activeFontPackId,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      notify: notify,
+    );
+  }
+
   static String? entityTypeForDeleteLog(DeleteLogType type) {
     switch (type) {
       case DeleteLogType.Transaction:

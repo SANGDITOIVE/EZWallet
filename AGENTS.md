@@ -24,3 +24,15 @@ In **every chat session**, whenever you finish implementing a feature, UI change
 
 Before creating or modifying any EZWallet plugin (`budget/plugin_samples/**`) or plugin host UI/theme bridge (`budget/lib/v2_features/plugins/**`, `PluginSandboxWebView.kt`), **always read and follow** `budget/PLUGIN_DESIGN_GUIDE.md`. Plugins must consume host-injected `--ez-*` CSS variables and `.ez-*` base classes exclusively (no hardcoded theme hex colors, no emojis, no AI gradients, `tabular-nums` for numbers, flat `0.75px` divider rows).
 
+## Mandatory Google Drive & Delta Sync Coverage Rule
+
+Whenever any new feature, Drift table, user setting, or plugin/asset pack state is added or changed in EZWallet, it **must** be wired into:
+- `budget/lib/v2_features/sync/drift_delta_store.dart`
+- `budget/lib/v2_features/sync/v2_changelog_recorder.dart`
+- Google Drive Backup/Restore flow
+with automated round-trip test coverage so backups and multi-device delta sync never drop new user data.
+
+## Future Feature Backlog
+
+- **Ngân sách dùng chung (Shared Budget)**: Legacy Firebase/Cashew Shared Budget code was removed during optimization. Design and implement a clean, decoupled Shared Budget architecture from scratch when prioritized later.
+

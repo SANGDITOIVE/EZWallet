@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/initializeDefaultDatabase.dart';
 import 'package:budget/database/tables.dart';
@@ -234,9 +235,7 @@ class EditHomePagePinnedWalletsPopup extends StatelessWidget {
                   },
                   initialValue:
                       appStateSettings["walletsListCurrencyBreakdown"],
-                  icon: appStateSettings["outlinedIcons"]
-                      ? Icons.view_list_outlined
-                      : Icons.view_list_rounded,
+                  icon: Icons.view_list_rounded,
                 ),
               ),
             // if (showCyclePicker &&
@@ -254,7 +253,7 @@ class EditHomePagePinnedWalletsPopup extends StatelessWidget {
             //             text: "customize-period-for-account-totals".tr(),
             //             textAlign: TextAlign.center,
             //             fontSize: 16,
-            //             textColor: getColor(context, "black").withOpacity(0.8),
+            //             textColor: ProTokens.of(context).textPrimary.withOpacity(0.8),
             //           ),
             //         ),
             //         PeriodCyclePicker(
@@ -275,9 +274,7 @@ class EditHomePagePinnedWalletsPopup extends StatelessWidget {
           return PopupFramework(
             title: "select-accounts".tr(),
             outsideExtraWidget: OutsideExtraWidgetIconButton(
-              iconData: appStateSettings["outlinedIcons"]
-                  ? Icons.edit_outlined
-                  : Icons.edit_rounded,
+              iconData: Icons.edit_rounded,
               onPressed: () async {
                 pushRoute(context, EditWalletsPage());
               },

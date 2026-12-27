@@ -347,7 +347,7 @@ bool checkIfDefaultThemeData(BuildContext? context) {
 //                 bottom: MediaQuery.of(contextBuilder).viewInsets.bottom,
 //               ),
 //               decoration: BoxDecoration(
-//                 color: getColor(context, "lightDarkAccent"),
+//                 color: ProTokens.of(context).bgElevated,
 //                 borderRadius: BorderRadiusDirectional.only(
 //                   topend: Radius.circular(20),
 //                   topstart: Radius.circular(20),

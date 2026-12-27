@@ -3,7 +3,7 @@
     android:id="@+id/ez_widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/ez_card_material_blue"
+    android:background="@drawable/ez_card_light"
     android:clipToOutline="true">
 
     <ImageView
@@ -79,7 +79,6 @@
                 android:layout_height="76dp"
                 android:layout_marginStart="6dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ez_mascot_material"
                 android:contentDescription="@null" />
         </LinearLayout>
 
@@ -104,7 +103,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
@@ -135,7 +134,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1" android:layout_marginStart="6dp"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
@@ -166,7 +165,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1" android:layout_marginStart="6dp"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
@@ -197,7 +196,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1" android:layout_marginStart="6dp"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
@@ -238,7 +237,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="0.92"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:orientation="vertical"
                 android:padding="8dp">
 
@@ -278,7 +277,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1.08"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/ez_subcard_material"
+                android:background="@drawable/ez_subcard_light"
                 android:orientation="vertical"
                 android:padding="8dp">
 

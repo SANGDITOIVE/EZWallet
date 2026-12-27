@@ -3,6 +3,7 @@ import 'package:budget/core/theme/app_style.dart';
 import 'package:budget/core/theme/category_icon_resolver.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addCategoryPage.dart';
@@ -61,6 +62,13 @@ class CategoryIcon extends StatelessWidget {
   final double emojiScale;
 
   Widget categoryIconWidget(BuildContext context, TransactionCategory? category) {
+    return ValueListenableBuilder<ActiveIconPackState>(
+      valueListenable: AssetPackRuntime.activeIconPack,
+      builder: (context, _, __) => _buildCategoryIconInner(context, category),
+    );
+  }
+
+  Widget _buildCategoryIconInner(BuildContext context, TransactionCategory? category) {
     final ProTokens? pro = context.maybePro;
     final bool hasEmoji = (category?.emojiIconName ?? "").trim().isNotEmpty;
     final Color categoryColor = HexColor(
@@ -92,7 +100,7 @@ class CategoryIcon extends StatelessWidget {
                         amountLight: 0.55,
                         amountDark: 0.35,
                       )
-                : getColor(context, "canvasContainer");
+                : ProTokens.of(context).bgElevated;
     final Color vectorIconColor = pro != null
         ? (isPocket
             ? (noBackground ? pro.textPrimary : pro.pillSelectedFg)
@@ -327,35 +335,40 @@ class CacheCategoryIcon extends StatefulWidget {
 }
 
 class _CacheCategoryIconState extends State<CacheCategoryIcon> {
-  Image? image;
+  Widget? image;
 
   bool get _isLegacyAsset =>
       !isVectorIconName(widget.iconName) &&
       !isPlaceholderOrEmptyIcon(widget.iconName);
 
-  Image? _createLegacyImage() {
+  Widget? _createLegacyImage() {
     if (!_isLegacyAsset) return null;
-    final String cleaned =
-        widget.iconName.trim().replaceFirst("assets/categories/", "");
-    return Image.asset(
-      "assets/categories/$cleaned",
-      width: widget.size,
-      height: widget.size,
-      fit: BoxFit.contain,
-      errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
-        final String suggested = suggestVectorIconName(
-          widget.categoryName,
-          isIncome: widget.isIncome,
-        );
-        return Icon(
-          vectorIconFor(suggested) ?? Icons.category_rounded,
-          size: widget.size,
-          color: widget.color ??
-              (Theme.of(context).brightness == Brightness.dark
-                  ? Theme.of(context).colorScheme.onSurface
-                  : Theme.of(context).colorScheme.onSecondaryContainer),
-        );
-      },
+    final packFile =
+        AssetPackRuntime.activeIconPack.value.resolveImageFile(widget.iconName);
+    if (packFile != null) {
+      return Image.file(
+        packFile,
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _fallbackVectorIcon(context),
+      );
+    }
+    return _fallbackVectorIcon(context);
+  }
+
+  Widget _fallbackVectorIcon(BuildContext ctx) {
+    final String suggested = suggestVectorIconName(
+      widget.categoryName,
+      isIncome: widget.isIncome,
+    );
+    return Icon(
+      vectorIconFor(suggested) ?? Icons.category_rounded,
+      size: widget.size,
+      color: widget.color ??
+          (Theme.of(ctx).brightness == Brightness.dark
+              ? Theme.of(ctx).colorScheme.onSurface
+              : Theme.of(ctx).colorScheme.onSecondaryContainer),
     );
   }
 
@@ -381,8 +394,8 @@ class _CacheCategoryIconState extends State<CacheCategoryIcon> {
 
   @override
   void didChangeDependencies() {
-    if (image != null) {
-      precacheImage(image!.image, context);
+    if (image is Image) {
+      precacheImage((image as Image).image, context);
     }
     super.didChangeDependencies();
   }

@@ -1282,9 +1282,7 @@ class NavBarShortcutSelection extends StatelessWidget {
                       padding: EdgeInsetsDirectional.all(15),
                       onPressed: onSettings,
                       icon: Icon(
-                        appStateSettings["outlinedIcons"]
-                            ? Icons.settings_outlined
-                            : Icons.settings_rounded,
+                        Icons.settings_rounded,
                       ),
                     ),
             ),

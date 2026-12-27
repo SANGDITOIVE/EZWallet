@@ -28,11 +28,11 @@ import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/outlinedButtonStacked.dart';
 import 'package:budget/widgets/periodCyclePicker.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show ConsumerState, ConsumerStatefulWidget;
-import 'package:provider/provider.dart';
 
 class HomePageNetWorth extends ConsumerStatefulWidget {
   const HomePageNetWorth({super.key});
@@ -135,7 +135,7 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
 
   @override
   Widget build(BuildContext context) {
-    final allWallets = Provider.of<AllWallets>(context);
+    final allWallets = ref.watch(allWalletsOrEmptyProvider);
     final bool useAllWallets = appStateSettings["netWorthAllWallets"] == true;
     final stockValuation = ref.watch(portfolioValuationProvider);
     final int syncRevision =
@@ -565,11 +565,9 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                                                       "netTotalsColorful"] ==
                                                   true
                                               ? (displayAmount >= 0
-                                                  ? getColor(
-                                                      context, "incomeAmount")
-                                                  : getColor(
-                                                      context, "expenseAmount"))
-                                              : getColor(context, "black");
+                                                  ? ProTokens.of(context).income
+                                                  : ProTokens.of(context).expense)
+                                              : ProTokens.of(context).textPrimary;
 
                                           return Column(
                                             crossAxisAlignment:
@@ -600,8 +598,7 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                                                       fontSize: 14,
                                                       fontWeight:
                                                           FontWeight.w600,
-                                                      textColor: getColor(
-                                                          context, "textLight"),
+                                                      textColor: ProTokens.of(context).textSecondary,
                                                       maxLines: 1,
                                                       overflow:
                                                           TextOverflow.ellipsis,
@@ -635,8 +632,7 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                                                   text:
                                                       "${sharePct.toStringAsFixed(1)}% • ${(selectedWalletDetail.wallet.currency ?? 'vnd').toUpperCase()}",
                                                   fontSize: 12.5,
-                                                  textColor: getColor(
-                                                      context, "textLight"),
+                                                  textColor: ProTokens.of(context).textSecondary,
                                                 ),
                                                 const SizedBox(height: 8),
                                                 GestureDetector(
@@ -677,8 +673,7 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                                                   text:
                                                       "$txCount ${"transactions".tr().toLowerCase()}",
                                                   fontSize: 12.5,
-                                                  textColor: getColor(
-                                                      context, "textLight"),
+                                                  textColor: ProTokens.of(context).textSecondary,
                                                 ),
                                                 const SizedBox(height: 4),
                                                 TextFont(
@@ -776,10 +771,10 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                           decoration: BoxDecoration(
                             borderRadius:
                                 BorderRadius.circular(NotionMetrics.radiusCard),
-                            color: getColor(context, "lightDarkAccentHeavyLight"),
+                            color: ProTokens.of(context).surface,
                             border: Border.all(
                               color: isLight
-                                  ? NotionColors.hairlineBorder
+                                  ? ProTokens.light.borderSubtle
                                   : Colors.white.withOpacity(0.08),
                               width: 1,
                             ),
@@ -860,7 +855,7 @@ class _HeroQuickAction extends StatelessWidget {
   }
 }
 
-class WalletPickerPeriodCycle extends StatefulWidget {
+class WalletPickerPeriodCycle extends ConsumerStatefulWidget {
   const WalletPickerPeriodCycle({
     required this.allWalletsSettingKey,
     required this.cycleSettingsExtension,
@@ -874,11 +869,12 @@ class WalletPickerPeriodCycle extends StatefulWidget {
   final bool onlyShowCycleOption;
 
   @override
-  State<WalletPickerPeriodCycle> createState() =>
+  ConsumerState<WalletPickerPeriodCycle> createState() =>
       _WalletPickerPeriodCycleState();
 }
 
-class _WalletPickerPeriodCycleState extends State<WalletPickerPeriodCycle> {
+class _WalletPickerPeriodCycleState
+    extends ConsumerState<WalletPickerPeriodCycle> {
   late bool allWalletsSelected =
       appStateSettings[widget.allWalletsSettingKey] == true;
 
@@ -889,7 +885,7 @@ class _WalletPickerPeriodCycleState extends State<WalletPickerPeriodCycle> {
     // and we didn't have any selected, we are okay!
     bool showAllWalletsSelection = widget.homePageWidgetDisplay != null &&
         widget.allWalletsSettingKey != null &&
-        Provider.of<AllWallets>(context).list.length > 1;
+        ref.watch(allWalletsOrEmptyProvider).list.length > 1;
     return Column(
       children: [
         if (showAllWalletsSelection)
@@ -907,9 +903,7 @@ class _WalletPickerPeriodCycleState extends State<WalletPickerPeriodCycle> {
                         start: 20, end: 15, top: 15, bottom: 15),
                     showToggleSwitch: true,
                     text: "all-accounts".tr(),
-                    iconData: appStateSettings["outlinedIcons"]
-                        ? Icons.account_balance_wallet_outlined
-                        : Icons.account_balance_wallet_rounded,
+                    iconData: Icons.account_balance_wallet_rounded,
                     onTap: () {
                       updateSettings(
                           widget.allWalletsSettingKey!, !allWalletsSelected,
