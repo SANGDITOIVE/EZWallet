@@ -1,7 +1,7 @@
 {
   "versionCode": 2507,
   "versionName": "5.32.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.32.0+2507/ezwallet-5.32.0.2507.apk",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.32.0%2B2507/ezwallet-5.32.0%2B2507.apk",
   "sha256": "94d88b6ef248e2a7f0c8c84ae0218de517bc5394b291be0c8d55a502cf759ad0",
   "changelog": "Cập nhật v5.32.0+2507: Làm mới toàn diện bản sắc EZwallet (GINGER's Lab) — thay minh họa trạng thái trống bằng Mèo GINGER's Lab, thay icon Quick Actions/LaunchImage và preview Widget VND chuẩn EZwallet, gỡ gói font thương mại Avenir và ký lại registry, dọn sạch cấu hình/liên kết/giấy phép cũ và cập nhật trang Giới thiệu.",
   "forceUpdate": false,
