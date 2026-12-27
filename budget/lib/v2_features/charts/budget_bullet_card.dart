@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/ez_lucide.dart';
+import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -21,13 +23,30 @@ class BudgetBulletCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'v2.charts.budget_title'.tr(),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          Text(
-            'v2.charts.budget_subtitle'.tr(),
-            style: Theme.of(context).textTheme.labelSmall,
+          Row(
+            children: [
+              const HomeWidgetTitleIcon(
+                icon: EzLucide.target,
+                boxSize: 30,
+                iconSize: 16,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'v2.charts.budget_title'.tr(),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      'v2.charts.budget_subtitle'.tr(),
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           if (budgets.isEmpty)

@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
@@ -36,6 +37,7 @@ class HomePageUpcomingTransactions extends StatelessWidget {
                   openPage:
                       UpcomingOverdueTransactions(overdueTransactions: false),
                   label: "upcoming".tr(),
+                  titleIcon: EzLucide.calendarClock,
                   absolute: false,
                   totalWithCountStream:
                       database.watchTotalWithCountOfUpcomingOverdue(
@@ -59,6 +61,7 @@ class HomePageUpcomingTransactions extends StatelessWidget {
                   openPage:
                       UpcomingOverdueTransactions(overdueTransactions: true),
                   label: "overdue".tr(),
+                  titleIcon: EzLucide.alarmClock,
                   absolute: false,
                   totalWithCountStream:
                       database.watchTotalWithCountOfUpcomingOverdue(

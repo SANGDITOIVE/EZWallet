@@ -570,23 +570,25 @@ class CategoryIconPercent extends StatelessWidget {
             ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 300),
-            child: Container(
+            child: RepaintBoundary(
               key: ValueKey(progressBackgroundColor.toString()),
-              height: size + insetPadding,
-              width: size + insetPadding,
-              child: AnimatedCircularProgress(
-                rotationOffsetPercent: percentageOffset,
-                percent: clampDouble(percent / 100, 0, 1),
-                backgroundColor: progressBackgroundColor,
-                foregroundColor: dynamicPastel(
-                  context,
-                  HexColor(
-                    category.colour,
-                    defaultColor: Theme.of(context).colorScheme.primary,
+              child: SizedBox(
+                height: size + insetPadding,
+                width: size + insetPadding,
+                child: AnimatedCircularProgress(
+                  rotationOffsetPercent: percentageOffset,
+                  percent: clampDouble(percent / 100, 0, 1),
+                  backgroundColor: progressBackgroundColor,
+                  foregroundColor: dynamicPastel(
+                    context,
+                    HexColor(
+                      category.colour,
+                      defaultColor: Theme.of(context).colorScheme.primary,
+                    ),
+                    inverse: true,
+                    amountLight: 0.1,
+                    amountDark: 0.1,
                   ),
-                  inverse: true,
-                  amountLight: 0.1,
-                  amountDark: 0.1,
                 ),
               ),
             ),

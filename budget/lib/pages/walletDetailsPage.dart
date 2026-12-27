@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/demo/demo_tour_targets.dart';
@@ -148,6 +149,161 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
   bool appStateSettingsNetAllSpendingTotal =
       appStateSettings["netAllSpendingTotal"] == true;
 
+  // Cached Drift streams so unrelated setState rebuilds don't recreate 10+ queries.
+  String? _streamsSignature;
+  Stream<TotalWithCount?>? _totalNetStream;
+  Stream<TotalWithCount?>? _walletNetStream;
+  Stream<TotalWithCount?>? _expenseStream;
+  Stream<TotalWithCount?>? _incomeStream;
+  Stream<TransactionCategory?>? _balanceCorrectionCategoryStream;
+  Stream<TotalWithCount?>? _balanceCorrectionTotalStream;
+  Stream<TotalWithCount?>? _lentStream;
+  Stream<TotalWithCount?>? _lentOffsetStream;
+  Stream<TotalWithCount?>? _borrowedStream;
+  Stream<TotalWithCount?>? _borrowedOffsetStream;
+  Stream<TotalWithCount?>? _upcomingStream;
+  Stream<TotalWithCount?>? _overdueStream;
+
+  void _ensureStreams({
+    required AllWallets allWallets,
+    required List<String>? walletPks,
+    required SearchFilters effectiveFilters,
+    required DateTimeRange? effectiveDateRange,
+  }) {
+    final String sig = [
+      widget.wallet?.walletPk,
+      effectiveFilters.getFilterString(),
+      effectiveDateRange?.start.millisecondsSinceEpoch,
+      effectiveDateRange?.end.millisecondsSinceEpoch,
+      selectedDateTimeRange?.start.millisecondsSinceEpoch,
+      selectedDateTimeRange?.end.millisecondsSinceEpoch,
+      allWallets.list.length,
+      appStateSettings["selectedWalletPk"],
+      appStateSettings["customPeriodStartDate"],
+      appStateSettings["customPeriodCycle"],
+    ].join('|');
+
+    if (_streamsSignature == sig && _totalNetStream != null) {
+      return;
+    }
+    _streamsSignature = sig;
+
+    final SearchFilters baseFilters = widget.wallet != null
+        ? SearchFilters().copyWith(walletPks: walletPks)
+        : effectiveFilters.copyWith(walletPks: walletPks);
+    final SearchFilters scopedFilters =
+        effectiveFilters.copyWith(walletPks: walletPks);
+    final SearchFilters balanceCorrectionFilters = effectiveFilters.copyWith(
+      categoryPks: ["0"],
+      dateTimeRange: effectiveDateRange,
+      walletPks: walletPks,
+      objectiveLoanPks: [null],
+    );
+
+    _totalNetStream = database.watchTotalWithCountOfWallet(
+      isIncome: null,
+      allWallets: allWallets,
+      cycleSettingsExtension: "",
+      followCustomPeriodCycle: widget.wallet == null ? true : false,
+      searchFilters: baseFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+    );
+    if (widget.wallet != null) {
+      _walletNetStream = database.watchTotalWithCountOfWallet(
+        isIncome: null,
+        allWallets: allWallets,
+        cycleSettingsExtension: "",
+        followCustomPeriodCycle: true,
+        searchFilters: baseFilters,
+        forcedDateTimeRange: selectedDateTimeRange,
+      );
+    } else {
+      _walletNetStream = null;
+    }
+    _expenseStream = database.watchTotalWithCountOfWallet(
+      isIncome: false,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: scopedFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+      onlyIncomeAndExpense: true,
+    );
+    _incomeStream = database.watchTotalWithCountOfWallet(
+      isIncome: true,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: scopedFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+      onlyIncomeAndExpense: true,
+    );
+    _balanceCorrectionCategoryStream =
+        database.watchBalanceCorrectionCategory();
+    _balanceCorrectionTotalStream =
+        database.watchTotalCountOfTransactionsWithSearchFilters(
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: balanceCorrectionFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+    );
+    _lentStream = database.watchTotalWithCountOfCreditDebt(
+      isCredit: true,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: scopedFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+      selectedTab: null,
+    );
+    _lentOffsetStream =
+        database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(
+      isCredit: true,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: scopedFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+      selectedTab: null,
+    );
+    _borrowedStream = database.watchTotalWithCountOfCreditDebt(
+      isCredit: false,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: scopedFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+      selectedTab: null,
+    );
+    _borrowedOffsetStream =
+        database.watchTotalWithCountOfCreditDebtLongTermLoansOffset(
+      isCredit: false,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: scopedFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+      selectedTab: null,
+    );
+    _upcomingStream = database.watchTotalWithCountOfUpcomingOverdue(
+      isOverdueTransactions: false,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: scopedFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+    );
+    _overdueStream = database.watchTotalWithCountOfUpcomingOverdue(
+      isOverdueTransactions: true,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.wallet == null,
+      cycleSettingsExtension: "",
+      searchFilters: scopedFilters,
+      forcedDateTimeRange: selectedDateTimeRange,
+    );
+  }
+
   void scrollToTop() {
     pageState.currentState?.scrollToTop();
   }
@@ -273,6 +429,19 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
 
     List<String>? walletPks =
         widget.wallet == null ? null : [widget.wallet?.walletPk ?? ""];
+
+    final AllWallets allWallets = Provider.of<AllWallets>(context);
+    final DateTimeRange? effectiveDateRange =
+        getDateTimeRangeForPassedSearchFilters(
+      cycleSettingsExtension: "",
+      selectedDateTimeRange: selectedDateTimeRange,
+    );
+    _ensureStreams(
+      allWallets: allWallets,
+      walletPks: walletPks,
+      effectiveFilters: searchFilters ?? SearchFilters(),
+      effectiveDateRange: effectiveDateRange,
+    );
 
     // if (widget.wallet == null &&
     //     appStateSettings["allSpendingAllWallets"] == false) {
@@ -633,6 +802,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
           },
           label:
               widget.wallet != null ? "account-total".tr() : "net-total".tr(),
+          titleIcon: widget.wallet != null ? EzLucide.wallet : EzLucide.scale,
           getTextColor: appStateSettings["netTotalsColorful"] != true
               ? null
               : (double amount) {
@@ -648,21 +818,10 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                       : ProTokens.of(context).textPrimary;
                 },
           absolute: false,
-          currencyKey: Provider.of<AllWallets>(context)
+          currencyKey: allWallets
               .indexedByPk[appStateSettings["selectedWalletPk"]]
               ?.currency,
-          totalWithCountStream: database.watchTotalWithCountOfWallet(
-            isIncome: null,
-            allWallets: Provider.of<AllWallets>(context),
-            cycleSettingsExtension: "",
-            // When wallet type is normal, forcefully show all time for net-spending
-            followCustomPeriodCycle: widget.wallet == null ? true : false,
-            searchFilters: widget.wallet != null
-                ? SearchFilters().copyWith(walletPks: walletPks)
-                : (searchFilters ?? SearchFilters())
-                    .copyWith(walletPks: walletPks),
-            forcedDateTimeRange: selectedDateTimeRange,
-          ),
+          totalWithCountStream: _totalNetStream!,
           textColor: ProTokens.of(context).textPrimary,
           openPage: TransactionsSearchPage(
             initialFilters: widget.wallet != null
@@ -772,19 +931,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                             absolute: false,
                             textColor: ProTokens.of(context).textPrimary,
                             label: "net-total".tr(),
-                            totalWithCountStream:
-                                database.watchTotalWithCountOfWallet(
-                              isIncome: null,
-                              allWallets: Provider.of<AllWallets>(context),
-                              cycleSettingsExtension: "",
-                              followCustomPeriodCycle: true,
-                              searchFilters: widget.wallet != null
-                                  ? SearchFilters()
-                                      .copyWith(walletPks: walletPks)
-                                  : (searchFilters ?? SearchFilters())
-                                      .copyWith(walletPks: walletPks),
-                              forcedDateTimeRange: selectedDateTimeRange,
-                            ),
+                            totalWithCountStream: _walletNetStream!,
                           ),
                         AmountSpentEntryRow(
                           forceShow: true,
@@ -804,17 +951,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                           ),
                           textColor: ProTokens.of(context).expense,
                           label: "expense".tr(),
-                          totalWithCountStream:
-                              database.watchTotalWithCountOfWallet(
-                            isIncome: false,
-                            allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
-                            cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
-                            forcedDateTimeRange: selectedDateTimeRange,
-                            onlyIncomeAndExpense: true,
-                          ),
+                          totalWithCountStream: _expenseStream!,
                         ),
                         AmountSpentEntryRow(
                           forceShow: true,
@@ -834,20 +971,10 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                           ),
                           textColor: ProTokens.of(context).income,
                           label: "income".tr(),
-                          totalWithCountStream:
-                              database.watchTotalWithCountOfWallet(
-                            isIncome: true,
-                            allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
-                            cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
-                            forcedDateTimeRange: selectedDateTimeRange,
-                            onlyIncomeAndExpense: true,
-                          ),
+                          totalWithCountStream: _incomeStream!,
                         ),
                         StreamBuilder<TransactionCategory?>(
-                            stream: database.watchBalanceCorrectionCategory(),
+                            stream: _balanceCorrectionCategoryStream,
                             builder: (context, snapshot) {
                               TransactionCategory? category = snapshot.data;
                               SearchFilters rowFilters =
@@ -869,15 +996,8 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                                 textColor: ProTokens.of(context).textPrimary,
                                 label: category?.name ?? "",
                                 absolute: false,
-                                totalWithCountStream: database
-                                    .watchTotalCountOfTransactionsWithSearchFilters(
-                                  allWallets: Provider.of<AllWallets>(context),
-                                  followCustomPeriodCycle:
-                                      widget.wallet == null,
-                                  cycleSettingsExtension: "",
-                                  searchFilters: rowFilters,
-                                  forcedDateTimeRange: selectedDateTimeRange,
-                                ),
+                                totalWithCountStream:
+                                    _balanceCorrectionTotalStream!,
                               );
                             }),
                         AmountSpentEntryRow(
@@ -905,28 +1025,8 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                           label: "lent".tr(),
                           absolute: false,
                           invertSign: true,
-                          totalWithCountStream:
-                              database.watchTotalWithCountOfCreditDebt(
-                            isCredit: true,
-                            allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
-                            cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
-                            forcedDateTimeRange: selectedDateTimeRange,
-                            selectedTab: null,
-                          ),
-                          totalWithCountStream2: database
-                              .watchTotalWithCountOfCreditDebtLongTermLoansOffset(
-                            isCredit: true,
-                            allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
-                            cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
-                            forcedDateTimeRange: selectedDateTimeRange,
-                            selectedTab: null,
-                          ),
+                          totalWithCountStream: _lentStream!,
+                          totalWithCountStream2: _lentOffsetStream,
                         ),
                         AmountSpentEntryRow(
                           openPage: widget.wallet == null &&
@@ -953,28 +1053,8 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                           label: "borrowed".tr(),
                           absolute: false,
                           invertSign: false,
-                          totalWithCountStream:
-                              database.watchTotalWithCountOfCreditDebt(
-                            isCredit: false,
-                            allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
-                            cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
-                            forcedDateTimeRange: selectedDateTimeRange,
-                            selectedTab: null,
-                          ),
-                          totalWithCountStream2: database
-                              .watchTotalWithCountOfCreditDebtLongTermLoansOffset(
-                            isCredit: false,
-                            allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
-                            cycleSettingsExtension: "",
-                            searchFilters: (searchFilters ?? SearchFilters())
-                                .copyWith(walletPks: walletPks),
-                            forcedDateTimeRange: selectedDateTimeRange,
-                            selectedTab: null,
-                          ),
+                          totalWithCountStream: _borrowedStream!,
+                          totalWithCountStream2: _borrowedOffsetStream,
                         ),
                         AmountSpentEntryRow(
                           openPage: widget.wallet == null &&
@@ -1016,17 +1096,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                           textColor: ProTokens.of(context).textSecondary,
                           label: "upcoming".tr(),
                           absolute: false,
-                          totalWithCountStream:
-                              database.watchTotalWithCountOfUpcomingOverdue(
-                            isOverdueTransactions: false,
-                            allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
-                            cycleSettingsExtension: "",
-                            searchFilters: searchFilters?.copyWith(
-                              walletPks: walletPks,
-                            ),
-                            forcedDateTimeRange: selectedDateTimeRange,
-                          ),
+                          totalWithCountStream: _upcomingStream!,
                         ),
                         AmountSpentEntryRow(
                           openPage: widget.wallet == null &&
@@ -1068,17 +1138,7 @@ class WalletDetailsPageState extends State<WalletDetailsPage>
                           textColor: ProTokens.of(context).textSecondary,
                           label: "overdue".tr(),
                           absolute: false,
-                          totalWithCountStream:
-                              database.watchTotalWithCountOfUpcomingOverdue(
-                            isOverdueTransactions: true,
-                            allWallets: Provider.of<AllWallets>(context),
-                            followCustomPeriodCycle: widget.wallet == null,
-                            cycleSettingsExtension: "",
-                            searchFilters: searchFilters?.copyWith(
-                              walletPks: walletPks,
-                            ),
-                            forcedDateTimeRange: selectedDateTimeRange,
-                          ),
+                          totalWithCountStream: _overdueStream!,
                         ),
                         SizedBox(height: 10),
                       ],
@@ -1594,13 +1654,11 @@ class _AppBarIconAppearState extends State<AppBarIconAppear> {
   }
 
   void _onScroll() {
-    bool tempAnimateIn;
-    if (widget.scrollController.offset /
-            widget.scrollController.position.maxScrollExtent >=
-        0.99)
-      tempAnimateIn = true;
-    else
-      tempAnimateIn = false;
+    if (!widget.scrollController.hasClients) return;
+    final double maxExtent = widget.scrollController.position.maxScrollExtent;
+    if (maxExtent <= 0) return;
+    final bool tempAnimateIn =
+        widget.scrollController.offset / maxExtent >= 0.99;
 
     if (tempAnimateIn != animateIn) {
       setState(() {
@@ -1652,13 +1710,11 @@ class _SelectedPeriodAppBarState extends State<SelectedPeriodAppBar> {
   }
 
   void _onScroll() {
-    bool tempDropdown;
-    if (widget.scrollController.offset /
-            widget.scrollController.position.maxScrollExtent >=
-        0.99)
-      tempDropdown = true;
-    else
-      tempDropdown = false;
+    if (!widget.scrollController.hasClients) return;
+    final double maxExtent = widget.scrollController.position.maxScrollExtent;
+    if (maxExtent <= 0) return;
+    final bool tempDropdown =
+        widget.scrollController.offset / maxExtent >= 0.99;
 
     if (tempDropdown != dropdown) {
       setState(() {
@@ -1792,34 +1848,36 @@ class _WalletDetailsCategorySelectionState
     extends State<WalletDetailsCategorySelection> {
   TransactionCategory? selectedCategory;
   bool isIncome = false;
+  bool _wasCategorySelected = false;
 
   @override
   Widget build(BuildContext context) {
     return MultiSliver(children: [
-      SliverToBoxAdapter(
-        child: WalletCategoryPieChart(
-          cycleSettingsExtension: "",
-          selectedDateTimeRange: widget.selectedDateTimeRange,
-          searchFilters: widget.searchFilters,
-          isAllSpending: widget.wallet == null,
-          walletPks: widget.walletPks,
-          onSelectedCategory: (TransactionCategory? category) {
-            // pageState.currentState?.scrollTo(500);
-            setState(() {
-              selectedCategory = category;
-            });
-            if (category == null) {
-              categoryIsSelectedOnAllSpending = false;
-            } else {
-              categoryIsSelectedOnAllSpending = true;
+      WalletCategoryPieChart(
+        cycleSettingsExtension: "",
+        selectedDateTimeRange: widget.selectedDateTimeRange,
+        searchFilters: widget.searchFilters,
+        isAllSpending: widget.wallet == null,
+        walletPks: widget.walletPks,
+        onSelectedCategory: (TransactionCategory? category) {
+          // pageState.currentState?.scrollTo(500);
+          setState(() {
+            selectedCategory = category;
+            if (category != null) {
+              _wasCategorySelected = true;
             }
-          },
-          onSelectedIncome: (bool isIncome) {
-            setState(() {
-              this.isIncome = isIncome;
-            });
-          },
-        ),
+          });
+          if (category == null) {
+            categoryIsSelectedOnAllSpending = false;
+          } else {
+            categoryIsSelectedOnAllSpending = true;
+          }
+        },
+        onSelectedIncome: (bool isIncome) {
+          setState(() {
+            this.isIncome = isIncome;
+          });
+        },
       ),
       if (selectedCategory != null)
         TransactionEntries(
@@ -1846,8 +1904,9 @@ class _WalletDetailsCategorySelectionState
           useHorizontalPaddingConstrained:
               enableDoubleColumn(context) == false && widget.wallet == null,
         ),
-      // Animates the size when a category is deselected
-      if (selectedCategory == null) SliverToBoxAdapter(child: SizeOut()),
+      // Animates the size only after a category was previously selected and deselected
+      if (selectedCategory == null && _wasCategorySelected)
+        SliverToBoxAdapter(child: SizeOut()),
       SliverToBoxAdapter(
         child: Center(
           child: Padding(
@@ -1919,6 +1978,49 @@ class _WalletCategoryPieChartState extends State<WalletCategoryPieChart> {
   GlobalKey<PieChartDisplayState> _pieChartDisplayStateKey = GlobalKey();
   bool showAllSubcategories = appStateSettings["showAllSubcategories"];
 
+  String? _categoryStreamKey;
+  Stream<List<CategoryWithTotal>>? _categoryStream;
+
+  void _ensureCategoryStream(AllWallets allWallets) {
+    final String key = [
+      isIncome,
+      widget.isAllSpending,
+      widget.cycleSettingsExtension,
+      widget.walletPks?.join(','),
+      widget.selectedDateTimeRange?.start.millisecondsSinceEpoch,
+      widget.selectedDateTimeRange?.end.millisecondsSinceEpoch,
+      widget.searchFilters?.getFilterString(),
+      allWallets.list.length,
+      appStateSettings["selectedWalletPk"],
+      appStateSettings["customPeriodStartDate"],
+      appStateSettings["customPeriodCycle"],
+    ].join('|');
+
+    if (_categoryStreamKey == key && _categoryStream != null) {
+      return;
+    }
+    _categoryStreamKey = key;
+    _categoryStream =
+        database.watchTotalSpentInEachCategoryInTimeRangeFromCategories(
+      allWallets: allWallets,
+      start: DateTime.now(),
+      end: DateTime.now(),
+      categoryFks: null,
+      categoryFksExclude: null,
+      budgetTransactionFilters: null,
+      memberTransactionFilters: null,
+      allTime: true,
+      walletPks: widget.walletPks,
+      isIncome: isIncome,
+      followCustomPeriodCycle: widget.isAllSpending,
+      cycleSettingsExtension: widget.cycleSettingsExtension,
+      forcedDateTimeRange: widget.selectedDateTimeRange,
+      countUnassignedTransactions: true,
+      includeAllSubCategories: true,
+      searchFilters: widget.searchFilters,
+    );
+  }
+
   void toggleAllSubcategories() {
     setState(() {
       showAllSubcategories = !showAllSubcategories;
@@ -1934,170 +2036,178 @@ class _WalletCategoryPieChartState extends State<WalletCategoryPieChart> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final AllWallets allWallets = Provider.of<AllWallets>(context);
+    _ensureCategoryStream(allWallets);
+    return MultiSliver(
       children: [
-        Padding(
-          padding: EdgeInsetsDirectional.symmetric(
-              horizontal: getHorizontalPaddingConstrained(
-            context,
-            enabled: enableDoubleColumn(context) == false ||
-                widget.isAllSpending == false,
-          )),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 13),
-            child: IncomeExpenseTabSelector(
-              hasBorderRadius: true,
-              onTabChanged: (income) {
-                setState(() {
-                  isIncome = income;
-                  selectedCategory = null;
-                });
-                _pieChartDisplayStateKey.currentState?.setTouchedIndex(-1);
-                widget.onSelectedIncome(income);
-                widget.onSelectedCategory(selectedCategory);
-              },
-              initialTabIsIncome: false,
-              incomeLabel: "incoming".tr(),
-              expenseLabel: "outgoing".tr(),
-            ),
-          ),
-        ),
-        SizedBox(height: 10),
-        StreamBuilder<List<CategoryWithTotal>>(
-          stream:
-              database.watchTotalSpentInEachCategoryInTimeRangeFromCategories(
-            allWallets: Provider.of<AllWallets>(context),
-            start: DateTime.now(),
-            end: DateTime.now(),
-            categoryFks: null,
-            categoryFksExclude: null,
-            budgetTransactionFilters: null,
-            memberTransactionFilters: null,
-            allTime: true,
-            walletPks: widget.walletPks,
-            isIncome: isIncome,
-            followCustomPeriodCycle: widget.isAllSpending,
-            cycleSettingsExtension: widget.cycleSettingsExtension,
-            forcedDateTimeRange: widget.selectedDateTimeRange,
-            countUnassignedTransactions: true,
-            includeAllSubCategories: true,
-            searchFilters: widget.searchFilters,
-          ),
-          builder: (context, snapshot) {
-            if (snapshot.hasData) {
-              TotalSpentCategoriesSummary s = watchTotalSpentInTimeRangeHelper(
-                dataInput: snapshot.data ?? [],
-                showAllSubcategories: showAllSubcategories,
-                multiplyTotalBy: -1,
-              );
-              List<Widget> categoryEntries = [];
-              double totalSpentPercent = 45 / 360;
-              snapshot.data!.asMap().forEach((index, category) {
-                categoryEntries.add(
-                  CategoryEntry(
-                    percentageOffset: totalSpentPercent,
-                    useHorizontalPaddingConstrained:
-                        enableDoubleColumn(context) == false ||
-                            widget.isAllSpending == false,
-                    selectedSubCategoryPk: selectedCategory?.categoryPk,
-                    expandSubcategories: showAllSubcategories ||
-                        category.category.categoryPk ==
-                            selectedCategory?.categoryPk ||
-                        category.category.categoryPk ==
-                            selectedCategory?.mainCategoryPk,
-                    subcategoriesWithTotalMap:
-                        s.subCategorySpendingIndexedByMainCategoryPk,
-                    extraText: isIncome
-                        ? "of-income".tr().toLowerCase()
-                        : "of-expense".tr().toLowerCase(),
-                    category: category.category,
-                    totalSpent: s.totalSpent,
-                    transactionCount: category.transactionCount,
-                    categorySpent: category.total,
-                    onTap: (TransactionCategory tappedCategory, _) {
-                      if (selectedCategory?.categoryPk ==
-                          tappedCategory.categoryPk) {
-                        setState(() {
-                          selectedCategory = null;
-                        });
-                        _pieChartDisplayStateKey.currentState
-                            ?.setTouchedIndex(-1);
-                      } else {
-                        if (showAllSubcategories ||
-                            tappedCategory.mainCategoryPk == null) {
-                          setState(() {
-                            selectedCategory = tappedCategory;
-                          });
-                          _pieChartDisplayStateKey.currentState
-                              ?.setTouchedCategoryPk(tappedCategory.categoryPk);
-                        } else {
-                          // We are tapping a subcategoryEntry and it is not in the pie chart
-                          // because showAllSubcategories is false and mainCategoryPk is not null
-                          setState(() {
-                            selectedCategory = tappedCategory;
-                          });
-                          _pieChartDisplayStateKey.currentState
-                              ?.setTouchedCategoryPk(
-                                  tappedCategory.mainCategoryPk);
-                        }
-                      }
-                      widget.onSelectedCategory(selectedCategory);
-                    },
-                    selected: category.category.categoryPk ==
-                            selectedCategory?.mainCategoryPk ||
-                        selectedCategory?.categoryPk ==
-                            category.category.categoryPk,
-                    allSelected: selectedCategory == null,
-                    showIncomeExpenseIcons: true,
-                    getPercentageAfterText: (double categorySpent) {
-                      return categorySpent > 0
-                          ? "of-incoming".tr().toLowerCase()
-                          : "of-outgoing".tr().toLowerCase();
-                    },
-                  ),
-                );
-                if (s.totalSpent != 0)
-                  totalSpentPercent += category.total.abs() / s.totalSpent;
-              });
-              return Column(
-                children: [
-                  SizedBox(height: 30),
-                  PieChartWrapper(
-                    pieChartDisplayStateKey: _pieChartDisplayStateKey,
-                    data: s.dataFilterUnassignedTransactions,
-                    totalSpent: s.totalSpent,
-                    setSelectedCategory: (categoryPk, category) async {
+        SliverToBoxAdapter(
+          child: Column(
+            children: [
+              Padding(
+                padding: EdgeInsetsDirectional.symmetric(
+                    horizontal: getHorizontalPaddingConstrained(
+                  context,
+                  enabled: enableDoubleColumn(context) == false ||
+                      widget.isAllSpending == false,
+                )),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: 13),
+                  child: IncomeExpenseTabSelector(
+                    hasBorderRadius: true,
+                    onTabChanged: (income) {
                       setState(() {
-                        selectedCategory = category;
-                      });
-                      widget.onSelectedCategory(selectedCategory);
-                    },
-                  ),
-                  PieChartOptions(
-                    isIncomeBudget: false,
-                    hasSubCategories: s.hasSubCategories,
-                    selectedCategory: selectedCategory,
-                    onClearSelection: () {
-                      setState(() {
+                        isIncome = income;
                         selectedCategory = null;
                       });
-                      _pieChartDisplayStateKey.currentState
-                          ?.setTouchedIndex(-1);
+                      _pieChartDisplayStateKey.currentState?.setTouchedIndex(-1);
+                      widget.onSelectedIncome(income);
                       widget.onSelectedCategory(selectedCategory);
                     },
-                    onEditSpendingGoals: null,
-                    toggleAllSubCategories: toggleAllSubcategories,
-                    showAllSubcategories: showAllSubcategories,
-                    useHorizontalPaddingConstrained:
-                        enableDoubleColumn(context) == false &&
-                            widget.isAllSpending == true,
+                    initialTabIsIncome: false,
+                    incomeLabel: "incoming".tr(),
+                    expenseLabel: "outgoing".tr(),
                   ),
-                  ...categoryEntries,
-                  SizedBox(height: 10),
-                ],
-              );
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+        StreamBuilder<List<CategoryWithTotal>>(
+          stream: _categoryStream,
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const SliverToBoxAdapter(child: SizedBox.shrink());
             }
-            return SizedBox.shrink();
+            final List<CategoryWithTotal> data = snapshot.data ?? [];
+            TotalSpentCategoriesSummary s = watchTotalSpentInTimeRangeHelper(
+              dataInput: data,
+              showAllSubcategories: showAllSubcategories,
+              multiplyTotalBy: -1,
+            );
+            final List<double> percentageOffsets =
+                List<double>.filled(data.length, 45 / 360);
+            double totalSpentPercent = 45 / 360;
+            for (int i = 0; i < data.length; i++) {
+              percentageOffsets[i] = totalSpentPercent;
+              if (s.totalSpent != 0) {
+                totalSpentPercent += data[i].total.abs() / s.totalSpent;
+              }
+            }
+            return MultiSliver(
+              children: [
+                SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 30),
+                      PieChartWrapper(
+                        pieChartDisplayStateKey: _pieChartDisplayStateKey,
+                        data: s.dataFilterUnassignedTransactions,
+                        totalSpent: s.totalSpent,
+                        setSelectedCategory: (categoryPk, category) async {
+                          setState(() {
+                            selectedCategory = category;
+                          });
+                          widget.onSelectedCategory(selectedCategory);
+                        },
+                      ),
+                      PieChartOptions(
+                        isIncomeBudget: false,
+                        hasSubCategories: s.hasSubCategories,
+                        selectedCategory: selectedCategory,
+                        onClearSelection: () {
+                          setState(() {
+                            selectedCategory = null;
+                          });
+                          _pieChartDisplayStateKey.currentState
+                              ?.setTouchedIndex(-1);
+                          widget.onSelectedCategory(selectedCategory);
+                        },
+                        onEditSpendingGoals: null,
+                        toggleAllSubCategories: toggleAllSubcategories,
+                        showAllSubcategories: showAllSubcategories,
+                        useHorizontalPaddingConstrained:
+                            enableDoubleColumn(context) == false &&
+                                widget.isAllSpending == true,
+                      ),
+                    ],
+                  ),
+                ),
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final CategoryWithTotal category = data[index];
+                      return CategoryEntry(
+                        percentageOffset: percentageOffsets[index],
+                        useHorizontalPaddingConstrained:
+                            enableDoubleColumn(context) == false ||
+                                widget.isAllSpending == false,
+                        selectedSubCategoryPk: selectedCategory?.categoryPk,
+                        expandSubcategories: showAllSubcategories ||
+                            category.category.categoryPk ==
+                                selectedCategory?.categoryPk ||
+                            category.category.categoryPk ==
+                                selectedCategory?.mainCategoryPk,
+                        subcategoriesWithTotalMap:
+                            s.subCategorySpendingIndexedByMainCategoryPk,
+                        extraText: isIncome
+                            ? "of-income".tr().toLowerCase()
+                            : "of-expense".tr().toLowerCase(),
+                        category: category.category,
+                        totalSpent: s.totalSpent,
+                        transactionCount: category.transactionCount,
+                        categorySpent: category.total,
+                        onTap: (TransactionCategory tappedCategory, _) {
+                          if (selectedCategory?.categoryPk ==
+                              tappedCategory.categoryPk) {
+                            setState(() {
+                              selectedCategory = null;
+                            });
+                            _pieChartDisplayStateKey.currentState
+                                ?.setTouchedIndex(-1);
+                          } else {
+                            if (showAllSubcategories ||
+                                tappedCategory.mainCategoryPk == null) {
+                              setState(() {
+                                selectedCategory = tappedCategory;
+                              });
+                              _pieChartDisplayStateKey.currentState
+                                  ?.setTouchedCategoryPk(
+                                      tappedCategory.categoryPk);
+                            } else {
+                              // We are tapping a subcategoryEntry and it is not in the pie chart
+                              // because showAllSubcategories is false and mainCategoryPk is not null
+                              setState(() {
+                                selectedCategory = tappedCategory;
+                              });
+                              _pieChartDisplayStateKey.currentState
+                                  ?.setTouchedCategoryPk(
+                                      tappedCategory.mainCategoryPk);
+                            }
+                          }
+                          widget.onSelectedCategory(selectedCategory);
+                        },
+                        selected: category.category.categoryPk ==
+                                selectedCategory?.mainCategoryPk ||
+                            selectedCategory?.categoryPk ==
+                                category.category.categoryPk,
+                        allSelected: selectedCategory == null,
+                        showIncomeExpenseIcons: true,
+                        getPercentageAfterText: (double categorySpent) {
+                          return categorySpent > 0
+                              ? "of-incoming".tr().toLowerCase()
+                              : "of-outgoing".tr().toLowerCase();
+                        },
+                      );
+                    },
+                    childCount: data.length,
+                    addAutomaticKeepAlives: false,
+                    addRepaintBoundaries: true,
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 10)),
+              ],
+            );
           },
         ),
       ],

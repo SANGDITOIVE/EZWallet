@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import 'package:budget/core/theme/ez_lucide.dart';
+import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
@@ -208,6 +210,12 @@ class _HomeMarketIndexCardState extends ConsumerState<HomeMarketIndexCard> {
                   // Header row: index title/tabs + session badge + config icon
                   Row(
                     children: [
+                      const HomeWidgetTitleIcon(
+                        icon: EzLucide.activity,
+                        boxSize: 26,
+                        iconSize: 14,
+                      ),
+                      const SizedBox(width: 8),
                       if (enabled.length == 1)
                         Text(
                           activeIndex.displayLabel,

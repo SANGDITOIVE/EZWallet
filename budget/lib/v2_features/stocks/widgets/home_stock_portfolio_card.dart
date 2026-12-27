@@ -4,6 +4,8 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:budget/core/theme/ez_lucide.dart';
+import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/addWalletPage.dart';
@@ -116,6 +118,12 @@ class _HomeStockPortfolioCardState
                         // Header row
                         Row(
                           children: [
+                            const HomeWidgetTitleIcon(
+                              icon: EzLucide.briefcase,
+                              boxSize: 26,
+                              iconSize: 14,
+                            ),
+                            const SizedBox(width: 8),
                             Text(
                               stockTr(
                                 context,
@@ -344,20 +352,32 @@ class _HomeStockPortfolioCardState
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    stockTr(
-                      context,
-                      'v2.stocks.empty_onboarding_title',
-                      vi: 'Theo dõi cổ phiếu VN',
-                      en: 'Track VN stocks',
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: textPrimary,
-                    ),
+                  Row(
+                    children: [
+                      const HomeWidgetTitleIcon(
+                        icon: EzLucide.briefcase,
+                        boxSize: 24,
+                        iconSize: 13,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          stockTr(
+                            context,
+                            'v2.stocks.empty_onboarding_title',
+                            vi: 'Theo dõi cổ phiếu VN',
+                            en: 'Track VN stocks',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 2),
                   Text(

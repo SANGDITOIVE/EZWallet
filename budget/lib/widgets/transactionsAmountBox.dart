@@ -1,5 +1,6 @@
 import 'package:budget/colors.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/database/tables.dart';
@@ -31,6 +32,7 @@ class TransactionsAmountBox extends StatelessWidget {
     this.invertSign = false,
     this.getTextColor,
     this.currencyKey,
+    this.titleIcon,
     super.key,
   });
   final Widget? openPage;
@@ -42,6 +44,7 @@ class TransactionsAmountBox extends StatelessWidget {
   final bool absolute;
   final bool invertSign;
   final String? currencyKey;
+  final IconData? titleIcon;
   final Function(double)? getTextColor;
 
   @override
@@ -74,17 +77,44 @@ class TransactionsAmountBox extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextFont(
-                      textAlign: TextAlign.center,
-                      maxLines: 3,
-                      text: label,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      textColor: pro?.textSecondary ??
-                          (isLight
-                              ? ProTokens.light.textSecondary
-                              : ProTokens.of(context).textPrimary),
-                    ),
+                    if (titleIcon != null)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          HomeWidgetTitleIcon(
+                            icon: titleIcon!,
+                            boxSize: 22,
+                            iconSize: 13,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: TextFont(
+                              textAlign: TextAlign.center,
+                              maxLines: 3,
+                              text: label,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              textColor: pro?.textSecondary ??
+                                  (isLight
+                                      ? ProTokens.light.textSecondary
+                                      : ProTokens.of(context).textPrimary),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      TextFont(
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        text: label,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        textColor: pro?.textSecondary ??
+                            (isLight
+                                ? ProTokens.light.textSecondary
+                                : ProTokens.of(context).textPrimary),
+                      ),
                     const SizedBox(height: 6),
                     DoubleTotalWithCountStreamBuilder(
                       totalWithCountStream: totalWithCountStream,

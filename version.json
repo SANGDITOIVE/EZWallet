@@ -1,10 +1,9 @@
 {
-  "version": "5.29.0",
-  "build": 2504,
-  "versionCode": 2504,
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.29.0+2504/ezwallet-5.29.0.2504.apk",
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.29.0+2504/ezwallet-5.29.0.2504.apk",
-  "sha256": "6c82809bacc0fd82ff3d772cc70afa46da0c71f375492bbd10f19c0ee26bee26",
-  "sizeBytes": 57923797,
-  "changelog": "Đồng bộ 100% icon danh mục giữa tab Giao dịch, Tổng quan chi tiêu, Biểu đồ tròn và Ngân sách. Khôi phục icon tiêu đề Tiện ích mở rộng & hình minh họa dự phòng khi chưa cài gói 3D Pro. Bật Trang Trí Lễ Hội ngay cả trên giao diện Pro. Thêm tab Trạng thái bật/tắt gói tùy chỉnh (Icon tối đa 1 bộ, Font tối đa 1 bộ, 3D & Lễ hội kết hợp được kèm cảnh báo). Bổ sung ảnh đại diện offline + ảnh xem trước chi tiết cho cả 8 gói Icon/Font/3D/Lễ hội. Đồng bộ 2 chiều Cài đặt Phông chữ & Google Drive Delta Sync."
+  "versionCode": 2505,
+  "versionName": "5.30.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.30.0+2505/ezwallet-5.30.0.2505.apk",
+  "sha256": "10b9bff5dc561d4c0450f8159f542e4a8e0ff739a3022ea3e6af50db8f180969",
+  "changelog": "Cập nhật v5.30.0+2505: Sửa gốc metric font EzLucide.ttf giúp toàn bộ 289 icon căn giữa hoàn hảo (kể cả icon Tiện ích mở rộng); khắc phục giật lag nặng ở tab Tổng quan chi tiêu (bỏ vòng lặp 45 lần setState biểu đồ tròn, chuyển danh sách danh mục sang SliverList lười, cache SQL stream & compute điểm biểu đồ đường, bỏ hiệu ứng SizeOut 1000px thừa khi mới vào tab, bọc RepaintBoundary); bổ sung đồng bộ icon tiêu đề mặc định (khung bo góc EzLucide, tự đổi sang 3D khi bật gói Pro 3D) cho tất cả widget trên tab Home.",
+  "forceUpdate": false,
+  "publishedAt": "2026-12-27T10:56:49.6225937Z"
 }

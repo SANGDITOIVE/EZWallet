@@ -127,7 +127,7 @@ class HomePageLineGraph extends StatelessWidget {
   }
 }
 
-class PastSpendingGraph extends StatelessWidget {
+class PastSpendingGraph extends StatefulWidget {
   const PastSpendingGraph({
     super.key,
     required this.isIncome,
@@ -158,84 +158,173 @@ class PastSpendingGraph extends StatelessWidget {
   final Widget Function(Widget)? builder;
   final bool allTimeUpToFirstTransaction;
 
+  @override
+  State<PastSpendingGraph> createState() => _PastSpendingGraphState();
+}
+
+class _PastSpendingGraphState extends State<PastSpendingGraph> {
+  String? _rangeStreamKey;
+  Stream<EarliestLatestDateTime?>? _rangeStream;
+
+  String? _dataStreamKey;
+  Stream<double?>? _totalBeforeStream;
+  Stream<List<Transaction>>? _transactionsStream;
+
+  String? _pointsFutureKey;
+  Future<List<Pair>>? _pointsFuture;
+
+  void _ensureRangeStream() {
+    final String key =
+        '${widget.searchFilters?.getFilterString()}|${widget.searchFilters?.dateTimeRange}';
+    if (_rangeStreamKey == key && _rangeStream != null) return;
+    _rangeStreamKey = key;
+    _rangeStream = database.watchEarliestLatestTransactionDateTime(
+      searchFilters: widget.searchFilters,
+    );
+  }
+
+  void _ensureDataStreams({
+    required AllWallets allWallets,
+    required DateTime customStartDateChecked,
+    required DateTime customEndDateChecked,
+  }) {
+    final String key = [
+      widget.isIncome,
+      widget.walletPks?.join(','),
+      widget.followCustomPeriodCycle,
+      widget.cycleSettingsExtension,
+      widget.searchFilters?.getFilterString(),
+      widget.searchFilters?.dateTimeRange?.start.millisecondsSinceEpoch,
+      widget.searchFilters?.dateTimeRange?.end.millisecondsSinceEpoch,
+      widget.forcedDateTimeRange?.start.millisecondsSinceEpoch,
+      widget.forcedDateTimeRange?.end.millisecondsSinceEpoch,
+      customStartDateChecked.millisecondsSinceEpoch,
+      customEndDateChecked.millisecondsSinceEpoch,
+      allWallets.list.length,
+      appStateSettings["selectedWalletPk"],
+      appStateSettings["customPeriodStartDate"],
+      appStateSettings["customPeriodCycle"],
+    ].join('|');
+
+    if (_dataStreamKey == key &&
+        _totalBeforeStream != null &&
+        _transactionsStream != null) {
+      return;
+    }
+    _dataStreamKey = key;
+    _totalBeforeStream = database.getTotalBeforeStartDateInTimeRangeFromCategories(
+      customStartDateChecked,
+      [],
+      true,
+      true,
+      widget.isIncome,
+      null,
+      null,
+      walletPks: widget.walletPks,
+      allWallets: allWallets,
+      followCustomPeriodCycle: widget.followCustomPeriodCycle,
+      cycleSettingsExtension: widget.cycleSettingsExtension,
+      searchFilters: widget.searchFilters,
+      forcedDateTimeRange: widget.forcedDateTimeRange,
+    );
+    _transactionsStream = database.getTransactionsInTimeRangeFromCategories(
+      customStartDateChecked,
+      customEndDateChecked,
+      null,
+      null,
+      true,
+      widget.isIncome,
+      null,
+      null,
+      walletPks: widget.walletPks,
+      followCustomPeriodCycle: widget.followCustomPeriodCycle,
+      cycleSettingsExtension: widget.cycleSettingsExtension,
+      searchFilters: widget.searchFilters,
+      forcedDateTimeRange: widget.forcedDateTimeRange,
+    );
+  }
+
+  Future<List<Pair>> _getPointsFuture({
+    required List<Transaction> transactions,
+    required DateTime customStartDateChecked,
+    required DateTime customEndDateChecked,
+    required double totalSpentBefore,
+    required AllWallets allWallets,
+  }) {
+    final bool cumulative = appStateSettings["showCumulativeSpending"] == true;
+    final int firstId =
+        transactions.isNotEmpty ? transactions.first.transactionPk.hashCode : 0;
+    final int lastId =
+        transactions.isNotEmpty ? transactions.last.transactionPk.hashCode : 0;
+    final String key = [
+      transactions.length,
+      firstId,
+      lastId,
+      totalSpentBefore,
+      customStartDateChecked.millisecondsSinceEpoch,
+      customEndDateChecked.millisecondsSinceEpoch,
+      widget.isIncome,
+      cumulative,
+      allWallets.list.length,
+    ].join('|');
+    if (_pointsFutureKey == key && _pointsFuture != null) {
+      return _pointsFuture!;
+    }
+    _pointsFutureKey = key;
+    _pointsFuture = compute(
+      calculatePoints,
+      CalculatePointsParams(
+        transactions: transactions,
+        customStartDate: customStartDateChecked,
+        customEndDate: customEndDateChecked,
+        totalSpentBefore: totalSpentBefore,
+        isIncome: widget.isIncome,
+        allWallets: allWallets,
+        showCumulativeSpending: cumulative,
+        appStateSettingsPassed: appStateSettings,
+      ),
+    );
+    return _pointsFuture!;
+  }
+
   Widget buildLineChart(BuildContext context,
       {DateTime? earliestTransactionDate, DateTime? latestTransactionDate}) {
     DateTime? customStartDateCheckedNull =
-        earliestTransactionDate ?? customStartDate;
-    if (customStartDate?.isAfter(DateTime.now()) ?? false) {
+        earliestTransactionDate ?? widget.customStartDate;
+    if (widget.customStartDate?.isAfter(DateTime.now()) ?? false) {
       customStartDateCheckedNull = DateTime.now();
     }
     DateTime customStartDateChecked = customStartDateCheckedNull ??
-        DateTime.now().justDay(monthOffset: -monthsToLoad);
+        DateTime.now().justDay(monthOffset: -widget.monthsToLoad);
 
     DateTime customEndDateChecked =
-        customEndDate ?? latestTransactionDate ?? DateTime.now();
+        widget.customEndDate ?? latestTransactionDate ?? DateTime.now();
 
-    // Days limit no longer needed, it was incorporated into calculatePoints()
-    // by using 'resolution'
-    // int daysLimit = 365 * 250;
-    // Duration difference =
-    //     customStartDateChecked.difference(customEndDateChecked);
-    // if (difference.inDays.abs() > daysLimit) {
-    //   print("daysLimitReached!");
-    //   customStartDateChecked =
-    //       customEndDateChecked.subtract(Duration(days: daysLimit));
-    // }
+    final AllWallets allWallets = Provider.of<AllWallets>(context);
+    _ensureDataStreams(
+      allWallets: allWallets,
+      customStartDateChecked: customStartDateChecked,
+      customEndDateChecked: customEndDateChecked,
+    );
 
     return StreamBuilder<double?>(
-      stream: database.getTotalBeforeStartDateInTimeRangeFromCategories(
-        customStartDateChecked,
-        [],
-        true,
-        true,
-        isIncome,
-        null,
-        null,
-        walletPks: walletPks,
-        allWallets: Provider.of<AllWallets>(context),
-        followCustomPeriodCycle: followCustomPeriodCycle,
-        cycleSettingsExtension: cycleSettingsExtension,
-        searchFilters: searchFilters,
-        forcedDateTimeRange: forcedDateTimeRange,
-      ),
+      stream: _totalBeforeStream,
       builder: (context, snapshotTotalSpentBefore) {
         if (snapshotTotalSpentBefore.hasData) {
           double totalSpentBefore = appStateSettings["ignorePastAmountSpent"]
               ? 0
               : snapshotTotalSpentBefore.data!;
           return StreamBuilder<List<Transaction>>(
-            stream: database.getTransactionsInTimeRangeFromCategories(
-              customStartDateChecked,
-              customEndDateChecked,
-              null,
-              null,
-              true,
-              isIncome,
-              null,
-              null,
-              walletPks: walletPks,
-              followCustomPeriodCycle: followCustomPeriodCycle,
-              cycleSettingsExtension: cycleSettingsExtension,
-              searchFilters: searchFilters,
-              forcedDateTimeRange: forcedDateTimeRange,
-            ),
+            stream: _transactionsStream,
             builder: (context, snapshot) {
               if (snapshot.hasData) {
                 return FutureBuilder<List<Pair>>(
-                  future: compute(
-                    calculatePoints,
-                    CalculatePointsParams(
-                      transactions: snapshot.data ?? [],
-                      customStartDate: customStartDateChecked,
-                      customEndDate: customEndDateChecked,
-                      totalSpentBefore: totalSpentBefore,
-                      isIncome: isIncome,
-                      allWallets:
-                          Provider.of<AllWallets>(context, listen: false),
-                      showCumulativeSpending:
-                          appStateSettings["showCumulativeSpending"],
-                      appStateSettingsPassed: appStateSettings,
-                    ),
+                  future: _getPointsFuture(
+                    transactions: snapshot.data ?? [],
+                    customStartDateChecked: customStartDateChecked,
+                    customEndDateChecked: customEndDateChecked,
+                    totalSpentBefore: totalSpentBefore,
+                    allWallets: Provider.of<AllWallets>(context, listen: false),
                   ),
                   builder: (context, snapshotPoints) {
                     Widget lineChartWidget;
@@ -243,19 +332,23 @@ class PastSpendingGraph extends StatelessWidget {
                       lineChartWidget = IndeterminateProgressBar();
                     } else {
                       List<Pair> points = snapshotPoints.data ?? [];
-                      if (points.length <= 1 && hideIfOnlyOneEntry == true) {
+                      if (points.length <= 1 &&
+                          widget.hideIfOnlyOneEntry == true) {
                         return SizedBox.shrink();
                       }
-                      lineChartWidget = LineChartWrapper(
-                        points: [points],
-                        isCurved: true,
-                        extraLeftPaddingIfSmall: extraLeftPaddingIfSmall,
-                        amountBefore: totalSpentBefore,
-                        endDate: customEndDateChecked,
+                      lineChartWidget = RepaintBoundary(
+                        child: LineChartWrapper(
+                          points: [points],
+                          isCurved: true,
+                          extraLeftPaddingIfSmall:
+                              widget.extraLeftPaddingIfSmall,
+                          amountBefore: totalSpentBefore,
+                          endDate: customEndDateChecked,
+                        ),
                       );
                     }
-                    if (builder != null) {
-                      return builder!(lineChartWidget);
+                    if (widget.builder != null) {
+                      return widget.builder!(lineChartWidget);
                     } else {
                       return lineChartWidget;
                     }
@@ -273,10 +366,10 @@ class PastSpendingGraph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (allTimeUpToFirstTransaction) {
+    if (widget.allTimeUpToFirstTransaction) {
+      _ensureRangeStream();
       return StreamBuilder<EarliestLatestDateTime?>(
-        stream: database.watchEarliestLatestTransactionDateTime(
-            searchFilters: searchFilters),
+        stream: _rangeStream,
         builder: (context, snapshot) {
           if (snapshot.hasData == false) return SizedBox.shrink();
           return buildLineChart(

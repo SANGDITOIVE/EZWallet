@@ -1,5 +1,7 @@
 import 'package:budget/colors.dart';
 import 'package:budget/core/motion/motion_primitives.dart';
+import 'package:budget/core/theme/ez_lucide.dart';
+import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/pages/demo/demo_tour_targets.dart';
@@ -352,7 +354,15 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                                                                 safeSelectedIndex!]
                                                             .color,
                                                       ),
+                                                    )
+                                                  else ...[
+                                                    const HomeWidgetTitleIcon(
+                                                      icon: EzLucide.wallet,
+                                                      boxSize: 24,
+                                                      iconSize: 13,
                                                     ),
+                                                    const SizedBox(width: 7),
+                                                  ],
                                                   Flexible(
                                                     child: TextFont(
                                                       text: title,
@@ -591,7 +601,15 @@ class _HomePageNetWorthState extends ConsumerState<HomePageNetWorth> {
                                                                 safeSelectedIndex!]
                                                             .color,
                                                       ),
+                                                    )
+                                                  else ...[
+                                                    const HomeWidgetTitleIcon(
+                                                      icon: EzLucide.wallet,
+                                                      boxSize: 24,
+                                                      iconSize: 13,
                                                     ),
+                                                    const SizedBox(width: 7),
+                                                  ],
                                                   Expanded(
                                                     child: TextFont(
                                                       text: title,

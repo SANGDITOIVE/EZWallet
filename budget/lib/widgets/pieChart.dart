@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:budget/colors.dart';
 import 'package:budget/core/theme/ez_icon.dart';
 import 'package:budget/core/theme/pro_lucide_icons.dart';
@@ -100,68 +102,70 @@ class PieChartWrapper extends StatelessWidget {
     return Container(
       width: enableDoubleColumn(context) == false || disableLarge ? 200 : 300,
       height: enableDoubleColumn(context) == false || disableLarge ? 200 : 300,
-      child: Stack(
-        alignment: AlignmentDirectional.center,
-        children: [
-          ScaledAnimatedSwitcher(
-            keyToWatch:
-                (data.length <= 0 || numberZeroTransactions == data.length)
-                    .toString(),
-            child: data.length <= 0 || numberZeroTransactions == data.length
-                ? Container(
-                    key: ValueKey(1),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: emptyChartColor,
+      child: RepaintBoundary(
+        child: Stack(
+          alignment: AlignmentDirectional.center,
+          children: [
+            ScaledAnimatedSwitcher(
+              keyToWatch:
+                  (data.length <= 0 || numberZeroTransactions == data.length)
+                      .toString(),
+              child: data.length <= 0 || numberZeroTransactions == data.length
+                  ? Container(
+                      key: ValueKey(1),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: emptyChartColor,
+                      ),
+                    )
+                  : PieChartDisplay(
+                      data: dataFiltered,
+                      totalSpent: totalSpent,
+                      setSelectedCategory: setSelectedCategory,
+                      key: pieChartDisplayStateKey,
+                      disableLarge: disableLarge,
                     ),
-                  )
-                : PieChartDisplay(
-                    data: dataFiltered,
-                    totalSpent: totalSpent,
-                    setSelectedCategory: setSelectedCategory,
-                    key: pieChartDisplayStateKey,
-                    disableLarge: disableLarge,
+            ),
+            IgnorePointer(
+              child: Center(
+                child: Container(
+                  width: enableDoubleColumn(context) == false || disableLarge
+                      ? 105
+                      : 130,
+                  height: enableDoubleColumn(context) == false || disableLarge
+                      ? 105
+                      : 130,
+                  decoration: BoxDecoration(
+                    color: haloRingColor,
+                    shape: BoxShape.circle,
                   ),
-          ),
-          IgnorePointer(
-            child: Center(
-              child: Container(
-                width: enableDoubleColumn(context) == false || disableLarge
-                    ? 105
-                    : 130,
-                height: enableDoubleColumn(context) == false || disableLarge
-                    ? 105
-                    : 130,
-                decoration: BoxDecoration(
-                  color: haloRingColor,
-                  shape: BoxShape.circle,
                 ),
               ),
             ),
-          ),
-          IgnorePointer(
-            child: Center(
-              child: Container(
-                width: enableDoubleColumn(context) == false || disableLarge
-                    ? 80
-                    : 110,
-                height: enableDoubleColumn(context) == false || disableLarge
-                    ? 80
-                    : 110,
-                decoration: BoxDecoration(
-                  color: effectiveMiddleColor,
-                  shape: BoxShape.circle,
-                  border: pro != null
-                      ? Border.all(
-                          color: pro.borderSubtle.withOpacity(0.6),
-                          width: 1,
-                        )
-                      : null,
+            IgnorePointer(
+              child: Center(
+                child: Container(
+                  width: enableDoubleColumn(context) == false || disableLarge
+                      ? 80
+                      : 110,
+                  height: enableDoubleColumn(context) == false || disableLarge
+                      ? 80
+                      : 110,
+                  decoration: BoxDecoration(
+                    color: effectiveMiddleColor,
+                    shape: BoxShape.circle,
+                    border: pro != null
+                        ? Border.all(
+                            color: pro.borderSubtle.withOpacity(0.6),
+                            width: 1,
+                          )
+                        : null,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -190,24 +194,29 @@ class PieChartDisplayState extends State<PieChartDisplay> {
   int touchedIndex = -1;
   bool scaleIn = false;
   int showLabels = 0;
+  Timer? _labelsTimer;
+
   @override
   void initState() {
     super.initState();
-    Future.delayed(Duration(milliseconds: 0), () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       setState(() {
         scaleIn = true;
       });
     });
-    Future.delayed(Duration(milliseconds: 500), () async {
-      int numCategories = (await database.getAllCategories()).length;
-      for (int i = 1; i <= numCategories + 25; i++) {
-        await Future.delayed(const Duration(milliseconds: 70));
-        if (mounted)
-          setState(() {
-            showLabels = showLabels + 1;
-          });
-      }
+    _labelsTimer = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
+      setState(() {
+        showLabels = widget.data.length + 100;
+      });
     });
+  }
+
+  @override
+  void dispose() {
+    _labelsTimer?.cancel();
+    super.dispose();
   }
 
   void setTouchedIndex(index) {

@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:budget/core/theme/ez_lucide.dart';
+import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:budget/core/theme/pro_assets.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -50,28 +52,13 @@ class CashflowChartCard extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (pro != null) ...[
-                    ShaderMask(
-                      shaderCallback: (Rect bounds) => const RadialGradient(
-                        center: Alignment.center,
-                        radius: 0.54,
-                        colors: <Color>[
-                          Colors.white,
-                          Colors.white,
-                          Colors.transparent,
-                        ],
-                        stops: <double>[0.0, 0.72, 1.0],
-                      ).createShader(bounds),
-                      blendMode: BlendMode.dstIn,
-                      child: ProAssets.image(
-                        ProAssets.of(context).bentoCashflow,
-                        width: 30,
-                        height: 30,
-                        cacheWidth: 160,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                  ],
+                  HomeWidgetTitleIcon(
+                    icon: EzLucide.arrowLeftRight,
+                    pro3dAsset: ProAssets.of(context).bentoCashflow,
+                    boxSize: 30,
+                    iconSize: 16,
+                  ),
+                  const SizedBox(width: 9),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

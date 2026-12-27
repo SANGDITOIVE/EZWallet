@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/ez_lucide.dart';
+import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +37,14 @@ class ChartsDashboardPage extends ConsumerWidget {
       children: [
         Row(
           children: [
+            if (showHeaderTitle) ...[
+              const HomeWidgetTitleIcon(
+                icon: EzLucide.barChart3,
+                boxSize: 32,
+                iconSize: 17,
+              ),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,3 +1,4 @@
+import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
@@ -52,6 +53,7 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                         homePageStateKey.currentState?.refreshState();
                       },
                       label: "expense".tr(),
+                      titleIcon: EzLucide.trendingDown,
                       totalWithCountStream:
                           database.watchTotalWithCountOfWallet(
                         isIncome: false,
@@ -81,6 +83,7 @@ class HomePageAllSpendingSummary extends StatelessWidget {
                         homePageStateKey.currentState?.refreshState();
                       },
                       label: "income".tr(),
+                      titleIcon: EzLucide.trendingUp,
                       totalWithCountStream:
                           database.watchTotalWithCountOfWallet(
                         isIncome: true,

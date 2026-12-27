@@ -1,3 +1,5 @@
+import 'package:budget/core/theme/ez_lucide.dart';
+import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
@@ -85,9 +87,20 @@ class _SpendingHeatmapCardState extends State<SpendingHeatmapCard> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              Text(
-                'v2.charts.heatmap_title'.tr(),
-                style: Theme.of(context).textTheme.titleMedium,
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const HomeWidgetTitleIcon(
+                    icon: EzLucide.calendarDays,
+                    boxSize: 30,
+                    iconSize: 16,
+                  ),
+                  const SizedBox(width: 9),
+                  Text(
+                    'v2.charts.heatmap_title'.tr(),
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ],
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
