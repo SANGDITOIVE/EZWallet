@@ -2298,7 +2298,9 @@ class _AllSpendingPastSpendingGraphState
   List<DateTimeRange> dateTimeRanges = [];
   int amountLoaded = 8;
   bool amountLoadedPressedOnce = false;
+  String? _cachedSearchFiltersKey;
   initState() {
+    _cachedSearchFiltersKey = widget.searchFilters?.getFilterString();
     Future.delayed(Duration.zero, () async {
       loadLines(amountLoaded);
     });
@@ -2308,9 +2310,12 @@ class _AllSpendingPastSpendingGraphState
   @override
   void didUpdateWidget(covariant AllSpendingPastSpendingGraph oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.searchFilters != widget.searchFilters ||
+    final String? nextSearchFiltersKey =
+        widget.searchFilters?.getFilterString();
+    if (_cachedSearchFiltersKey != nextSearchFiltersKey ||
         oldWidget.appStateSettingsNetAllSpendingTotal !=
             widget.appStateSettingsNetAllSpendingTotal) {
+      _cachedSearchFiltersKey = nextSearchFiltersKey;
       loadLines(amountLoaded);
     }
   }

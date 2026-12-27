@@ -381,18 +381,20 @@ class SearchFilters {
   final String query = searchQuery.trim();
   final double? number = double.tryParse(query)?.abs();
 
-  if (number == null) return null;
+  if (number == null || !number.isFinite) return null;
 
-  final bool isWholeNumber = query.contains(getDecimalSeparator()) == false;
+  final bool isWholeNumber = !query.contains('.');
   final double lowerBound;
   final double upperBound;
 
   if (isWholeNumber) {
-    lowerBound = number.toInt().toDouble();
-    upperBound = number.toInt().toDouble() + 1;
+    lowerBound = number.truncateToDouble();
+    upperBound = lowerBound + 1;
   } else {
-    final int decimalPlaces = query.split('.')[1].length;
-    final double step = 1 / pow(10, decimalPlaces);
+    final List<String> parts = query.split('.');
+    final int decimalPlaces = parts.length > 1 ? parts[1].length : 0;
+    final double step =
+        decimalPlaces == 0 ? 1.0 : 1 / pow(10, decimalPlaces);
     lowerBound = number;
     upperBound = number + step;
   }

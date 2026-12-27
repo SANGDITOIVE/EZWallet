@@ -41,6 +41,22 @@ const int COLOUR_LIMIT = 50;
 const int DEFAULT_LIMIT = 100000;
 const int DEFAULT_OFFSET = 0;
 
+List<String> searchQueryVariantsForLike(String? searchQuery) {
+  final String trimmed = (searchQuery ?? "").trim();
+  if (trimmed.isEmpty) return const [];
+  if (trimmed.codeUnits.every((c) => c < 128)) {
+    return [trimmed];
+  }
+  final String lower = trimmed.toLowerCase();
+  final String upper = trimmed.toUpperCase();
+  final String sentence = lower[0].toUpperCase() + lower.substring(1);
+  final String title = lower
+      .split(' ')
+      .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+      .join(' ');
+  return <String>{trimmed, lower, upper, sentence, title}.toList();
+}
+
 enum BudgetReoccurence { custom, daily, weekly, monthly, yearly }
 
 enum TransactionSpecialType {
@@ -6197,38 +6213,33 @@ class FinanceDatabase extends _$FinanceDatabase {
     bool? withBudgets,
     bool? withObjectives,
   }) {
-    // If withCategories if true, you will need to use a join with categories!
-    return searchQuery == "" || searchQuery == null
-        ? Constant(true)
-        : (withCategories == true
-                ? categories.name
-                    .collate(Collate.noCase)
-                    .like("%" + searchQuery + "%")
-                : Constant(false)) |
-            (joinedWithSubcategoriesTable != null
-                ? joinedWithSubcategoriesTable.name
-                    .collate(Collate.noCase)
-                    .like("%" + searchQuery + "%")
-                : Constant(false)) |
-            (withBudgets == true
-                ? budgets.name
-                    .collate(Collate.noCase)
-                    .like("%" + searchQuery + "%")
-                : Constant(false)) |
-            (withObjectives == true
-                ? objectives.name
-                    .collate(Collate.noCase)
-                    .like("%" + searchQuery + "%")
-                : Constant(false)) |
-            (joinedWithObjectiveLoans != null
-                ? joinedWithObjectiveLoans.name
-                    .collate(Collate.noCase)
-                    .like("%" + searchQuery + "%")
-                : Constant(false)) |
-            tbl.name.collate(Collate.noCase).like("%" + searchQuery + "%") |
-            tbl.note.collate(Collate.noCase).like("%" + searchQuery + "%") |
-            onlyShowIfSearchQueryDateIsDate(searchQuery, tbl) |
-            onlyShowIfSearchQueryAmount(searchQuery, tbl.amount);
+    // If withCategories is true, you will need to use a join with categories!
+    final String trimmedQuery = (searchQuery ?? "").trim();
+    if (trimmedQuery.isEmpty) return Constant(true);
+
+    final List<String> variants = searchQueryVariantsForLike(trimmedQuery);
+    Expression<bool> likeAny(Expression<String> column) {
+      return Expression.or([
+        for (final String variant in variants)
+          column.collate(Collate.noCase).like("%$variant%"),
+      ]);
+    }
+
+    return (withCategories == true
+            ? likeAny(categories.name)
+            : Constant(false)) |
+        (joinedWithSubcategoriesTable != null
+            ? likeAny(joinedWithSubcategoriesTable.name)
+            : Constant(false)) |
+        (withBudgets == true ? likeAny(budgets.name) : Constant(false)) |
+        (withObjectives == true ? likeAny(objectives.name) : Constant(false)) |
+        (joinedWithObjectiveLoans != null
+            ? likeAny(joinedWithObjectiveLoans.name)
+            : Constant(false)) |
+        likeAny(tbl.name) |
+        likeAny(tbl.note) |
+        onlyShowIfSearchQueryDateIsDate(trimmedQuery, tbl) |
+        onlyShowIfSearchQueryAmount(trimmedQuery, tbl.amount);
   }
 
   Expression<bool> onlyShowIfSearchQueryAmount(

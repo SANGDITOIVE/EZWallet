@@ -141,6 +141,11 @@ class _TransactionEntriesState extends State<TransactionEntries> {
 
   FinanceDatabase? _cachedDb;
   Stream<List<TransactionWithCategory>>? _cachedTxStream;
+  String? _cachedSearchFiltersKey;
+
+  String? _computeSearchFiltersKey(SearchFilters? filters) {
+    return filters?.getFilterString();
+  }
 
   Stream<List<TransactionWithCategory>> _createTxStream() {
     return database.getTransactionCategoryWithDay(
@@ -165,12 +170,15 @@ class _TransactionEntriesState extends State<TransactionEntries> {
   void initState() {
     super.initState();
     _cachedDb = database;
+    _cachedSearchFiltersKey = _computeSearchFiltersKey(widget.searchFilters);
     _cachedTxStream = _createTxStream();
   }
 
   @override
   void didUpdateWidget(covariant TransactionEntries oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final String? nextSearchFiltersKey =
+        _computeSearchFiltersKey(widget.searchFilters);
     if (!identical(_cachedDb, database) ||
         oldWidget.startDay != widget.startDay ||
         oldWidget.endDay != widget.endDay ||
@@ -180,7 +188,7 @@ class _TransactionEntriesState extends State<TransactionEntries> {
         oldWidget.onlyShowTransactionsBelongingToBudgetPk !=
             widget.onlyShowTransactionsBelongingToBudgetPk ||
         oldWidget.budget != widget.budget ||
-        oldWidget.searchFilters != widget.searchFilters ||
+        _cachedSearchFiltersKey != nextSearchFiltersKey ||
         !listEquals(oldWidget.categoryFks, widget.categoryFks) ||
         !listEquals(oldWidget.categoryFksExclude, widget.categoryFksExclude) ||
         !listEquals(oldWidget.walletFks, widget.walletFks) ||
@@ -189,6 +197,7 @@ class _TransactionEntriesState extends State<TransactionEntries> {
         !listEquals(oldWidget.memberTransactionFilters,
             widget.memberTransactionFilters)) {
       _cachedDb = database;
+      _cachedSearchFiltersKey = nextSearchFiltersKey;
       _cachedTxStream = _createTxStream();
     }
   }
@@ -231,8 +240,13 @@ class _TransactionEntriesState extends State<TransactionEntries> {
   }
 
   Widget transactionEntryListBuilder(double? initialNetValue) {
-    if (!identical(_cachedDb, database) || _cachedTxStream == null) {
+    final String? currentSearchFiltersKey =
+        _computeSearchFiltersKey(widget.searchFilters);
+    if (!identical(_cachedDb, database) ||
+        _cachedTxStream == null ||
+        _cachedSearchFiltersKey != currentSearchFiltersKey) {
       _cachedDb = database;
+      _cachedSearchFiltersKey = currentSearchFiltersKey;
       _cachedTxStream = _createTxStream();
     }
     return StreamBuilder<List<TransactionWithCategory>>(

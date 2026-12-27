@@ -62,6 +62,9 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
         skipSearchQuery: true,
       );
     }
+    if ((searchFilters.searchQuery ?? "").isNotEmpty) {
+      searchInputController.text = searchFilters.searchQuery!;
+    }
 
     _animationControllerSearch = AnimationController(vsync: this, value: 1);
     super.initState();
@@ -69,6 +72,7 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
 
   @override
   void dispose() {
+    _debouncer.cancel();
     _animationControllerSearch.dispose();
     searchInputController.dispose();
     super.dispose();
@@ -212,17 +216,27 @@ class TransactionsSearchPageState extends State<TransactionsSearchPage>
                         autoFocus: true,
                         labelText: "search-placeholder".tr(),
                         icon: Icons.search_rounded,
+                        textInputAction: TextInputAction.search,
                         onSubmitted: (value) {
-                          setState(() {
-                            searchFilters.searchQuery = value;
-                          });
+                          _debouncer.cancel();
+                          final String? normalized =
+                              value.trim().isEmpty ? null : value.trim();
+                          if (searchFilters.searchQuery != normalized) {
+                            setState(() {
+                              searchFilters.searchQuery = normalized;
+                            });
+                          }
                         },
                         onChanged: (value) {
                           _debouncer.run(() {
-                            if (searchFilters.searchQuery != value)
+                            if (!mounted) return;
+                            final String? normalized =
+                                value.trim().isEmpty ? null : value.trim();
+                            if (searchFilters.searchQuery != normalized) {
                               setState(() {
-                                searchFilters.searchQuery = value;
+                                searchFilters.searchQuery = normalized;
                               });
+                            }
                           });
                         },
                         padding: EdgeInsetsDirectional.all(0),
