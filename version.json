@@ -1,9 +1,9 @@
 {
-  "versionCode": 2509,
-  "versionName": "5.32.2",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.32.2%2B2509/ezwallet-5.32.2%2B2509.apk",
-  "sha256": "2ce6e79b64782ce4a08252c7a873978f37dd7be6e48d71a9b4ec1004a1233479",
-  "changelog": "Cập nhật v5.32.2+2509: Sửa lỗi thanh tìm kiếm và bộ lọc giao dịch không cập nhật kết quả do bộ nhớ đệm stream, bổ sung hỗ trợ tìm kiếm tiếng Việt không phân biệt hoa thường và chống lỗi khi nhập từ khóa đặc biệt.",
+  "versionCode": 2510,
+  "versionName": "5.33.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.33.0%2B2510/ezwallet-5.33.0.2510.apk",
+  "sha256": "f1093fb4823608b9c14b4c954097d682ddf7dde373d2e620c06d135dfc07477f",
+  "changelog": "Cập nhật v5.33.0+2510: Thiết kế lại trang Tiện ích (Plugins) — thanh menu nổi dưới cạnh đáy với nút Khám phá la bàn tròn tách rời, hiệu ứng trượt & rung haptic, xem dạng ô vuông (2xN điện thoại / 3-4 cột tablet), chế độ chọn hàng loạt (giữ lâu hoặc menu icon duy nhất) kèm xác nhận gộp, đồng bộ đầy đủ sáng/tối và Anh/Việt.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-27T16:54:08.572598Z"
+  "publishedAt": "2026-12-28T10:54:27.182953Z"
 }

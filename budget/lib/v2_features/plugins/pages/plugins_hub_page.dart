@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/theme/ez_icon.dart';
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/core/theme/pro_surface_decoration.dart';
@@ -22,9 +23,11 @@ import 'package:budget/v2_features/plugins/services/ginger_cat_unlock_service.da
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_registry_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:budget/v2_features/plugins/widgets/plugins_bottom_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class PluginsHubPage extends StatefulWidget {
   const PluginsHubPage({
@@ -41,6 +44,8 @@ class PluginsHubPage extends StatefulWidget {
 }
 
 class _PluginsHubPageState extends State<PluginsHubPage> {
+  static const String _kViewModePrefKey = 'plugins_hub_view_mode_grid';
+
   late final PluginManager _manager;
   late final PluginRegistryService _registryService;
 
@@ -49,6 +54,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   bool _loading = true;
   bool _loadingCatalog = false;
   bool _busy = false;
+  bool _isGridView = false;
+  bool _selectMode = false;
+  final Set<String> _selectedInstalledIds = <String>{};
+  final Set<String> _selectedCatalogIds = <String>{};
+  String? _batchProgressLabel;
   String? _statusBanner;
   String? _catalogError;
   OfficialPluginRegistry? _registry;
@@ -60,6 +70,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     super.initState();
     _manager = PluginManager(database);
     _registryService = PluginRegistryService();
+    _loadLocalViewMode();
     if (DemoModeManager.isActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         DemoTourController.instance
@@ -68,6 +79,705 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       _refresh(runReconcile: false, fetchCatalog: false);
     } else {
       _refresh(runReconcile: true, fetchCatalog: true);
+    }
+  }
+
+  Future<void> _loadLocalViewMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(_kViewModePrefKey);
+      if (saved != null && mounted && saved != _isGridView) {
+        setState(() => _isGridView = saved);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _setViewMode(bool isGrid) async {
+    if (_isGridView == isGrid) return;
+    HapticService.instance.play(Haptic.select);
+    setState(() => _isGridView = isGrid);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kViewModePrefKey, isGrid);
+    } catch (_) {}
+  }
+
+  int _gridColumnsForWidth(double width) {
+    if (width >= 900) return 4;
+    if (width >= 600) return 3;
+    return 2;
+  }
+
+  bool _hasUpdateForInstalled(InstalledPlugin plugin) {
+    final rev = _registry?.findRevocation(plugin.pluginId, plugin.activeVersion);
+    if (rev != null) return false;
+    final catalogEntry = _findCatalogEntry(plugin.pluginId);
+    if (catalogEntry == null) return false;
+    if (_registry?.findRevocation(catalogEntry.id, catalogEntry.version) !=
+        null) {
+      return false;
+    }
+    return PluginRegistryService.compareSemver(
+          catalogEntry.version,
+          plugin.activeVersion,
+        ) >
+        0;
+  }
+
+  bool _isCatalogEntryEligibleForBatch(OfficialPluginEntry entry) {
+    final isRevoked = _registry?.findRevocation(entry.id, entry.version) != null;
+    if (isRevoked) return false;
+    final existing = _findInstalled(entry.id);
+    if (existing == null) return true;
+    final hasUpdate = PluginRegistryService.compareSemver(
+          entry.version,
+          existing.activeVersion,
+        ) >
+        0;
+    final isMissing = existing.installState == 'missing_files';
+    return hasUpdate || isMissing;
+  }
+
+  List<OfficialPluginEntry> _visibleCatalogEntries() {
+    return (_registry?.plugins ?? const <OfficialPluginEntry>[])
+        .where((e) =>
+            (DemoModeManager.isActive &&
+                e.id == PluginManager.kSamplePluginId) ||
+            !PluginCatalogMeta.isHiddenInCatalog(e.id))
+        .where((e) =>
+            _selectedCategory == PluginStoreCategory.all ||
+            PluginCatalogMeta.categoryOf(e.id) == _selectedCategory)
+        .toList();
+  }
+
+  void _onTabChanged(int nextTab) {
+    if (_activeTab == nextTab) return;
+    setState(() {
+      _activeTab = nextTab;
+      if (_selectMode) {
+        _selectMode = false;
+        _selectedInstalledIds.clear();
+        _selectedCatalogIds.clear();
+      }
+    });
+  }
+
+  void _enterSelectMode({String? initialId}) {
+    if (_activeTab == 2) return;
+    HapticService.instance.play(Haptic.press);
+    setState(() {
+      _selectMode = true;
+      if (_activeTab == 0 && initialId != null) {
+        _selectedInstalledIds.add(initialId);
+      } else if (_activeTab == 1 && initialId != null) {
+        final entry = _findCatalogEntry(initialId);
+        if (entry != null && _isCatalogEntryEligibleForBatch(entry)) {
+          _selectedCatalogIds.add(initialId);
+        }
+      }
+    });
+  }
+
+  void _exitSelectMode() {
+    setState(() {
+      _selectMode = false;
+      _selectedInstalledIds.clear();
+      _selectedCatalogIds.clear();
+    });
+  }
+
+  void _toggleSelection(String pluginId, {bool isCatalog = false}) {
+    if (isCatalog) {
+      final entry = _findCatalogEntry(pluginId);
+      if (entry == null || !_isCatalogEntryEligibleForBatch(entry)) return;
+      HapticService.instance.play(Haptic.tap);
+      setState(() {
+        if (!_selectedCatalogIds.remove(pluginId)) {
+          _selectedCatalogIds.add(pluginId);
+        }
+      });
+    } else {
+      HapticService.instance.play(Haptic.tap);
+      setState(() {
+        if (!_selectedInstalledIds.remove(pluginId)) {
+          _selectedInstalledIds.add(pluginId);
+        }
+      });
+    }
+  }
+
+  void _toggleSelectAll() {
+    if (_activeTab == 0) {
+      final allIds = _plugins.map((p) => p.pluginId).toSet();
+      final allSelected =
+          allIds.isNotEmpty && allIds.every(_selectedInstalledIds.contains);
+      setState(() {
+        if (allSelected) {
+          _selectedInstalledIds.clear();
+        } else {
+          _selectedInstalledIds
+            ..clear()
+            ..addAll(allIds);
+        }
+      });
+    } else if (_activeTab == 1) {
+      final eligibleIds = _visibleCatalogEntries()
+          .where(_isCatalogEntryEligibleForBatch)
+          .map((e) => e.id)
+          .toSet();
+      if (eligibleIds.isEmpty) {
+        _showToast('plugins.batch_no_eligible'.tr());
+        return;
+      }
+      final allSelected = eligibleIds.every(_selectedCatalogIds.contains);
+      setState(() {
+        if (allSelected) {
+          _selectedCatalogIds.clear();
+        } else {
+          _selectedCatalogIds
+            ..clear()
+            ..addAll(eligibleIds);
+        }
+      });
+    }
+  }
+
+  Future<bool?> _showBatchConsentSheet(List<OfficialPluginEntry> entries) {
+    final t = PluginThemeBridge.fromContext(context);
+    int totalBytes = 0;
+    int updateCount = 0;
+    int installCount = 0;
+    final Set<String> allPermissions = <String>{};
+    final Set<String> escalatedPermissions = <String>{};
+
+    for (final entry in entries) {
+      totalBytes += entry.sizeBytes;
+      allPermissions.addAll(entry.permissions);
+      final existing = _findInstalled(entry.id);
+      if (existing != null) {
+        final isUpd = PluginRegistryService.compareSemver(
+              entry.version,
+              existing.activeVersion,
+            ) >
+            0;
+        if (isUpd) {
+          updateCount++;
+        } else {
+          installCount++;
+        }
+        PluginManifest? installedManifest;
+        try {
+          installedManifest =
+              PluginManifest.fromJsonString(existing.manifestJson);
+        } catch (_) {}
+        final esc =
+            PluginRegistryService.computeEscalation(installedManifest, entry);
+        escalatedPermissions.addAll(esc.addedPermissions);
+      } else {
+        installCount++;
+      }
+    }
+
+    final String title = (updateCount > 0 && installCount == 0)
+        ? 'plugins.batch_update_title'.tr(args: [entries.length.toString()])
+        : (installCount > 0 && updateCount == 0)
+            ? 'plugins.batch_install_title'
+                .tr(args: [entries.length.toString()])
+            : 'plugins.batch_mixed_title'.tr(args: [entries.length.toString()]);
+
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.78,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'plugins.batch_total_size'
+                        .tr(args: [_formatBytes(totalBytes)]),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: t.textTertiary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: t.bgElevated,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: t.borderSubtle, width: 0.75),
+                    ),
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < entries.length; i++) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            child: Row(
+                              children: [
+                                _pluginArtwork(
+                                  t,
+                                  entries[i].id,
+                                  size: 32,
+                                  radius: 9,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    entries[i].name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: t.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'v${entries[i].version}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: t.textTertiary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (i < entries.length - 1)
+                            Divider(
+                              height: 0.75,
+                              thickness: 0.75,
+                              indent: 54,
+                              color: t.borderSubtle,
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (escalatedPermissions.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: t.warningSoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'plugins.batch_escalated_perms'.tr(),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: t.warning,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            escalatedPermissions
+                                .map(_permissionLabel)
+                                .join(' · '),
+                            style: TextStyle(fontSize: 12.5, color: t.warning),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Text(
+                    'plugins.batch_aggregated_perms'.tr(),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (allPermissions.isEmpty)
+                    Text(
+                      'plugins.batch_no_perms'.tr(),
+                      style: TextStyle(fontSize: 13, color: t.textSecondary),
+                    )
+                  else
+                    ...allPermissions.map(
+                      (p) => Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Container(
+                                width: 5,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: t.textTertiary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _permissionLabel(p),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: t.textSecondary,
+                                  height: 1.38,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 46,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: t.textPrimary,
+                              side: BorderSide(color: t.borderStrong),
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: Text(
+                              'plugins.close'.tr(),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SizedBox(
+                          height: 46,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: t.pillBg,
+                              foregroundColor: t.pillFg,
+                              elevation: 0,
+                              shape: const StadiumBorder(),
+                            ),
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: Text(
+                              'plugins.batch_confirm_install'
+                                  .tr(args: [entries.length.toString()]),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _runBatchInstallEntries(
+    List<OfficialPluginEntry> entries, {
+    bool isUpdateOnly = false,
+  }) async {
+    if (entries.isEmpty) return;
+    final confirmed = await _showBatchConsentSheet(entries);
+    if (confirmed != true || !mounted) return;
+
+    int succeeded = 0;
+    setState(() {
+      _busy = true;
+      _batchProgressLabel = '0/${entries.length}';
+    });
+
+    try {
+      for (int i = 0; i < entries.length; i++) {
+        final entry = entries[i];
+        final existing = _findInstalled(entry.id);
+        if (mounted) {
+          setState(() {
+            _batchProgressLabel = '${i + 1}/${entries.length} · ${entry.name}';
+          });
+        }
+        try {
+          final bytes = await _registryService.downloadAndVerifyPlugin(entry);
+          final installed = await _manager.installFromBytes(
+            bytes,
+            allowReinstallMissing:
+                existing != null && existing.installState == 'missing_files',
+            isOfficialSigned: true,
+          );
+          if (PluginCatalogMeta.isAssetPackId(installed.pluginId)) {
+            await _manager.markLaunchVerified(installed.pluginId);
+            if (installed.pluginId == kPluginIdGingerCat &&
+                (existing == null ||
+                    existing.installState == 'missing_files')) {
+              await AssetPackRuntime.toggleDecorationPack(
+                installed,
+                enable: true,
+                manager: _manager,
+              );
+            } else {
+              await AssetPackRuntime.reloadInstalledPackIfActive(
+                installed,
+                manager: _manager,
+              );
+            }
+          }
+          succeeded++;
+        } catch (_) {
+          // Continue processing remaining selected plugins cleanly.
+        }
+      }
+
+      if (!mounted) return;
+      HapticService.instance.play(Haptic.success);
+      _showToast(
+        (isUpdateOnly
+                ? 'plugins.batch_done_update'
+                : 'plugins.batch_done_install')
+            .tr(args: [succeeded.toString(), entries.length.toString()]),
+      );
+      _exitSelectMode();
+      await _refresh();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _batchProgressLabel = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _onBatchInstallFromCatalog() async {
+    final entries = _visibleCatalogEntries()
+        .where((e) =>
+            _selectedCatalogIds.contains(e.id) &&
+            _isCatalogEntryEligibleForBatch(e))
+        .toList();
+    if (entries.isEmpty) {
+      _showToast('plugins.batch_no_eligible'.tr());
+      return;
+    }
+    await _runBatchInstallEntries(entries);
+  }
+
+  Future<void> _onBatchUpdateInstalled() async {
+    final entries = <OfficialPluginEntry>[];
+    for (final plugin in _plugins) {
+      if (!_selectedInstalledIds.contains(plugin.pluginId)) continue;
+      if (!_hasUpdateForInstalled(plugin)) continue;
+      final entry = _findCatalogEntry(plugin.pluginId);
+      if (entry != null) entries.add(entry);
+    }
+    if (entries.isEmpty) {
+      _showToast('plugins.batch_no_updates'.tr());
+      return;
+    }
+    await _runBatchInstallEntries(entries, isUpdateOnly: true);
+  }
+
+  Future<void> _confirmBatchUninstall() async {
+    final selectedPlugins = _plugins
+        .where((p) => _selectedInstalledIds.contains(p.pluginId))
+        .toList();
+    final bool skippedGinger =
+        selectedPlugins.any((p) => p.pluginId == kPluginIdGingerCat);
+    final removable = selectedPlugins
+        .where((p) => p.pluginId != kPluginIdGingerCat)
+        .toList();
+    if (removable.isEmpty) {
+      if (skippedGinger) {
+        _showToast('plugins.batch_ginger_skipped'.tr());
+      }
+      return;
+    }
+
+    final t = PluginThemeBridge.fromContext(context);
+    bool deleteData = false;
+    final bool? confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: t.bgElevated2,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'plugins.batch_delete_title'
+                          .tr(args: [removable.length.toString()]),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'plugins.batch_delete_desc'.tr(),
+                      style: TextStyle(fontSize: 13.5, color: t.textSecondary),
+                    ),
+                    if (skippedGinger) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'plugins.batch_ginger_skipped'.tr(),
+                        style: TextStyle(fontSize: 12.5, color: t.warning),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: t.expense,
+                      value: deleteData,
+                      onChanged: (v) =>
+                          setSheetState(() => deleteData = v ?? false),
+                      title: Text(
+                        'plugins.batch_delete_data'.tr(),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'plugins.batch_delete_data_sub'.tr(),
+                        style: TextStyle(fontSize: 12.5, color: t.textTertiary),
+                      ),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 46,
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: t.textPrimary,
+                                side: BorderSide(color: t.borderStrong),
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: Text('plugins.cancel'.tr()),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SizedBox(
+                            height: 46,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: t.expense,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: const StadiumBorder(),
+                              ),
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              child: Text(
+                                'plugins.batch_confirm_delete'
+                                    .tr(args: [removable.length.toString()]),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _batchProgressLabel = '0/${removable.length}';
+    });
+    int removed = 0;
+    try {
+      for (int i = 0; i < removable.length; i++) {
+        final plugin = removable[i];
+        if (mounted) {
+          setState(() {
+            _batchProgressLabel = '${i + 1}/${removable.length} · ${plugin.name}';
+          });
+        }
+        try {
+          await _manager.uninstall(plugin.pluginId, deleteData: deleteData);
+          removed++;
+        } catch (_) {}
+      }
+      if (!mounted) return;
+      HapticService.instance.play(Haptic.success);
+      _showToast(
+        'plugins.batch_done_delete'.tr(args: [removed.toString()]),
+      );
+      _exitSelectMode();
+      await _refresh();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _batchProgressLabel = null;
+        });
+      }
     }
   }
 
@@ -1705,71 +2415,77 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     );
   }
 
-  Widget _buildSegmentedPill(PluginThemeSnapshot t) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: t.bgElevated,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: t.borderSubtle),
-      ),
-      child: Row(
-        children: [
-          _buildSegmentItem(
-            t,
-            label: _plugins.isEmpty ? 'Đã cài' : 'Đã cài (${_plugins.length})',
-            selected: _activeTab == 0,
-            onTap: () => setState(() => _activeTab = 0),
-          ),
-          _buildSegmentItem(
-            t,
-            label: 'plugins.explore'.tr(),
-            selected: _activeTab == 1,
-            onTap: () => setState(() => _activeTab = 1),
-          ),
-          _buildSegmentItem(
-            t,
-            label: 'Trạng thái',
-            selected: _activeTab == 2,
-            onTap: () => setState(() => _activeTab = 2),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildViewAndSelectMenuButton(PluginThemeSnapshot t) {
+    final bool canSelect = _activeTab == 0 || _activeTab == 1;
+    final IconData triggerIcon =
+        _isGridView ? EzLucide.layoutGrid : EzLucide.list;
 
-  Widget _buildSegmentItem(
-    PluginThemeSnapshot t, {
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          height: 38,
-          alignment: Alignment.center,
+    Widget menuRow(IconData icon, {required bool active, Color? color}) {
+      final Color fg = color ?? (active ? t.accent : t.textPrimary);
+      return Center(
+        child: Container(
+          width: 40,
+          height: 36,
           decoration: BoxDecoration(
-            color: selected ? t.pillBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
+            color: active ? t.accentSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w600,
-              color: selected ? t.pillFg : t.textSecondary,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          alignment: Alignment.center,
+          child: Icon(icon, size: 19, color: fg),
+        ),
+      );
+    }
+
+    return PopupMenuButton<String>(
+      key: const ValueKey('plugins_view_select_menu'),
+      tooltip: 'plugins.options'.tr(),
+      enabled: !_busy,
+      color: t.bgElevated2,
+      elevation: 6,
+      offset: const Offset(0, 44),
+      constraints: const BoxConstraints(minWidth: 58, maxWidth: 68),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: t.borderSubtle, width: 0.75),
+      ),
+      icon: Icon(triggerIcon, size: 21, color: t.textPrimary),
+      onSelected: (value) {
+        if (value == 'list') {
+          _setViewMode(false);
+        } else if (value == 'grid') {
+          _setViewMode(true);
+        } else if (value == 'select') {
+          if (_selectMode) {
+            _exitSelectMode();
+          } else {
+            _enterSelectMode();
+          }
+        }
+      },
+      itemBuilder: (ctx) => [
+        PopupMenuItem<String>(
+          value: 'list',
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: menuRow(EzLucide.list, active: !_isGridView),
+        ),
+        PopupMenuItem<String>(
+          value: 'grid',
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: menuRow(EzLucide.layoutGrid, active: _isGridView),
+        ),
+        if (canSelect)
+          PopupMenuItem<String>(
+            value: 'select',
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: menuRow(
+              _selectMode ? EzLucide.x : EzLucide.circleCheck,
+              active: _selectMode,
             ),
           ),
-        ),
-      ),
+      ],
     );
   }
 
@@ -1824,93 +2540,168 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
           t.isDark ? Brightness.light : Brightness.dark,
     );
 
-    return Scaffold(
-      backgroundColor: t.bgBase,
-      appBar: AppBar(
+    final int selectedCount = _activeTab == 0
+        ? _selectedInstalledIds.length
+        : (_activeTab == 1 ? _selectedCatalogIds.length : 0);
+
+    final List<OfficialPluginEntry> eligibleCatalog =
+        _activeTab == 1 ? _visibleCatalogEntries().where(_isCatalogEntryEligibleForBatch).toList() : const [];
+
+    final bool hasEligibleItems = _activeTab == 0
+        ? _plugins.isNotEmpty
+        : (_activeTab == 1 ? eligibleCatalog.isNotEmpty : false);
+
+    final bool allSelected = _activeTab == 0
+        ? (_plugins.isNotEmpty &&
+            _plugins.every((p) => _selectedInstalledIds.contains(p.pluginId)))
+        : (_activeTab == 1 &&
+            eligibleCatalog.isNotEmpty &&
+            eligibleCatalog.every((e) => _selectedCatalogIds.contains(e.id)));
+
+    final int updatableSelectedCount = _activeTab == 0
+        ? _plugins
+            .where((p) =>
+                _selectedInstalledIds.contains(p.pluginId) &&
+                _hasUpdateForInstalled(p))
+            .length
+        : 0;
+
+    final double bottomListInset = 96.0 + MediaQuery.paddingOf(context).bottom;
+
+    return PopScope(
+      canPop: !_selectMode,
+      onPopInvoked: (didPop) {
+        if (!didPop && _selectMode) {
+          _exitSelectMode();
+        }
+      },
+      child: Scaffold(
         backgroundColor: t.bgBase,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        systemOverlayStyle: overlayStyle,
-        iconTheme: IconThemeData(color: t.textPrimary),
-        titleSpacing: 0,
-        title: Text(
-          'Tiện ích',
-          style: TextStyle(
-            color: t.textPrimary,
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.35,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'plugins.refresh'.tr(),
-            onPressed: _busy
-                ? null
-                : () => _refresh(runReconcile: true, fetchCatalog: true),
-            icon: Icon(Icons.refresh_rounded, color: t.textPrimary),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: _buildSegmentedPill(t),
-          ),
-          if (_busy)
-            LinearProgressIndicator(
-              minHeight: 2,
-              backgroundColor: Colors.transparent,
-              color: t.accent,
+        extendBody: true,
+        appBar: AppBar(
+          backgroundColor: t.bgBase,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          systemOverlayStyle: overlayStyle,
+          iconTheme: IconThemeData(color: t.textPrimary),
+          titleSpacing: 0,
+          title: Text(
+            _selectMode
+                ? 'plugins.selected_count'.tr(args: [selectedCount.toString()])
+                : 'plugins.hub_title'.tr(),
+            style: TextStyle(
+              color: t.textPrimary,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.35,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-          Expanded(
-            child: _loading
-                ? Center(
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: t.accent,
-                    ),
-                  )
-                : RefreshIndicator(
-                    color: t.accent,
-                    backgroundColor: t.bgElevated2,
-                    onRefresh: () =>
-                        _refresh(runReconcile: true, fetchCatalog: true),
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                      children: [
-                        if (_statusBanner != null) ...[
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: t.warningSoft,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              _statusBanner!,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: t.warning,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (_activeTab == 0)
-                          ..._buildInstalledTab(context, t)
-                        else if (_activeTab == 1)
-                          ..._buildCatalogTab(context, t)
-                        else
-                          ..._buildStatusTab(context, t),
-                      ],
+          ),
+          actions: [
+            _buildViewAndSelectMenuButton(t),
+            IconButton(
+              tooltip: 'plugins.refresh'.tr(),
+              onPressed: _busy
+                  ? null
+                  : () => _refresh(runReconcile: true, fetchCatalog: true),
+              icon: Icon(Icons.refresh_rounded, color: t.textPrimary),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            if (_busy) ...[
+              LinearProgressIndicator(
+                minHeight: 2,
+                backgroundColor: Colors.transparent,
+                color: t.accent,
+              ),
+              if (_batchProgressLabel != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _batchProgressLabel!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: t.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
-          ),
-        ],
+                ),
+            ],
+            Expanded(
+              child: _loading
+                  ? Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: t.accent,
+                      ),
+                    )
+                  : RefreshIndicator(
+                      color: t.accent,
+                      backgroundColor: t.bgElevated2,
+                      onRefresh: () =>
+                          _refresh(runReconcile: true, fetchCatalog: true),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(16, 8, 16, bottomListInset),
+                        children: [
+                          if (_statusBanner != null) ...[
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: t.warningSoft,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                _statusBanner!,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: t.warning,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (_activeTab == 0)
+                            ..._buildInstalledTab(context, t)
+                          else if (_activeTab == 1)
+                            ..._buildCatalogTab(context, t)
+                          else
+                            ..._buildStatusTab(context, t),
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: _selectMode
+            ? PluginsBatchActionBar(
+                activeTab: _activeTab,
+                selectedCount: selectedCount,
+                allSelected: allSelected,
+                hasEligibleItems: hasEligibleItems,
+                updatableSelectedCount: updatableSelectedCount,
+                busy: _busy,
+                onToggleSelectAll: _toggleSelectAll,
+                onCancel: _exitSelectMode,
+                onDeleteSelected: _confirmBatchUninstall,
+                onUpdateSelected: _onBatchUpdateInstalled,
+                onInstallSelected: _onBatchInstallFromCatalog,
+              )
+            : PluginsBottomBar(
+                activeTab: _activeTab,
+                installedCount: _plugins.length,
+                onTabChanged: _onTabChanged,
+              ),
       ),
     );
   }
@@ -1991,27 +2782,46 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
 
     return [
       if (_plugins.isNotEmpty)
-        _surfaceWrapper(
-          context: context,
-          t: t,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(t.cardRadius),
-            child: Column(
-              children: [
-                for (int i = 0; i < _plugins.length; i++) ...[
-                  _buildInstalledRow(t, _plugins[i]),
-                  if (i < _plugins.length - 1)
-                    Divider(
-                      height: 0.75,
-                      thickness: 0.75,
-                      indent: 72,
-                      color: t.borderSubtle,
+        _isGridView
+            ? LayoutBuilder(
+                builder: (ctx, constraints) {
+                  final cols = _gridColumnsForWidth(constraints.maxWidth);
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _plugins.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1.0,
                     ),
-                ],
-              ],
-            ),
-          ),
-        ),
+                    itemBuilder: (_, idx) =>
+                        _buildInstalledGridTile(t, _plugins[idx]),
+                  );
+                },
+              )
+            : _surfaceWrapper(
+                context: context,
+                t: t,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(t.cardRadius),
+                  child: Column(
+                    children: [
+                      for (int i = 0; i < _plugins.length; i++) ...[
+                        _buildInstalledRow(t, _plugins[i]),
+                        if (i < _plugins.length - 1)
+                          Divider(
+                            height: 0.75,
+                            thickness: 0.75,
+                            indent: 72,
+                            color: t.borderSubtle,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
       if (_orphaned.isNotEmpty) ...[
         const SizedBox(height: 22),
         Padding(
@@ -2074,31 +2884,47 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     String? statusNote;
     Color? statusColor;
     if (isRevoked) {
-      statusNote = 'Đã khóa';
+      statusNote = 'plugins.revoked_badge'.tr();
       statusColor = t.expense;
     } else if (isMissing) {
-      statusNote = 'Thiếu tệp';
+      statusNote = 'plugins.missing_badge'.tr();
       statusColor = t.expense;
     } else if (!plugin.enabled) {
-      statusNote = 'Đang tắt';
+      statusNote = 'plugins.disabled_badge'.tr();
       statusColor = t.textTertiary;
     } else if (hasUpdate) {
-      statusNote = 'Bản mới';
+      statusNote = 'plugins.new_badge'.tr();
       statusColor = t.income;
     } else if (isActivePack) {
-      statusNote = 'Đang dùng';
+      statusNote = 'plugins.active_badge'.tr();
       statusColor = t.income;
     }
+
+    final bool isSelected = _selectedInstalledIds.contains(plugin.pluginId);
 
     return DemoTourTarget(
       id: DemoTourTargetIds.pluginsSampleRow,
       enabled: plugin.pluginId == PluginManager.kSamplePluginId,
       borderRadius: 14,
       child: InkWell(
-        onTap: canOpen
-            ? () => _openPlugin(plugin)
-            : () => _showPluginActionsSheet(plugin),
-        child: Padding(
+        onLongPress: _busy
+            ? null
+            : () {
+                if (!_selectMode) {
+                  _enterSelectMode(initialId: plugin.pluginId);
+                } else {
+                  _toggleSelection(plugin.pluginId);
+                }
+              },
+        onTap: _selectMode
+            ? () => _toggleSelection(plugin.pluginId)
+            : (canOpen
+                ? () => _openPlugin(plugin)
+                : () => _showPluginActionsSheet(plugin)),
+        child: Container(
+          color: (_selectMode && isSelected)
+              ? t.accentSoft.withOpacity(0.5)
+              : Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
@@ -2159,12 +2985,130 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'plugins.options'.tr(),
-                onPressed: _busy ? null : () => _showPluginActionsSheet(plugin),
-                icon: Icon(Icons.more_horiz_rounded, color: t.textSecondary),
-              ),
+              if (_selectMode)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Icon(
+                    isSelected ? EzLucide.circleCheck : Icons.circle_outlined,
+                    size: 22,
+                    color: isSelected ? t.accent : t.textTertiary,
+                  ),
+                )
+              else
+                IconButton(
+                  tooltip: 'plugins.options'.tr(),
+                  onPressed:
+                      _busy ? null : () => _showPluginActionsSheet(plugin),
+                  icon: Icon(Icons.more_horiz_rounded, color: t.textSecondary),
+                ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInstalledGridTile(
+    PluginThemeSnapshot t,
+    InstalledPlugin plugin,
+  ) {
+    final bool isMissing = plugin.installState == 'missing_files';
+    final rev = _registry?.findRevocation(plugin.pluginId, plugin.activeVersion);
+    final bool isRevoked = rev != null;
+    final bool canOpen = !isMissing && !isRevoked && plugin.enabled;
+    final bool hasUpdate = _hasUpdateForInstalled(plugin);
+    final bool isActivePack = AssetPackRuntime.isPluginActive(plugin.pluginId);
+    final bool isSelected = _selectedInstalledIds.contains(plugin.pluginId);
+
+    Color? statusColor;
+    if (isRevoked || isMissing) {
+      statusColor = t.expense;
+    } else if (!plugin.enabled) {
+      statusColor = t.textTertiary;
+    } else if (hasUpdate || isActivePack) {
+      statusColor = t.income;
+    }
+
+    return DemoTourTarget(
+      id: DemoTourTargetIds.pluginsSampleRow,
+      enabled: plugin.pluginId == PluginManager.kSamplePluginId,
+      borderRadius: t.cardRadius,
+      child: Material(
+        color: (_selectMode && isSelected) ? t.accentSoft : t.surface,
+        borderRadius: BorderRadius.circular(t.cardRadius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(t.cardRadius),
+          onLongPress: _busy
+              ? null
+              : () {
+                  if (!_selectMode) {
+                    _enterSelectMode(initialId: plugin.pluginId);
+                  } else {
+                    _toggleSelection(plugin.pluginId);
+                  }
+                },
+          onTap: _selectMode
+              ? () => _toggleSelection(plugin.pluginId)
+              : (canOpen
+                  ? () => _openPlugin(plugin)
+                  : () => _showPluginActionsSheet(plugin)),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(t.cardRadius),
+              border: Border.all(
+                color: (_selectMode && isSelected) ? t.accent : t.borderSubtle,
+                width: (_selectMode && isSelected) ? 1.5 : 0.75,
+              ),
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Stack(
+              children: [
+                if (statusColor != null)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                if (_selectMode)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Icon(
+                      isSelected ? EzLucide.circleCheck : Icons.circle_outlined,
+                      size: 20,
+                      color: isSelected ? t.accent : t.textTertiary,
+                    ),
+                  ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _pluginArtwork(t, plugin.pluginId, size: 54, radius: 15),
+                      const SizedBox(height: 10),
+                      Text(
+                        plugin.name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.25,
+                          color: canOpen ? t.textPrimary : t.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2257,39 +3201,50 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       );
     }
 
-    final visibleEntries = (_registry?.plugins ?? const <OfficialPluginEntry>[])
-        .where((e) =>
-            (DemoModeManager.isActive &&
-                e.id == PluginManager.kSamplePluginId) ||
-            !PluginCatalogMeta.isHiddenInCatalog(e.id))
-        .where((e) =>
-            _selectedCategory == PluginStoreCategory.all ||
-            PluginCatalogMeta.categoryOf(e.id) == _selectedCategory)
-        .toList();
+    final visibleEntries = _visibleCatalogEntries();
 
     if (visibleEntries.isNotEmpty) {
       widgets.add(
-        _surfaceWrapper(
-          context: context,
-          t: t,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(t.cardRadius),
-            child: Column(
-              children: [
-                for (int i = 0; i < visibleEntries.length; i++) ...[
-                  _buildCatalogRow(context, t, visibleEntries[i]),
-                  if (i < visibleEntries.length - 1)
-                    Divider(
-                      height: 0.75,
-                      thickness: 0.75,
-                      indent: 80,
-                      color: t.borderSubtle,
+        _isGridView
+            ? LayoutBuilder(
+                builder: (ctx, constraints) {
+                  final cols = _gridColumnsForWidth(constraints.maxWidth);
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: visibleEntries.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 1.0,
                     ),
-                ],
-              ],
-            ),
-          ),
-        ),
+                    itemBuilder: (_, idx) =>
+                        _buildCatalogGridTile(context, t, visibleEntries[idx]),
+                  );
+                },
+              )
+            : _surfaceWrapper(
+                context: context,
+                t: t,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(t.cardRadius),
+                  child: Column(
+                    children: [
+                      for (int i = 0; i < visibleEntries.length; i++) ...[
+                        _buildCatalogRow(context, t, visibleEntries[i]),
+                        if (i < visibleEntries.length - 1)
+                          Divider(
+                            height: 0.75,
+                            thickness: 0.75,
+                            indent: 80,
+                            color: t.borderSubtle,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
       );
     } else if (_registry == null) {
       widgets.add(
@@ -2898,98 +3853,262 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     final bool isActivePack =
         isInstalled && AssetPackRuntime.isPluginActive(entry.id);
     final String buttonLabel = hasUpdate
-        ? 'Cập nhật'
+        ? 'plugins.update'.tr()
         : isMissing
-            ? 'Cài lại'
+            ? 'plugins.reinstall_short'.tr()
             : isRevoked
-                ? 'Đã khóa'
+                ? 'plugins.revoked_badge'.tr()
                 : isInstalled
                     ? (isAssetPack
-                        ? (isActivePack ? 'Đang dùng' : 'Bật')
-                        : 'Mở')
-                    : 'Cài';
+                        ? (isActivePack
+                            ? 'plugins.active_badge'.tr()
+                            : 'plugins.enable_short'.tr())
+                        : 'plugins.open_short'.tr())
+                    : 'plugins.install'.tr();
 
     final String subtitle = entry.description.isNotEmpty
         ? entry.description
         : PluginCatalogMeta.forId(entry.id).shortTagline;
+    final bool isEligible = showInstallAction;
+    final bool isSelected = _selectedCatalogIds.contains(entry.id);
 
-    return InkWell(
-      onTap: isRevoked
-          ? null
-          : () => showInstallAction
-              ? _installFromCatalog(entry, existing: existing)
-              : _showInstalledInfoSheet(existing!),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        child: Row(
-          children: [
-            _pluginArtwork(t, entry.id, size: 52, radius: 14),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    entry.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.15,
-                      color: t.textPrimary,
+    return Opacity(
+      opacity: (_selectMode && !isEligible) ? 0.5 : 1.0,
+      child: InkWell(
+        onLongPress: (_busy || !isEligible)
+            ? null
+            : () {
+                if (!_selectMode) {
+                  _enterSelectMode(initialId: entry.id);
+                } else {
+                  _toggleSelection(entry.id, isCatalog: true);
+                }
+              },
+        onTap: _selectMode
+            ? (isEligible
+                ? () => _toggleSelection(entry.id, isCatalog: true)
+                : null)
+            : (isRevoked
+                ? null
+                : () => showInstallAction
+                    ? _installFromCatalog(entry, existing: existing)
+                    : _showInstalledInfoSheet(existing!)),
+        child: Container(
+          color: (_selectMode && isSelected)
+              ? t.accentSoft.withOpacity(0.5)
+              : Colors.transparent,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          child: Row(
+            children: [
+              _pluginArtwork(t, entry.id, size: 52, radius: 14),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.15,
+                        color: t.textPrimary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: t.textSecondary,
-                      height: 1.38,
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: t.textSecondary,
+                        height: 1.38,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              height: 34,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isRevoked
-                      ? t.bgElevated
-                      : (showInstallAction ? t.pillBg : t.bgElevated),
-                  foregroundColor: isRevoked
-                      ? t.expense
-                      : (showInstallAction ? t.pillFg : t.textPrimary),
-                  elevation: 0,
-                  minimumSize: const Size(58, 34),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  shape: const StadiumBorder(),
-                  side: (!showInstallAction && !isRevoked)
-                      ? BorderSide(color: t.borderSubtle)
-                      : BorderSide.none,
-                ),
-                onPressed: (_busy || isRevoked)
-                    ? null
-                    : showInstallAction
-                        ? () => _installFromCatalog(entry, existing: existing)
-                        : (existing != null && existing.enabled
-                            ? () => _openPlugin(existing)
-                            : null),
-                child: Text(
-                  buttonLabel,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  ],
                 ),
               ),
+              const SizedBox(width: 10),
+              if (_selectMode)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Icon(
+                    isEligible
+                        ? (isSelected
+                            ? EzLucide.circleCheck
+                            : Icons.circle_outlined)
+                        : EzLucide.check,
+                    size: 22,
+                    color: isEligible
+                        ? (isSelected ? t.accent : t.textTertiary)
+                        : t.textTertiary,
+                  ),
+                )
+              else
+                SizedBox(
+                  height: 34,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isRevoked
+                          ? t.bgElevated
+                          : (showInstallAction ? t.pillBg : t.bgElevated),
+                      foregroundColor: isRevoked
+                          ? t.expense
+                          : (showInstallAction ? t.pillFg : t.textPrimary),
+                      elevation: 0,
+                      minimumSize: const Size(58, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: const StadiumBorder(),
+                      side: (!showInstallAction && !isRevoked)
+                          ? BorderSide(color: t.borderSubtle)
+                          : BorderSide.none,
+                    ),
+                    onPressed: (_busy || isRevoked)
+                        ? null
+                        : showInstallAction
+                            ? () =>
+                                _installFromCatalog(entry, existing: existing)
+                            : (existing != null && existing.enabled
+                                ? () => _openPlugin(existing)
+                                : null),
+                    child: Text(
+                      buttonLabel,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCatalogGridTile(
+    BuildContext context,
+    PluginThemeSnapshot t,
+    OfficialPluginEntry entry,
+  ) {
+    final existing = _findInstalled(entry.id);
+    final isInstalled = existing != null;
+    final isRevoked = _registry?.findRevocation(entry.id, entry.version) != null;
+    final hasUpdate = isInstalled &&
+        PluginRegistryService.compareSemver(
+              entry.version,
+              existing.activeVersion,
+            ) >
+            0;
+    final isMissing = isInstalled && existing.installState == 'missing_files';
+    final bool isEligible =
+        !isRevoked && (!isInstalled || hasUpdate || isMissing);
+    final bool isActivePack =
+        isInstalled && AssetPackRuntime.isPluginActive(entry.id);
+    final bool isSelected = _selectedCatalogIds.contains(entry.id);
+
+    Color? statusColor;
+    if (isRevoked || isMissing) {
+      statusColor = t.expense;
+    } else if (hasUpdate || isActivePack) {
+      statusColor = t.income;
+    } else if (isInstalled) {
+      statusColor = t.textTertiary;
+    }
+
+    return Opacity(
+      opacity: (_selectMode && !isEligible) ? 0.5 : 1.0,
+      child: Material(
+        color: (_selectMode && isSelected) ? t.accentSoft : t.surface,
+        borderRadius: BorderRadius.circular(t.cardRadius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(t.cardRadius),
+          onLongPress: (_busy || !isEligible)
+              ? null
+              : () {
+                  if (!_selectMode) {
+                    _enterSelectMode(initialId: entry.id);
+                  } else {
+                    _toggleSelection(entry.id, isCatalog: true);
+                  }
+                },
+          onTap: _selectMode
+              ? (isEligible
+                  ? () => _toggleSelection(entry.id, isCatalog: true)
+                  : null)
+              : (isRevoked
+                  ? null
+                  : () => isEligible
+                      ? _installFromCatalog(entry, existing: existing)
+                      : _showInstalledInfoSheet(existing!)),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(t.cardRadius),
+              border: Border.all(
+                color: (_selectMode && isSelected) ? t.accent : t.borderSubtle,
+                width: (_selectMode && isSelected) ? 1.5 : 0.75,
+              ),
             ),
-          ],
+            padding: const EdgeInsets.all(12),
+            child: Stack(
+              children: [
+                if (statusColor != null)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                if (_selectMode)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Icon(
+                      isEligible
+                          ? (isSelected
+                              ? EzLucide.circleCheck
+                              : Icons.circle_outlined)
+                          : EzLucide.check,
+                      size: 20,
+                      color: isEligible
+                          ? (isSelected ? t.accent : t.textTertiary)
+                          : t.textTertiary,
+                    ),
+                  ),
+                Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _pluginArtwork(t, entry.id, size: 54, radius: 15),
+                      const SizedBox(height: 10),
+                      Text(
+                        entry.name,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.25,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
