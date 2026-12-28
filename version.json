@@ -1,9 +1,9 @@
 {
-  "versionCode": 2511,
-  "versionName": "5.34.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.34.0%2B2511/ezwallet-5.34.0.2511.apk",
-  "sha256": "e102b5c65d297592e348f26dc1bcb5449e3f356018fe1a49b66af3ac17afdba9",
-  "changelog": "Cập nhật v5.34.0+2511: Ra mắt plugin chính thức FinaMap — bản đồ chi tiêu tương tác (CARTO Light/Dark), ghim địa điểm offline & kéo ghim, gắn đơn lẻ/hàng loạt & tạo nhiều giao dịch, gợi ý vị trí từ thông báo/giọng nói, khám phá 34 tỉnh/thành QĐ 19/2025/QĐ-TTg, ghi phiên di chuyển foreground kèm replay theo ngày và tách biệt đồng bộ riêng tư.",
+  "versionCode": 2512,
+  "versionName": "5.34.1",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.34.1%2B2512/ezwallet-5.34.1.2512.apk",
+  "sha256": "e262b78b2c97149195bb403d2b8f4300433852d4acd1c4cbefb1f74c78584752",
+  "changelog": "Cập nhật v5.34.1+2512: FinaMap chuyển sang OpenStreetMap miễn phí không cần API key (có dự phòng OSM France và bộ lọc màu Dark Mode) và làm bản đồ/danh sách thông suốt phía sau thanh điều hướng nổi.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-28T14:16:09.823634Z"
+  "publishedAt": "2026-12-28T14:32:32.660422Z"
 }

@@ -136,6 +136,9 @@ class _FinaMapExploreTabState extends State<FinaMapExploreTab> {
                   ),
                 )
               : ListView.separated(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom + 16,
+                  ),
                   itemCount: filtered.length,
                   separatorBuilder: (_, __) => FinaMapThemeHelper.divider(t),
                   itemBuilder: (_, i) {

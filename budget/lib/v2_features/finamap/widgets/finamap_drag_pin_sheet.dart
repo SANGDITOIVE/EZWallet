@@ -405,6 +405,7 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
                     FlutterMap(
                       mapController: _mapController,
                       options: MapOptions(
+                        backgroundColor: t.bgBase,
                         initialCenter: _pinCenter,
                         initialZoom: _pinMoved ? 16.5 : 13.0,
                         onPositionChanged: (pos, hasGesture) {
@@ -417,14 +418,10 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
                         },
                       ),
                       children: [
-                        TileLayer(
-                          urlTemplate: FinaMapThemeHelper.cartoTileUrl(t),
-                          userAgentPackageName: 'com.sangditoive.ezwallet',
-                        ),
-                        RichAttributionWidget(
+                        FinaMapThemeHelper.buildBaseTileLayer(t),
+                        const RichAttributionWidget(
                           attributions: [
-                            TextSourceAttribution('OpenStreetMap'),
-                            TextSourceAttribution('CARTO'),
+                            TextSourceAttribution('OpenStreetMap contributors'),
                           ],
                         ),
                       ],

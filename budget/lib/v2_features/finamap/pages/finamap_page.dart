@@ -539,6 +539,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: t.bgBase,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             _buildHeader(t, reviewBadge),
@@ -747,12 +748,15 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   Widget _buildMapTab(dynamic t, FinaMapRuntimeState runtime) {
     final mappedPlaces = _places.where((p) => p.hasCoordinates).toList();
     final markers = _buildMarkers(t, mappedPlaces);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final controlBottom = bottomInset > 56 ? bottomInset - 6 : bottomInset + 12;
 
     return Stack(
       children: [
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
+            backgroundColor: t.bgBase,
             initialCenter: mappedPlaces.isNotEmpty
                 ? LatLng(mappedPlaces.first.lat!, mappedPlaces.first.lng!)
                 : _defaultCenter,
@@ -767,11 +771,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
             },
           ),
           children: [
-            TileLayer(
-              urlTemplate: FinaMapThemeHelper.cartoTileUrl(t),
-              subdomains: const ['a', 'b', 'c', 'd'],
-              userAgentPackageName: 'com.sangditoive.ezwallet',
-            ),
+            FinaMapThemeHelper.buildBaseTileLayer(t),
             FinaMapPixelLayer(
               cells: _pixels.values,
               maxReplayDay: _showReplay ? _replayDay : null,
@@ -783,7 +783,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         ),
         Positioned(
           left: 10,
-          bottom: _showReplay ? 128 : 12,
+          bottom: _showReplay ? bottomInset + 122 : controlBottom,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
@@ -792,7 +792,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
               border: Border.all(color: t.borderSubtle, width: 0.75),
             ),
             child: Text(
-              '© OpenStreetMap · © CARTO',
+              '© OpenStreetMap contributors',
               style: TextStyle(fontSize: 10.5, color: t.textTertiary),
             ),
           ),
@@ -882,7 +882,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         ),
         Positioned(
           right: 12,
-          bottom: _showReplay ? 132 : 16,
+          bottom: _showReplay ? bottomInset + 126 : controlBottom,
           child: FloatingActionButton.extended(
             heroTag: 'finamap_add_pin',
             backgroundColor: t.accent,
@@ -899,7 +899,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
           Positioned(
             left: 12,
             right: 12,
-            bottom: 12,
+            bottom: bottomInset + 8,
             child: FinaMapReplayBar(
               minDay: _minDay,
               maxDay: _maxDay,
@@ -1015,6 +1015,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   }
 
   Widget _buildPlacesTab(dynamic t) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final normQ = MultiSourcePoiService.normalizeText(_placeSearchQuery);
     final filtered = _places.where((p) {
       if (normQ.isEmpty) return true;
@@ -1058,6 +1059,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
                   ),
                 )
               : ListView.separated(
+                  padding: EdgeInsets.only(bottom: bottomInset + 16),
                   itemCount: filtered.length,
                   separatorBuilder: (_, __) => FinaMapThemeHelper.divider(t),
                   itemBuilder: (ctx, i) {
@@ -1157,6 +1159,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   }
 
   Widget _buildReviewTab(dynamic t) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final unmappedPlaces = _places.where((p) => !p.hasCoordinates).toList();
     if (unmappedPlaces.isEmpty && _pendingHints.isEmpty) {
       return Center(
@@ -1172,7 +1175,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     }
 
     return ListView(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.fromLTRB(14, 14, 14, bottomInset + 16),
       children: [
         if (unmappedPlaces.isNotEmpty) ...[
           Text(

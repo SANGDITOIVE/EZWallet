@@ -1,7 +1,6 @@
-import 'dart:ui';
-
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 
 /// Shared theme & formatting helpers for all native FinaMap views.
@@ -26,10 +25,33 @@ class FinaMapThemeHelper {
     return '$fmt $upper';
   }
 
-  static String cartoTileUrl(PluginThemeSnapshot t) {
-    return t.isDark
-        ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+  static const String osmTileUrl =
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  static const String osmFallbackTileUrl =
+      'https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png';
+
+  static const ColorFilter _darkMapColorFilter = ColorFilter.matrix(<double>[
+    -0.187, -0.629, -0.064, 0, 232,
+    -0.187, -0.629, -0.064, 0, 235,
+    -0.187, -0.629, -0.064, 0, 242,
+    0, 0, 0, 1, 0,
+  ]);
+
+  static Widget buildBaseTileLayer(PluginThemeSnapshot t) {
+    final Widget layer = TileLayer(
+      urlTemplate: osmTileUrl,
+      fallbackUrl: osmFallbackTileUrl,
+      subdomains: const <String>[],
+      maxNativeZoom: 19,
+      userAgentPackageName: 'com.sangditoive.ezwallet',
+    );
+    if (t.isDark) {
+      return ColorFiltered(
+        colorFilter: _darkMapColorFilter,
+        child: layer,
+      );
+    }
+    return layer;
   }
 
   static BoxDecoration cardDecoration(PluginThemeSnapshot t) {
