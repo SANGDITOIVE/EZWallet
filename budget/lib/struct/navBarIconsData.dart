@@ -45,6 +45,14 @@ Map<String, NavBarIconData> getNavBarIconsData() {
       labelLong: "analytics",
       navigationIndexedStackIndex: 19,
     ),
+    "finaMap": NavBarIconData(
+      iconData: EzLucide.mapPin,
+      label: "FinaMap",
+      labelShort: "FinaMap",
+      labelLong: "FinaMap — Bản đồ Chi tiêu",
+      navigationIndexedStackIndex: 20,
+      iconSize: 22,
+    ),
     "budgets": NavBarIconData(
       iconData: appStateSettings["outlinedIcons"]
           ? Icons.donut_small_outlined

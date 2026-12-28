@@ -6,7 +6,7 @@ import 'package:budget/v2_features/plugins/services/plugin_package_validator.dar
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('Official .ezplugin archive validation (all 18 packages)', () {
+  group('Official .ezplugin archive validation (all 19 packages)', () {
     test('every .ezplugin in ../plugins/packages validates cleanly', () {
       final pkgDir = Directory('../plugins/packages');
       expect(pkgDir.existsSync(), isTrue);
@@ -18,11 +18,12 @@ void main() {
           .toList()
         ..sort((a, b) => a.path.compareTo(b.path));
 
-      expect(archives.length, 18);
+      expect(archives.length, 19);
 
       int apps = 0;
       int iconPacks = 0;
       int fontPacks = 0;
+      int featureModules = 0;
 
       for (final file in archives) {
         final bytes = file.readAsBytesSync();
@@ -44,12 +45,17 @@ void main() {
               isA<String>().having((s) => s.isNotEmpty, 'non-empty', isTrue),
             );
             break;
+          case PluginKind.featureModule:
+            featureModules++;
+            expect(validated.manifest.entry.endsWith('.json'), isTrue);
+            break;
         }
       }
 
       expect(apps, 10);
       expect(iconPacks, 5);
       expect(fontPacks, 3);
+      expect(featureModules, 1);
     });
   });
 

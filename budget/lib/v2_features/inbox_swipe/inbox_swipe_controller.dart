@@ -19,6 +19,7 @@ import '../../v2_data/parsers/rules_ota_updater.dart';
 import '../../v2_data/parsers/structural_fingerprint.dart';
 import '../../v2_data/sync/delta_sync_engine.dart';
 import '../../v2_data/sync/hlc_clock.dart';
+import '../finamap/services/finamap_storage_repository.dart';
 
 export '../../v2_data/db/v2_db_provider.dart' show v2DatabaseProvider;
 
@@ -628,6 +629,9 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
     await (db.update(db.pendingTransactions)
           ..where((t) => t.id.equals(primary.id)))
         .write(const PendingTransactionsCompanion(status: Value('dismissed')));
+    try {
+      await FinaMapStorageRepository(db).removePendingHint(primary.id);
+    } catch (_) {}
     await _appendSyncOp(
       entityType: 'pending_transaction',
       entityId: primary.id,

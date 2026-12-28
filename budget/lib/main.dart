@@ -53,6 +53,7 @@ import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/globalLoadingProgress.dart';
 import 'package:budget/struct/scrollBehaviorOverride.dart';
+import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -178,6 +179,16 @@ void main() async {
         db: database,
         manager: PluginManager(database),
       ).timeout(const Duration(seconds: 2));
+      try {
+        await FinaMapRuntime.instance
+            .initialize(
+              db: database,
+              manager: PluginManager(database),
+            )
+            .timeout(const Duration(seconds: 2));
+      } catch (e) {
+        debugPrint('FinaMapRuntime.initialize non-fatal: $e');
+      }
     } catch (e) {
       debugPrint('AssetPackRuntime.restoreFromSettings non-fatal: $e');
     }

@@ -607,7 +607,9 @@ const Set<String> _backupExcludedPrefKeys = {
 bool _shouldExcludePrefFromBackup(String key) {
   if (_backupExcludedPrefKeys.contains(key)) return true;
   final lower = key.toLowerCase();
-  if (lower.startsWith('voice_model_') || lower.contains('sherpa')) return true;
+  if (lower.startsWith('voice_model_') ||
+      lower.contains('sherpa') ||
+      lower.startsWith('finamap_device_')) return true;
   return false;
 }
 

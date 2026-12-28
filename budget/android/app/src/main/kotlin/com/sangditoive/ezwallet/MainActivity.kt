@@ -17,6 +17,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.sangditoive.ezwallet.finamap.FinaMapDeviceStore
+import com.sangditoive.ezwallet.finamap.FinaMapLocationManager
+import com.sangditoive.ezwallet.finamap.FinaMapTrackingService
+import com.sangditoive.ezwallet.finamap.NativeLocationBufferStore
 import com.sangditoive.ezwallet.plugins.PluginPaths
 import com.sangditoive.ezwallet.plugins.PluginSandboxWebView
 import com.sangditoive.ezwallet.plugins.PluginSandboxWebViewFactory
@@ -37,9 +41,12 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL_APP_ICON = "com.sangditoive.ezwallet/v2_app_icon"
         private const val CHANNEL_WINDOW_INSETS = "com.sangditoive.ezwallet/window_insets"
         private const val CHANNEL_PLUGIN_HOST = "com.sangditoive.ezwallet/plugin_host"
+        private const val CHANNEL_FINAMAP = "com.sangditoive.ezwallet/finamap"
     }
 
     private var nativeQueueChannel: MethodChannel? = null
+    private var finamapChannel: MethodChannel? = null
+    private var pendingLocationPermResult: MethodChannel.Result? = null
 
     private fun getVibratorCompat(): Vibrator? {
         return try {
@@ -543,15 +550,101 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        val fmChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_FINAMAP)
+        finamapChannel = fmChannel
+        FinaMapTrackingService.onFixCaptured = { fix ->
+            runOnUiThread {
+                fmChannel.invokeMethod("onLocationFix", fix)
+            }
+        }
+        fmChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getPermissionStatus" -> {
+                    result.success(FinaMapLocationManager.getPermissionStatus(applicationContext))
+                }
+                "requestForegroundPermission" -> {
+                    if (FinaMapLocationManager.hasAnyLocationPermission(applicationContext)) {
+                        result.success(FinaMapLocationManager.getPermissionStatus(applicationContext))
+                    } else {
+                        pendingLocationPermResult = result
+                        FinaMapLocationManager.requestForegroundPermission(this)
+                    }
+                }
+                "getCurrentLocation" -> {
+                    val timeoutMs = call.argument<Number>("timeoutMs")?.toLong() ?: 6000L
+                    FinaMapLocationManager.getCurrentLocation(applicationContext, timeoutMs) { loc ->
+                        runOnUiThread { result.success(loc) }
+                    }
+                }
+                "reverseGeocode" -> {
+                    val lat = call.argument<Double>("lat") ?: 0.0
+                    val lng = call.argument<Double>("lng") ?: 0.0
+                    FinaMapLocationManager.reverseGeocode(applicationContext, lat, lng) { info ->
+                        runOnUiThread { result.success(info) }
+                    }
+                }
+                "getDeviceState" -> {
+                    result.success(
+                        FinaMapDeviceStore.snapshot(
+                            context = applicationContext,
+                            liveServiceRunning = FinaMapTrackingService.isRunning
+                        )
+                    )
+                }
+                "resetDeviceId" -> {
+                    result.success(FinaMapDeviceStore.resetDeviceId(applicationContext))
+                }
+                "setBgTrackingEnabled" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    FinaMapDeviceStore.setBgTrackingEnabled(applicationContext, enabled)
+                    result.success(true)
+                }
+                "startTrackingSession" -> {
+                    val started = FinaMapTrackingService.start(applicationContext)
+                    result.success(started)
+                }
+                "stopTrackingSession" -> {
+                    FinaMapTrackingService.stop(applicationContext)
+                    result.success(true)
+                }
+                "drainBufferedLocations" -> {
+                    result.success(NativeLocationBufferStore.readAll(applicationContext))
+                }
+                "ackBufferedLocations" -> {
+                    val ids = (call.argument<List<String>>("ids") ?: emptyList()).toSet()
+                    NativeLocationBufferStore.acknowledgeIds(applicationContext, ids)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == FinaMapLocationManager.REQUEST_CODE_LOCATION) {
+            val cb = pendingLocationPermResult
+            pendingLocationPermResult = null
+            cb?.success(FinaMapLocationManager.getPermissionStatus(applicationContext))
+        }
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        FinaMapTrackingService.onFixCaptured = null
+        finamapChannel = null
         FinanceNotificationListener.detachChannel(nativeQueueChannel)
         nativeQueueChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onDestroy() {
+        FinaMapTrackingService.onFixCaptured = null
+        finamapChannel = null
         FinanceNotificationListener.detachChannel(nativeQueueChannel)
         nativeQueueChannel = null
         super.onDestroy()

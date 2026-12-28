@@ -17,6 +17,9 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
+import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
+import 'package:budget/v2_features/finamap/pages/finamap_page.dart';
+import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/plugins/pages/plugin_webview_page.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/plugins/services/ginger_cat_unlock_service.dart';
@@ -819,6 +822,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       }
 
       var plugins = await database.getAllInstalledPlugins();
+      await FinaMapRuntime.instance.refresh(db: database, manager: _manager);
       if (registry != null) {
         int autoDisabled = 0;
         for (final plugin in plugins) {
@@ -1965,6 +1969,12 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         return 'Gợi ý tạo giao dịch (chỉ lưu khi bạn đồng ý)';
       case 'ai.invoke':
         return 'Dùng AI từ khóa bạn đã cài (không xem được khóa)';
+      case 'location.foreground':
+        return 'Lấy vị trí khi đang mở FinaMap (gợi ý địa điểm gần bạn)';
+      case 'location.session':
+        return 'Ghi nhận ô pixel khám phá khi bạn chủ động bật phiên ghi (có thông báo dừng)';
+      case 'location.background':
+        return 'Ghi vị trí khi chạy nền (chỉ khả dụng trên bản thử nghiệm GitHub)';
       default:
         return perm;
     }
@@ -1977,6 +1987,9 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       return;
     }
     await database.setPluginEnabled(plugin.pluginId, enabled);
+    if (plugin.pluginId == kFinaMapPluginId) {
+      await FinaMapRuntime.instance.refresh(db: database, manager: _manager);
+    }
     await _refresh();
   }
 
@@ -2182,6 +2195,18 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   Future<void> _openPlugin(InstalledPlugin plugin) async {
     try {
       final manifest = PluginManifest.fromJsonString(plugin.manifestJson);
+      if (manifest.kind == PluginKind.featureModule &&
+          plugin.pluginId == kFinaMapPluginId) {
+        await FinaMapRuntime.instance.refresh(db: database, manager: _manager);
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const FinaMapPage(showBackButton: true),
+          ),
+        );
+        await _refresh();
+        return;
+      }
       final role = classifyPackRole(plugin.pluginId, manifest.kind);
       if (isDecorationPackRole(role)) {
         final bool nextEnable = !AssetPackRuntime.isPluginActive(plugin.pluginId);

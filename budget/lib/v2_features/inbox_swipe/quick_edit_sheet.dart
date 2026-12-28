@@ -16,6 +16,10 @@ import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_core/widgets/slide_to_confirm.dart';
 import '../../v2_core/widgets/vapour_dissolve.dart';
 import '../../v2_data/parsers/local_category_matcher.dart';
+import '../finamap/services/finamap_runtime.dart';
+import '../finamap/services/finamap_storage_repository.dart';
+import '../finamap/widgets/finamap_drag_pin_sheet.dart';
+import '../finamap/widgets/transaction_location_picker_block.dart';
 import 'inbox_swipe_controller.dart';
 
 class QuickEditResult {
@@ -25,6 +29,7 @@ class QuickEditResult {
   final String? walletId;
   final String? categoryId;
   final bool isRefund;
+  final FinaMapPinResult? finaMapPin;
 
   const QuickEditResult({
     required this.merchantOrTitle,
@@ -33,6 +38,7 @@ class QuickEditResult {
     this.walletId,
     this.categoryId,
     this.isRefund = false,
+    this.finaMapPin,
   });
 }
 
@@ -61,6 +67,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
   late bool _isRefund;
   bool _isCategoryExpanded = false;
   bool _isWalletExpanded = false;
+  FinaMapPinResult? _selectedFinaMapPin;
 
   String get _selectedCategoryLabel {
     for (final cat in _categories) {
@@ -193,6 +200,22 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
         _wallets = realWallets;
         _walletId = resolvedWalletId;
       });
+      if (FinaMapRuntime.instance.isLocationPickerAvailable &&
+          !widget.item.isTransferPair) {
+        final hint = await FinaMapStorageRepository(db)
+            .getPendingHint(widget.item.primary.id);
+        if (hint != null && mounted) {
+          setState(() {
+            _selectedFinaMapPin = FinaMapPinResult(
+              existingPlaceId: hint.suggestedPlaceId,
+              name: hint.suggestedName,
+              lat: hint.lat,
+              lng: hint.lng,
+              source: hint.source,
+            );
+          });
+        }
+      }
     } catch (_) {}
   }
 
@@ -720,6 +743,18 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                         ),
                       ),
                     ),
+                    if (FinaMapRuntime.instance.isLocationPickerAvailable &&
+                        !widget.item.isTransferPair &&
+                        _direction == 'expense') ...[
+                      const SizedBox(height: 12),
+                      TransactionLocationPickerBlock(
+                        selected: _selectedFinaMapPin,
+                        initialSearchName: _titleCtrl.text.trim(),
+                        onChanged: (picked) {
+                          setState(() => _selectedFinaMapPin = picked);
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -796,6 +831,7 @@ class _QuickEditSheetState extends ConsumerState<QuickEditSheet> {
                             walletId: _walletId,
                             categoryId: _isRefund ? 'refund' : _categoryId,
                             isRefund: _isRefund,
+                            finaMapPin: _selectedFinaMapPin,
                           ),
                         );
                       },

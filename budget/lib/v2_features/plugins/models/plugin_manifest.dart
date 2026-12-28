@@ -13,7 +13,8 @@ class PluginValidationException implements Exception {
 enum PluginKind {
   app('app'),
   iconPack('icon_pack'),
-  fontPack('font_pack');
+  fontPack('font_pack'),
+  featureModule('feature_module');
 
   const PluginKind(this.wireValue);
   final String wireValue;
@@ -24,6 +25,8 @@ enum PluginKind {
         return PluginKind.iconPack;
       case 'font_pack':
         return PluginKind.fontPack;
+      case 'feature_module':
+        return PluginKind.featureModule;
       default:
         return PluginKind.app;
     }
@@ -62,6 +65,9 @@ class PluginManifest {
     'ledger.transactions.read',
     'ledger.draft.create',
     'ai.invoke',
+    'location.foreground',
+    'location.session',
+    'location.background',
   };
 
   static const List<String> _blockedDomainSuffixes = [
@@ -99,6 +105,15 @@ class PluginManifest {
 
   bool get isAssetPack =>
       kind == PluginKind.iconPack || kind == PluginKind.fontPack;
+
+  bool get isFeatureModule => kind == PluginKind.featureModule;
+
+  bool get hasLocationAccess =>
+      permissions.contains('location.foreground') ||
+      permissions.contains('location.session') ||
+      permissions.contains('location.background');
+
+  bool get requiresOfficialSignature => isFeatureModule || hasLocationAccess;
 
   bool get hasNetworkAccess =>
       permissions.contains('network.public') && networkDomains.isNotEmpty;
@@ -168,6 +183,12 @@ class PluginManifest {
           'INVALID_ENTRY',
           'Tệp khởi chạy (entry) phải có đuôi .html ($entry).',
         );
+      }
+    } else if (kind == PluginKind.featureModule) {
+      if (rawEntry is String && rawEntry.trim().isNotEmpty) {
+        entry = normalizeEntryPath(rawEntry.trim());
+      } else {
+        entry = 'module.json';
       }
     } else if (rawEntry is String && rawEntry.trim().isNotEmpty) {
       entry = normalizeEntryPath(rawEntry.trim());

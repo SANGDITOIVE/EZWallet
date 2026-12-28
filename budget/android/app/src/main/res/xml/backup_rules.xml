@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Exclude device-local FinaMap hardware state, location buffer, and prefs -->
+    <exclude domain="sharedpref" path="FlutterSharedPreferences.xml" />
+    <exclude domain="file" path="finamap_location_buffer.jsonl" />
+</full-backup-content>

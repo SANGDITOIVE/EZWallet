@@ -1,9 +1,9 @@
 {
-  "versionCode": 2510,
-  "versionName": "5.33.0",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.33.0%2B2510/ezwallet-5.33.0.2510.apk",
-  "sha256": "f1093fb4823608b9c14b4c954097d682ddf7dde373d2e620c06d135dfc07477f",
-  "changelog": "Cập nhật v5.33.0+2510: Thiết kế lại trang Tiện ích (Plugins) — thanh menu nổi dưới cạnh đáy với nút Khám phá la bàn tròn tách rời, hiệu ứng trượt & rung haptic, xem dạng ô vuông (2xN điện thoại / 3-4 cột tablet), chế độ chọn hàng loạt (giữ lâu hoặc menu icon duy nhất) kèm xác nhận gộp, đồng bộ đầy đủ sáng/tối và Anh/Việt.",
+  "versionCode": 2511,
+  "versionName": "5.34.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.34.0%2B2511/ezwallet-5.34.0.2511.apk",
+  "sha256": "e102b5c65d297592e348f26dc1bcb5449e3f356018fe1a49b66af3ac17afdba9",
+  "changelog": "Cập nhật v5.34.0+2511: Ra mắt plugin chính thức FinaMap — bản đồ chi tiêu tương tác (CARTO Light/Dark), ghim địa điểm offline & kéo ghim, gắn đơn lẻ/hàng loạt & tạo nhiều giao dịch, gợi ý vị trí từ thông báo/giọng nói, khám phá 34 tỉnh/thành QĐ 19/2025/QĐ-TTg, ghi phiên di chuyển foreground kèm replay theo ngày và tách biệt đồng bộ riêng tư.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-28T10:54:27.182953Z"
+  "publishedAt": "2026-12-28T14:16:09.823634Z"
 }

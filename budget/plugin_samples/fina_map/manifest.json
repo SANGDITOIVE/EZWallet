@@ -1,0 +1,22 @@
+{
+  "id": "fina-map",
+  "name": "FinaMap — Bản đồ Chi tiêu",
+  "version": "1.0.0",
+  "kind": "feature_module",
+  "entry": "module.json",
+  "description": "Bản đồ chi tiêu theo địa điểm, kéo thả ghim (Drag Pin), phát lại khám phá ô pixel theo ngày và 34 tỉnh/TP Việt Nam.",
+  "author": "EZWallet",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.transactions.read",
+    "location.foreground",
+    "location.session",
+    "network.public"
+  ],
+  "networkDomains": [
+    "basemaps.cartocdn.com",
+    "overpass-api.de",
+    "photon.komoot.io"
+  ]
+}

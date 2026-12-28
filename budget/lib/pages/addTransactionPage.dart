@@ -5,6 +5,10 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
+import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
+import 'package:budget/v2_features/finamap/widgets/finamap_drag_pin_sheet.dart';
+import 'package:budget/v2_features/finamap/widgets/transaction_location_picker_block.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addCategoryPage.dart';
 import 'package:budget/pages/addObjectivePage.dart';
@@ -149,6 +153,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   String? selectedAmountCalculation;
   String? selectedTitle;
   String? selectedBrandId;
+  FinaMapPinResult? selectedFinaMapPin;
+  bool _finaMapPinCleared = false;
   TransactionSpecialType? selectedType = null;
   DateTime selectedDate = DateTime.now();
   DateTime? selectedEndDate = null;
@@ -582,6 +588,19 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       if (rowId != null) {
         final Transaction transactionJustAdded =
             await database.getTransactionFromRowId(rowId);
+        if (FinaMapRuntime.instance.isLocationPickerAvailable) {
+          try {
+            if (selectedFinaMapPin != null) {
+              await TransactionLocationPickerBlock.persistLinkForTransaction(
+                transactionPk: transactionJustAdded.transactionPk,
+                picked: selectedFinaMapPin,
+              );
+            } else if (_finaMapPinCleared && widget.transaction != null) {
+              await FinaMapStorageRepository(database)
+                  .unlinkTransaction(transactionJustAdded.transactionPk);
+            }
+          } catch (_) {}
+        }
         print("Transaction just added:");
         print(transactionJustAdded);
 
@@ -807,6 +826,31 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         updateInitial();
+        if (widget.transaction != null &&
+            FinaMapRuntime.instance.isLocationPickerAvailable) {
+          unawaited(() async {
+            try {
+              final repo = FinaMapStorageRepository(database);
+              final link = await repo
+                  .getLinkForTransaction(widget.transaction!.transactionPk);
+              if (link == null) return;
+              final place = await repo.getPlace(link.placeId);
+              if (place == null || !mounted) return;
+              setState(() {
+                selectedFinaMapPin = FinaMapPinResult(
+                  existingPlaceId: place.placeId,
+                  name: place.name,
+                  address: place.address,
+                  lat: place.lat,
+                  lng: place.lng,
+                  brandId: place.brandId,
+                  categoryTag: place.categoryTag,
+                  source: link.source,
+                );
+              });
+            } catch (_) {}
+          }());
+        }
       });
     } else {
       if (widget.selectedType != null) {
@@ -2601,6 +2645,19 @@ class _AddTransactionPageState extends State<AddTransactionPage>
             },
             setSelectedNoteController: setSelectedNoteController,
           ),
+          if (FinaMapRuntime.instance.isLocationPickerAvailable) ...[
+            const SizedBox(height: 10),
+            TransactionLocationPickerBlock(
+              selected: selectedFinaMapPin,
+              initialSearchName: selectedTitle,
+              onChanged: (picked) {
+                setState(() {
+                  selectedFinaMapPin = picked;
+                  _finaMapPinCleared = picked == null;
+                });
+              },
+            ),
+          ],
         ],
       ),
     );

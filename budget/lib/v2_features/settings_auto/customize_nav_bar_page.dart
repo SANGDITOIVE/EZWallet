@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:budget/main.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
+import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/navigationFramework.dart';
@@ -32,14 +34,24 @@ const List<String> kDefaultNavBarTabs = <String>[
   'allSpending',
 ];
 
+/// Returns all currently available customizable tabs (including dynamic
+/// plugin tabs such as `finaMap` when enabled/missing_files).
+List<String> getAvailableCustomizableNavBarTabs() {
+  return <String>[
+    ...kAllCustomizableNavBarTabs,
+    if (FinaMapRuntime.instance.isTabVisible) kFinaMapTabKey,
+  ];
+}
+
 /// Returns the ordered list of active custom tabs on the bottom nav bar (1..3 items).
 List<String> getActiveNavBarTabKeys() {
+  final available = getAvailableCustomizableNavBarTabs();
   final List<String> active = <String>[];
   for (int i = 0; i < 3; i++) {
     final dynamic raw = appStateSettings['customNavBarShortcut$i'];
     if (raw is String &&
         raw.isNotEmpty &&
-        kAllCustomizableNavBarTabs.contains(raw) &&
+        available.contains(raw) &&
         navBarIconsData.containsKey(raw) &&
         !active.contains(raw)) {
       active.add(raw);
@@ -59,9 +71,10 @@ bool isTabPinnedOnNavBar(String tabKey) {
 /// Persists 1..3 ordered tab keys to `customNavBarShortcut0..2` and refreshes
 /// both the bottom navigation bar and the "More" ("Thêm") screen.
 Future<void> saveCustomNavBarTabs(List<String> orderedKeys) async {
+  final available = getAvailableCustomizableNavBarTabs();
   final List<String> cleaned = <String>[];
   for (final String key in orderedKeys) {
-    if (kAllCustomizableNavBarTabs.contains(key) &&
+    if (available.contains(key) &&
         navBarIconsData.containsKey(key) &&
         !cleaned.contains(key)) {
       cleaned.add(key);
@@ -126,7 +139,7 @@ class _CustomizeNavBarPageState extends State<CustomizeNavBarPage> {
   List<String> get _activeTabs =>
       _slots.whereType<String>().toList(growable: false);
 
-  List<String> get _poolTabs => kAllCustomizableNavBarTabs
+  List<String> get _poolTabs => getAvailableCustomizableNavBarTabs()
       .where((key) => !_slots.contains(key))
       .toList(growable: false);
 

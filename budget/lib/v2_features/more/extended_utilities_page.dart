@@ -27,6 +27,8 @@ import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/v2_features/plugins/pages/plugins_hub_entry.dart';
+import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
+import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
 import 'package:budget/v2_features/settings_auto/customize_nav_bar_page.dart';
 import 'package:budget/v2_features/widgets/widget_localization.dart';
@@ -86,6 +88,8 @@ class ExtendedUtilitiesView extends StatelessWidget {
     final bool showLoans = !pinnedTabs.contains('loans');
     final bool showSubscriptions = !pinnedTabs.contains('subscriptions');
     final bool showScheduled = !pinnedTabs.contains('scheduled');
+    final bool showFinaMap = FinaMapRuntime.instance.isTabVisible &&
+        !pinnedTabs.contains(kFinaMapTabKey);
 
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final List<Widget> unpinnedMainCards = <Widget>[
@@ -195,6 +199,25 @@ class ExtendedUtilitiesView extends StatelessWidget {
     ];
 
     final List<Widget> planCards = <Widget>[
+      if (showFinaMap)
+        _PlanTileCard(
+          label: 'FinaMap',
+          bgColor: tileBg,
+          borderColor: tileBorder,
+          textColor: cardTitleColor,
+          icon: pro != null
+              ? _Pro3DIconTile(
+                  icon: EzLucide.mapPin,
+                  pro: pro,
+                  size: 30,
+                )
+              : Icon(
+                  EzLucide.mapPin,
+                  size: 24,
+                  color: tokens.accent,
+                ),
+          onTap: () => _switchToStackedPage(kFinaMapPageIndex),
+        ),
       if (showGoals)
         _PlanTileCard(
           label: isVi ? 'Mục tiêu' : 'Goals',

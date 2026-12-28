@@ -185,8 +185,15 @@ class PluginPackageValidator {
           'Không tìm thấy tệp mô tả "${manifest.entry}" trong gói tài nguyên.',
         );
       }
-      // Validate referenced font/mapping files exist inside archive.
-      for (final key in const ['fontFile', 'regular', 'bold', 'mappingFile']) {
+      // Validate referenced font/mapping/region files exist inside archive.
+      for (final key in const [
+        'fontFile',
+        'regular',
+        'bold',
+        'mappingFile',
+        'regionsFile',
+        'countriesFile',
+      ]) {
         final ref = manifest.pack[key];
         if (ref is String && ref.trim().isNotEmpty) {
           final normRef = PluginManifest.normalizeEntryPath(ref.trim());
@@ -195,6 +202,26 @@ class PluginPackageValidator {
               'MISSING_PACK_ASSET',
               'Không tìm thấy tài nguyên "$normRef" được khai báo trong pack.$key.',
             );
+          }
+        }
+      }
+      if (manifest.kind == PluginKind.featureModule) {
+        final entryBytes = files[manifest.entry];
+        if (entryBytes != null) {
+          final decoded = jsonDecode(utf8.decode(entryBytes));
+          if (decoded is Map) {
+            for (final key in const ['regionsFile', 'countriesFile']) {
+              final ref = decoded[key];
+              if (ref is String && ref.trim().isNotEmpty) {
+                final normRef = PluginManifest.normalizeEntryPath(ref.trim());
+                if (!files.containsKey(normRef)) {
+                  throw PluginValidationException(
+                    'MISSING_MODULE_ASSET',
+                    'Không tìm thấy tài nguyên "$normRef" được khai báo trong ${manifest.entry}.$key.',
+                  );
+                }
+              }
+            }
           }
         }
       }

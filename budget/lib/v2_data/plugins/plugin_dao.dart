@@ -1,13 +1,22 @@
 import 'dart:convert';
 
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
+import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
+import 'package:budget/v2_features/finamap/services/finamap_sync_policy.dart';
 import 'package:drift/drift.dart';
 
 const int kMaxPluginKeyLength = 128;
 const int kMaxPluginValueBytes = 64 * 1024; // 64 KB UTF-8 per value
 const int kMaxPluginKeys = 100;
 const int kMaxPluginTotalBytes = 2 * 1024 * 1024; // 2 MB UTF-8 per plugin
+
+int _maxKeysForPlugin(String pluginId) =>
+    pluginId == kFinaMapPluginId ? kFinaMapMaxKeys : kMaxPluginKeys;
+
+int _maxTotalBytesForPlugin(String pluginId) =>
+    pluginId == kFinaMapPluginId ? kFinaMapMaxTotalBytes : kMaxPluginTotalBytes;
 
 class PluginQuotaException implements Exception {
   final String code;
@@ -135,6 +144,20 @@ extension PluginDao on FinanceDatabase {
     return rows.map((r) => r.storageKey).toList(growable: false);
   }
 
+  Future<List<PluginStorageEntry>> listPluginStorageEntriesByPrefix(
+    String pluginId,
+    String prefix,
+  ) {
+    return (select(pluginStorageEntries)
+          ..where(
+            (t) =>
+                t.pluginId.equals(pluginId) &
+                t.storageKey.like('$prefix%'),
+          )
+          ..orderBy([(t) => OrderingTerm.asc(t.storageKey)]))
+        .get();
+  }
+
   Future<int> removePluginStorageKey(String pluginId, String key) async {
     final count = await (delete(pluginStorageEntries)
           ..where(
@@ -148,6 +171,130 @@ extension PluginDao on FinanceDatabase {
       );
     }
     return count;
+  }
+
+  /// Atomically deletes `(pluginId, key)` and writes the `syncChangelog`
+  /// tombstone inside the SAME Drift transaction (when sync policy allows).
+  /// Errors in changelog writing roll back the deletion rather than being swallowed.
+  Future<int> removePluginStorageKeyAtomic(
+    String pluginId,
+    String key, {
+    bool recordChangelog = true,
+  }) async {
+    final count = await transaction(() async {
+      final deleted = await (delete(pluginStorageEntries)
+            ..where(
+                (t) => t.pluginId.equals(pluginId) & t.storageKey.equals(key)))
+          .go();
+      if (deleted > 0 &&
+          recordChangelog &&
+          kEnableV2DeltaSync &&
+          FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+        await into(syncChangelog).insert(
+          V2ChangelogRecorder.buildPluginStorageDeleteCompanion(pluginId, key),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+      return deleted;
+    });
+    if (count > 0 &&
+        recordChangelog &&
+        FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+      V2ChangelogRecorder.notifyMutation();
+    }
+    return count;
+  }
+
+  /// Atomically stores `(pluginId, key, valueJson)` AND appends its
+  /// `syncChangelog` upsert op inside the SAME Drift transaction.
+  /// Unlike [setPluginStorageValue], changelog write errors are NOT swallowed.
+  Future<void> setPluginStorageValueAtomic(
+    String pluginId,
+    String key,
+    String valueJson, {
+    bool recordChangelog = true,
+  }) async {
+    final trimmedKey = key.trim();
+    if (trimmedKey.isEmpty ||
+        trimmedKey != key ||
+        key.length > kMaxPluginKeyLength) {
+      throw const PluginQuotaException(
+        'INVALID_KEY',
+        'Storage key must be non-empty, trimmed, and <= $kMaxPluginKeyLength characters.',
+      );
+    }
+
+    final int newBytes = utf8.encode(valueJson).length;
+    if (newBytes > kMaxPluginValueBytes) {
+      throw PluginQuotaException(
+        'VALUE_TOO_LARGE',
+        'Value size ($newBytes bytes) exceeds limit of $kMaxPluginValueBytes bytes.',
+      );
+    }
+
+    final int maxKeys = _maxKeysForPlugin(pluginId);
+    final int maxTotal = _maxTotalBytesForPlugin(pluginId);
+
+    await transaction(() async {
+      final existingRows = await (select(pluginStorageEntries)
+            ..where((t) => t.pluginId.equals(pluginId)))
+          .get();
+
+      int currentTotal = 0;
+      int existingKeyBytes = 0;
+      bool keyExists = false;
+      for (final row in existingRows) {
+        currentTotal += row.byteSize;
+        if (row.storageKey == key) {
+          keyExists = true;
+          existingKeyBytes = row.byteSize;
+        }
+      }
+
+      if (!keyExists && existingRows.length >= maxKeys) {
+        throw PluginQuotaException(
+          'KEY_LIMIT_EXCEEDED',
+          'Plugin cannot store more than $maxKeys keys.',
+        );
+      }
+
+      final int projectedTotal = currentTotal - existingKeyBytes + newBytes;
+      if (projectedTotal > maxTotal) {
+        throw PluginQuotaException(
+          'STORAGE_QUOTA_EXCEEDED',
+          'Projected storage ($projectedTotal bytes) exceeds limit of $maxTotal bytes.',
+        );
+      }
+
+      final now = DateTime.now();
+      await into(pluginStorageEntries).insertOnConflictUpdate(
+        PluginStorageEntriesCompanion(
+          pluginId: Value(pluginId),
+          storageKey: Value(key),
+          valueJson: Value(valueJson),
+          byteSize: Value(newBytes),
+          updatedAt: Value(now),
+        ),
+      );
+
+      if (recordChangelog &&
+          kEnableV2DeltaSync &&
+          FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+        final saved = await (select(pluginStorageEntries)
+              ..where((t) =>
+                  t.pluginId.equals(pluginId) & t.storageKey.equals(key)))
+            .getSingle();
+        await into(syncChangelog).insert(
+          V2ChangelogRecorder.buildPluginStorageUpsertCompanion(saved),
+          mode: InsertMode.insertOrReplace,
+        );
+      }
+    });
+
+    if (recordChangelog &&
+        FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+      V2ChangelogRecorder.notifyMutation();
+    }
   }
 
   Future<int> clearPluginStorage(String pluginId) async {
@@ -208,18 +355,20 @@ extension PluginDao on FinanceDatabase {
         }
       }
 
-      if (!keyExists && existingRows.length >= kMaxPluginKeys) {
-        throw const PluginQuotaException(
+      final int maxKeys = _maxKeysForPlugin(pluginId);
+      final int maxTotal = _maxTotalBytesForPlugin(pluginId);
+      if (!keyExists && existingRows.length >= maxKeys) {
+        throw PluginQuotaException(
           'KEY_LIMIT_EXCEEDED',
-          'Plugin cannot store more than $kMaxPluginKeys keys.',
+          'Plugin cannot store more than $maxKeys keys.',
         );
       }
 
       final int projectedTotal = currentTotal - existingKeyBytes + newBytes;
-      if (projectedTotal > kMaxPluginTotalBytes) {
+      if (projectedTotal > maxTotal) {
         throw PluginQuotaException(
           'STORAGE_QUOTA_EXCEEDED',
-          'Projected storage ($projectedTotal bytes) exceeds limit of $kMaxPluginTotalBytes bytes.',
+          'Projected storage ($projectedTotal bytes) exceeds limit of $maxTotal bytes.',
         );
       }
 

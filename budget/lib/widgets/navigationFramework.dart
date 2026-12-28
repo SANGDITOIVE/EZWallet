@@ -3,6 +3,7 @@ import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/theme/app_theme_tokens.dart';
 import 'package:budget/colors.dart';
 import 'package:budget/v2_features/home/ezwallet_tabs.dart';
+import 'package:budget/v2_features/finamap/pages/finamap_page.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
 import 'package:budget/v2_features/inbox_swipe/review_popup.dart';
 import 'package:budget/database/demoModeManager.dart';
@@ -413,6 +414,7 @@ class PageNavigationFrameworkState extends State<PageNavigationFramework> {
     CreditDebtTransactions(key: creditDebtTransactionsKey, isCredit: null), //17
     const SizedBox.shrink(), //18 (removed inboxReview tab)
     const EZwalletAnalyticsTab(), //19
+    const FinaMapPage(), //20
   ];
 
   late int currentPage = widget.widthSideNavigationBar <= 0

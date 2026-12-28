@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../v2_core/auth/auth_service.dart';
 import '../../v2_core/config/feature_flags.dart';
+import '../../v2_features/finamap/services/finamap_sync_policy.dart';
 import '../db/drift_delta_store.dart';
 import '../db/v2_db_provider.dart';
 import 'drive_sync_gateway.dart';
@@ -315,11 +316,58 @@ class DeltaSyncEngine {
     // so mid-sync user edits are never overwritten by an older snapshot.
     // Note: ignore ops already pending from failed MCP uploads in this pass so we
     // never spin-loop synchronously when the network is down.
-    final midFlightUnsynced = await localStore.getUnsyncedOps();
+    final rawMidFlightUnsynced = await localStore.getUnsyncedOps();
+    final midFlightUnsynced = FinaMapSyncPolicy.isDeltaSyncEnabled
+        ? rawMidFlightUnsynced
+        : rawMidFlightUnsynced
+            .where((op) =>
+                !FinaMapSyncPolicy.isFinaMapEntity(op.entityType, op.entityId))
+            .toList(growable: false);
+
+    // Filter out local FinaMap entities when Delta Sync for FinaMap is OFF,
+    // while preserving remote FinaMap entities during compaction.
+    final filteredLocalSnapshot = FinaMapSyncPolicy.isDeltaSyncEnabled
+        ? localSnapshot
+        : LedgerSnapshot(
+            version: localSnapshot.version,
+            compactedAt: localSnapshot.compactedAt,
+            lastHlc: localSnapshot.lastHlc,
+            entities: Map<String, SyncEntityRecord>.fromEntries(
+              localSnapshot.entities.entries.where((e) =>
+                  !FinaMapSyncPolicy.isFinaMapEntity(
+                    e.value.entityType,
+                    e.value.entityId,
+                  )),
+            ),
+          );
 
     // Merge local + remote snapshot entities + remote, freshly-pushed, and mid-flight ops via LWW
-    final baseMerged = _mergeSnapshots(localSnapshot, remoteSnapshot);
+    final baseMerged = _mergeSnapshots(filteredLocalSnapshot, remoteSnapshot);
     var finalMerged = baseMerged.applyOps([...remoteOps, ...pushedOps]);
+    if (!FinaMapSyncPolicy.isDeltaSyncEnabled) {
+      // Explicitly preserve remote FinaMap entries from remoteSnapshot + remoteOps
+      // verbatim so compaction on this disabled device never drops another device's data.
+      final remoteOnlyFinaMap = remoteSnapshot.applyOps(
+        remoteOps.where((op) =>
+            FinaMapSyncPolicy.isFinaMapEntity(op.entityType, op.entityId)),
+      );
+      final preservedEntities =
+          Map<String, SyncEntityRecord>.from(finalMerged.entities);
+      for (final entry in remoteOnlyFinaMap.entities.entries) {
+        if (FinaMapSyncPolicy.isFinaMapEntity(
+          entry.value.entityType,
+          entry.value.entityId,
+        )) {
+          preservedEntities[entry.key] = entry.value;
+        }
+      }
+      finalMerged = LedgerSnapshot(
+        version: finalMerged.version,
+        compactedAt: finalMerged.compactedAt,
+        lastHlc: finalMerged.lastHlc,
+        entities: preservedEntities,
+      );
+    }
     var safeLocalMerged = midFlightUnsynced.isEmpty
         ? finalMerged
         : finalMerged.applyOps(midFlightUnsynced);
@@ -497,7 +545,13 @@ class DeltaSyncEngine {
   }
 
   Future<List<DeltaOp>> _pushUnsyncedOps() async {
-    final unsynced = await localStore.getUnsyncedOps();
+    final allUnsynced = await localStore.getUnsyncedOps();
+    final unsynced = FinaMapSyncPolicy.isDeltaSyncEnabled
+        ? allUnsynced
+        : allUnsynced
+            .where((op) =>
+                !FinaMapSyncPolicy.isFinaMapEntity(op.entityType, op.entityId))
+            .toList(growable: false);
     if (unsynced.isEmpty) return const [];
     final pushed = <DeltaOp>[];
     final pushedIds = <String>[];

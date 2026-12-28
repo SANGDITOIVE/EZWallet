@@ -1,0 +1,7 @@
+{
+  "moduleId": "fina_map",
+  "minAppVersion": "5.34.0",
+  "regionsFile": "vn_34_provinces_qd19_2025.json",
+  "countriesFile": "world_countries.json",
+  "boundaryNote": "Danh mục 34 tỉnh/TP Việt Nam theo Quyết định 19/2025/QĐ-TTg (hiệu lực 01/07/2025). Chưa bao gồm đa giác diện tích m²."
+}

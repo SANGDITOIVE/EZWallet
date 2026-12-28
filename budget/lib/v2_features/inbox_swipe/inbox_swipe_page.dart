@@ -18,6 +18,9 @@ import '../../v2_core/widgets/v2_shimmer_and_empty.dart';
 import '../../v2_core/widgets/distortion_wave.dart';
 import '../../v2_core/widgets/vapour_dissolve.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
+import '../finamap/services/finamap_runtime.dart';
+import '../finamap/services/finamap_storage_repository.dart';
+import '../finamap/widgets/transaction_location_picker_block.dart';
 import '../receipt_ocr/share_intent_bridge.dart';
 import 'inbox_swipe_controller.dart';
 import 'quick_edit_sheet.dart';
@@ -219,7 +222,7 @@ class InboxSwipePage extends ConsumerWidget {
       ),
     );
     if (result == null) return;
-    await controller.editAndApprove(
+    final undo = await controller.editAndApprove(
       item,
       merchantOrTitle: result.merchantOrTitle,
       amountMinor: result.amountMinor,
@@ -228,6 +231,18 @@ class InboxSwipePage extends ConsumerWidget {
       categoryId: result.categoryId,
       isRefund: result.isRefund,
     );
+    if (FinaMapRuntime.instance.isLocationPickerAvailable) {
+      try {
+        if (result.finaMapPin != null && undo.createdTransactionPks.isNotEmpty) {
+          await TransactionLocationPickerBlock.persistLinkForTransaction(
+            transactionPk: undo.createdTransactionPks.first,
+            picked: result.finaMapPin,
+          );
+        }
+        await FinaMapStorageRepository(controller.db)
+            .removePendingHint(item.primary.id);
+      } catch (_) {}
+    }
     if (!context.mounted) return;
     if (DemoModeManager.isActive) {
       DemoTourController.instance.notifyEvent(DemoTourEvents.pendingApproved);

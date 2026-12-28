@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
 import '../../struct/settings.dart';
+import '../../v2_features/finamap/services/finamap_sync_policy.dart';
 import '../../v2_features/plugins/services/asset_pack_controllers.dart';
 import '../sync/delta_sync_engine.dart';
 import '../sync/hlc_clock.dart';
@@ -210,6 +211,7 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     }
     final pluginStorage = await db.select(db.pluginStorageEntries).get();
     for (final e in pluginStorage) {
+      if (!FinaMapSyncPolicy.shouldSyncPluginStorage(e.pluginId)) continue;
       await _appendIfCatalogChanged(
         snapshot: snapshot,
         clock: clock,
@@ -615,6 +617,7 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       );
     }
     for (final e in await db.select(db.pluginStorageEntries).get()) {
+      if (!FinaMapSyncPolicy.shouldSyncPluginStorage(e.pluginId)) continue;
       putUpsert(
         'plugin_storage',
         '${e.pluginId}::${e.storageKey}',
@@ -656,6 +659,20 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     };
     for (final entry in priorKeys.entries) {
       if (entities.containsKey(entry.key)) continue;
+      // When FinaMap Delta Sync is disabled on this device, NEVER emit delete
+      // tombstones for remote FinaMap entries — preserve them verbatim so other
+      // devices keep their data intact.
+      if (!FinaMapSyncPolicy.isDeltaSyncEnabled &&
+          FinaMapSyncPolicy.isFinaMapEntity(
+            entry.value.entityType,
+            entry.value.entityId,
+          )) {
+        if (previousRemoteSnapshot != null &&
+            previousRemoteSnapshot.entities.containsKey(entry.key)) {
+          entities[entry.key] = previousRemoteSnapshot.entities[entry.key]!;
+        }
+        continue;
+      }
       final hlc = clock.tick().serialize();
       lastHlc = hlc;
       entities[entry.key] = SyncEntityRecord(
@@ -2258,6 +2275,7 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             (sep >= 0 ? rec.entityId.substring(sep + 2) : ''))
         .toString();
     if (pluginId.isEmpty || key.isEmpty) return;
+    if (!FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) return;
     if (rec.deleted) {
       await (db.delete(db.pluginStorageEntries)
             ..where(

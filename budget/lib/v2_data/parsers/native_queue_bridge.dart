@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
 import '../../v2_core/ai/ai_notification_reviewer.dart';
+import '../../v2_features/finamap/services/finamap_automation_service.dart';
 import '../sync/v2_changelog_recorder.dart';
 import 'local_category_matcher.dart';
 import 'local_rule_learner.dart';
@@ -423,6 +424,24 @@ class NativeQueueBridge {
     }
 
     final linkedCount = await detectAndLinkTransferPairs();
+    // Capture durable FinaMap notification location hints (`np:<pendingId>`)
+    // strictly BEFORE `_drainNativeQueueUnlocked` calls `ackPendingNotifications`.
+    for (final rec in insertedRecords) {
+      try {
+        final persistedRow = await (db.select(db.pendingTransactions)
+              ..where((t) => t.id.equals(rec.pendingId)))
+            .getSingleOrNull();
+        if (persistedRow == null) continue;
+        await FinaMapAutomationService.captureNotificationLocationHintBeforeAck(
+          db: db,
+          pendingId: rec.pendingId,
+          queueId: rec.item.queueId,
+          direction: persistedRow.direction,
+          merchantOrTitle: persistedRow.merchantOrTitle,
+          snippet: persistedRow.sanitizedSnippet,
+        );
+      } catch (_) {}
+    }
     if (insertedCount > 0 || linkedCount > 0) {
       V2ChangelogRecorder.notifyMutation();
     }

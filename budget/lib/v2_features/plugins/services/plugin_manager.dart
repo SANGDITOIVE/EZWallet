@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
+import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
@@ -296,6 +297,12 @@ class PluginManager {
   }) async {
     final pkg = PluginPackageValidator.validateZipBytes(zipBytes);
     final manifest = pkg.manifest;
+    if (manifest.requiresOfficialSignature && !isOfficialSigned) {
+      throw const PluginInstallException(
+        'OFFICIAL_SIGNATURE_REQUIRED',
+        'Module tính năng hoặc plugin yêu cầu quyền vị trí bắt buộc phải có chữ ký chính thức ECDSA P-256 của EZWallet.',
+      );
+    }
     if (manifest.combinesNetworkAndLedgerRead && !isOfficialSigned) {
       throw const PluginInstallException(
         'COMBINED_NETWORK_LEDGER_FORBIDDEN',
@@ -413,6 +420,7 @@ class PluginManager {
     required bool deleteData,
   }) async {
     await AssetPackRuntime.handlePluginUninstalled(pluginId);
+    await FinaMapRuntime.instance.handlePluginUninstalled(pluginId);
     final rootDir = await getRootDir();
     await db.deleteInstalledPlugin(pluginId);
     final pluginDir = Directory(p.join(rootDir.path, pluginId));

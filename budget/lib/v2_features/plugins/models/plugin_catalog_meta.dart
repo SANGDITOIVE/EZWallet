@@ -136,6 +136,28 @@ class PluginCatalogMeta {
       usageNote:
           'Gợi ý tốt nhất cho tiếng Việt & số tiền lớn (hàng chục triệu đến hàng tỷ đồng).',
     ),
+    'fina-map': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.daily,
+      fallbackIcon: Icons.map_outlined,
+      shortTagline: 'Bản đồ chi tiêu, kéo ghim (Drag Pin) và khám phá ô pixel 34 tỉnh/TP VN.',
+      whatChanges: [
+        'Thêm tab FinaMap trong Tiện ích mở rộng (kéo-thả được ra thanh menu dưới).',
+        'Thêm mục Gắn địa điểm diễn ra giao dịch ở form thêm giao dịch, Quick Add và Tab Duyệt.',
+        'Đồng bộ Delta Sync có công tắc riêng; dữ liệu vị trí lưu theo từng thực thể và ô pixel cục bộ.',
+      ],
+      usageNote:
+          'Mặc định đồng bộ đa thiết bị được bật khi kích hoạt; có thể tắt riêng trong Cài đặt FinaMap. Sao lưu toàn bộ .sqlite vẫn gồm DB cục bộ.',
+      guide: PluginUsageGuide(
+        intro:
+            'FinaMap gắn chi tiêu với từng địa điểm thực tế và mở khóa bản đồ ô pixel theo hành trình khám phá của bạn.',
+        steps: [
+          'Mở tab FinaMap từ Tiện ích mở rộng hoặc kéo ra thanh menu chính.',
+          'Chạm giữ/kéo ghim trên bản đồ (Drag Pin) hoặc nhập tay khi ngoại tuyến để lưu địa điểm.',
+          'Gắn 1 hoặc nhiều giao dịch đã có vào địa điểm để xem tổng chi gộp đã xác nhận.',
+          'Bật phiên ghi khám phá ở tab Bản đồ và xem tiến độ mở ô theo ngày hoặc 34 tỉnh/TP VN.',
+        ],
+      ),
+    ),
     'split-bill-group': PluginCatalogMetaEntry(
       category: PluginStoreCategory.daily,
       fallbackIcon: Icons.receipt_long_rounded,

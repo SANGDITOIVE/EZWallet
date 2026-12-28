@@ -5112,20 +5112,38 @@ class FinanceDatabase extends _$FinanceDatabase {
   }
 
   //delete transaction given key
+  /// Optional hook invoked after transactions are deleted so feature modules
+  /// (e.g. FinaMap) can remove orphaned links / empty places without creating
+  /// circular package imports.
+  static Future<void> Function(FinanceDatabase db, List<String> txPks)?
+      onTransactionsDeleted;
+
   Future deleteTransaction(String transactionPk,
       {bool updateSharedEntry = true}) async {
     await createDeleteLog(DeleteLogType.Transaction, transactionPk);
-    return (delete(transactions)
+    final res = await (delete(transactions)
           ..where((t) => t.transactionPk.equals(transactionPk)))
         .go();
+    if (res > 0 && onTransactionsDeleted != null) {
+      try {
+        await onTransactionsDeleted!(this, [transactionPk]);
+      } catch (_) {}
+    }
+    return res;
   }
 
   Future deleteTransactions(List<String> transactionPks,
       {bool updateSharedEntry = true}) async {
     await createDeleteLogs(DeleteLogType.Transaction, transactionPks);
-    return (delete(transactions)
+    final res = await (delete(transactions)
           ..where((t) => t.transactionPk.isIn(transactionPks)))
         .go();
+    if (res > 0 && transactionPks.isNotEmpty && onTransactionsDeleted != null) {
+      try {
+        await onTransactionsDeleted!(this, transactionPks);
+      } catch (_) {}
+    }
+    return res;
   }
 
   Future forceDeleteBudgets(List<String> budgetPks) async {

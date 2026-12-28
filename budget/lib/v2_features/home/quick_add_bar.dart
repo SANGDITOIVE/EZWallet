@@ -16,6 +16,11 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/v2_core/brands/brand_catalog.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
+import 'package:budget/v2_features/finamap/services/finamap_automation_service.dart';
+import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
+import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
+import 'package:budget/v2_features/finamap/widgets/finamap_drag_pin_sheet.dart';
+import 'package:budget/v2_features/finamap/widgets/transaction_location_picker_block.dart';
 import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
@@ -2441,6 +2446,8 @@ class _CategoryFirstTransactionFormPageState
   final TextEditingController _notesCtrl = TextEditingController();
   final ShakeErrorController _amountShakeCtrl = ShakeErrorController();
   String? _selectedBrandId;
+  FinaMapPinResult? _selectedFinaMapPin;
+  String? _voiceLocationNotice;
 
   BudgetReoccurence _reoccurrence = BudgetReoccurence.monthly;
   bool _doesRepeat = false;
@@ -2478,6 +2485,41 @@ class _CategoryFirstTransactionFormPageState
       WidgetsBinding.instance.addPostFrameCallback((_) {
         DemoTourController.instance.notifyEvent(DemoTourEvents.txFormOpened);
       });
+    }
+    final voiceRaw = widget.voiceRawTranscript;
+    if (voiceRaw != null &&
+        voiceRaw.trim().isNotEmpty &&
+        FinaMapRuntime.instance.isLocationPickerAvailable) {
+      unawaited(() async {
+        try {
+          final places = await FinaMapStorageRepository(database).listPlaces();
+          final cue = FinaMapAutomationService.extractVenueHintFromText(
+            voiceRaw,
+            places,
+          );
+          if (!mounted) return;
+          if (cue.hasMatch) {
+            final p = cue.matchedPlace!;
+            setState(() {
+              _selectedFinaMapPin = FinaMapPinResult(
+                existingPlaceId: p.placeId,
+                name: p.name,
+                address: p.address,
+                lat: p.lat,
+                lng: p.lng,
+                brandId: p.brandId,
+                categoryTag: p.categoryTag,
+                source: 'voice',
+              );
+              _voiceLocationNotice = null;
+            });
+          } else if (cue.hasUnmatchedCue) {
+            setState(() {
+              _voiceLocationNotice = cue.unmatchedNotice;
+            });
+          }
+        } catch (_) {}
+      }());
     }
   }
 
@@ -2606,6 +2648,15 @@ class _CategoryFirstTransactionFormPageState
       );
 
       await database.createOrUpdateTransaction(tx, insert: true);
+      if (_selectedFinaMapPin != null &&
+          FinaMapRuntime.instance.isLocationPickerAvailable) {
+        try {
+          await TransactionLocationPickerBlock.persistLinkForTransaction(
+            transactionPk: tx.transactionPk,
+            picked: _selectedFinaMapPin,
+          );
+        } catch (_) {}
+      }
       final rawVoice = widget.voiceRawTranscript;
       if (rawVoice != null && rawVoice.trim().isNotEmpty) {
         unawaited(
@@ -2997,6 +3048,20 @@ class _CategoryFirstTransactionFormPageState
                   },
                 ),
                 const SizedBox(height: 10),
+                if (FinaMapRuntime.instance.isLocationPickerAvailable) ...[
+                  TransactionLocationPickerBlock(
+                    selected: _selectedFinaMapPin,
+                    initialSearchName: _nameCtrl.text.trim(),
+                    unmatchedHintNotice: _voiceLocationNotice,
+                    onChanged: (picked) {
+                      setState(() {
+                        _selectedFinaMapPin = picked;
+                        if (picked != null) _voiceLocationNotice = null;
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
 
                 // 7. MORE ^ expandable toggle
                 Center(
