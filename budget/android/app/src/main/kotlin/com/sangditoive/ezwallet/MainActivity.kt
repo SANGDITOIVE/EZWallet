@@ -616,6 +616,25 @@ class MainActivity : FlutterFragmentActivity() {
                         runOnUiThread { result.success(info) }
                     }
                 }
+                "forwardGeocode" -> {
+                    val query = call.argument<String>("query") ?: ""
+                    val llLat = call.argument<Double>("lowerLeftLat")
+                    val llLng = call.argument<Double>("lowerLeftLng")
+                    val urLat = call.argument<Double>("upperRightLat")
+                    val urLng = call.argument<Double>("upperRightLng")
+                    val maxResults = call.argument<Int>("maxResults") ?: 8
+                    FinaMapLocationManager.forwardGeocode(
+                        context = applicationContext,
+                        query = query,
+                        lowerLeftLat = llLat,
+                        lowerLeftLng = llLng,
+                        upperRightLat = urLat,
+                        upperRightLng = urLng,
+                        maxResults = maxResults
+                    ) { hits ->
+                        runOnUiThread { result.success(hits) }
+                    }
+                }
                 "getDeviceState" -> {
                     result.success(
                         FinaMapDeviceStore.snapshot(

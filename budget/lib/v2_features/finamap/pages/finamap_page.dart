@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show Point;
 
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/database/tables.dart';
@@ -7,7 +8,9 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
 import 'package:budget/v2_features/finamap/services/finamap_financial_service.dart';
+import 'package:budget/v2_features/finamap/services/finamap_fog_geometry.dart';
 import 'package:budget/v2_features/finamap/services/finamap_native_bridge.dart';
+import 'package:budget/v2_features/finamap/services/finamap_pin_icon_renderer.dart';
 import 'package:budget/v2_features/finamap/services/finamap_regions_service.dart';
 import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
@@ -20,8 +23,6 @@ import 'package:budget/v2_features/finamap/widgets/finamap_batch_create_sheet.da
 import 'package:budget/v2_features/finamap/widgets/finamap_batch_link_sheet.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_drag_pin_sheet.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_explore_tab.dart';
-import 'package:budget/v2_features/finamap/widgets/finamap_my_location_layer.dart';
-import 'package:budget/v2_features/finamap/widgets/finamap_pixel_layer.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_place_detail_sheet.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_replay_bar.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_settings_sheet.dart';
@@ -31,9 +32,8 @@ import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
 
 class FinaMapPage extends StatefulWidget {
   final bool showBackButton;
@@ -52,11 +52,26 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   static const String _bundledAssetPath = 'assets/plugins/fina_map.ezplugin';
   static const String kReviewUnmappedLabel = 'Giao dịch cần ghim lại địa điểm';
 
-  final MapController _mapController = MapController();
+  static const String _fogSourceId = 'finamap-fog-source';
+  static const String _fogLayerId = 'finamap-fog-layer';
+  static const String _rimSourceId = 'finamap-rim-source';
+  static const String _rimLayerId = 'finamap-rim-layer';
+  static const String _farTrailSourceId = 'finamap-far-trail-source';
+  static const String _farTrailLayerId = 'finamap-far-trail-layer';
+  static const String _placesSourceId = 'finamap-places-source';
+  static const String _placesIconLayerId = 'finamap-places-icon-layer';
+  static const String _placesLabelLayerId = 'finamap-places-label-layer';
+
+  MapLibreMapController? _mapController;
+  bool _styleLoaded = false;
+  bool _hasLocationPermission = false;
+  String _activeStyleKey = '';
+  final Set<String> _registeredPinImages = <String>{};
+  PluginThemeSnapshot? _lastTheme;
   late final FinaMapStorageRepository _repo;
 
   int _tabIndex = 0; // 0: Bản đồ, 1: Địa điểm, 2: Cần duyệt, 3: Khám phá
-  double _currentZoom = 14.0;
+  final double _currentZoom = 14.5;
   bool _loading = true;
   bool _reinstalling = false;
   bool _locating = false;
@@ -71,12 +86,9 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   String _placeSearchQuery = '';
   bool _syncDisclosed = true;
   bool _hideAmountsOnMap = false;
-  String _mapAttribution = FinaMapVectorMapService.fallbackAttribution;
 
-  // Live "My Location" state (dot + compass heading cone).
+  // Live "My Location" state (used for camera recenter & foreground auto-scratch).
   LatLng? _livePosition;
-  double _liveAccuracyMeters = 20.0;
-  double? _headingDeg;
   String? _lastAutoUnlockedCellKey;
 
   List<FinaMapPlace> _places = const [];
@@ -114,6 +126,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     _replayTimer?.cancel();
+    _mapController?.onFeatureTapped.remove(_onMapFeatureTapped);
     WidgetsBinding.instance.removeObserver(this);
     FinaMapRuntime.instance.state.removeListener(_onRuntimeChanged);
     FinaMapNativeBridge.attachFixListener(null);
@@ -156,32 +169,30 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   }
 
   Future<void> _startLivePreviewIfAllowed() async {
-    if (!FinaMapRuntime.instance.isLocationCaptureAllowed) return;
     final perm = await FinaMapNativeBridge.getPermissionStatus();
+    if (!mounted) return;
+    if (perm.hasAnyLocationPermission != _hasLocationPermission) {
+      setState(() => _hasLocationPermission = perm.hasAnyLocationPermission);
+    }
+    if (!FinaMapRuntime.instance.isLocationCaptureAllowed) return;
     if (!perm.hasAnyLocationPermission) return;
     await FinaMapNativeBridge.startLivePreview();
   }
 
   void _onLiveHeadingUpdate(double deg) {
-    if (!mounted) return;
-    setState(() => _headingDeg = deg);
+    // Native MapLibre MyLocationRenderMode.compass drives the heading cone on GPU.
   }
 
   void _onLivePreviewLocation(FinaMapRawFix fix) {
     if (!mounted) return;
     final nextPos = LatLng(fix.lat, fix.lng);
-    setState(() {
-      _livePosition = nextPos;
-      _liveAccuracyMeters = fix.accuracyMeters.clamp(5.0, 500.0);
-    });
+    _livePosition = nextPos;
 
     if (!_autoCenteredOnce && _places.where((p) => p.hasCoordinates).isEmpty) {
       _autoCenteredOnce = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        try {
-          _mapController.move(nextPos, 15.6);
-        } catch (_) {}
+        _animateCameraTo(nextPos, 15.6);
       });
     }
 
@@ -212,18 +223,27 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
       if (existing == null || cell.firstVisitedDay < existing.firstVisitedDay) {
         final updated = Map<String, FinaMapPixelCell>.from(_pixels);
         updated[key] = cell;
-        setState(() {
-          _pixels = updated;
-          if (_minDay == 0 || cell.firstVisitedDay < _minDay) {
-            _minDay = cell.firstVisitedDay;
-          }
-          if (cell.firstVisitedDay > _maxDay) {
-            _maxDay = cell.firstVisitedDay;
-            if (!_showReplay) _replayDay = _maxDay;
-          }
-        });
+        _pixels = updated;
+        if (_minDay == 0 || cell.firstVisitedDay < _minDay) {
+          _minDay = cell.firstVisitedDay;
+        }
+        if (cell.firstVisitedDay > _maxDay) {
+          _maxDay = cell.firstVisitedDay;
+          if (!_showReplay) _replayDay = _maxDay;
+        }
+        unawaited(_syncFogSources());
       }
     } catch (_) {}
+  }
+
+  void _animateCameraTo(LatLng target, double zoom) {
+    final controller = _mapController;
+    if (controller == null) return;
+    unawaited(
+      controller
+          .animateCamera(CameraUpdate.newLatLngZoom(target, zoom))
+          .catchError((_) => null),
+    );
   }
 
   Future<void> _recenterOnMyLocation() async {
@@ -233,6 +253,9 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
       var perm = await FinaMapNativeBridge.getPermissionStatus();
       if (!perm.hasAnyLocationPermission) {
         perm = await FinaMapNativeBridge.requestForegroundPermission();
+      }
+      if (mounted && perm.hasAnyLocationPermission != _hasLocationPermission) {
+        setState(() => _hasLocationPermission = perm.hasAnyLocationPermission);
       }
       if (!perm.hasAnyLocationPermission) {
         if (mounted) {
@@ -256,7 +279,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
       }
       if (target != null) {
         _autoCenteredOnce = true;
-        _mapController.move(target, 16.0);
+        _animateCameraTo(target, 16.0);
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -372,6 +395,9 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         }
         _loading = false;
       });
+      if (_lastTheme != null) {
+        unawaited(_syncMapSources(_lastTheme!));
+      }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -456,6 +482,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         _replayTimer?.cancel();
       }
     });
+    unawaited(_syncFogSources());
   }
 
   void _toggleReplayPlay() {
@@ -485,6 +512,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         return;
       }
       setState(() => _replayDay++);
+      unawaited(_syncFogSources());
     });
   }
 
@@ -544,7 +572,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     }
     await _loadData();
     if (result.hasCoordinates && mounted && _tabIndex == 0) {
-      _mapController.move(LatLng(result.lat!, result.lng!), 16.0);
+      _animateCameraTo(LatLng(result.lat!, result.lng!), 16.0);
     }
   }
 
@@ -582,7 +610,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     await _loadData();
     if (mounted && saved.hasCoordinates) {
       setState(() => _tabIndex = 0);
-      _mapController.move(LatLng(saved.lat!, saved.lng!), 16.0);
+      _animateCameraTo(LatLng(saved.lat!, saved.lng!), 16.0);
     }
   }
 
@@ -662,9 +690,8 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         unawaited(_loadData());
       },
       onClearLocalCache: () {
-        setState(() {
-          _pixels = const {};
-        });
+        FinaMapPinIconRenderer.clearCache();
+        unawaited(_loadData());
       },
     );
     if (mounted) {
@@ -715,7 +742,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
                     onJumpToRegion: (region) {
                       setState(() => _tabIndex = 0);
                       WidgetsBinding.instance.addPostFrameCallback((_) {
-                        _mapController.move(
+                        _animateCameraTo(
                           LatLng(region.lat, region.lng),
                           region.type == 'vn_province' ? 9.5 : 5.0,
                         );
@@ -920,7 +947,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'FinaMap đồng bộ qua Google Drive Delta Sync (có thể tắt trong Cài đặt).',
+              'Dữ liệu FinaMap đang đồng bộ trên thiết bị của bạn.',
               style: TextStyle(fontSize: 11.2, color: t.textPrimary),
             ),
           ),
@@ -947,62 +974,280 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     );
   }
 
+  void _onMapCreated(MapLibreMapController controller) {
+    _mapController = controller;
+    controller.onFeatureTapped.add(_onMapFeatureTapped);
+  }
+
+  void _onMapFeatureTapped(
+    dynamic id,
+    Point<double> point,
+    LatLng coordinates,
+  ) {
+    final targetId = id?.toString() ?? '';
+    if (targetId.isEmpty) return;
+    FinaMapPlace? matched;
+    for (final p in _places) {
+      if (p.placeId == targetId && !p.deleted) {
+        matched = p;
+        break;
+      }
+    }
+    if (matched != null && mounted) {
+      unawaited(_openPlaceDetail(matched));
+    }
+  }
+
+  Future<void> _onStyleLoaded(PluginThemeSnapshot t) async {
+    final controller = _mapController;
+    if (controller == null || !mounted) return;
+
+    _lastTheme = t;
+    _registeredPinImages.clear();
+
+    final fogHex = FinaMapVectorMapService.cssHex(
+      t.isDark
+          ? Color.lerp(t.bgBase, t.info, 0.10)!
+          : Color.lerp(t.bgElevated, t.info, 0.24)!,
+    );
+    final fogOpacity = t.isDark ? 0.56 : 0.42;
+    final rimHex = FinaMapVectorMapService.cssHex(
+      t.isDark ? t.accent : t.info,
+    );
+
+    final fogData = _buildFogData();
+    final placesData = FinaMapPinIconRenderer.buildPlacesFeatureCollection(
+      places: _places,
+      spendingByPlace: _spendingByPlace,
+      theme: t,
+      primaryCurrency: _primaryCurrency,
+      hideAmounts: _hideAmountsOnMap,
+    );
+
+    try {
+      await _ensurePinImages(controller, t);
+
+      await controller.addGeoJsonSource(
+        _fogSourceId,
+        fogData.fogFeatureCollection,
+      );
+      await controller.addFillLayer(
+        _fogSourceId,
+        _fogLayerId,
+        FillLayerProperties(
+          fillColor: fogHex,
+          fillOpacity: fogOpacity,
+          fillAntialias: true,
+        ),
+        enableInteraction: false,
+      );
+
+      await controller.addGeoJsonSource(
+        _rimSourceId,
+        fogData.rimFeatureCollection,
+      );
+      await controller.addLineLayer(
+        _rimSourceId,
+        _rimLayerId,
+        LineLayerProperties(
+          lineColor: rimHex,
+          lineOpacity: t.isDark ? 0.48 : 0.55,
+          lineJoin: 'round',
+          lineCap: 'round',
+          lineWidth: const <dynamic>[
+            'interpolate',
+            <dynamic>['linear'],
+            <dynamic>['zoom'],
+            10,
+            1.4,
+            15,
+            2.4,
+            18,
+            3.0,
+          ],
+        ),
+        enableInteraction: false,
+      );
+
+      await controller.addGeoJsonSource(
+        _farTrailSourceId,
+        fogData.farTrailFeatureCollection,
+      );
+      await controller.addCircleLayer(
+        _farTrailSourceId,
+        _farTrailLayerId,
+        CircleLayerProperties(
+          circleRadius: 3.5,
+          circleColor: FinaMapVectorMapService.cssHex(t.accent),
+          circleOpacity: 0.72,
+          circleStrokeColor: FinaMapVectorMapService.cssHex(t.surface),
+          circleStrokeWidth: 1.0,
+        ),
+        maxzoom: 12.2,
+        enableInteraction: false,
+      );
+
+      await controller.addGeoJsonSource(
+        _placesSourceId,
+        placesData,
+        promoteId: 'placeId',
+      );
+      await controller.addSymbolLayer(
+        _placesSourceId,
+        _placesIconLayerId,
+        const SymbolLayerProperties(
+          iconImage: <dynamic>['get', 'iconImage'],
+          iconSize: 0.52,
+          iconAllowOverlap: true,
+          iconIgnorePlacement: true,
+        ),
+        enableInteraction: true,
+      );
+      await controller.addSymbolLayer(
+        _placesSourceId,
+        _placesLabelLayerId,
+        SymbolLayerProperties(
+          textField: const <dynamic>['get', 'label'],
+          textFont: const <String>['Noto Sans Bold'],
+          textSize: 11.5,
+          textOffset: const <double>[0, 1.85],
+          textAnchor: 'top',
+          textColor: FinaMapVectorMapService.cssHex(t.textPrimary),
+          textHaloColor: FinaMapVectorMapService.cssHex(t.surface),
+          textHaloWidth: 1.8,
+          textMaxWidth: 12.0,
+        ),
+        minzoom: 15.0,
+        enableInteraction: true,
+      );
+
+      if (mounted) _styleLoaded = true;
+    } catch (_) {
+      // Ignore transient errors if the map view was disposed mid-setup.
+    }
+  }
+
+  FinaMapFogGeoJson _buildFogData() {
+    final mappedPts = _places
+        .where((p) => p.hasCoordinates && !p.deleted)
+        .map((p) => (lat: p.lat!, lng: p.lng!));
+    return FinaMapFogGeometry.build(
+      cells: _pixels.values,
+      maxReplayDay: _showReplay ? _replayDay : null,
+      pinnedPoints: mappedPts,
+    );
+  }
+
+  Future<void> _ensurePinImages(
+    MapLibreMapController controller,
+    PluginThemeSnapshot t,
+  ) async {
+    final needed = <(String key, String? brandId)>{};
+    needed.add((
+      FinaMapPinIconRenderer.imageKeyForPlace(
+        FinaMapPlace(
+          placeId: '',
+          name: '',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+        ),
+        t,
+      ),
+      null,
+    ));
+    for (final p in _places) {
+      if (!p.hasCoordinates || p.deleted) continue;
+      final key = FinaMapPinIconRenderer.imageKeyForPlace(p, t);
+      if (!_registeredPinImages.contains(key)) {
+        needed.add((key, p.brandId));
+      }
+    }
+    for (final entry in needed) {
+      if (_registeredPinImages.contains(entry.$1)) continue;
+      final bytes = await FinaMapPinIconRenderer.renderPinBytes(
+        brandId: entry.$2,
+        theme: t,
+      );
+      if (bytes.isNotEmpty) {
+        await controller.addImage(entry.$1, bytes);
+        _registeredPinImages.add(entry.$1);
+      }
+    }
+  }
+
+  Future<void> _syncFogSources() async {
+    final controller = _mapController;
+    if (controller == null || !_styleLoaded) return;
+    try {
+      final fogData = _buildFogData();
+      await controller.setGeoJsonSource(
+        _fogSourceId,
+        fogData.fogFeatureCollection,
+      );
+      await controller.setGeoJsonSource(
+        _rimSourceId,
+        fogData.rimFeatureCollection,
+      );
+      await controller.setGeoJsonSource(
+        _farTrailSourceId,
+        fogData.farTrailFeatureCollection,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _syncMapSources(PluginThemeSnapshot t) async {
+    final controller = _mapController;
+    if (controller == null || !_styleLoaded) return;
+    try {
+      await _syncFogSources();
+      await _ensurePinImages(controller, t);
+      final placesData = FinaMapPinIconRenderer.buildPlacesFeatureCollection(
+        places: _places,
+        spendingByPlace: _spendingByPlace,
+        theme: t,
+        primaryCurrency: _primaryCurrency,
+        hideAmounts: _hideAmountsOnMap,
+      );
+      await controller.setGeoJsonSource(_placesSourceId, placesData);
+    } catch (_) {}
+  }
+
   Widget _buildMapTab(PluginThemeSnapshot t, FinaMapRuntimeState runtime) {
     final mappedPlaces = _places.where((p) => p.hasCoordinates).toList();
-    final markers = _buildMarkers(t, mappedPlaces);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final controlBottom = bottomInset > 56 ? bottomInset - 2 : bottomInset + 14;
+    final styleKey = FinaMapVectorMapService.themeStyleFingerprint(t);
+    if (_activeStyleKey != styleKey) {
+      _activeStyleKey = styleKey;
+      _styleLoaded = false;
+      _lastTheme = t;
+    }
 
-    final fogColor = t.isDark
-        ? Color.lerp(t.bgBase, t.info, 0.10)!.withOpacity(0.56)
-        : Color.lerp(t.bgElevated, t.info, 0.24)!.withOpacity(0.42);
-    final rimColor =
-        t.isDark ? t.accent.withOpacity(0.38) : t.info.withOpacity(0.42);
+    final initialCenter = mappedPlaces.isNotEmpty
+        ? LatLng(mappedPlaces.first.lat!, mappedPlaces.first.lng!)
+        : (_livePosition ?? _defaultCenter);
 
     return Stack(
       children: [
-        FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            backgroundColor: t.bgBase,
-            initialCenter: mappedPlaces.isNotEmpty
-                ? LatLng(mappedPlaces.first.lat!, mappedPlaces.first.lng!)
-                : (_livePosition ?? _defaultCenter),
-            initialZoom: _currentZoom,
-            minZoom: 3,
-            maxZoom: 19,
-            onPositionChanged: (pos, _) {
-              final z = pos.zoom;
-              if (z != null && (z - _currentZoom).abs() >= 0.30 && mounted) {
-                setState(() => _currentZoom = z);
-              }
-            },
+        MapLibreMap(
+          key: ValueKey<String>('finamap_gl_$styleKey'),
+          styleString: FinaMapVectorMapService.buildMinimalStyleString(t),
+          initialCameraPosition: CameraPosition(
+            target: initialCenter,
+            zoom: _currentZoom,
           ),
-          children: [
-            FinaMapThemeHelper.buildBaseTileLayer(
-              t,
-              onAttributionChanged: (attr) {
-                if (mounted && attr != _mapAttribution) {
-                  setState(() => _mapAttribution = attr);
-                }
-              },
-            ),
-            FinaMapPixelLayer(
-              cells: _pixels.values,
-              maxReplayDay: _showReplay ? _replayDay : null,
-              fogColor: fogColor,
-              rimColor: rimColor,
-              livePosition: _livePosition,
-              pinnedPoints: mappedPlaces.map((p) => LatLng(p.lat!, p.lng!)),
-            ),
-            FinaMapMyLocationLayer(
-              position: _livePosition,
-              accuracyMeters: _liveAccuracyMeters,
-              headingDegrees: _headingDeg,
-              dotColor: t.info,
-            ),
-            MarkerLayer(markers: markers),
-          ],
+          minMaxZoomPreference: const MinMaxZoomPreference(3.0, 19.5),
+          annotationOrder: const <AnnotationType>[],
+          compassEnabled: false,
+          rotateGesturesEnabled: true,
+          tiltGesturesEnabled: false,
+          myLocationEnabled: _hasLocationPermission,
+          myLocationRenderMode: _hasLocationPermission
+              ? MyLocationRenderMode.compass
+              : MyLocationRenderMode.normal,
+          myLocationTrackingMode: MyLocationTrackingMode.none,
+          onMapCreated: _onMapCreated,
+          onStyleLoadedCallback: () => unawaited(_onStyleLoaded(t)),
         ),
 
         // Compact map attribution bottom-left.
@@ -1018,7 +1263,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
                 border: Border.all(color: t.borderSubtle, width: 0.5),
               ),
               child: Text(
-                _mapAttribution,
+                FinaMapVectorMapService.vectorAttribution,
                 style: TextStyle(fontSize: 9.5, color: t.textTertiary),
               ),
             ),
@@ -1088,7 +1333,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
               minDay: _minDay,
               maxDay: _maxDay,
               currentDay: _replayDay,
-              unlockedCount: FinaMapPixelLayer.filterByReplayDay(
+              unlockedCount: FinaMapFogGeometry.filterByReplayDay(
                 _pixels.values,
                 _replayDay,
               ).length,
@@ -1096,6 +1341,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
               speed: _replaySpeed,
               onDayChanged: (day) {
                 setState(() => _replayDay = day.clamp(_minDay, _maxDay));
+                unawaited(_syncFogSources());
               },
               onTogglePlay: _toggleReplayPlay,
               onCycleSpeed: _cycleReplaySpeed,
@@ -1104,169 +1350,6 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
           ),
       ],
     );
-  }
-
-  Widget _buildPlacePinWidget(PluginThemeSnapshot t, FinaMapPlace place) {
-    final showCaption = _currentZoom >= 15.2;
-    if (!showCaption) {
-      return GestureDetector(
-        onTap: () => _openPlaceDetail(place),
-        child: PlaceIconResolver.buildPlaceAvatar(
-          context: context,
-          place: place,
-          size: 36,
-        ),
-      );
-    }
-
-    final spending = _spendingByPlace[place.placeId];
-    final amount = spending?.grossExpensePrimary ?? 0;
-    final showAmount = !_hideAmountsOnMap && amount > 0;
-    final compactAmt = showAmount
-        ? FinaMapThemeHelper.formatCompactCurrency(
-            amount,
-            currency: _primaryCurrency,
-          )
-        : '';
-
-    return GestureDetector(
-      onTap: () => _openPlaceDetail(place),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          PlaceIconResolver.buildPlaceAvatar(
-            context: context,
-            place: place,
-            size: 34,
-          ),
-          const SizedBox(height: 3),
-          Container(
-            constraints: const BoxConstraints(maxWidth: 140),
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: t.surface.withOpacity(0.94),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: t.borderSubtle, width: 0.75),
-              boxShadow: <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withOpacity(t.isDark ? 0.30 : 0.10),
-                  blurRadius: 4,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
-            child: RichText(
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: t.textPrimary,
-                ),
-                children: <InlineSpan>[
-                  TextSpan(text: place.name),
-                  if (showAmount)
-                    TextSpan(
-                      text: ' · $compactAmt',
-                      style: TextStyle(
-                        color: t.expense,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: FinaMapThemeHelper.tabularNums,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Marker> _buildMarkers(
-    PluginThemeSnapshot t,
-    List<FinaMapPlace> mappedPlaces,
-  ) {
-    final showCaption = _currentZoom >= 15.2;
-    if (_currentZoom >= 14.0 || mappedPlaces.length <= 1) {
-      return mappedPlaces
-          .map(
-            (place) => Marker(
-              point: LatLng(place.lat!, place.lng!),
-              width: showCaption ? 148 : 44,
-              height: showCaption ? 64 : 44,
-              alignment: showCaption ? Alignment.topCenter : Alignment.center,
-              child: _buildPlacePinWidget(t, place),
-            ),
-          )
-          .toList(growable: false);
-    }
-
-    // Simple deterministic spatial grid clustering when zoom < 14.
-    final cellDeg =
-        _currentZoom >= 11 ? 0.02 : (_currentZoom >= 8 ? 0.15 : 1.0);
-    final buckets = <String, List<FinaMapPlace>>{};
-    for (final p in mappedPlaces) {
-      final bx = (p.lat! / cellDeg).floor();
-      final by = (p.lng! / cellDeg).floor();
-      final key = '$bx:$by';
-      buckets.putIfAbsent(key, () => <FinaMapPlace>[]).add(p);
-    }
-
-    final out = <Marker>[];
-    for (final group in buckets.values) {
-      if (group.length == 1) {
-        final place = group.first;
-        out.add(
-          Marker(
-            point: LatLng(place.lat!, place.lng!),
-            width: 44,
-            height: 44,
-            child: _buildPlacePinWidget(t, place),
-          ),
-        );
-      } else {
-        final avgLat =
-            group.fold<double>(0, (s, e) => s + e.lat!) / group.length;
-        final avgLng =
-            group.fold<double>(0, (s, e) => s + e.lng!) / group.length;
-        out.add(
-          Marker(
-            point: LatLng(avgLat, avgLng),
-            width: 40,
-            height: 40,
-            child: GestureDetector(
-              onTap: () {
-                _mapController.move(
-                  LatLng(avgLat, avgLng),
-                  (_currentZoom + 2.5).clamp(15.2, 17.0),
-                );
-              },
-              child: Container(
-                decoration: BoxDecoration(
-                  color: t.pillBg,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: t.surface, width: 2),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '${group.length}',
-                  style: TextStyle(
-                    color: t.pillFg,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: FinaMapThemeHelper.tabularNums,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      }
-    }
-    return out;
   }
 
   Widget _buildPlacesTab(PluginThemeSnapshot t) {

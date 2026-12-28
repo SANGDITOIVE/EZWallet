@@ -42,3 +42,7 @@
 # Keep Flutter plugin classes and local notifications receivers
 -keep class io.flutter.plugins.** { *; }
 -keep class com.dexterous.flutterlocalnotifications.** { *; }
+
+# Keep MapLibre GL Native SDK & Flutter plugin classes
+-keep class org.maplibre.** { *; }
+-dontwarn org.maplibre.**

@@ -262,4 +262,108 @@ object FinaMapLocationManager {
             }
         }
     }
+
+    /**
+     * Best-effort Android Geocoder forward search (backed by Google Play Services
+     * on standard Android devices — zero API key). Runs off the main thread.
+     */
+    fun forwardGeocode(
+        context: Context,
+        query: String,
+        lowerLeftLat: Double?,
+        lowerLeftLng: Double?,
+        upperRightLat: Double?,
+        upperRightLng: Double?,
+        maxResults: Int = 8,
+        callback: (List<Map<String, Any>>) -> Unit
+    ) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty() || !Geocoder.isPresent()) {
+            callback(emptyList())
+            return
+        }
+        val mainHandler = Handler(Looper.getMainLooper())
+        val limit = maxResults.coerceIn(1, 15)
+        val hasBounds = lowerLeftLat != null && lowerLeftLng != null &&
+            upperRightLat != null && upperRightLng != null
+
+        fun toMaps(list: List<android.location.Address>?): List<Map<String, Any>> {
+            if (list.isNullOrEmpty()) return emptyList()
+            val out = mutableListOf<Map<String, Any>>()
+            for (addr in list) {
+                if (!addr.hasLatitude() || !addr.hasLongitude()) continue
+                val fullAddr = addr.getAddressLine(0) ?: ""
+                val feature = (addr.featureName ?: "").trim()
+                val isBareNumber = feature.isNotEmpty() && feature.matches(Regex("^\\d+[A-Za-z/-]*$"))
+                val name = when {
+                    feature.isNotEmpty() && !isBareNumber -> feature
+                    !addr.thoroughfare.isNullOrBlank() -> addr.thoroughfare.trim()
+                    fullAddr.isNotEmpty() -> fullAddr.substringBefore(",").trim()
+                    else -> trimmed
+                }
+                out.add(
+                    mapOf(
+                        "name" to name,
+                        "address" to fullAddr,
+                        "lat" to addr.latitude,
+                        "lng" to addr.longitude,
+                        "countryCode" to (addr.countryCode ?: ""),
+                    )
+                )
+            }
+            return out
+        }
+
+        geocoderExecutor.execute {
+            try {
+                val geocoder = Geocoder(context, Locale("vi", "VN"))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    var delivered = false
+                    val listener = Geocoder.GeocodeListener { list ->
+                        if (delivered) return@GeocodeListener
+                        delivered = true
+                        val mapped = toMaps(list)
+                        mainHandler.post { callback(mapped) }
+                    }
+                    if (hasBounds) {
+                        geocoder.getFromLocationName(
+                            trimmed,
+                            limit,
+                            lowerLeftLat!!,
+                            lowerLeftLng!!,
+                            upperRightLat!!,
+                            upperRightLng!!,
+                            listener
+                        )
+                    } else {
+                        geocoder.getFromLocationName(trimmed, limit, listener)
+                    }
+                    mainHandler.postDelayed({
+                        if (!delivered) {
+                            delivered = true
+                            callback(emptyList())
+                        }
+                    }, 4000L)
+                } else {
+                    @Suppress("DEPRECATION")
+                    val list = if (hasBounds) {
+                        geocoder.getFromLocationName(
+                            trimmed,
+                            limit,
+                            lowerLeftLat!!,
+                            lowerLeftLng!!,
+                            upperRightLat!!,
+                            upperRightLng!!
+                        )
+                    } else {
+                        geocoder.getFromLocationName(trimmed, limit)
+                    }
+                    val mapped = toMaps(list)
+                    mainHandler.post { callback(mapped) }
+                }
+            } catch (_: Exception) {
+                mainHandler.post { callback(emptyList()) }
+            }
+        }
+    }
 }

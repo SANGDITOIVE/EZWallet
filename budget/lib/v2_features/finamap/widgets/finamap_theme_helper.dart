@@ -1,4 +1,3 @@
-import 'package:budget/v2_features/finamap/services/finamap_vector_map_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -58,16 +57,6 @@ class FinaMapThemeHelper {
       return '$sign${absVal.round()}$suffix';
     }
     return '$sign${absVal.toStringAsFixed(1).replaceAll('.', ',')}$suffix';
-  }
-
-  static Widget buildBaseTileLayer(
-    PluginThemeSnapshot t, {
-    ValueChanged<String>? onAttributionChanged,
-  }) {
-    return FinaMapBaseMapLayer(
-      theme: t,
-      onAttributionChanged: onAttributionChanged,
-    );
   }
 
   static BoxDecoration cardDecoration(PluginThemeSnapshot t) {

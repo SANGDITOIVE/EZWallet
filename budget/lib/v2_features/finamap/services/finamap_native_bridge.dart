@@ -229,6 +229,63 @@ class FinaMapNativeBridge {
     }
   }
 
+  static Future<
+      List<
+          ({
+            String name,
+            String address,
+            double lat,
+            double lng,
+            String countryCode,
+          })>> forwardGeocode({
+    required String query,
+    double? lowerLeftLat,
+    double? lowerLeftLng,
+    double? upperRightLat,
+    double? upperRightLng,
+    int maxResults = 8,
+  }) async {
+    if (!isSupportedPlatform || query.trim().isEmpty) {
+      return const [];
+    }
+    try {
+      final raw = await _channel.invokeMethod<List<Object?>>(
+        'forwardGeocode',
+        <String, dynamic>{
+          'query': query.trim(),
+          if (lowerLeftLat != null) 'lowerLeftLat': lowerLeftLat,
+          if (lowerLeftLng != null) 'lowerLeftLng': lowerLeftLng,
+          if (upperRightLat != null) 'upperRightLat': upperRightLat,
+          if (upperRightLng != null) 'upperRightLng': upperRightLng,
+          'maxResults': maxResults,
+        },
+      );
+      if (raw == null) return const [];
+      final out = <({
+        String name,
+        String address,
+        double lat,
+        double lng,
+        String countryCode,
+      })>[];
+      for (final item in raw.whereType<Map<Object?, Object?>>()) {
+        final lat = (item['lat'] as num?)?.toDouble();
+        final lng = (item['lng'] as num?)?.toDouble();
+        if (lat == null || lng == null) continue;
+        out.add((
+          name: (item['name'] ?? '').toString(),
+          address: (item['address'] ?? '').toString(),
+          lat: lat,
+          lng: lng,
+          countryCode: (item['countryCode'] ?? '').toString(),
+        ));
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   static Future<String> getOrCreateDeviceId() async {
     final status = await getPermissionStatus();
     return status.finamapDeviceId;

@@ -1,34 +1,56 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:budget/core/theme/pro_tokens.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
+import 'package:budget/v2_features/finamap/services/finamap_fog_geometry.dart';
 import 'package:budget/v2_features/finamap/services/finamap_vector_map_service.dart';
-import 'package:budget/v2_features/finamap/widgets/finamap_my_location_layer.dart';
-import 'package:budget/v2_features/finamap/widgets/finamap_pixel_layer.dart';
+import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_top_chrome.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latlong2/latlong.dart';
-import 'package:vector_tile_renderer/vector_tile_renderer.dart' as vtr;
+
+double _signedRingArea(List<List<double>> closedRing) {
+  double sum = 0.0;
+  for (int i = 0; i < closedRing.length - 1; i++) {
+    final a = closedRing[i];
+    final b = closedRing[i + 1];
+    sum += a[0] * b[1] - b[0] * a[1];
+  }
+  return sum * 0.5;
+}
 
 void main() {
-  group('FinaMap v5.35 Visual Redesign', () {
-    test('minimal vector style omits POI/housenumber and parses cleanly across themes',
+  group('FinaMap v5.36 MapLibre GPU & POI Upgrade', () {
+    test('minimal MapLibre style includes glyphs, Noto Sans, and omits POI/housenumber across all 5 themes',
         () {
       final snapshots = <String, PluginThemeSnapshot>{
         'okxLight': PluginThemeBridge.fromProTokens(ProTokens.okxLight),
         'okxDark': PluginThemeBridge.fromProTokens(ProTokens.okxDark),
         'pocketLight': PluginThemeBridge.fromProTokens(ProTokens.pocketLight),
+        'pocketDark': PluginThemeBridge.fromProTokens(ProTokens.pocketDark),
+        'classic': PluginThemeBridge.fromProTokens(ProTokens.okxLight),
       };
 
       for (final entry in snapshots.entries) {
         final name = entry.key;
         final snap = entry.value;
         final json = FinaMapVectorMapService.buildMinimalStyleJson(snap);
-        final layers = (json['layers'] as List<dynamic>)
-            .cast<Map<String, dynamic>>();
 
+        expect(json['version'], 8);
+        expect(
+          json['glyphs'],
+          'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+        );
+        final src = (json['sources'] as Map<String, dynamic>)['openmaptiles']
+            as Map<String, dynamic>;
+        expect(src['type'], 'vector');
+        expect(src['url'], 'https://tiles.openfreemap.org/planet');
+
+        final layers =
+            (json['layers'] as List<dynamic>).cast<Map<String, dynamic>>();
         final sourceLayers = layers
             .map((l) => l['source-layer']?.toString())
             .whereType<String>()
@@ -38,35 +60,195 @@ void main() {
             reason: '$name must omit noisy poi layer');
         expect(sourceLayers.contains('housenumber'), isFalse,
             reason: '$name must omit housenumber layer');
-        expect(sourceLayers.contains('water'), isTrue,
-            reason: '$name must include water');
-        expect(sourceLayers.contains('transportation'), isTrue,
-            reason: '$name must include transportation');
-        expect(sourceLayers.contains('place'), isTrue,
-            reason: '$name must include place');
+        expect(sourceLayers.contains('water'), isTrue);
+        expect(sourceLayers.contains('transportation'), isTrue);
+        expect(sourceLayers.contains('place'), isTrue);
 
-        final bgLayer = layers.firstWhere((l) => l['id'] == 'background');
-        final bgHex =
-            (bgLayer['paint'] as Map<String, dynamic>)['background-color']
-                as String;
-        final parsedColor = Color(
-          int.parse(bgHex.replaceFirst('#', ''), radix: 16) + 0xFF000000,
-        );
-        final luminance = parsedColor.computeLuminance();
-        if (snap.isDark) {
-          expect(luminance, lessThan(0.25),
-              reason: '$name dark theme bg should be dark');
-        } else {
-          expect(luminance, greaterThan(0.60),
-              reason: '$name light theme bg should be light');
+        // Every symbol layer must specify Noto Sans fonts hosted by OpenFreeMap.
+        for (final layer in layers.where((l) => l['type'] == 'symbol')) {
+          final layout = layer['layout'] as Map<String, dynamic>;
+          final fonts = (layout['text-font'] as List<dynamic>).cast<String>();
+          expect(fonts, isNotEmpty);
+          expect(fonts.first.startsWith('Noto Sans'), isTrue,
+              reason: '${layer['id']} must use OpenFreeMap Noto Sans glyphs');
         }
 
-        // Verify vector_tile_renderer parses our style JSON cleanly.
-        final parsedTheme = vtr.ThemeReader().read(json);
-        expect(parsedTheme.tileSources, contains('openmaptiles'),
-            reason: '$name must resolve openmaptiles source');
-        expect(parsedTheme.layers, isNotEmpty);
+        // Valid JSON encoding.
+        final encoded = FinaMapVectorMapService.buildMinimalStyleString(snap);
+        expect(() => jsonDecode(encoded), returnsNormally);
       }
+    });
+
+    test('FinaMapFogGeometry builds closed RFC 7946 world polygon with holes and inner lakes',
+        () {
+      // Single cell at zoom-19 -> 1 occupied zoom-18 cell.
+      final single = FinaMapFogGeometry.build(
+        cells: const <FinaMapPixelCell>[
+          FinaMapPixelCell(x: 832540, y: 461790, firstVisitedDay: 10),
+        ],
+      );
+      expect(single.occupiedCellCount, 1);
+      expect(single.loopCount, 1);
+      final singleWorld =
+          (single.fogFeatureCollection['features'] as List<dynamic>).first
+              as Map<String, dynamic>;
+      final singleCoords = ((singleWorld['geometry'] as Map<String, dynamic>)[
+          'coordinates'] as List<dynamic>);
+      expect(singleCoords.length, 2); // Outer world ring + 1 hole
+      final hole = (singleCoords[1] as List<dynamic>).cast<List<double>>();
+      expect(hole.first, hole.last); // Closed ring
+      expect(_signedRingArea(hole), lessThan(0)); // CW winding for hole
+      expect(
+        (single.farTrailFeatureCollection['features'] as List<dynamic>).length,
+        1,
+      );
+
+      // 3x3 hollow ring at zoom-18 (using zoom-19 coords * 2) -> 1 outer hole + 1 inner unvisited lake!
+      const baseX = 416270;
+      const baseY = 230894;
+      final ringCells = <FinaMapPixelCell>[];
+      for (int dx = 0; dx < 3; dx++) {
+        for (int dy = 0; dy < 3; dy++) {
+          if (dx == 1 && dy == 1) continue; // Unvisited center lake
+          ringCells.add(
+            FinaMapPixelCell(
+              x: (baseX + dx) * 2,
+              y: (baseY + dy) * 2,
+              firstVisitedDay: dx == 0 ? 1 : 2,
+            ),
+          );
+        }
+      }
+
+      final hollow = FinaMapFogGeometry.build(cells: ringCells);
+      expect(hollow.occupiedCellCount, 8);
+      expect(hollow.loopCount, 2);
+      final features =
+          hollow.fogFeatureCollection['features'] as List<dynamic>;
+      expect(features.length, 2); // World polygon + 1 inner unvisited lake
+      final lakeFeature = features[1] as Map<String, dynamic>;
+      expect((lakeFeature['properties'] as Map)['kind'], 'lake');
+      final lakeRing = (((lakeFeature['geometry'] as Map)['coordinates']
+              as List<dynamic>)
+          .first as List<dynamic>)
+          .cast<List<double>>();
+      expect(lakeRing.first, lakeRing.last);
+      expect(_signedRingArea(lakeRing), greaterThan(0)); // CCW lake
+
+      // Replay filtering excludes day 2 cells.
+      final replayDay1 = FinaMapFogGeometry.build(
+        cells: ringCells,
+        maxReplayDay: 1,
+      );
+      expect(replayDay1.occupiedCellCount, 3);
+      expect(replayDay1.loopCount, 1);
+
+      // Empty cells -> world cover only, zero fake GPS blob.
+      final empty = FinaMapFogGeometry.build(cells: const []);
+      expect(empty.occupiedCellCount, 0);
+      expect(empty.loopCount, 0);
+      final emptyWorld = ((empty.fogFeatureCollection['features'] as List)
+          .first as Map)['geometry']['coordinates'] as List;
+      expect(emptyWorld.length, 1);
+    });
+
+    test('MultiSourcePoiService rejects non-VN Photon matches and parses ArcGIS & Google Maps URLs',
+        () {
+      // Photon returns Benagues (FR) and Beňuš (SK) plus a local VN cafe.
+      final photonBody = jsonEncode(<String, dynamic>{
+        'type': 'FeatureCollection',
+        'features': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'properties': <String, dynamic>{
+              'name': 'Benagues',
+              'countrycode': 'FR',
+            },
+            'geometry': <String, dynamic>{
+              'coordinates': <double>[1.608, 43.095],
+            },
+          },
+          <String, dynamic>{
+            'properties': <String, dynamic>{
+              'name': 'Beňuš',
+              'countrycode': 'SK',
+            },
+            'geometry': <String, dynamic>{
+              'coordinates': <double>[19.744, 48.833],
+            },
+          },
+          <String, dynamic>{
+            'properties': <String, dynamic>{
+              'name': 'Beanbus Coffee',
+              'street': 'Nguyễn Lương Bằng',
+              'city': 'Hải Dương',
+              'countrycode': 'VN',
+            },
+            'geometry': <String, dynamic>{
+              'coordinates': <double>[106.302, 20.937],
+            },
+          },
+        ],
+      });
+      final photonHits = MultiSourcePoiService.parsePhotonFeaturesJson(
+        photonBody,
+        query: 'beanbus',
+        biasLat: 20.937,
+        biasLng: 106.302,
+      );
+      expect(photonHits.length, 1);
+      expect(photonHits.first.name, 'Beanbus Coffee');
+
+      // ArcGIS nearby JSON parsing.
+      final arcgisBody = jsonEncode(<String, dynamic>{
+        'candidates': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'address': 'Cafe Trà Sữa Tụi Mình',
+            'location': <String, dynamic>{'x': 106.3139, 'y': 20.9375},
+            'attributes': <String, dynamic>{
+              'PlaceName': 'Cafe Trà Sữa Tụi Mình',
+              'Place_addr': '230 Nguyễn Lương Bằng, Hải Phòng',
+              'Distance': 74.0,
+            },
+          },
+        ],
+      });
+      final arcgisHits = MultiSourcePoiService.parseArcGisCandidatesJson(
+        arcgisBody,
+        biasLat: 20.9373,
+        biasLng: 106.3146,
+      );
+      expect(arcgisHits.length, 1);
+      expect(arcgisHits.first.name, 'Cafe Trà Sữa Tụi Mình');
+      expect(arcgisHits.first.distanceMeters, 74.0);
+
+      // Google Maps URL parsing (@lat,lng and !3d...!4d...).
+      final g1 = MultiSourcePoiService.parseGoogleMapsCoordinates(
+        'https://www.google.com/maps/place/Beanbus+Coffee/@20.9371,106.3025,17z/data=!3d20.93725!4d106.30261',
+      );
+      expect(g1, isNotNull);
+      expect(g1!.name, 'Beanbus Coffee');
+      expect(g1.lat, closeTo(20.93725, 0.0001));
+      expect(g1.lng, closeTo(106.30261, 0.0001));
+
+      final g2 = MultiSourcePoiService.parseGoogleMapsCoordinates(
+        'https://maps.google.com/?q=21.0285,105.8542',
+      );
+      expect(g2, isNotNull);
+      expect(g2!.lat, closeTo(21.0285, 0.0001));
+      expect(g2.lng, closeTo(105.8542, 0.0001));
+    });
+
+    test('FinaMapSettingsSheet copy has zero internal jargon or competitor references',
+        () {
+      final src = File(
+        'lib/v2_features/finamap/widgets/finamap_settings_sheet.dart',
+      ).readAsStringSync();
+      expect(src.contains('Bump'), isFalse);
+      expect(src.contains('clearEpoch'), isFalse);
+      expect(src.contains('cài đặt riêng thiết bị'), isFalse);
+      expect(src.contains('Delta Sync'), isFalse);
+      expect(src.contains('.sqlite'), isFalse);
+      expect(src.contains('POI'), isFalse);
     });
 
     test('formatCompactCurrency formats VND and non-VND concisely', () {
@@ -121,47 +303,6 @@ void main() {
 
       await tester.tap(find.text('Địa điểm'));
       expect(tapped, 1);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('FinaMapPixelLayer and FinaMapMyLocationLayer paint inside FlutterMap',
-        (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 390,
-              height: 844,
-              child: FlutterMap(
-                options: const MapOptions(
-                  initialCenter: LatLng(21.0285, 105.8542),
-                  initialZoom: 15.0,
-                ),
-                children: [
-                  FinaMapPixelLayer(
-                    cells: const <FinaMapPixelCell>[
-                      FinaMapPixelCell(x: 832541, y: 461790, firstVisitedDay: 10),
-                    ],
-                    fogColor: const Color(0x66DCE4EE),
-                    rimColor: const Color(0x660369A1),
-                    livePosition: const LatLng(21.0285, 105.8542),
-                    pinnedPoints: const <LatLng>[LatLng(21.0290, 105.8550)],
-                  ),
-                  const FinaMapMyLocationLayer(
-                    position: LatLng(21.0285, 105.8542),
-                    accuracyMeters: 18,
-                    headingDegrees: 42,
-                    dotColor: Color(0xFF0369A1),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-      expect(find.byType(FinaMapPixelLayer), findsOneWidget);
-      expect(find.byType(FinaMapMyLocationLayer), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

@@ -89,9 +89,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Cần cấp quyền vị trí khi mở ứng dụng trước khi bật tự động cào ngầm.',
-          ),
+          content: Text('Cần cấp quyền vị trí trước khi bật ghi hành trình nền.'),
         ),
       );
       return;
@@ -105,11 +103,11 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
         builder: (ctx) => AlertDialog(
           backgroundColor: t.bgElevated2,
           title: Text(
-            'Cho phép vị trí "Luôn cho phép"',
+            'Cho phép vị trí nền',
             style: TextStyle(color: t.textPrimary, fontSize: 16),
           ),
           content: Text(
-            'Để tự động cào sáng các cung đường khi bạn tắt màn hình giống Bump, Android yêu cầu chọn quyền vị trí "Luôn cho phép" cho EZwallet. Chế độ này dùng tần suất tiết kiệm pin và luôn mặc định tắt trên thiết bị mới.',
+            'Chọn "Luôn cho phép" để tự động mở khóa bản đồ khi di chuyển.',
             style: TextStyle(color: t.textSecondary, fontSize: 13.5),
           ),
           actions: [
@@ -134,11 +132,11 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
           builder: (ctx) => AlertDialog(
             backgroundColor: t.bgElevated2,
             title: Text(
-              'Mở cài đặt quyền ứng dụng',
+              'Mở cài đặt quyền',
               style: TextStyle(color: t.textPrimary, fontSize: 16),
             ),
             content: Text(
-              'Trên Android 11+, bạn cần vào Cài đặt → Quyền → Vị trí → chọn "Luôn cho phép" thủ công.',
+              'Vào Quyền → Vị trí → chọn "Luôn cho phép".',
               style: TextStyle(color: t.textSecondary, fontSize: 13.5),
             ),
             actions: [
@@ -185,17 +183,12 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Tắt đồng bộ đa thiết bị FinaMap',
+                  'Tắt đồng bộ FinaMap',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: t.textPrimary,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Bạn muốn xử lý dữ liệu FinaMap đã có trên Google Drive Delta Sync như thế nào?',
-                  style: TextStyle(fontSize: 13.5, color: t.textSecondary),
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
@@ -208,7 +201,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                       shape: const StadiumBorder(),
                     ),
                     onPressed: () => Navigator.of(ctx).pop('keep'),
-                    child: const Text('Chỉ dừng trên máy này (giữ Drive)'),
+                    child: const Text('Chỉ tắt trên máy này'),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -221,7 +214,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                       shape: const StadiumBorder(),
                     ),
                     onPressed: () => Navigator.of(ctx).pop('delete'),
-                    child: const Text('Xóa FinaMap trên Drive Delta Sync'),
+                    child: const Text('Xóa dữ liệu trên đám mây'),
                   ),
                 ),
               ],
@@ -239,6 +232,42 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
 
     await FinaMapSyncPolicy.setDeltaSyncEnabled(true);
     if (mounted) setState(() => _deltaSyncEnabled = true);
+  }
+
+  Future<bool> _confirmDangerAction({
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    final t = FinaMapThemeHelper.of(context);
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: t.bgElevated2,
+        title: Text(
+          title,
+          style: TextStyle(color: t.textPrimary, fontSize: 16),
+        ),
+        content: Text(
+          message,
+          style: TextStyle(color: t.textSecondary, fontSize: 13.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Hủy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              confirmLabel,
+              style: TextStyle(color: t.expense, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+    return res == true;
   }
 
   Future<void> _setDevicePref(String key, bool value) async {
@@ -275,7 +304,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Cài đặt & Quyền riêng tư FinaMap',
+                'Cài đặt FinaMap',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
@@ -284,7 +313,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Bump-style automatic background scratch toggle (strictly device-local).
+              // Tracking & display options.
               Container(
                 decoration: FinaMapThemeHelper.cardDecoration(t),
                 child: Column(
@@ -292,7 +321,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                     SwitchListTile(
                       activeColor: t.accent,
                       title: Text(
-                        'Tự động cào bản đồ ngầm (kiểu Bump)',
+                        'Ghi hành trình nền',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -300,11 +329,10 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                         ),
                       ),
                       subtitle: Text(
-                        'Tự động mở khóa các cung đường khi bỏ điện thoại trong túi (dùng chế độ tiết kiệm pin). Mặc định tắt trên thiết bị mới / sau khi khôi phục sao lưu.',
+                        'Tự động mở bản đồ khi di chuyển',
                         style: TextStyle(
                           fontSize: 12,
                           color: t.textSecondary,
-                          height: 1.32,
                         ),
                       ),
                       value: _bgTrackingEnabled,
@@ -315,11 +343,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                       activeColor: t.accent,
                       title: Text(
                         'Ẩn số tiền trên bản đồ',
-                        style: TextStyle(fontSize: 13.5, color: t.textPrimary),
-                      ),
-                      subtitle: Text(
-                        'Chỉ hiện tên quán khi phóng to (cài đặt riêng thiết bị)',
-                        style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+                        style: TextStyle(fontSize: 14, color: t.textPrimary),
                       ),
                       value: _hideAmountsOnMap,
                       onChanged: (v) async {
@@ -332,50 +356,30 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
               ),
               const SizedBox(height: 12),
 
+              // Sync toggle.
               Container(
                 decoration: FinaMapThemeHelper.cardDecoration(t),
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      activeColor: t.accent,
-                      title: Text(
-                        'Đồng bộ đa thiết bị (Delta Sync) cho FinaMap',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: t.textPrimary,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'Khi tắt sẽ chặn cả tải lên lẫn tải xuống trên Delta Sync.',
-                        style: TextStyle(fontSize: 12, color: t.textSecondary),
-                      ),
-                      value: _deltaSyncEnabled,
-                      onChanged: _onToggleDeltaSync,
+                child: SwitchListTile(
+                  activeColor: t.accent,
+                  title: Text(
+                    'Đồng bộ FinaMap',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: t.textPrimary,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: t.warningSoft,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          'Lưu ý: Công tắc này chỉ tắt đồng bộ đa thiết bị (Delta Sync). Chức năng Sao lưu toàn bộ cơ sở dữ liệu (.sqlite) lên Google Drive vẫn bao gồm dữ liệu đang lưu trên máy.',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: t.warning,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
+                  subtitle: Text(
+                    'Đồng bộ dữ liệu địa điểm giữa các thiết bị',
+                    style: TextStyle(fontSize: 12, color: t.textSecondary),
+                  ),
+                  value: _deltaSyncEnabled,
+                  onChanged: _onToggleDeltaSync,
                 ),
               ),
               const SizedBox(height: 12),
+
+              // Smart suggestions.
               Container(
                 decoration: FinaMapThemeHelper.cardDecoration(t),
                 child: Column(
@@ -384,11 +388,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                       activeColor: t.accent,
                       title: Text(
                         'Gợi ý từ thông báo ngân hàng',
-                        style: TextStyle(fontSize: 13.5, color: t.textPrimary),
-                      ),
-                      subtitle: Text(
-                        'Lưu nháp gợi ý cục bộ trước khi duyệt (cài đặt riêng thiết bị)',
-                        style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+                        style: TextStyle(fontSize: 14, color: t.textPrimary),
                       ),
                       value: _suggestNoti,
                       onChanged: (v) async {
@@ -400,12 +400,8 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                     SwitchListTile(
                       activeColor: t.accent,
                       title: Text(
-                        'Gợi ý địa điểm khi nhập giọng nói',
-                        style: TextStyle(fontSize: 13.5, color: t.textPrimary),
-                      ),
-                      subtitle: Text(
-                        'So khớp cục bộ, không gửi danh sách quán lên AI đám mây',
-                        style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+                        'Gợi ý khi nhập giọng nói',
+                        style: TextStyle(fontSize: 14, color: t.textPrimary),
                       ),
                       value: _suggestVoice,
                       onChanged: (v) async {
@@ -417,6 +413,8 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                 ),
               ),
               const SizedBox(height: 12),
+
+              // Permissions & data management.
               Container(
                 decoration: FinaMapThemeHelper.cardDecoration(t),
                 child: Column(
@@ -428,15 +426,15 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                         color: t.textPrimary,
                       ),
                       title: Text(
-                        'Trạng thái quyền vị trí',
+                        'Quyền vị trí',
                         style: TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: t.textPrimary,
                         ),
                       ),
                       subtitle: Text(
-                        'Vị trí khi mở app: ${_permStatus.hasAnyLocationPermission ? "Đã cấp" : "Chưa"} · Vị trí ngầm (Luôn cho phép): ${_permStatus.backgroundGranted ? "Đã cấp" : "Chưa"}',
+                        'Khi mở app: ${_permStatus.hasAnyLocationPermission ? "Đã cấp" : "Chưa"} · Nền: ${_permStatus.backgroundGranted ? "Đã cấp" : "Chưa"}',
                         style: TextStyle(fontSize: 12, color: t.textSecondary),
                       ),
                       onTap: () async {
@@ -447,9 +445,15 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                     _dangerBtn(
                       t,
                       icon: EzLucide.rotateCcw,
-                      label: 'Xóa toàn bộ lịch sử vùng cào (tăng clearEpoch)',
+                      label: 'Xóa lịch sử vùng cào',
                       onTap: () async {
                         final nav = Navigator.of(context);
+                        final ok = await _confirmDangerAction(
+                          title: 'Xóa lịch sử vùng cào?',
+                          message: 'Các vùng bản đồ đã mở khóa sẽ bị đặt lại.',
+                          confirmLabel: 'Xóa',
+                        );
+                        if (!ok || !mounted) return;
                         await widget.repository.clearAllPixelHistory();
                         widget.onDataChanged?.call();
                         if (mounted) nav.pop();
@@ -459,9 +463,15 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                     _dangerBtn(
                       t,
                       icon: EzLucide.trash2,
-                      label: 'Xóa toàn bộ địa điểm & liên kết (giữ vùng cào)',
+                      label: 'Xóa tất cả địa điểm',
                       onTap: () async {
                         final nav = Navigator.of(context);
+                        final ok = await _confirmDangerAction(
+                          title: 'Xóa tất cả địa điểm?',
+                          message: 'Giao dịch tài chính vẫn được giữ nguyên.',
+                          confirmLabel: 'Xóa',
+                        );
+                        if (!ok || !mounted) return;
                         await widget.repository.clearAllPlacesAndLinks();
                         widget.onDataChanged?.call();
                         if (mounted) nav.pop();
@@ -475,8 +485,8 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                         color: t.textPrimary,
                       ),
                       title: Text(
-                        'Xóa bộ nhớ đệm POI / bản đồ cục bộ',
-                        style: TextStyle(fontSize: 13.5, color: t.textPrimary),
+                        'Xóa bộ nhớ đệm bản đồ',
+                        style: TextStyle(fontSize: 14, color: t.textPrimary),
                       ),
                       onTap: () {
                         widget.onClearLocalCache?.call();
@@ -503,7 +513,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
       leading: Icon(icon, size: 18, color: t.expense),
       title: Text(
         label,
-        style: TextStyle(fontSize: 13.5, color: t.expense),
+        style: TextStyle(fontSize: 14, color: t.expense),
       ),
       onTap: onTap,
     );

@@ -3,18 +3,19 @@ import 'dart:async';
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
 import 'package:budget/v2_features/finamap/services/finamap_native_bridge.dart';
+import 'package:budget/v2_features/finamap/services/finamap_vector_map_service.dart';
 import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
 import 'package:budget/v2_features/finamap/services/place_icon_resolver.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:uuid/uuid.dart';
 
 /// Result returned from [FinaMapDragPinSheet].
-/// `lat` and `lng` may be `null` when saving an unmapped offline place
-/// (*"Chưa xác định trên bản đồ"*).
+/// `lat` and `lng` may be `null` when saving an unmapped offline place.
 class FinaMapPinResult {
   final String? existingPlaceId;
   final String name;
@@ -54,15 +55,13 @@ class FinaMapPinResult {
   }
 }
 
-/// Bump Image 1 inspired check-in / pin / review sheet styled 100% with
-/// EZWallet theme tokens:
-/// - Top ~44%: interactive minimalist map with translucent zone circle,
-///   center pin dot, floating selected-place pill banner, optional subtitle hint,
-///   and circular close/GPS buttons.
-/// - Bottom ~56%: elevated rounded card with search bar + circular `+` button
-///   (toggles custom name/address form), nearby/matching place list with
-///   checkmark, circular Trash/Discard button + bold `"Thêm lên bản đồ"` CTA,
-///   plus offline fallback link (*"Lưu chưa có tọa độ"*).
+/// Interactive MapLibre check-in / pin / review sheet styled with EZWallet
+/// theme tokens:
+/// - Top ~46%: GPU vector map with translucent radius circle, floating
+///   selected-place pill, close & GPS buttons.
+/// - Bottom ~56%: search bar (supports Vietnamese POIs + Google Maps links) +
+///   `+` custom form toggle, 1-tap quick create when typing, nearby/matching
+///   places with distance, circular discard + primary CTA, and offline save.
 class FinaMapDragPinSheet extends StatefulWidget {
   final List<FinaMapPlace> savedPlaces;
   final String? initialPlaceId;
@@ -124,20 +123,23 @@ class FinaMapDragPinSheet extends StatefulWidget {
 class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
   static const LatLng _defaultCenter = LatLng(10.7769, 106.7009); // HCMC
 
-  final MapController _mapController = MapController();
+  MapLibreMapController? _mapController;
   final MultiSourcePoiService _poiService = MultiSourcePoiService();
   late final TextEditingController _nameCtrl;
   late final TextEditingController _addrCtrl;
   final TextEditingController _searchCtrl = TextEditingController();
 
   Timer? _debounce;
+  Timer? _nearbyDebounce;
   List<PoiSuggestion> _suggestions = const [];
   PoiSuggestion? _selectedPoi;
   String _resolvedHintAddress = '';
+  String _resolvedAreaHint = '';
   bool _searching = false;
   bool _locating = false;
   bool _showCustomForm = false;
   late LatLng _pinCenter;
+  LatLng? _lastNearbyCenter;
   bool _pinMoved = false;
 
   @override
@@ -167,14 +169,13 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     }
 
     _seedNearbyPlaces();
-    if (_pinMoved) {
-      unawaited(_loadReverseGeocodeHint(_pinCenter));
-    }
+    unawaited(_loadReverseGeocodeHint(_pinCenter));
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _nearbyDebounce?.cancel();
     _nameCtrl.dispose();
     _addrCtrl.dispose();
     _searchCtrl.dispose();
@@ -189,19 +190,17 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
       nearLng: _pinCenter.longitude,
     );
     _suggestions = local;
-    if (_pinMoved) {
-      unawaited(_fetchRemoteNearby(_pinCenter));
-    }
+    _lastNearbyCenter = _pinCenter;
+    unawaited(_fetchRemoteNearby(_pinCenter));
   }
 
   Future<void> _fetchRemoteNearby(LatLng center) async {
     try {
-      final hits = await _poiService.searchPlaces(
-        query: _nameCtrl.text.trim(),
+      final hits = await _poiService.fetchNearbySuggestions(
+        lat: center.latitude,
+        lng: center.longitude,
         savedPlaces: widget.savedPlaces,
-        biasLat: center.latitude,
-        biasLng: center.longitude,
-        allowRemote: true,
+        radiusMeters: 250,
       );
       if (!mounted || _searchCtrl.text.trim().isNotEmpty) return;
       if (hits.isNotEmpty) {
@@ -218,12 +217,54 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
       );
       if (!mounted || geo == null) return;
       if (geo.address.isNotEmpty) {
-        setState(() => _resolvedHintAddress = geo.address);
+        final parts = geo.address
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty && e.toLowerCase() != 'việt nam')
+            .toList();
+        final area = parts.length >= 2
+            ? parts.sublist(parts.length - 2).join(', ')
+            : (parts.isNotEmpty ? parts.last : '');
+        setState(() {
+          _resolvedHintAddress = geo.address;
+          _resolvedAreaHint = area;
+        });
       }
     } catch (_) {}
   }
 
+  void _onCameraIdle() {
+    final pos = _mapController?.cameraPosition?.target;
+    if (pos == null) return;
+    _pinCenter = pos;
+    if (!_pinMoved) {
+      setState(() => _pinMoved = true);
+    }
+
+    final prev = _lastNearbyCenter;
+    final movedMeters = prev == null
+        ? double.infinity
+        : MultiSourcePoiService.distanceMeters(
+            prev.latitude,
+            prev.longitude,
+            pos.latitude,
+            pos.longitude,
+          );
+    if (movedMeters >= 80) {
+      _lastNearbyCenter = pos;
+      _nearbyDebounce?.cancel();
+      _nearbyDebounce = Timer(const Duration(milliseconds: 550), () {
+        if (!mounted) return;
+        unawaited(_loadReverseGeocodeHint(pos));
+        if (_searchCtrl.text.trim().isEmpty) {
+          unawaited(_fetchRemoteNearby(pos));
+        }
+      });
+    }
+  }
+
   void _onSearchChanged(String raw) {
+    setState(() {}); // Update 1-tap quick-create tile immediately.
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 420), () async {
       final q = raw.trim();
@@ -238,6 +279,7 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
             nearLng: _pinCenter.longitude,
           );
         });
+        unawaited(_fetchRemoteNearby(_pinCenter));
         return;
       }
       setState(() => _searching = true);
@@ -246,6 +288,7 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
         savedPlaces: widget.savedPlaces,
         biasLat: _pinCenter.latitude,
         biasLng: _pinCenter.longitude,
+        areaHint: _resolvedAreaHint.isNotEmpty ? _resolvedAreaHint : null,
         allowRemote: true,
       );
       if (!mounted) return;
@@ -253,6 +296,27 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
         _suggestions = hits;
         _searching = false;
       });
+    });
+  }
+
+  void _applyQuickCreateFromQuery(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _nameCtrl.text = trimmed;
+      if (_addrCtrl.text.trim().isEmpty && _resolvedHintAddress.isNotEmpty) {
+        _addrCtrl.text = _resolvedHintAddress;
+      }
+      _selectedPoi = PoiSuggestion(
+        name: trimmed,
+        address: _addrCtrl.text.trim(),
+        lat: _pinCenter.latitude,
+        lng: _pinCenter.longitude,
+        source: 'manual',
+        brandId: PlaceIconResolver.matchBrandId(trimmed),
+      );
+      _showCustomForm = false;
     });
   }
 
@@ -291,11 +355,15 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     final next = LatLng(fix.lat, fix.lng);
     setState(() {
       _pinCenter = next;
+      _lastNearbyCenter = next;
       _pinMoved = true;
       _locating = false;
     });
-    _mapController.move(next, 16.8);
-
+    unawaited(
+      _mapController
+          ?.animateCamera(CameraUpdate.newLatLngZoom(next, 16.8))
+          .catchError((_) => null),
+    );
     unawaited(_loadReverseGeocodeHint(next));
     unawaited(_fetchRemoteNearby(next));
   }
@@ -309,8 +377,13 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
       _showCustomForm = false;
       if (s.hasCoordinates) {
         _pinCenter = LatLng(s.lat!, s.lng!);
+        _lastNearbyCenter = _pinCenter;
         _pinMoved = true;
-        _mapController.move(_pinCenter, 16.8);
+        unawaited(
+          _mapController
+              ?.animateCamera(CameraUpdate.newLatLngZoom(_pinCenter, 16.8))
+              .catchError((_) => null),
+        );
       }
     });
   }
@@ -320,7 +393,9 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     if (name.isEmpty) {
       setState(() => _showCustomForm = true);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng chọn quán hoặc nhập tên địa điểm.')),
+        const SnackBar(
+          content: Text('Vui lòng chọn quán hoặc nhập tên địa điểm.'),
+        ),
       );
       return;
     }
@@ -356,6 +431,11 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     final displayPlaceName = _nameCtrl.text.trim();
     final headerSub = widget.subtitleHint ??
         (_resolvedHintAddress.isNotEmpty ? _resolvedHintAddress : '');
+    final searchQuery = _searchCtrl.text.trim();
+    final showQuickCreate = searchQuery.isNotEmpty &&
+        !searchQuery.startsWith('http://') &&
+        !searchQuery.startsWith('https://');
+    final totalRows = _suggestions.length + (showQuickCreate ? 1 : 0);
 
     return Container(
       height: sheetH,
@@ -368,7 +448,7 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
       ),
       child: Stack(
         children: [
-          // Top ~46% interactive map area.
+          // Top ~46% interactive MapLibre GPU map area.
           Positioned(
             left: 0,
             right: 0,
@@ -376,27 +456,30 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
             height: sheetH * 0.48,
             child: Stack(
               children: [
-                FlutterMap(
-                  mapController: _mapController,
-                  options: MapOptions(
-                    backgroundColor: t.bgBase,
-                    initialCenter: _pinCenter,
-                    initialZoom: _pinMoved ? 16.5 : 13.5,
-                    onPositionChanged: (pos, hasGesture) {
-                      if (pos.center != null) {
-                        _pinCenter = pos.center!;
-                        if (hasGesture && !_pinMoved) {
-                          setState(() => _pinMoved = true);
-                        }
-                      }
-                    },
+                MapLibreMap(
+                  styleString:
+                      FinaMapVectorMapService.buildMinimalStyleString(t),
+                  initialCameraPosition: CameraPosition(
+                    target: _pinCenter,
+                    zoom: _pinMoved ? 16.5 : 13.5,
                   ),
-                  children: [
-                    FinaMapThemeHelper.buildBaseTileLayer(t),
-                  ],
+                  minMaxZoomPreference: const MinMaxZoomPreference(3.0, 19.5),
+                  annotationOrder: const <AnnotationType>[],
+                  trackCameraPosition: true,
+                  compassEnabled: false,
+                  rotateGesturesEnabled: true,
+                  tiltGesturesEnabled: false,
+                  gestureRecognizers: const <Factory<
+                      OneSequenceGestureRecognizer>>{
+                    Factory<EagerGestureRecognizer>(
+                      EagerGestureRecognizer.new,
+                    ),
+                  },
+                  onMapCreated: (c) => _mapController = c,
+                  onCameraIdle: _onCameraIdle,
                 ),
 
-                // Soft translucent radius circle + center dot (Bump Image 1).
+                // Soft translucent radius circle + center dot.
                 IgnorePointer(
                   child: Center(
                     child: CustomPaint(
@@ -551,7 +634,7 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
             ),
           ),
 
-          // Bottom ~56% elevated rounded card (Bump Image 1).
+          // Bottom ~56% elevated rounded card.
           Positioned(
             left: 0,
             right: 0,
@@ -600,10 +683,11 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
                                 fontSize: 14,
                               ),
                               decoration: InputDecoration(
-                                hintText: 'Tìm quán, địa điểm...',
+                                hintText:
+                                    'Tìm quán hoặc dán link Google Maps...',
                                 hintStyle: TextStyle(
                                   color: t.textTertiary,
-                                  fontSize: 14,
+                                  fontSize: 13.5,
                                 ),
                                 prefixIcon: Icon(
                                   EzLucide.search,
@@ -688,16 +772,16 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
 
                     if (_showCustomForm) _buildCustomForm(t),
 
-                    // Scrollable nearby & matching places list.
+                    // Scrollable nearby & matching places list (+ 1-tap create).
                     Expanded(
-                      child: _suggestions.isEmpty
+                      child: totalRows == 0
                           ? Center(
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 24,
                                 ),
                                 child: Text(
-                                  'Chưa có gợi ý quán gần đây. Chạm nút "+" để tự nhập tên địa điểm.',
+                                  'Chưa có gợi ý quán gần đây. Chạm "+" để tự nhập tên địa điểm.',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
                                     fontSize: 13,
@@ -711,12 +795,20 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
                                 horizontal: 14,
                                 vertical: 4,
                               ),
-                              itemCount: _suggestions.length,
+                              itemCount: totalRows,
                               separatorBuilder: (_, __) =>
                                   const SizedBox(height: 6),
-                              itemBuilder: (_, i) {
-                                final s = _suggestions[i];
+                              itemBuilder: (_, idx) {
+                                if (showQuickCreate && idx == 0) {
+                                  return _buildQuickCreateRow(t, searchQuery);
+                                }
+                                final s =
+                                    _suggestions[idx - (showQuickCreate ? 1 : 0)];
                                 final selected = _isSelected(s);
+                                final distText =
+                                    MultiSourcePoiService.formatDistance(
+                                  s.distanceMeters,
+                                );
                                 final previewPlace = FinaMapPlace(
                                   placeId: s.existingPlaceId ?? '',
                                   name: s.name,
@@ -786,6 +878,16 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
                                               EzLucide.checkCircle,
                                               size: 20,
                                               color: t.accent,
+                                            )
+                                          else if (distText.isNotEmpty)
+                                            Text(
+                                              distText,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: t.textTertiary,
+                                                fontFeatures: FinaMapThemeHelper
+                                                    .tabularNums,
+                                              ),
                                             ),
                                         ],
                                       ),
@@ -859,7 +961,7 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
                         ),
                         onPressed: () => _submit(includeCoordinates: false),
                         child: Text(
-                          'Lưu chưa có tọa độ (khi mất mạng / GPS)',
+                          'Lưu chưa có tọa độ',
                           style: TextStyle(
                             fontSize: 12,
                             color: t.textSecondary,
@@ -874,6 +976,47 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildQuickCreateRow(PluginThemeSnapshot t, String query) {
+    return Material(
+      color: t.bgElevated,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _applyQuickCreateFromQuery(query),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: t.accentSoft,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Icon(EzLucide.plus, size: 18, color: t.accent),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Dùng "$query" tại vị trí ghim này',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: t.accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
