@@ -1,9 +1,9 @@
 {
-  "versionCode": 2512,
-  "versionName": "5.34.1",
-  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.34.1%2B2512/ezwallet-5.34.1.2512.apk",
-  "sha256": "e262b78b2c97149195bb403d2b8f4300433852d4acd1c4cbefb1f74c78584752",
-  "changelog": "Cập nhật v5.34.1+2512: FinaMap chuyển sang OpenStreetMap miễn phí không cần API key (có dự phòng OSM France và bộ lọc màu Dark Mode) và làm bản đồ/danh sách thông suốt phía sau thanh điều hướng nổi.",
+  "versionCode": 2513,
+  "versionName": "5.35.0",
+  "apkUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.35.0%2B2513/ezwallet-5.35.0.2513.apk",
+  "sha256": "c529ed42e524cd50cd34fdd17ce1e1363cb6d33b234055ba81fff9e9c9e90a29",
+  "changelog": "Thiết kế lại FinaMap theo phong cách Bump tối giản:\n- Nền bản đồ vector tối giản (OpenFreeMap) tự nhuộm màu khớp 5 theme EZWallet, kèm fallback Esri Gray Canvas khi ngoại tuyến.\n- Lớp sương mù Fog-of-War cào mở bo tròn quanh đường đi, vị trí hiện tại và địa điểm đã ghim.\n- Chấm xanh vị trí của tôi kèm vòng độ chính xác, tia la bàn chỉ hướng và nút tâm ngắm quay về.\n- Bỏ nút Ghi phiên trên bản đồ; thêm tùy chọn Tự động cào bản đồ ngầm (kiểu Bump) mặc định tắt trong Cài đặt.\n- Bản đồ tràn viền 100% với thanh 4 tab nổi mờ viền và biển hiệu FinaMap nghiêng 3D tối giản.\n- Phóng to hiện tên quán & tổng chi tiêu ngay dưới icon địa điểm (có tùy chọn ẩn số tiền trong Cài đặt).\n- Làm mới thẻ Ghim / Duyệt địa điểm theo dạng thẻ nổi với vòng vùng vị trí, tìm kiếm và gợi ý quán lân cận.",
   "forceUpdate": false,
-  "publishedAt": "2026-12-28T14:32:32.660422Z"
+  "publishedAt": "2026-12-28T15:13:00.0007400Z"
 }

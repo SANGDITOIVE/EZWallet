@@ -17,7 +17,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.sangditoive.ezwallet.finamap.FinaMapBackgroundTracker
 import com.sangditoive.ezwallet.finamap.FinaMapDeviceStore
+import com.sangditoive.ezwallet.finamap.FinaMapLiveSensorManager
 import com.sangditoive.ezwallet.finamap.FinaMapLocationManager
 import com.sangditoive.ezwallet.finamap.FinaMapTrackingService
 import com.sangditoive.ezwallet.finamap.NativeLocationBufferStore
@@ -571,6 +573,36 @@ class MainActivity : FlutterFragmentActivity() {
                         FinaMapLocationManager.requestForegroundPermission(this)
                     }
                 }
+                "requestBackgroundPermission" -> {
+                    if (FinaMapLocationManager.hasBackgroundPermission(applicationContext)) {
+                        result.success(FinaMapLocationManager.getPermissionStatus(applicationContext))
+                    } else if (!FinaMapLocationManager.hasAnyLocationPermission(applicationContext)) {
+                        result.success(FinaMapLocationManager.getPermissionStatus(applicationContext))
+                    } else {
+                        pendingLocationPermResult = result
+                        FinaMapLocationManager.requestBackgroundPermission(this)
+                    }
+                }
+                "openAppLocationSettings" -> {
+                    FinaMapLocationManager.openAppLocationSettings(this)
+                    result.success(true)
+                }
+                "startLivePreview" -> {
+                    val started = FinaMapLiveSensorManager.start(
+                        context = applicationContext,
+                        onLocation = { fix ->
+                            runOnUiThread { fmChannel.invokeMethod("onLiveLocation", fix) }
+                        },
+                        onHeading = { deg ->
+                            runOnUiThread { fmChannel.invokeMethod("onHeadingUpdate", deg) }
+                        }
+                    )
+                    result.success(started)
+                }
+                "stopLivePreview" -> {
+                    FinaMapLiveSensorManager.stop()
+                    result.success(true)
+                }
                 "getCurrentLocation" -> {
                     val timeoutMs = call.argument<Number>("timeoutMs")?.toLong() ?: 6000L
                     FinaMapLocationManager.getCurrentLocation(applicationContext, timeoutMs) { loc ->
@@ -598,7 +630,8 @@ class MainActivity : FlutterFragmentActivity() {
                 "setBgTrackingEnabled" -> {
                     val enabled = call.argument<Boolean>("enabled") ?: false
                     FinaMapDeviceStore.setBgTrackingEnabled(applicationContext, enabled)
-                    result.success(true)
+                    val active = FinaMapBackgroundTracker.syncRegistration(applicationContext)
+                    result.success(active)
                 }
                 "startTrackingSession" -> {
                     val started = FinaMapTrackingService.start(applicationContext)
@@ -627,7 +660,9 @@ class MainActivity : FlutterFragmentActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == FinaMapLocationManager.REQUEST_CODE_LOCATION) {
+        if (requestCode == FinaMapLocationManager.REQUEST_CODE_LOCATION ||
+            requestCode == FinaMapLocationManager.REQUEST_CODE_BG_LOCATION
+        ) {
             val cb = pendingLocationPermResult
             pendingLocationPermResult = null
             cb?.success(FinaMapLocationManager.getPermissionStatus(applicationContext))
@@ -635,6 +670,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        FinaMapLiveSensorManager.stop()
         FinaMapTrackingService.onFixCaptured = null
         finamapChannel = null
         FinanceNotificationListener.detachChannel(nativeQueueChannel)
@@ -643,6 +679,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        FinaMapLiveSensorManager.stop()
         FinaMapTrackingService.onFixCaptured = null
         finamapChannel = null
         FinanceNotificationListener.detachChannel(nativeQueueChannel)

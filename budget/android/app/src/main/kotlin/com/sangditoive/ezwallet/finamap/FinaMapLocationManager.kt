@@ -4,15 +4,18 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.util.Locale
@@ -26,6 +29,7 @@ import java.util.concurrent.Executors
  */
 object FinaMapLocationManager {
     const val REQUEST_CODE_LOCATION = 42081
+    const val REQUEST_CODE_BG_LOCATION = 42083
     private val geocoderExecutor = Executors.newSingleThreadExecutor()
 
     fun hasFinePermission(context: Context): Boolean {
@@ -42,6 +46,14 @@ object FinaMapLocationManager {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    fun hasBackgroundPermission(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_BACKGROUND_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
     fun hasAnyLocationPermission(context: Context): Boolean {
         return hasFinePermission(context) || hasCoarsePermission(context)
     }
@@ -54,6 +66,7 @@ object FinaMapLocationManager {
         return mapOf(
             "fineGranted" to hasFinePermission(context),
             "coarseGranted" to hasCoarsePermission(context),
+            "backgroundGranted" to hasBackgroundPermission(context),
             "serviceRunning" to FinaMapTrackingService.isRunning,
             "finamapDeviceId" to (state["finamapDeviceId"] ?: ""),
             "recordingActive" to (state["recordingActive"] ?: false),
@@ -70,6 +83,28 @@ object FinaMapLocationManager {
             ),
             REQUEST_CODE_LOCATION
         )
+    }
+
+    fun requestBackgroundPermission(activity: Activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        ActivityCompat.requestPermissions(
+            activity,
+            arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+            REQUEST_CODE_BG_LOCATION
+        )
+    }
+
+    fun openAppLocationSettings(activity: Activity) {
+        try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", activity.packageName, null)
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(intent)
+        } catch (_: Exception) {
+        }
     }
 
     @SuppressLint("MissingPermission")

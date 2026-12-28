@@ -1,6 +1,6 @@
+import 'package:budget/v2_features/finamap/services/finamap_vector_map_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 
 /// Shared theme & formatting helpers for all native FinaMap views.
@@ -25,33 +25,49 @@ class FinaMapThemeHelper {
     return '$fmt $upper';
   }
 
-  static const String osmTileUrl =
-      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  static const String osmFallbackTileUrl =
-      'https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png';
+  /// Compact currency label for zoomed-in map pins (e.g. `45k đ`, `1,3tr đ`).
+  static String formatCompactCurrency(
+    double amount, {
+    String currency = 'VND',
+  }) {
+    final absVal = amount.abs();
+    final sign = amount < 0 ? '-' : '';
+    final upper = currency.trim().toUpperCase();
+    final suffix = (upper.isEmpty || upper == 'VND') ? ' đ' : ' $upper';
 
-  static const ColorFilter _darkMapColorFilter = ColorFilter.matrix(<double>[
-    -0.187, -0.629, -0.064, 0, 232,
-    -0.187, -0.629, -0.064, 0, 235,
-    -0.187, -0.629, -0.064, 0, 242,
-    0, 0, 0, 1, 0,
-  ]);
-
-  static Widget buildBaseTileLayer(PluginThemeSnapshot t) {
-    final Widget layer = TileLayer(
-      urlTemplate: osmTileUrl,
-      fallbackUrl: osmFallbackTileUrl,
-      subdomains: const <String>[],
-      maxNativeZoom: 19,
-      userAgentPackageName: 'com.sangditoive.ezwallet',
-    );
-    if (t.isDark) {
-      return ColorFiltered(
-        colorFilter: _darkMapColorFilter,
-        child: layer,
-      );
+    String fmtTrim(double v) {
+      final rounded = (v * 10).round() / 10.0;
+      if (rounded == rounded.roundToDouble()) {
+        return rounded.round().toString();
+      }
+      return rounded.toStringAsFixed(1).replaceAll('.', ',');
     }
-    return layer;
+
+    if (absVal >= 1000000000) {
+      return '$sign${fmtTrim(absVal / 1000000000)}tỷ$suffix';
+    }
+    if (absVal >= 1000000) {
+      return '$sign${fmtTrim(absVal / 1000000)}tr$suffix';
+    }
+    if (absVal >= 1000) {
+      final k = absVal / 1000;
+      final txt = k >= 10 ? k.round().toString() : fmtTrim(k);
+      return '$sign${txt}k$suffix';
+    }
+    if (absVal == absVal.roundToDouble()) {
+      return '$sign${absVal.round()}$suffix';
+    }
+    return '$sign${absVal.toStringAsFixed(1).replaceAll('.', ',')}$suffix';
+  }
+
+  static Widget buildBaseTileLayer(
+    PluginThemeSnapshot t, {
+    ValueChanged<String>? onAttributionChanged,
+  }) {
+    return FinaMapBaseMapLayer(
+      theme: t,
+      onAttributionChanged: onAttributionChanged,
+    );
   }
 
   static BoxDecoration cardDecoration(PluginThemeSnapshot t) {

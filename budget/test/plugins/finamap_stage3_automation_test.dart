@@ -203,11 +203,13 @@ void main() {
   });
 
   test(
-      'Stage 3.4: AndroidManifest excludes ACCESS_BACKGROUND_LOCATION and configures FinaMapTrackingService',
+      'Stage 3.4: AndroidManifest configures opt-in background auto-scratch and FinaMapTrackingService',
       () async {
     final manifest =
         await File('android/app/src/main/AndroidManifest.xml').readAsString();
-    expect(manifest.contains('ACCESS_BACKGROUND_LOCATION'), isFalse);
+    expect(manifest.contains('ACCESS_BACKGROUND_LOCATION'), isTrue);
+    expect(manifest.contains('FinaMapBackgroundLocationReceiver'), isTrue);
+    expect(manifest.contains('FinaMapBootReceiver'), isTrue);
     expect(manifest.contains('FOREGROUND_SERVICE_LOCATION'), isTrue);
     expect(manifest.contains('FinaMapTrackingService'), isTrue);
     expect(manifest.contains('foregroundServiceType="location"'), isTrue);

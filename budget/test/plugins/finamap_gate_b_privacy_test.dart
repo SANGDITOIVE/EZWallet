@@ -185,6 +185,8 @@ void main() {
         'finamap_device_delta_sync_enabled': false,
         'finamap_device_suggest_from_noti': true,
         'finamap_device_recording_active': true,
+        kFinaMapPrefHideAmountsOnMap: true,
+        kFinaMapPrefVectorTileUrl: 'https://tiles.openfreemap.org/planet/test/{z}/{x}/{y}.pbf',
         'theme': 'dark',
       });
       final prefs = await SharedPreferences.getInstance();
@@ -193,6 +195,8 @@ void main() {
       expect(exported.containsKey('finamap_device_delta_sync_enabled'), isFalse);
       expect(exported.containsKey('finamap_device_suggest_from_noti'), isFalse);
       expect(exported.containsKey('finamap_device_recording_active'), isFalse);
+      expect(exported.containsKey(kFinaMapPrefHideAmountsOnMap), isFalse);
+      expect(exported.containsKey(kFinaMapPrefVectorTileUrl), isFalse);
       expect(exported.containsKey('theme'), isTrue);
 
       // Verify restore also drops any injected finamap_device_* keys.
@@ -200,9 +204,13 @@ void main() {
       final freshPrefs = await SharedPreferences.getInstance();
       await restoreExtraSharedPreferences(freshPrefs, {
         'finamap_device_recording_active': {'t': 'b', 'v': true},
+        kFinaMapPrefHideAmountsOnMap: {'t': 'b', 'v': true},
+        kFinaMapPrefVectorTileUrl: {'t': 's', 'v': 'https://example.com/{z}/{x}/{y}.pbf'},
         'theme': {'t': 's', 'v': 'light'},
       });
       expect(freshPrefs.getBool('finamap_device_recording_active'), isNull);
+      expect(freshPrefs.getBool(kFinaMapPrefHideAmountsOnMap), isNull);
+      expect(freshPrefs.getString(kFinaMapPrefVectorTileUrl), isNull);
       expect(freshPrefs.getString('theme'), 'light');
     });
   });

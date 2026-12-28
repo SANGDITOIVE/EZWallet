@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 class FinaMapPermissionStatus {
   final bool fineGranted;
   final bool coarseGranted;
+  final bool backgroundGranted;
   final bool serviceRunning;
   final String finamapDeviceId;
   final bool recordingActive;
@@ -14,6 +15,7 @@ class FinaMapPermissionStatus {
   const FinaMapPermissionStatus({
     this.fineGranted = false,
     this.coarseGranted = false,
+    this.backgroundGranted = false,
     this.serviceRunning = false,
     this.finamapDeviceId = '',
     this.recordingActive = false,
@@ -26,6 +28,7 @@ class FinaMapPermissionStatus {
     return FinaMapPermissionStatus(
       fineGranted: map['fineGranted'] == true,
       coarseGranted: map['coarseGranted'] == true,
+      backgroundGranted: map['backgroundGranted'] == true,
       serviceRunning: map['serviceRunning'] == true,
       finamapDeviceId: (map['finamapDeviceId'] ?? '').toString(),
       recordingActive: map['recordingActive'] == true,
@@ -71,17 +74,99 @@ class FinaMapNativeBridge {
   static bool get isSupportedPlatform =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  static void attachFixListener(void Function(FinaMapRawFix fix)? onFix) {
+  static void Function(FinaMapRawFix fix)? _onFixCb;
+  static void Function(FinaMapRawFix fix)? _onLiveLocationCb;
+  static void Function(double headingDeg)? _onHeadingCb;
+
+  static void _ensureChannelHandler() {
     if (!isSupportedPlatform) return;
-    if (onFix == null) {
+    if (_onFixCb == null && _onLiveLocationCb == null && _onHeadingCb == null) {
       _channel.setMethodCallHandler(null);
       return;
     }
     _channel.setMethodCallHandler((call) async {
-      if (call.method == 'onLocationFix' && call.arguments is Map) {
-        onFix(FinaMapRawFix.fromMap(call.arguments as Map<Object?, Object?>));
+      switch (call.method) {
+        case 'onLocationFix':
+          if (call.arguments is Map && _onFixCb != null) {
+            _onFixCb!(
+                FinaMapRawFix.fromMap(call.arguments as Map<Object?, Object?>));
+          }
+          break;
+        case 'onLiveLocation':
+          if (call.arguments is Map && _onLiveLocationCb != null) {
+            _onLiveLocationCb!(
+                FinaMapRawFix.fromMap(call.arguments as Map<Object?, Object?>));
+          }
+          break;
+        case 'onHeadingUpdate':
+          if (call.arguments is num && _onHeadingCb != null) {
+            _onHeadingCb!((call.arguments as num).toDouble());
+          }
+          break;
       }
     });
+  }
+
+  static void attachFixListener(void Function(FinaMapRawFix fix)? onFix) {
+    _onFixCb = onFix;
+    _ensureChannelHandler();
+  }
+
+  static void attachLiveListeners({
+    void Function(FinaMapRawFix fix)? onLiveLocation,
+    void Function(double headingDeg)? onHeading,
+  }) {
+    _onLiveLocationCb = onLiveLocation;
+    _onHeadingCb = onHeading;
+    _ensureChannelHandler();
+  }
+
+  static Future<bool> startLivePreview() async {
+    if (!isSupportedPlatform) return false;
+    try {
+      return (await _channel.invokeMethod<bool>('startLivePreview')) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> stopLivePreview() async {
+    if (!isSupportedPlatform) return;
+    try {
+      await _channel.invokeMethod<bool>('stopLivePreview');
+    } catch (_) {}
+  }
+
+  static Future<FinaMapPermissionStatus> requestBackgroundPermission() async {
+    if (!isSupportedPlatform) return const FinaMapPermissionStatus();
+    try {
+      final raw = await _channel
+          .invokeMethod<Map<Object?, Object?>>('requestBackgroundPermission');
+      if (raw == null) return const FinaMapPermissionStatus();
+      return FinaMapPermissionStatus.fromMap(raw);
+    } catch (_) {
+      return const FinaMapPermissionStatus();
+    }
+  }
+
+  static Future<void> openAppLocationSettings() async {
+    if (!isSupportedPlatform) return;
+    try {
+      await _channel.invokeMethod<bool>('openAppLocationSettings');
+    } catch (_) {}
+  }
+
+  static Future<bool> setBgTrackingEnabled(bool enabled) async {
+    if (!isSupportedPlatform) return false;
+    try {
+      return (await _channel.invokeMethod<bool>(
+            'setBgTrackingEnabled',
+            <String, dynamic>{'enabled': enabled},
+          )) ==
+          true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<FinaMapPermissionStatus> getPermissionStatus() async {

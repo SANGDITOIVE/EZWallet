@@ -5,6 +5,7 @@ import 'package:budget/v2_features/finamap/services/finamap_native_bridge.dart';
 import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
 import 'package:budget/v2_features/finamap/services/finamap_sync_policy.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
+import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
 
 class FinaMapSettingsSheet extends StatefulWidget {
@@ -45,6 +46,8 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
   late bool _deltaSyncEnabled;
   bool _suggestNoti = true;
   bool _suggestVoice = true;
+  bool _hideAmountsOnMap = false;
+  bool _bgTrackingEnabled = false;
   FinaMapPermissionStatus _permStatus = const FinaMapPermissionStatus();
 
   @override
@@ -56,13 +59,110 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
           sharedPreferences.getBool(kFinaMapPrefSuggestFromNoti) ?? true;
       _suggestVoice =
           sharedPreferences.getBool(kFinaMapPrefSuggestFromVoiceOcr) ?? true;
+      _hideAmountsOnMap =
+          sharedPreferences.getBool(kFinaMapPrefHideAmountsOnMap) ?? false;
     } catch (_) {}
     _loadPermStatus();
   }
 
   Future<void> _loadPermStatus() async {
     final s = await FinaMapNativeBridge.getPermissionStatus();
-    if (mounted) setState(() => _permStatus = s);
+    if (!mounted) return;
+    setState(() {
+      _permStatus = s;
+      _bgTrackingEnabled = s.bgTrackingEnabled;
+    });
+  }
+
+  Future<void> _onToggleBgTracking(bool next) async {
+    if (!next) {
+      await FinaMapNativeBridge.setBgTrackingEnabled(false);
+      await _loadPermStatus();
+      return;
+    }
+
+    var perm = await FinaMapNativeBridge.getPermissionStatus();
+    if (!perm.hasAnyLocationPermission) {
+      perm = await FinaMapNativeBridge.requestForegroundPermission();
+    }
+    if (!perm.hasAnyLocationPermission) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Cần cấp quyền vị trí khi mở ứng dụng trước khi bật tự động cào ngầm.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (!perm.backgroundGranted) {
+      if (!mounted) return;
+      final t = FinaMapThemeHelper.of(context);
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: t.bgElevated2,
+          title: Text(
+            'Cho phép vị trí "Luôn cho phép"',
+            style: TextStyle(color: t.textPrimary, fontSize: 16),
+          ),
+          content: Text(
+            'Để tự động cào sáng các cung đường khi bạn tắt màn hình giống Bump, Android yêu cầu chọn quyền vị trí "Luôn cho phép" cho EZwallet. Chế độ này dùng tần suất tiết kiệm pin và luôn mặc định tắt trên thiết bị mới.',
+            style: TextStyle(color: t.textSecondary, fontSize: 13.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Để sau'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Tiếp tục'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true) return;
+
+      perm = await FinaMapNativeBridge.requestBackgroundPermission();
+      if (!perm.backgroundGranted) {
+        if (!mounted) return;
+        final openSettings = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: t.bgElevated2,
+            title: Text(
+              'Mở cài đặt quyền ứng dụng',
+              style: TextStyle(color: t.textPrimary, fontSize: 16),
+            ),
+            content: Text(
+              'Trên Android 11+, bạn cần vào Cài đặt → Quyền → Vị trí → chọn "Luôn cho phép" thủ công.',
+              style: TextStyle(color: t.textSecondary, fontSize: 13.5),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Đóng'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Mở cài đặt'),
+              ),
+            ],
+          ),
+        );
+        if (openSettings == true) {
+          await FinaMapNativeBridge.openAppLocationSettings();
+        }
+        await _loadPermStatus();
+        return;
+      }
+    }
+
+    await FinaMapNativeBridge.setBgTrackingEnabled(true);
+    await _loadPermStatus();
   }
 
   Future<void> _onToggleDeltaSync(bool next) async {
@@ -183,6 +283,55 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                 ),
               ),
               const SizedBox(height: 12),
+
+              // Bump-style automatic background scratch toggle (strictly device-local).
+              Container(
+                decoration: FinaMapThemeHelper.cardDecoration(t),
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      activeColor: t.accent,
+                      title: Text(
+                        'Tự động cào bản đồ ngầm (kiểu Bump)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Tự động mở khóa các cung đường khi bỏ điện thoại trong túi (dùng chế độ tiết kiệm pin). Mặc định tắt trên thiết bị mới / sau khi khôi phục sao lưu.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: t.textSecondary,
+                          height: 1.32,
+                        ),
+                      ),
+                      value: _bgTrackingEnabled,
+                      onChanged: _onToggleBgTracking,
+                    ),
+                    FinaMapThemeHelper.divider(t),
+                    SwitchListTile(
+                      activeColor: t.accent,
+                      title: Text(
+                        'Ẩn số tiền trên bản đồ',
+                        style: TextStyle(fontSize: 13.5, color: t.textPrimary),
+                      ),
+                      subtitle: Text(
+                        'Chỉ hiện tên quán khi phóng to (cài đặt riêng thiết bị)',
+                        style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+                      ),
+                      value: _hideAmountsOnMap,
+                      onChanged: (v) async {
+                        setState(() => _hideAmountsOnMap = v);
+                        await _setDevicePref(kFinaMapPrefHideAmountsOnMap, v);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+
               Container(
                 decoration: FinaMapThemeHelper.cardDecoration(t),
                 child: Column(
@@ -273,46 +422,58 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                 child: Column(
                   children: [
                     ListTile(
-                      leading: Icon(EzLucide.shieldCheck,
-                          size: 18, color: t.textPrimary),
+                      leading: Icon(
+                        EzLucide.shieldCheck,
+                        size: 18,
+                        color: t.textPrimary,
+                      ),
                       title: Text(
                         'Trạng thái quyền vị trí',
                         style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: t.textPrimary),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: t.textPrimary,
+                        ),
                       ),
                       subtitle: Text(
-                        'Chính xác: ${_permStatus.fineGranted ? "Đã cấp" : "Chưa"} · Tương đối: ${_permStatus.coarseGranted ? "Đã cấp" : "Chưa"} · Ghi phiên: ${_permStatus.serviceRunning ? "Đang chạy" : "Tắt"}',
+                        'Vị trí khi mở app: ${_permStatus.hasAnyLocationPermission ? "Đã cấp" : "Chưa"} · Vị trí ngầm (Luôn cho phép): ${_permStatus.backgroundGranted ? "Đã cấp" : "Chưa"}',
                         style: TextStyle(fontSize: 12, color: t.textSecondary),
                       ),
+                      onTap: () async {
+                        await FinaMapNativeBridge.openAppLocationSettings();
+                      },
                     ),
                     FinaMapThemeHelper.divider(t),
                     _dangerBtn(
                       t,
                       icon: EzLucide.rotateCcw,
-                      label: 'Xóa toàn bộ lịch sử ô pixel (tăng clearEpoch)',
+                      label: 'Xóa toàn bộ lịch sử vùng cào (tăng clearEpoch)',
                       onTap: () async {
+                        final nav = Navigator.of(context);
                         await widget.repository.clearAllPixelHistory();
                         widget.onDataChanged?.call();
-                        if (mounted) Navigator.of(context).pop();
+                        if (mounted) nav.pop();
                       },
                     ),
                     FinaMapThemeHelper.divider(t),
                     _dangerBtn(
                       t,
                       icon: EzLucide.trash2,
-                      label: 'Xóa toàn bộ địa điểm & liên kết (giữ pixel)',
+                      label: 'Xóa toàn bộ địa điểm & liên kết (giữ vùng cào)',
                       onTap: () async {
+                        final nav = Navigator.of(context);
                         await widget.repository.clearAllPlacesAndLinks();
                         widget.onDataChanged?.call();
-                        if (mounted) Navigator.of(context).pop();
+                        if (mounted) nav.pop();
                       },
                     ),
                     FinaMapThemeHelper.divider(t),
                     ListTile(
-                      leading:
-                          Icon(EzLucide.refreshCw, size: 18, color: t.textPrimary),
+                      leading: Icon(
+                        EzLucide.refreshCw,
+                        size: 18,
+                        color: t.textPrimary,
+                      ),
                       title: Text(
                         'Xóa bộ nhớ đệm POI / bản đồ cục bộ',
                         style: TextStyle(fontSize: 13.5, color: t.textPrimary),
@@ -333,7 +494,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
   }
 
   Widget _dangerBtn(
-    dynamic t, {
+    PluginThemeSnapshot t, {
     required IconData icon,
     required String label,
     required VoidCallback onTap,

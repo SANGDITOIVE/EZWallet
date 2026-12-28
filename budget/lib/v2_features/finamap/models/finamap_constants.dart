@@ -22,6 +22,10 @@ const String kFinaMapPrefSuggestOnCreate = 'finamap_device_suggest_on_create';
 const String kFinaMapPrefSuggestFromNoti = 'finamap_device_suggest_from_noti';
 const String kFinaMapPrefSuggestFromVoiceOcr =
     'finamap_device_suggest_from_voice_ocr';
+const String kFinaMapPrefHideAmountsOnMap = 'finamap_device_hide_amounts_on_map';
+const String kFinaMapPrefVectorTileUrl = 'finamap_device_vector_tile_url';
+const String kFinaMapPrefVectorTileFetchedAt =
+    'finamap_device_vector_tile_fetched_at';
 
 /// Web Mercator pixel grid configuration.
 /// At Z20, equatorial tile width is ~38.2m; across Vietnam (10°-21°N) it is
