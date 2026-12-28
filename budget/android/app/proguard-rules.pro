@@ -46,3 +46,4 @@
 # Keep MapLibre GL Native SDK & Flutter plugin classes
 -keep class org.maplibre.** { *; }
 -dontwarn org.maplibre.**
+-dontwarn com.google.android.gms.location.**

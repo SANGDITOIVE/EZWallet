@@ -198,6 +198,9 @@ class MainActivity : FlutterFragmentActivity() {
                 "consumePendingSharedImages" -> {
                     result.success(ShareIntentHandler.consumePending())
                 }
+                "consumePendingSharedTexts" -> {
+                    result.success(ShareIntentHandler.consumePendingTexts())
+                }
                 else -> result.notImplemented()
             }
         }

@@ -32,6 +32,11 @@
       <action android:name="android.intent.action.SENDTO" />
       <data android:scheme="smsto" />
     </intent>
+    <!-- If your app opens geo links (Google Maps) -->
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="geo" />
+    </intent>
     <!-- If your app sends emails -->
     <intent>
       <action android:name="android.intent.action.SEND" />
@@ -87,6 +92,11 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

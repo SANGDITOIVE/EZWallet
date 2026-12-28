@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
 import 'package:budget/v2_features/finamap/services/finamap_fog_geometry.dart';
 import 'package:budget/v2_features/finamap/services/finamap_vector_map_service.dart';
@@ -11,6 +12,8 @@ import 'package:budget/v2_features/finamap/widgets/finamap_top_chrome.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 double _signedRingArea(List<List<double>> closedRing) {
   double sum = 0.0;
@@ -236,6 +239,145 @@ void main() {
       expect(g2, isNotNull);
       expect(g2!.lat, closeTo(21.0285, 0.0001));
       expect(g2.lng, closeTo(105.8542, 0.0001));
+
+      // LAST !3d...!4d... pair must win over earlier nested pair and @lat,lng.
+      final gLastPin = MultiSourcePoiService.parseGoogleMapsCoordinates(
+        'https://www.google.com/maps/place/Beanbus/@20.9000,106.3000,15z/data=!3d20.9111!4d106.3111!8m2!3d20.93725!4d106.30261',
+      );
+      expect(gLastPin, isNotNull);
+      expect(gLastPin!.lat, closeTo(20.93725, 0.00001));
+      expect(gLastPin.lng, closeTo(106.30261, 0.00001));
+      expect(gLastPin.address, isEmpty);
+
+      // Extract URL from Android Google Maps share text & detect raw coordinates.
+      const shareText =
+          'Beanbus Coffee Lab\nhttps://maps.app.goo.gl/abcXYZ?g_st=aw';
+      expect(
+        MultiSourcePoiService.extractUrlFromText(shareText),
+        'https://maps.app.goo.gl/abcXYZ?g_st=aw',
+      );
+      expect(MultiSourcePoiService.looksLikeMapsLinkOrCoords(shareText), isTrue);
+      expect(
+        MultiSourcePoiService.looksLikeMapsLinkOrCoords(
+          'https://share.google/xyz123',
+        ),
+        isTrue,
+      );
+      final rawCoords =
+          MultiSourcePoiService.parseRawCoordinates('20.9373, 106.3146');
+      expect(rawCoords, isNotNull);
+      expect(rawCoords!.lat, closeTo(20.9373, 0.0001));
+      expect(rawCoords.lng, closeTo(106.3146, 0.0001));
+      expect(
+        MultiSourcePoiService.parseRawCoordinates('95.0, 106.3146'),
+        isNull,
+      );
+    });
+
+    test('MultiSourcePoiService parses Google Maps HTML metadata and multi-hop share links',
+        () async {
+      // HTML og:title with "Name · Address" + og:image staticmap center.
+      const htmlWithMeta = '''
+<html><head>
+<meta content="Beanbus Coffee Lab · 16 Hải Hưng, Hải Dương" property="og:title">
+<meta content="https://maps.google.com/maps/api/staticmap?center=20.93725%2C106.30261&amp;zoom=17" property="og:image">
+</head></html>
+''';
+      final parsedMeta = MultiSourcePoiService.parseGoogleMapsHtml(htmlWithMeta);
+      expect(parsedMeta, isNotNull);
+      expect(parsedMeta!.name, 'Beanbus Coffee Lab');
+      expect(parsedMeta.address, '16 Hải Hưng, Hải Dương');
+      expect(parsedMeta.lat, closeTo(20.93725, 0.0001));
+      expect(parsedMeta.lng, closeTo(106.30261, 0.0001));
+
+      // HTML APP_INITIALIZATION_STATE fallback when og:image absent.
+      const htmlInitState = '''
+<html><head><meta property="og:title" content="Google Maps"></head>
+<body><script>window.APP_INITIALIZATION_STATE=[[[1234,106.3146,20.9373],[0,0,0],[null,null,20.93735,106.31465]]];</script></body></html>
+''';
+      final parsedInit = MultiSourcePoiService.parseGoogleMapsHtml(
+        htmlInitState,
+        fallbackName: 'HiHi Kafe',
+      );
+      expect(parsedInit, isNotNull);
+      expect(parsedInit!.name, 'HiHi Kafe');
+      expect(parsedInit.lat, closeTo(20.93735, 0.00001));
+      expect(parsedInit.lng, closeTo(106.31465, 0.00001));
+
+      // Multi-hop redirect chain: share.google -> maps.app.goo.gl -> google.com/maps?ftid=... -> HTML.
+      final mockClient = MockClient((req) async {
+        final u = req.url.toString();
+        if (u.startsWith('https://share.google/')) {
+          return http.Response(
+            '',
+            302,
+            headers: const {'location': 'https://maps.app.goo.gl/hop2'},
+          );
+        }
+        if (u == 'https://maps.app.goo.gl/hop2') {
+          return http.Response(
+            '',
+            302,
+            headers: const {
+              'location':
+                  'https://www.google.com/maps?ftid=0x31359b:0x1234&entry=tts'
+            },
+          );
+        }
+        if (u.contains('ftid=0x31359b:0x1234')) {
+          return http.Response.bytes(
+            utf8.encode(htmlWithMeta),
+            200,
+            headers: const {'content-type': 'text/html; charset=utf-8'},
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final service = MultiSourcePoiService(
+        client: mockClient,
+        googlePlacesApiKeyProvider: () => null,
+      );
+      final resolved = await service.tryParseGoogleMapsUrl(
+        'Beanbus Coffee Lab\nhttps://share.google/abc123',
+      );
+      expect(resolved, isNotNull);
+      expect(resolved!.name, 'Beanbus Coffee Lab');
+      expect(resolved.address, '16 Hải Hưng, Hải Dương');
+      expect(resolved.lat, closeTo(20.93725, 0.0001));
+      expect(resolved.lng, closeTo(106.30261, 0.0001));
+    });
+
+    test('MultiSourcePoiService parses Google Places API (New) response & keeps key device-local',
+        () {
+      expect(
+        kFinaMapPrefGooglePlacesApiKey.startsWith(kFinaMapDevicePrefPrefix),
+        isTrue,
+      );
+
+      final placesBody = jsonEncode(<String, dynamic>{
+        'places': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'displayName': <String, dynamic>{'text': 'HiHi Kafe'},
+            'formattedAddress': 'TP. Hải Dương, Việt Nam',
+            'location': <String, dynamic>{
+              'latitude': 20.9381,
+              'longitude': 106.3152,
+            },
+          },
+        ],
+      });
+      final hits = MultiSourcePoiService.parseGooglePlacesJson(
+        placesBody,
+        biasLat: 20.9373,
+        biasLng: 106.3146,
+      );
+      expect(hits.length, 1);
+      expect(hits.first.source, 'google_places');
+      expect(hits.first.name, 'HiHi Kafe');
+      expect(hits.first.address, 'TP. Hải Dương, Việt Nam');
+      expect(hits.first.distanceMeters, isNotNull);
+      expect(hits.first.distanceMeters!, lessThan(200));
     });
 
     test('FinaMapSettingsSheet copy has zero internal jargon or competitor references',

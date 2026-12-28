@@ -48,6 +48,7 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
   bool _suggestVoice = true;
   bool _hideAmountsOnMap = false;
   bool _bgTrackingEnabled = false;
+  bool _hasGooglePlacesKey = false;
   FinaMapPermissionStatus _permStatus = const FinaMapPermissionStatus();
 
   @override
@@ -61,6 +62,9 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
           sharedPreferences.getBool(kFinaMapPrefSuggestFromVoiceOcr) ?? true;
       _hideAmountsOnMap =
           sharedPreferences.getBool(kFinaMapPrefHideAmountsOnMap) ?? false;
+      final savedKey =
+          sharedPreferences.getString(kFinaMapPrefGooglePlacesApiKey) ?? '';
+      _hasGooglePlacesKey = savedKey.trim().isNotEmpty;
     } catch (_) {}
     _loadPermStatus();
   }
@@ -276,6 +280,102 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
     } catch (_) {}
   }
 
+  Future<void> _editGooglePlacesApiKey() async {
+    final t = FinaMapThemeHelper.of(context);
+    String current = '';
+    try {
+      current =
+          sharedPreferences.getString(kFinaMapPrefGooglePlacesApiKey) ?? '';
+    } catch (_) {}
+    final ctrl = TextEditingController(text: current);
+    bool obscure = true;
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: t.bgElevated2,
+          title: Text(
+            'Khóa Google Places API',
+            style: TextStyle(color: t.textPrimary, fontSize: 16),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: ctrl,
+                obscureText: obscure,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: TextStyle(color: t.textPrimary, fontSize: 13.5),
+                decoration: InputDecoration(
+                  hintText: 'AIza...',
+                  hintStyle: TextStyle(color: t.textTertiary),
+                  filled: true,
+                  fillColor: t.bgElevated,
+                  isDense: true,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      obscure ? EzLucide.eye : EzLucide.eyeOff,
+                      size: 18,
+                      color: t.textSecondary,
+                    ),
+                    onPressed: () => setDialogState(() => obscure = !obscure),
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: t.borderSubtle, width: 0.75),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Chỉ lưu trên thiết bị này, không đưa vào sao lưu.',
+                style: TextStyle(fontSize: 11.5, color: t.textSecondary),
+              ),
+            ],
+          ),
+          actions: [
+            if (current.trim().isNotEmpty)
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop('clear'),
+                child: Text(
+                  'Xóa khóa',
+                  style: TextStyle(color: t.expense),
+                ),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Hủy'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop('save'),
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final trimmed = ctrl.text.trim();
+    ctrl.dispose();
+    if (action == null) return;
+
+    try {
+      if (action == 'clear' || trimmed.isEmpty) {
+        await sharedPreferences.remove(kFinaMapPrefGooglePlacesApiKey);
+        if (mounted) setState(() => _hasGooglePlacesKey = false);
+      } else if (action == 'save') {
+        await sharedPreferences.setString(
+          kFinaMapPrefGooglePlacesApiKey,
+          trimmed,
+        );
+        if (mounted) setState(() => _hasGooglePlacesKey = true);
+      }
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = FinaMapThemeHelper.of(context);
@@ -419,6 +519,34 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                 decoration: FinaMapThemeHelper.cardDecoration(t),
                 child: Column(
                   children: [
+                    ListTile(
+                      leading: Icon(
+                        EzLucide.keyRound,
+                        size: 18,
+                        color: t.textPrimary,
+                      ),
+                      title: Text(
+                        'Khóa Google Places API',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: t.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        _hasGooglePlacesKey
+                            ? 'Đã cấu hình (tìm quán nâng cao)'
+                            : 'Tùy chọn · Miễn phí 5.000 lượt/tháng',
+                        style: TextStyle(fontSize: 12, color: t.textSecondary),
+                      ),
+                      trailing: Icon(
+                        EzLucide.chevronRight,
+                        size: 16,
+                        color: t.textTertiary,
+                      ),
+                      onTap: _editGooglePlacesApiKey,
+                    ),
+                    FinaMapThemeHelper.divider(t),
                     ListTile(
                       leading: Icon(
                         EzLucide.shieldCheck,

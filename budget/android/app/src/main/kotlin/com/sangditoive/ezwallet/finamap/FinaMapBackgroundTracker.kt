@@ -55,12 +55,18 @@ object FinaMapBackgroundTracker {
             registered = true
         } catch (_: Exception) {
         }
-        try {
-            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 120_000L, 40f, pi)
-                registered = true
+        val useOsFused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            try {
+                lm.allProviders.contains(LocationManager.FUSED_PROVIDER)
+            } catch (_: Exception) {
+                false
             }
-        } catch (_: Exception) {
+        if (useOsFused) {
+            try {
+                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 60_000L, 25f, pi)
+                registered = true
+            } catch (_: Exception) {
+            }
         }
         try {
             if (FinaMapLocationManager.hasFinePermission(ctx) &&
@@ -70,6 +76,15 @@ object FinaMapBackgroundTracker {
                 registered = true
             }
         } catch (_: Exception) {
+        }
+        if (!useOsFused) {
+            try {
+                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 120_000L, 40f, pi)
+                    registered = true
+                }
+            } catch (_: Exception) {
+            }
         }
         return registered
     }

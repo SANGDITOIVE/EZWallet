@@ -53,7 +53,11 @@ import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/globalLoadingProgress.dart';
 import 'package:budget/struct/scrollBehaviorOverride.dart';
+import 'package:budget/v2_features/finamap/services/finamap_native_bridge.dart';
 import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
+import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
+import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
+import 'package:budget/v2_features/finamap/widgets/finamap_drag_pin_sheet.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -478,6 +482,8 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
       ReceiptOcrPipeline.shareChannel.setMethodCallHandler((call) async {
         if (call.method == 'onSharedImageAvailable') {
           await _drainSharedReceipts();
+        } else if (call.method == 'onSharedTextAvailable') {
+          await _drainSharedMapsLinks();
         }
       });
       NativeQueueBridge.channel.setMethodCallHandler((call) async {
@@ -538,6 +544,7 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
           await ref.read(inboxSwipeControllerProvider.notifier).refresh();
         }
         await _drainSharedReceipts();
+        await _drainSharedMapsLinks();
       }
       if (kEnableV2DeltaSync && mounted && !DemoModeManager.isActive) {
         await ref.read(syncControllerProvider.notifier).onAppResumed();
@@ -626,6 +633,73 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
           showPendingReviewPopup(ctx, showRemindLater: true);
         }
       });
+    }
+  }
+
+  Future<void> _drainSharedMapsLinks() async {
+    if (!mounted || kIsWeb || DemoModeManager.isActive) return;
+    List<dynamic> rawTexts = const [];
+    try {
+      rawTexts = await ReceiptOcrPipeline.shareChannel
+              .invokeMethod<List<dynamic>>('consumePendingSharedTexts') ??
+          const [];
+    } catch (_) {
+      return;
+    }
+    if (rawTexts.isEmpty) return;
+
+    String? sharedMapText;
+    for (final item in rawTexts.reversed) {
+      final candidate = item?.toString().trim() ?? '';
+      if (candidate.isNotEmpty &&
+          MultiSourcePoiService.looksLikeMapsLinkOrCoords(candidate)) {
+        sharedMapText = candidate;
+        break;
+      }
+    }
+    if (sharedMapText == null) return;
+
+    if (!FinaMapRuntime.instance.state.value.isLocationPickerAvailable) {
+      try {
+        await FinaMapRuntime.instance
+            .refresh(db: database, manager: PluginManager(database));
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    final ctx = navigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+
+    if (!FinaMapRuntime.instance.state.value.isLocationPickerAvailable) {
+      ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+        const SnackBar(
+          content:
+              Text('Hãy bật plugin FinaMap để lưu địa điểm từ Google Maps.'),
+        ),
+      );
+      return;
+    }
+
+    final repo = FinaMapStorageRepository(
+      database,
+      deviceIdProvider: FinaMapNativeBridge.getOrCreateDeviceId,
+    );
+    final places = await repo.listPlaces();
+    if (!mounted || !ctx.mounted) return;
+
+    final result = await FinaMapDragPinSheet.show(
+      ctx,
+      savedPlaces: places,
+      initialSharedLink: sharedMapText,
+      title: 'Lưu từ Google Maps',
+    );
+    if (result == null) return;
+
+    await repo.savePlace(result.toNewPlace());
+    if (mounted && ctx.mounted) {
+      ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+        SnackBar(content: Text('Đã lưu "${result.name}" lên FinaMap.')),
+      );
     }
   }
 

@@ -1,7 +1,7 @@
 {
-  "version": "5.36.0",
-  "build": 2514,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.36.0%2B2514/ezwallet-5.36.0.2514.apk",
-  "sha256": "76e3913493fb1c2220df9bfba3cc23ecb505a01a7c9fad1b8a16c454868bc64f",
-  "changelog": "FinaMap v5.36: MapLibre Native GPU 60 FPS + OpenFreeMap, sương mù thế giới thực (~70m) xoay khớp bản đồ, tìm quán VN chuẩn hơn (hỗ trợ link Google Maps & tạo nhanh 1 chạm), tinh gọn toàn bộ Cài đặt."
+  "version": "5.37.0",
+  "build": 2515,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.37.0%2B2515/ezwallet-5.37.0.2515.apk",
+  "sha256": "415c7338f1718e60b6d85ab717a0376ab266aa40bb4f41ec7fd08fe1a87df44e",
+  "changelog": "FinaMap v5.37: Nâng cấp GPS sang Google Fused Location (khóa vùng cào khớp chấm xanh), sửa triệt để dán link & hỗ trợ Chia sẻ trực tiếp từ Google Maps sang EZWallet, căn tâm ghim 1:1, và thêm tùy chọn nhập khóa Google Places API (New) riêng trên thiết bị."
 }

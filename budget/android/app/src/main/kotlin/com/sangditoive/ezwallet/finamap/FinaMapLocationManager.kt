@@ -18,19 +18,42 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
  * Foreground location & best-effort reverse geocoding helper for FinaMap.
  *
- * Uses Android `LocationManager` directly (no Play Services dependency, keeps
- * APK lightweight and works on de-Googled devices).
+ * Uses Google Play Services `FusedLocationProviderClient` when available for
+ * Google Maps-grade accuracy (matching MapLibre's LocationEngine), and falls
+ * back cleanly to Android `LocationManager` (`FUSED_PROVIDER` on Android 12+
+ * or accuracy-filtered `GPS_PROVIDER` + `NETWORK_PROVIDER`) on de-Googled devices.
  */
 object FinaMapLocationManager {
     const val REQUEST_CODE_LOCATION = 42081
     const val REQUEST_CODE_BG_LOCATION = 42083
     private val geocoderExecutor = Executors.newSingleThreadExecutor()
+
+    fun isPlayServicesAvailable(context: Context): Boolean {
+        return try {
+            GoogleApiAvailability.getInstance()
+                .isGooglePlayServicesAvailable(context.applicationContext) == ConnectionResult.SUCCESS
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun isValidFix(loc: Location?): Boolean {
+        if (loc == null) return false
+        if (!loc.latitude.isFinite() || !loc.longitude.isFinite()) return false
+        if (loc.latitude == 0.0 && loc.longitude == 0.0) return false
+        return true
+    }
 
     fun hasFinePermission(context: Context): Boolean {
         return ContextCompat.checkSelfPermission(
@@ -117,94 +140,197 @@ object FinaMapLocationManager {
             callback(null)
             return
         }
-        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        if (lm == null) {
-            callback(null)
-            return
-        }
-
+        val appCtx = context.applicationContext
+        val safeTimeout = timeoutMs.coerceIn(1500L, 12000L)
         val mainHandler = Handler(Looper.getMainLooper())
         var completed = false
 
         fun finish(loc: Location?) {
             if (completed) return
             completed = true
-            if (loc == null) {
+            if (!isValidFix(loc)) {
                 callback(null)
             } else {
+                val valid = loc!!
                 callback(
                     mapOf(
-                        "lat" to loc.latitude,
-                        "lng" to loc.longitude,
-                        "accuracy" to loc.accuracy.toDouble(),
-                        "capturedAtMs" to (if (loc.time > 0) loc.time else System.currentTimeMillis()),
-                        "provider" to (loc.provider ?: "unknown"),
+                        "lat" to valid.latitude,
+                        "lng" to valid.longitude,
+                        "accuracy" to valid.accuracy.toDouble(),
+                        "capturedAtMs" to (if (valid.time > 0) valid.time else System.currentTimeMillis()),
+                        "provider" to (valid.provider ?: "unknown"),
                     )
                 )
             }
         }
 
-        // Check cached last known location first (prefer fresh <= 2 min, accurate).
-        var bestCached: Location? = null
-        val providers = listOfNotNull(
-            if (hasFinePermission(context)) LocationManager.GPS_PROVIDER else null,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER
-        )
-        for (p in providers) {
-            try {
-                if (!lm.isProviderEnabled(p) && p != LocationManager.PASSIVE_PROVIDER) continue
-                val loc = lm.getLastKnownLocation(p) ?: continue
-                val ageMs = System.currentTimeMillis() - loc.time
-                if (ageMs <= 120_000L && (bestCached == null || loc.accuracy < bestCached!!.accuracy)) {
-                    bestCached = loc
-                }
-            } catch (_: Exception) {
-            }
-        }
-        if (bestCached != null && bestCached!!.accuracy <= 40f) {
-            finish(bestCached)
-            return
-        }
+        val lm = appCtx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 
-        val listener = object : LocationListener {
-            override fun onLocationChanged(location: Location) {
+        // Inspect cached last-known location across providers first (prefer fresh <= 60s, accurate <= 30m).
+        var bestCached: Location? = null
+        if (lm != null) {
+            val providers = listOfNotNull(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocationManager.FUSED_PROVIDER else null,
+                if (hasFinePermission(appCtx)) LocationManager.GPS_PROVIDER else null,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER
+            )
+            for (p in providers) {
                 try {
-                    lm.removeUpdates(this)
+                    val loc = lm.getLastKnownLocation(p) ?: continue
+                    if (!isValidFix(loc)) continue
+                    val ageMs = System.currentTimeMillis() - loc.time
+                    if (ageMs <= 120_000L && (bestCached == null || loc.accuracy < bestCached!!.accuracy)) {
+                        bestCached = loc
+                    }
                 } catch (_: Exception) {
                 }
-                finish(location)
             }
-
-            @Deprecated("Deprecated in Java")
-            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-            override fun onProviderEnabled(provider: String) {}
-            override fun onProviderDisabled(provider: String) {}
         }
 
-        var requested = false
-        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+        fun runLocationManagerFallback() {
+            if (completed) return
+            if (lm == null) {
+                finish(bestCached)
+                return
+            }
+
+            var bestFix: Location? = bestCached
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    if (completed || !isValidFix(location)) return
+                    val currentBest = bestFix
+                    val currentAge = currentBest?.let { System.currentTimeMillis() - it.time } ?: Long.MAX_VALUE
+                    if (currentBest == null || currentAge > 60_000L || location.accuracy <= currentBest.accuracy) {
+                        bestFix = location
+                    }
+                    // Finish early only for accurate fixes; never abort GPS on a coarse network fix!
+                    val isAccurateEnough = location.accuracy <= 30f ||
+                        (location.provider == LocationManager.GPS_PROVIDER && location.accuracy <= 50f)
+                    if (isAccurateEnough) {
+                        try {
+                            lm.removeUpdates(this)
+                        } catch (_: Exception) {
+                        }
+                        finish(bestFix)
+                    }
+                }
+
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }
+
+            var requested = false
+            val useOsFused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                try {
+                    lm.allProviders.contains(LocationManager.FUSED_PROVIDER)
+                } catch (_: Exception) {
+                    false
+                }
+            if (useOsFused) {
+                try {
+                    lm.requestLocationUpdates(
+                        LocationManager.FUSED_PROVIDER,
+                        0L,
+                        0f,
+                        listener,
+                        Looper.getMainLooper()
+                    )
+                    requested = true
+                } catch (_: Exception) {
+                }
+            }
+            for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+                try {
+                    if (p == LocationManager.GPS_PROVIDER && !hasFinePermission(appCtx)) continue
+                    if (!lm.isProviderEnabled(p)) continue
+                    lm.requestLocationUpdates(p, 0L, 0f, listener, Looper.getMainLooper())
+                    requested = true
+                } catch (_: Exception) {
+                }
+            }
+
+            if (!requested) {
+                finish(bestFix)
+                return
+            }
+
+            mainHandler.postDelayed({
+                try {
+                    lm.removeUpdates(listener)
+                } catch (_: Exception) {
+                }
+                finish(bestFix)
+            }, safeTimeout)
+        }
+
+        // Primary path: Google Play Services FusedLocationProviderClient.
+        if (isPlayServicesAvailable(appCtx)) {
             try {
-                if (p == LocationManager.GPS_PROVIDER && !hasFinePermission(context)) continue
-                if (!lm.isProviderEnabled(p)) continue
-                lm.requestLocationUpdates(p, 0L, 0f, listener, Looper.getMainLooper())
-                requested = true
-            } catch (_: Exception) {
+                val fusedClient = LocationServices.getFusedLocationProviderClient(appCtx)
+                val cts = CancellationTokenSource()
+                val timeoutRunnable = Runnable {
+                    cts.cancel()
+                    finish(bestCached)
+                }
+                mainHandler.postDelayed(timeoutRunnable, safeTimeout)
+
+                fusedClient.lastLocation
+                    .addOnSuccessListener { lastLoc ->
+                        if (completed) return@addOnSuccessListener
+                        if (isValidFix(lastLoc)) {
+                            val ageMs = System.currentTimeMillis() - lastLoc!!.time
+                            if (ageMs <= 60_000L && lastLoc.accuracy <= 30f) {
+                                mainHandler.removeCallbacks(timeoutRunnable)
+                                cts.cancel()
+                                finish(lastLoc)
+                                return@addOnSuccessListener
+                            }
+                            if (bestCached == null || lastLoc.accuracy < bestCached!!.accuracy) {
+                                bestCached = lastLoc
+                            }
+                        }
+                        val priority = if (hasFinePermission(appCtx)) {
+                            Priority.PRIORITY_HIGH_ACCURACY
+                        } else {
+                            Priority.PRIORITY_BALANCED_POWER_ACCURACY
+                        }
+                        fusedClient.getCurrentLocation(priority, cts.token)
+                            .addOnSuccessListener { fresh ->
+                                mainHandler.removeCallbacks(timeoutRunnable)
+                                if (isValidFix(fresh)) {
+                                    finish(fresh)
+                                } else {
+                                    finish(bestCached)
+                                }
+                            }
+                            .addOnFailureListener {
+                                mainHandler.removeCallbacks(timeoutRunnable)
+                                runLocationManagerFallback()
+                            }
+                    }
+                    .addOnFailureListener {
+                        mainHandler.removeCallbacks(timeoutRunnable)
+                        cts.cancel()
+                        runLocationManagerFallback()
+                    }
+                return
+            } catch (_: Throwable) {
+                // Fall through to Android LocationManager on de-Googled / broken GMS builds.
             }
         }
 
-        if (!requested) {
-            finish(bestCached)
-            return
-        }
-
-        mainHandler.postDelayed({
-            try {
-                lm.removeUpdates(listener)
-            } catch (_: Exception) {
+        // If cached fix is already very fresh & accurate, return immediately on fallback devices.
+        if (bestCached != null) {
+            val ageMs = System.currentTimeMillis() - bestCached!!.time
+            if (ageMs <= 60_000L && bestCached!!.accuracy <= 30f) {
+                finish(bestCached)
+                return
             }
-            finish(bestCached)
-        }, timeoutMs.coerceIn(1500L, 12000L))
+        }
+        runLocationManagerFallback()
     }
 
     /**

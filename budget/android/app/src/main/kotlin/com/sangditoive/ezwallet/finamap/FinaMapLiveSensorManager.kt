@@ -9,13 +9,24 @@ import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import kotlin.math.abs
 
 /**
- * Active foreground sensor manager powering FinaMap's Google Maps / Bump style
- * live "My Location" dot and compass heading cone.
+ * Active foreground sensor manager powering FinaMap's live location and heading.
+ *
+ * Uses Google Play Services `FusedLocationProviderClient` with
+ * `PRIORITY_HIGH_ACCURACY` (matching MapLibre's LocationEngine) and applies
+ * accuracy & freshness gating so noisy cell/Wi-Fi fixes never overwrite GPS.
+ * Falls back cleanly to Android `LocationManager` on de-Googled devices.
  *
  * Strictly bound to the visible FinaMap tab lifecycle: started on resume/open,
  * stopped on pause/dispose so zero battery is spent when the map is hidden.
@@ -23,10 +34,13 @@ import kotlin.math.abs
 object FinaMapLiveSensorManager : LocationListener, SensorEventListener {
     private var appContext: Context? = null
     private var locationManager: LocationManager? = null
+    private var fusedClient: FusedLocationProviderClient? = null
+    private var fusedCallback: LocationCallback? = null
     private var sensorManager: SensorManager? = null
     private var onLocationCb: ((Map<String, Any>) -> Unit)? = null
     private var onHeadingCb: ((Double) -> Unit)? = null
     private var active: Boolean = false
+    private var lastGoodFix: Location? = null
 
     private val rotationMatrix = FloatArray(9)
     private val orientationAngles = FloatArray(3)
@@ -53,56 +67,120 @@ object FinaMapLiveSensorManager : LocationListener, SensorEventListener {
         appContext = ctx
         onLocationCb = onLocation
         onHeadingCb = onHeading
+        lastGoodFix = null
 
-        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-        locationManager = lm
-        if (lm != null) {
-            // Emit freshest cached fix immediately so dot appears instantaneously.
-            var best: Location? = null
-            val providers = listOfNotNull(
-                if (FinaMapLocationManager.hasFinePermission(ctx)) LocationManager.GPS_PROVIDER else null,
-                LocationManager.NETWORK_PROVIDER,
-                LocationManager.PASSIVE_PROVIDER
-            )
-            for (p in providers) {
+        var usingFused = false
+        if (FinaMapLocationManager.isPlayServicesAvailable(ctx)) {
+            try {
+                val client = LocationServices.getFusedLocationProviderClient(ctx)
+                val cb = object : LocationCallback() {
+                    override fun onLocationResult(result: LocationResult) {
+                        if (!active) return
+                        val loc = result.lastLocation ?: return
+                        dispatchLocation(loc)
+                    }
+                }
+                val priority = if (FinaMapLocationManager.hasFinePermission(ctx)) {
+                    Priority.PRIORITY_HIGH_ACCURACY
+                } else {
+                    Priority.PRIORITY_BALANCED_POWER_ACCURACY
+                }
+                val request = LocationRequest.Builder(priority, 2500L)
+                    .setMinUpdateIntervalMillis(1500L)
+                    .setMinUpdateDistanceMeters(3f)
+                    .build()
+
+                client.lastLocation.addOnSuccessListener { lastLoc ->
+                    if (!active || !FinaMapLocationManager.isValidFix(lastLoc)) return@addOnSuccessListener
+                    val ageMs = System.currentTimeMillis() - lastLoc!!.time
+                    if (ageMs <= 60_000L && lastLoc.accuracy <= 40f) {
+                        dispatchLocation(lastLoc)
+                    }
+                }
+
+                client.requestLocationUpdates(request, cb, Looper.getMainLooper())
+                fusedClient = client
+                fusedCallback = cb
+                usingFused = true
+            } catch (_: Throwable) {
+                fusedClient = null
+                fusedCallback = null
+                usingFused = false
+            }
+        }
+
+        if (!usingFused) {
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            locationManager = lm
+            if (lm != null) {
+                // Emit freshest cached fix immediately only if <= 60s old & accurate <= 40m.
+                var best: Location? = null
+                val providers = listOfNotNull(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocationManager.FUSED_PROVIDER else null,
+                    if (FinaMapLocationManager.hasFinePermission(ctx)) LocationManager.GPS_PROVIDER else null,
+                    LocationManager.NETWORK_PROVIDER
+                )
+                for (p in providers) {
+                    try {
+                        val loc = lm.getLastKnownLocation(p) ?: continue
+                        if (!FinaMapLocationManager.isValidFix(loc)) continue
+                        val ageMs = System.currentTimeMillis() - loc.time
+                        if (ageMs <= 60_000L && loc.accuracy <= 40f && (best == null || loc.accuracy < best!!.accuracy)) {
+                            best = loc
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+                if (best != null) {
+                    dispatchLocation(best)
+                }
+
+                val useOsFused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    try {
+                        lm.allProviders.contains(LocationManager.FUSED_PROVIDER)
+                    } catch (_: Exception) {
+                        false
+                    }
+                if (useOsFused) {
+                    try {
+                        lm.requestLocationUpdates(
+                            LocationManager.FUSED_PROVIDER,
+                            2500L,
+                            3f,
+                            this,
+                            Looper.getMainLooper()
+                        )
+                    } catch (_: Exception) {
+                    }
+                }
                 try {
-                    val loc = lm.getLastKnownLocation(p) ?: continue
-                    val ageMs = System.currentTimeMillis() - loc.time
-                    if (ageMs <= 600_000L && (best == null || loc.accuracy < best!!.accuracy)) {
-                        best = loc
+                    if (FinaMapLocationManager.hasFinePermission(ctx) &&
+                        lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                    ) {
+                        lm.requestLocationUpdates(
+                            LocationManager.GPS_PROVIDER,
+                            2500L,
+                            3f,
+                            this,
+                            Looper.getMainLooper()
+                        )
                     }
                 } catch (_: Exception) {
                 }
-            }
-            if (best != null) {
-                dispatchLocation(best)
-            }
-
-            try {
-                if (FinaMapLocationManager.hasFinePermission(ctx) &&
-                    lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
-                ) {
-                    lm.requestLocationUpdates(
-                        LocationManager.GPS_PROVIDER,
-                        2500L,
-                        5f,
-                        this,
-                        Looper.getMainLooper()
-                    )
+                if (!useOsFused) {
+                    try {
+                        if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                            lm.requestLocationUpdates(
+                                LocationManager.NETWORK_PROVIDER,
+                                5000L,
+                                10f,
+                                this,
+                                Looper.getMainLooper()
+                            )
+                        }
+                    } catch (_: Exception) {
+                    }
                 }
-            } catch (_: Exception) {
-            }
-            try {
-                if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    lm.requestLocationUpdates(
-                        LocationManager.NETWORK_PROVIDER,
-                        5000L,
-                        10f,
-                        this,
-                        Looper.getMainLooper()
-                    )
-                }
-            } catch (_: Exception) {
             }
         }
 
@@ -129,6 +207,13 @@ object FinaMapLiveSensorManager : LocationListener, SensorEventListener {
     fun stop() {
         active = false
         try {
+            val cb = fusedCallback
+            if (cb != null) {
+                fusedClient?.removeLocationUpdates(cb)
+            }
+        } catch (_: Exception) {
+        }
+        try {
             locationManager?.removeUpdates(this)
         } catch (_: Exception) {
         }
@@ -136,11 +221,14 @@ object FinaMapLiveSensorManager : LocationListener, SensorEventListener {
             sensorManager?.unregisterListener(this)
         } catch (_: Exception) {
         }
+        fusedClient = null
+        fusedCallback = null
         locationManager = null
         sensorManager = null
         appContext = null
         onLocationCb = null
         onHeadingCb = null
+        lastGoodFix = null
         hasAccel = false
         hasMag = false
         smoothedHeadingDeg = null
@@ -148,6 +236,18 @@ object FinaMapLiveSensorManager : LocationListener, SensorEventListener {
     }
 
     private fun dispatchLocation(location: Location) {
+        if (!FinaMapLocationManager.isValidFix(location)) return
+        val prev = lastGoodFix
+        if (prev != null) {
+            val ageMs = System.currentTimeMillis() - prev.time
+            // Prevent coarse Wi-Fi / cell tower bounces (> 45m) from overwriting a recent accurate fix.
+            if (location.accuracy > 45f && ageMs < 30_000L && prev.accuracy < location.accuracy) {
+                return
+            }
+        }
+        if (location.accuracy <= 45f || prev == null || (System.currentTimeMillis() - prev.time) >= 30_000L) {
+            lastGoodFix = location
+        }
         val cb = onLocationCb ?: return
         cb(
             mapOf(

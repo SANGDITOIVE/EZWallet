@@ -89,6 +89,8 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
 
   // Live "My Location" state (used for camera recenter & foreground auto-scratch).
   LatLng? _livePosition;
+  DateTime? _lastAccurateLiveAt;
+  double? _lastAccurateLiveMeters;
   String? _lastAutoUnlockedCellKey;
 
   List<FinaMapPlace> _places = const [];
@@ -183,10 +185,51 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     // Native MapLibre MyLocationRenderMode.compass drives the heading cone on GPU.
   }
 
+  void _onMapLibreUserLocationUpdated(UserLocation loc) {
+    if (!mounted) return;
+    final pos = loc.position;
+    if (!pos.latitude.isFinite || !pos.longitude.isFinite) return;
+    if (pos.latitude == 0.0 && pos.longitude == 0.0) return;
+    final acc = loc.horizontalAccuracy;
+    if (acc != null && (!acc.isFinite || acc > kFinaMapMaxGpsAccuracyMeters)) {
+      return;
+    }
+    _applyLiveCoordinate(
+      pos,
+      accuracyMeters: acc ?? 10.0,
+      capturedAt: loc.timestamp,
+    );
+  }
+
   void _onLivePreviewLocation(FinaMapRawFix fix) {
     if (!mounted) return;
-    final nextPos = LatLng(fix.lat, fix.lng);
+    if (!fix.lat.isFinite || !fix.lng.isFinite) return;
+    if (fix.lat == 0.0 && fix.lng == 0.0) return;
+    // Ignore coarse fixes when we already have a recent accurate GPS/blue-dot fix.
+    final lastAt = _lastAccurateLiveAt;
+    if (fix.accuracyMeters > kFinaMapMaxGpsAccuracyMeters &&
+        lastAt != null &&
+        DateTime.now().difference(lastAt) < const Duration(seconds: 30) &&
+        (_lastAccurateLiveMeters ?? 999.0) <= kFinaMapMaxGpsAccuracyMeters) {
+      return;
+    }
+    _applyLiveCoordinate(
+      LatLng(fix.lat, fix.lng),
+      accuracyMeters: fix.accuracyMeters,
+      capturedAt: fix.capturedAt,
+    );
+  }
+
+  void _applyLiveCoordinate(
+    LatLng nextPos, {
+    required double accuracyMeters,
+    required DateTime capturedAt,
+  }) {
     _livePosition = nextPos;
+    if (accuracyMeters <= kFinaMapMaxGpsAccuracyMeters) {
+      _lastAccurateLiveAt = DateTime.now();
+      _lastAccurateLiveMeters = accuracyMeters;
+    }
 
     if (!_autoCenteredOnce && _places.where((p) => p.hasCoordinates).isEmpty) {
       _autoCenteredOnce = true;
@@ -196,13 +239,13 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
       });
     }
 
-    // Auto-scratch while the map is open (deduped by cell key).
+    // Auto-scratch while the map is open (deduped by cell key, locked to blue dot).
     if (FinaMapRuntime.instance.isLocationCaptureAllowed) {
       final accepted = PixelGridEngine.acceptFix(
-        lat: fix.lat,
-        lng: fix.lng,
-        accuracyMeters: fix.accuracyMeters,
-        capturedAt: fix.capturedAt.toLocal(),
+        lat: nextPos.latitude,
+        lng: nextPos.longitude,
+        accuracyMeters: accuracyMeters,
+        capturedAt: capturedAt.toLocal(),
       );
       if (accepted != null) {
         final key = PixelGridEngine.cellKey(accepted.x, accepted.y);
@@ -1246,6 +1289,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
               ? MyLocationRenderMode.compass
               : MyLocationRenderMode.normal,
           myLocationTrackingMode: MyLocationTrackingMode.none,
+          onUserLocationUpdated: _onMapLibreUserLocationUpdated,
           onMapCreated: _onMapCreated,
           onStyleLoadedCallback: () => unawaited(_onStyleLoaded(t)),
         ),

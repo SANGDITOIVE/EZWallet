@@ -26,6 +26,8 @@ const String kFinaMapPrefHideAmountsOnMap = 'finamap_device_hide_amounts_on_map'
 const String kFinaMapPrefVectorTileUrl = 'finamap_device_vector_tile_url';
 const String kFinaMapPrefVectorTileFetchedAt =
     'finamap_device_vector_tile_fetched_at';
+const String kFinaMapPrefGooglePlacesApiKey =
+    'finamap_device_google_places_api_key';
 
 /// Web Mercator pixel grid configuration.
 /// At Z20, equatorial tile width is ~38.2m; across Vietnam (10°-21°N) it is
