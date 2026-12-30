@@ -392,7 +392,11 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
       _searching = true;
       _linkErrorMessage = null;
     });
-    final resolved = await _poiService.tryParseGoogleMapsUrl(rawInput);
+    final resolved = await _poiService.tryParseGoogleMapsUrl(
+      rawInput,
+      biasLat: _pinCenter.latitude,
+      biasLng: _pinCenter.longitude,
+    );
     if (!mounted) return;
     if (resolved != null && resolved.hasCoordinates) {
       final d = MultiSourcePoiService.distanceMeters(
@@ -406,6 +410,10 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
         _searching = false;
         _linkErrorMessage = null;
         _suggestions = <PoiSuggestion>[withDist];
+        _searchCtrl.value = TextEditingValue(
+          text: withDist.name,
+          selection: TextSelection.collapsed(offset: withDist.name.length),
+        );
       });
       _selectSuggestion(withDist, zoom: 17.2, fillAddressIfEmpty: true);
       if (mounted) {

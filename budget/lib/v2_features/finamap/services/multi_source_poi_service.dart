@@ -92,9 +92,10 @@ class MultiSourcePoiService {
   static const int _maxRetries = 2;
   static const int _maxHtmlBytes = 200 * 1024;
   static const String _userAgent = 'EZWallet-FinaMap/1.0 (personal-finance-app)';
-  static const String _browserUserAgent =
-      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 '
-      '(KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+  static const String _desktopUserAgent =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+  static const String _linkPreviewUserAgent = 'WhatsApp/2.24.10.76 A';
 
   static const String _genericGmapsName = 'Địa điểm từ Google Maps';
 
@@ -325,13 +326,18 @@ class MultiSourcePoiService {
     return norm == 'viet nam' || norm == 'vietnam' || norm == 'vn';
   }
 
+  static String _stripTrailingPostalCode(String segment) {
+    return segment.trim().replaceAll(RegExp(r'\s+\d{5,6}$'), '').trim();
+  }
+
   static String _cleanAddressSegments(String raw) {
     if (raw.trim().isEmpty) return '';
     final parts = raw.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty);
     final seen = <String>{};
     final out = <String>[];
-    for (final p in parts) {
-      if (_isPlusCode(p) || _isBarePostalOrCountry(p)) continue;
+    for (final rawSeg in parts) {
+      final p = _stripTrailingPostalCode(rawSeg);
+      if (p.isEmpty || _isPlusCode(p) || _isBarePostalOrCountry(p)) continue;
       final norm = normalizeText(p);
       if (norm.isEmpty || seen.contains(norm)) continue;
       seen.add(norm);
@@ -364,14 +370,14 @@ class MultiSourcePoiService {
     final cleanStreet = (street ?? '').trim();
     final cleanWardRaw = (ward ?? '').trim();
     final cleanDistrict = (district ?? '').trim();
-    final cleanProvince = (province ?? '').trim();
+    final cleanProvince = _stripTrailingPostalCode(province ?? '');
     final cleanRaw = (rawLine ?? '').trim();
 
     final segments = <String>[];
     final seenNorm = <String>{};
 
     void addUnique(String value) {
-      final v = value.trim();
+      final v = _stripTrailingPostalCode(value);
       if (v.isEmpty || _isPlusCode(v) || _isBarePostalOrCountry(v)) return;
       final norm = normalizeText(v);
       if (norm.isEmpty || seenNorm.contains(norm)) return;
@@ -686,6 +692,180 @@ class MultiSourcePoiService {
     return null;
   }
 
+  /// Extracts a Google Maps feature ID (`0x...:0x...`) from `ftid=`, `!1s`,
+  /// standalone hex pair, or decimal `cid=` query parameter (converted to
+  /// `0x0:0x<hex>`).
+  static String? extractGoogleFeatureId(String input) {
+    if (input.isEmpty) return null;
+    final ftidParam = RegExp(
+      r'[?&]ftid=(0x[0-9a-fA-F]+:0x[0-9a-fA-F]+)',
+    ).firstMatch(input);
+    if (ftidParam != null) return ftidParam.group(1)!;
+
+    final encodedFtidParam = RegExp(
+      r'[?&]ftid=(0x[0-9a-fA-F]+)%3A(0x[0-9a-fA-F]+)',
+      caseSensitive: false,
+    ).firstMatch(input);
+    if (encodedFtidParam != null) {
+      return '${encodedFtidParam.group(1)!}:${encodedFtidParam.group(2)!}';
+    }
+
+    final pbMatch = RegExp(
+      r'!1s(0x[0-9a-fA-F]+:0x[0-9a-fA-F]+)',
+    ).firstMatch(input);
+    if (pbMatch != null) return pbMatch.group(1)!;
+
+    final cidMatch = RegExp(r'[?&]cid=(\d+)').firstMatch(input);
+    if (cidMatch != null) {
+      final cidBig = BigInt.tryParse(cidMatch.group(1)!);
+      if (cidBig != null && cidBig > BigInt.zero) {
+        return '0x0:0x${cidBig.toRadixString(16)}';
+      }
+    }
+
+    final barePair = RegExp(
+      r'(0x[0-9a-fA-F]{6,}:0x[0-9a-fA-F]{6,})',
+    ).firstMatch(input);
+    if (barePair != null) return barePair.group(1)!;
+
+    return null;
+  }
+
+  /// Parses Google Maps `/maps/preview/place` JSON (strips `)]}'` prefix).
+  /// Returns exact dropped-pin coordinates, Vietnamese place name, and
+  /// unambiguously formatted Vietnamese address without requiring an API key.
+  static PoiSuggestion? parseGooglePreviewPlaceJson(
+    String body, {
+    String? fallbackName,
+  }) {
+    if (body.isEmpty) return null;
+    var cleaned = body.trimLeft();
+    if (cleaned.startsWith(")]}'")) {
+      cleaned = cleaned.substring(4).trimLeft();
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(cleaned);
+    } catch (_) {
+      return null;
+    }
+    if (decoded is! List || decoded.length <= 6) return null;
+    final place = decoded[6];
+    if (place is! List) return null;
+
+    // Coordinates: place[9] = [null, null, lat, lng]
+    double? lat;
+    double? lng;
+    if (place.length > 9 && place[9] is List) {
+      final coordList = place[9] as List;
+      if (coordList.length >= 4) {
+        final cLat = (coordList[2] as num?)?.toDouble();
+        final cLng = (coordList[3] as num?)?.toDouble();
+        if (_isValidLatLng(cLat, cLng)) {
+          lat = cLat;
+          lng = cLng;
+        }
+      }
+    }
+    if (!_isValidLatLng(lat, lng)) return null;
+
+    // Name: place[11]
+    String name = '';
+    if (place.length > 11 && place[11] is String) {
+      final rawName = (place[11] as String).trim();
+      if (!_isGenericGmapsTitle(rawName)) {
+        name = rawName;
+      }
+    }
+    if (name.isEmpty && fallbackName != null && fallbackName.trim().isNotEmpty) {
+      name = fallbackName.trim();
+    }
+    if (name.isEmpty) {
+      name = _genericGmapsName;
+    }
+
+    // Address lines: place[2] (list) and place[39] (formatted string)
+    final raw39 = (place.length > 39 && place[39] is String)
+        ? (place[39] as String).trim()
+        : '';
+    final cleanLines = <String>[];
+    if (place.length > 2 && place[2] is List) {
+      for (final item in place[2] as List) {
+        if (item is! String) continue;
+        final seg = _stripTrailingPostalCode(item);
+        if (seg.isEmpty || _isPlusCode(seg) || _isBarePostalOrCountry(seg)) {
+          continue;
+        }
+        cleanLines.add(seg);
+      }
+    }
+
+    String address = '';
+    if (cleanLines.length >= 4) {
+      address = formatVietnameseAddress(
+        street: cleanLines[0],
+        ward: cleanLines[1],
+        district: cleanLines[2],
+        province: cleanLines.last,
+        rawLine: raw39.isNotEmpty ? raw39 : cleanLines.join(', '),
+      );
+    } else if (cleanLines.length == 3) {
+      address = formatVietnameseAddress(
+        street: cleanLines[0],
+        ward: cleanLines[1],
+        province: cleanLines[2],
+        rawLine: raw39.isNotEmpty ? raw39 : cleanLines.join(', '),
+      );
+    } else if (cleanLines.length == 2) {
+      address = cleanLines.join(', ');
+    } else if (cleanLines.length == 1) {
+      address = cleanLines.first;
+    } else if (raw39.isNotEmpty) {
+      address = _cleanAddressSegments(raw39);
+    }
+
+    return PoiSuggestion(
+      name: name,
+      address: address,
+      lat: lat,
+      lng: lng,
+      source: 'gmaps',
+      brandId: PlaceIconResolver.matchBrandId(name),
+    );
+  }
+
+  Future<PoiSuggestion?> _fetchGooglePreviewPlace(
+    String ftid, {
+    String? fallbackName,
+  }) async {
+    final safeFtid = ftid.trim();
+    if (safeFtid.isEmpty) return null;
+    final uri = Uri.parse(
+      'https://www.google.com/maps/preview/place'
+      '?authuser=0&hl=vi&gl=vn'
+      '&pb=!1m17!1s$safeFtid!3m12!1m3!1d1000!2d105.8!3d21.0'
+      '!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!4m2!3d0!4d0',
+    );
+    try {
+      final res = await _client
+          .get(
+            uri,
+            headers: const <String, String>{
+              'User-Agent': _desktopUserAgent,
+              'Accept-Language': 'vi-VN,vi;q=0.9,en;q=0.5',
+            },
+          )
+          .timeout(_timeout);
+      if (res.statusCode != 200) return null;
+      return parseGooglePreviewPlaceJson(
+        utf8.decode(res.bodyBytes, allowMalformed: true),
+        fallbackName: fallbackName,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Extracts exact pin coordinates, Vietnamese place name, and street address
   /// from Google Maps HTML (useful for `share.google`, `?ftid=...`, or mobile
   /// links whose redirect URL omits coordinates).
@@ -695,6 +875,14 @@ class MultiSourcePoiService {
     String? fallbackName,
   }) {
     if (html.isEmpty) return null;
+
+    // Extract title/description first so we can reject IP-geolocation
+    // staticmap?center= coords when Google serves a generic shell page.
+    final rawTitle = _extractMetaContent(html, 'property', 'og:title') ??
+        _extractMetaContent(html, 'itemprop', 'name') ??
+        '';
+    final rawDesc = _extractMetaContent(html, 'property', 'og:description') ?? '';
+    final hasSpecificTitle = !_isGenericGmapsTitle(rawTitle);
 
     double? lat;
     double? lng;
@@ -728,8 +916,9 @@ class MultiSourcePoiService {
       }
     }
 
-    // 3. og:image / staticmap `center=lat%2Clng`
-    if (lat == null || lng == null) {
+    // 3. og:image / staticmap `center=lat%2Clng` — ONLY trust when og:title is
+    // specific (otherwise Google returns an IP-geolocation center!).
+    if ((lat == null || lng == null) && hasSpecificTitle) {
       final centerMatch = RegExp(
         r'center=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)',
         caseSensitive: false,
@@ -773,15 +962,9 @@ class MultiSourcePoiService {
       }
     }
 
-    // Extract name & address from og:title / itemprop="name" / og:description.
-    final rawTitle = _extractMetaContent(html, 'property', 'og:title') ??
-        _extractMetaContent(html, 'itemprop', 'name') ??
-        '';
-    final rawDesc = _extractMetaContent(html, 'property', 'og:description') ?? '';
-
     String name = '';
     String address = '';
-    if (!_isGenericGmapsTitle(rawTitle)) {
+    if (hasSpecificTitle) {
       final split = splitPlaceNameAndAddress(rawTitle);
       name = split.name;
       address = split.address;
@@ -862,9 +1045,14 @@ class MultiSourcePoiService {
   }
 
   /// Resolves arbitrary pasted/shared Google Maps text, short links
-  /// (`maps.app.goo.gl`, `goo.gl/maps`, `share.google`), or raw `lat, lng`
-  /// coordinates via multi-hop redirects and HTML metadata fallback.
-  Future<PoiSuggestion?> tryParseGoogleMapsUrl(String input) async {
+  /// (`maps.app.goo.gl`, `goo.gl/maps`, `g.co/`, `share.google`), or raw
+  /// `lat, lng` coordinates via multi-hop redirects, `ftid`/`cid` exact-pin
+  /// preview JSON, and SSR HTML metadata fallback.
+  Future<PoiSuggestion?> tryParseGoogleMapsUrl(
+    String input, {
+    double? biasLat,
+    double? biasLng,
+  }) async {
     final trimmed = input.trim();
     if (trimmed.isEmpty) return null;
 
@@ -891,10 +1079,15 @@ class MultiSourcePoiService {
       return direct.suggestion;
     }
 
-    // 3. Follow up to 8 redirect hops using a standard mobile browser UA.
+    // 3. Follow up to 8 redirect hops using a link-preview UA so Google both
+    // resolves shortlinks and returns real SSR og:title metadata on HTTP 200.
     PoiSuggestion? bestUrlCandidate = direct?.suggestion;
     bool bestHasExactPin = direct?.hasExactPin ?? false;
     String? extractedUrlName = _extractNameFromMapsUrl(url);
+    String? foundFtid = extractGoogleFeatureId(url);
+    final attemptedPreviewFtids = <String>{};
+    String htmlName = '';
+    String htmlAddress = '';
     Uri currentUri;
     try {
       currentUri = Uri.parse(url);
@@ -906,7 +1099,7 @@ class MultiSourcePoiService {
       for (int hop = 0; hop < 8; hop++) {
         final req = http.Request('GET', currentUri)
           ..followRedirects = false
-          ..headers['User-Agent'] = _browserUserAgent
+          ..headers['User-Agent'] = _linkPreviewUserAgent
           ..headers['Accept-Language'] = 'vi-VN,vi;q=0.9,en;q=0.5';
         final streamed = await _client.send(req).timeout(_timeout);
         final status = streamed.statusCode;
@@ -917,6 +1110,7 @@ class MultiSourcePoiService {
           final nextUri = currentUri.resolve(loc);
           final nextStr = nextUri.toString();
           extractedUrlName ??= _extractNameFromMapsUrl(nextStr);
+          foundFtid ??= extractGoogleFeatureId(nextStr);
           final candidate = _parseGoogleMapsUrlDetailed(
             nextStr,
             fallbackName: sharedNameHint ?? extractedUrlName,
@@ -931,21 +1125,54 @@ class MultiSourcePoiService {
           continue;
         }
 
-        // HTTP 200 (or terminal response): parse HTML fallback if we still lack
-        // an exact pin, coordinates, or real place name/address.
+        // HTTP 200 (or terminal response): try exact-pin preview/place JSON
+        // first when ftid/cid is known, otherwise (or if preview fails) fall
+        // through to SSR HTML metadata parsing.
         final needsHtml = bestUrlCandidate == null ||
             !bestHasExactPin ||
             bestUrlCandidate.address.isEmpty ||
             bestUrlCandidate.name == _genericGmapsName;
+        if (foundFtid != null && needsHtml) {
+          attemptedPreviewFtids.add(foundFtid);
+          final fromPreview = await _fetchGooglePreviewPlace(
+            foundFtid,
+            fallbackName: sharedNameHint ?? extractedUrlName,
+          );
+          if (fromPreview != null && fromPreview.hasCoordinates) {
+            unawaited(streamed.stream.drain<void>());
+            return fromPreview;
+          }
+        }
+
         if (needsHtml && status >= 200 && status < 300) {
           final html = await _readCappedBody(streamed);
+          foundFtid ??= extractGoogleFeatureId(html);
+          if (foundFtid != null && !attemptedPreviewFtids.contains(foundFtid)) {
+            attemptedPreviewFtids.add(foundFtid);
+            final fromPreview = await _fetchGooglePreviewPlace(
+              foundFtid,
+              fallbackName: sharedNameHint ?? extractedUrlName,
+            );
+            if (fromPreview != null && fromPreview.hasCoordinates) {
+              return fromPreview;
+            }
+          }
+          // Capture og:title / address even if HTML omits coordinates.
+          final rawTitle = _extractMetaContent(html, 'property', 'og:title') ??
+              _extractMetaContent(html, 'itemprop', 'name') ??
+              '';
+          if (!_isGenericGmapsTitle(rawTitle)) {
+            final split = splitPlaceNameAndAddress(rawTitle);
+            htmlName = split.name;
+            htmlAddress = split.address;
+          }
+
           final fromHtml = parseGoogleMapsHtml(
             html,
             fallbackUrl: currentUri.toString(),
             fallbackName: sharedNameHint ?? extractedUrlName,
           );
           if (fromHtml != null && fromHtml.hasCoordinates) {
-            // Prefer HTML name/address when richer than redirect URL candidate.
             final finalName = !_isGenericGmapsTitle(fromHtml.name) &&
                     fromHtml.name != _genericGmapsName
                 ? fromHtml.name
@@ -973,29 +1200,91 @@ class MultiSourcePoiService {
       // Keep any candidate already extracted from redirect URLs.
     }
 
-    if (bestUrlCandidate != null) {
-      return bestUrlCandidate.address.isEmpty && sharedAddrHint.isNotEmpty
-          ? bestUrlCandidate.copyWith(address: sharedAddrHint)
-          : bestUrlCandidate;
+    // If redirect ended with an ftid/cid before HTTP 200 completed, still try preview.
+    if (foundFtid != null &&
+        !attemptedPreviewFtids.contains(foundFtid) &&
+        (!bestHasExactPin ||
+            bestUrlCandidate == null ||
+            bestUrlCandidate.address.isEmpty)) {
+      attemptedPreviewFtids.add(foundFtid);
+      final fromPreview = await _fetchGooglePreviewPlace(
+        foundFtid,
+        fallbackName: sharedNameHint ?? extractedUrlName,
+      );
+      if (fromPreview != null && fromPreview.hasCoordinates) {
+        return fromPreview;
+      }
     }
 
-    // 4. Final fallback: if URL had a place name/address query but zero coords,
-    // resolve via BYOK Google Places / Android Geocoder / ArcGIS.
-    final fallbackQuery = sharedNameHint ?? extractedUrlName;
-    if (fallbackQuery != null && fallbackQuery.trim().length >= 2) {
+    if (bestUrlCandidate != null) {
+      final bestAddr = bestUrlCandidate.address.isNotEmpty
+          ? bestUrlCandidate.address
+          : (htmlAddress.isNotEmpty ? htmlAddress : sharedAddrHint);
+      final bestName = bestUrlCandidate.name != _genericGmapsName
+          ? bestUrlCandidate.name
+          : (htmlName.isNotEmpty ? htmlName : bestUrlCandidate.name);
+      return bestUrlCandidate.copyWith(
+        name: bestName,
+        address: bestAddr,
+        brandId: PlaceIconResolver.matchBrandId(bestName),
+      );
+    }
+
+    // 4. Verified fallback ONLY when Steps 1-3 yielded no coordinates.
+    // Never fall back to blind fuzzy ArcGIS search (prevents wrong-province matches).
+    final fallbackName = htmlName.isNotEmpty
+        ? htmlName
+        : (sharedNameHint ?? extractedUrlName ?? '').trim();
+    final fallbackAddr =
+        htmlAddress.isNotEmpty ? htmlAddress : sharedAddrHint.trim();
+    final placesQuery = fallbackAddr.isNotEmpty && fallbackName.isNotEmpty
+        ? '$fallbackName, $fallbackAddr'
+        : (fallbackAddr.isNotEmpty ? fallbackAddr : fallbackName);
+
+    if (placesQuery.length >= 2) {
       final apiKey = _googlePlacesApiKeyProvider();
       if (apiKey != null && apiKey.isNotEmpty) {
         final gp = await searchGooglePlaces(
-          query: fallbackQuery,
+          query: placesQuery,
           apiKey: apiKey,
+          biasLat: biasLat,
+          biasLng: biasLng,
         );
         if (gp.isNotEmpty) {
           return gp.first.copyWith(source: 'gmaps');
         }
       }
-      final arc = await _searchArcGis(query: fallbackQuery);
-      if (arc.isNotEmpty) {
-        return arc.first.copyWith(name: fallbackQuery, source: 'gmaps');
+    }
+
+    if (fallbackAddr.isNotEmpty) {
+      final geoHits = await _searchAndroidGeocoder(
+        query: fallbackAddr,
+        biasLat: biasLat,
+        biasLng: biasLng,
+      );
+      final addrTokens = normalizeText(fallbackAddr)
+          .split(RegExp(r'[,;\s]+'))
+          .where((t) => t.length >= 3)
+          .toList();
+      for (final hit in geoHits) {
+        final within50Km = (biasLat == null ||
+                biasLng == null ||
+                !hit.hasCoordinates)
+            ? false
+            : distanceMeters(biasLat, biasLng, hit.lat!, hit.lng!) <= 50000;
+        final hitAddrNorm = normalizeText(hit.address);
+        final tokenMatches = addrTokens.isNotEmpty &&
+            addrTokens.any((t) => hitAddrNorm.contains(t));
+        if (within50Km || tokenMatches) {
+          return hit.copyWith(
+            name: fallbackName.isNotEmpty ? fallbackName : hit.name,
+            address: fallbackAddr,
+            source: 'gmaps',
+            brandId: PlaceIconResolver.matchBrandId(
+              fallbackName.isNotEmpty ? fallbackName : hit.name,
+            ),
+          );
+        }
       }
     }
 
@@ -1330,7 +1619,11 @@ class MultiSourcePoiService {
     final trimmed = query.trim();
 
     if (allowRemote && looksLikeMapsLinkOrCoords(trimmed)) {
-      final gmaps = await tryParseGoogleMapsUrl(trimmed);
+      final gmaps = await tryParseGoogleMapsUrl(
+        trimmed,
+        biasLat: biasLat,
+        biasLng: biasLng,
+      );
       if (token != _activeSearchToken) return const [];
       if (gmaps != null) {
         final d = (biasLat != null && biasLng != null && gmaps.hasCoordinates)

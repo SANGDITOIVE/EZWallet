@@ -596,5 +596,188 @@ void main() {
       expect(hihiAfter.lng, closeTo(106.3152, 0.0001));
       expect((await repo.getLinkForTransaction('real-tx-uuid'))?.placeId, 'p-hihi');
     });
+
+    test('v5.38.1 extractGoogleFeatureId & parseGooglePreviewPlaceJson resolve exact Hải Phòng pin',
+        () {
+      expect(
+        MultiSourcePoiService.extractGoogleFeatureId(
+          'https://www.google.com/maps?ftid=0x31359b7a73d46b89:0xdaca613355f5a7a7&entry=tts',
+        ),
+        '0x31359b7a73d46b89:0xdaca613355f5a7a7',
+      );
+      expect(
+        MultiSourcePoiService.extractGoogleFeatureId(
+          'https://www.google.com/maps/place/data=!4m2!3m1!1s0x3135ab953357c995:0x1babf6bb4f9a20e',
+        ),
+        '0x3135ab953357c995:0x1babf6bb4f9a20e',
+      );
+      expect(
+        MultiSourcePoiService.extractGoogleFeatureId(
+          'https://maps.google.com/?cid=124622409024774670',
+        ),
+        '0x0:0x1babf6bb4f9a20e',
+      );
+
+      final previewBody = ")]}'\n" +
+          jsonEncode(<dynamic>[
+            null,
+            [],
+            null,
+            null,
+            [],
+            null,
+            <dynamic>[
+              null,
+              null,
+              <String>[
+                '30 Nguyễn Thị Duệ',
+                'Lê Thanh Nghị',
+                'Hải Phòng 03000',
+                'Việt Nam',
+              ],
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              <dynamic>[null, null, 20.9378591, 106.3129865],
+              '0x31359b7a73d46b89:0xdaca613355f5a7a7',
+              'Bún Cá Cay Nam Béo',
+              for (int i = 12; i < 39; i++) null,
+              '30 Nguyễn Thị Duệ, Lê Thanh Nghị, Hải Phòng 03000, Việt Nam',
+            ],
+          ]);
+
+      final parsed = MultiSourcePoiService.parseGooglePreviewPlaceJson(
+        previewBody,
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.name, 'Bún Cá Cay Nam Béo');
+      expect(
+        parsed.address,
+        '30 Nguyễn Thị Duệ, Phường Lê Thanh Nghị, Hải Phòng',
+      );
+      expect(parsed.lat, closeTo(20.9378591, 0.00001));
+      expect(parsed.lng, closeTo(106.3129865, 0.00001));
+      expect(parsed.source, 'gmaps');
+    });
+
+    test('v5.38.1 tryParseGoogleMapsUrl resolves ftid via preview/place and rejects IP-center / blind ArcGIS',
+        () async {
+      final previewPayload = ")]}'\n" +
+          jsonEncode(<dynamic>[
+            null,
+            [],
+            null,
+            null,
+            [],
+            null,
+            <dynamic>[
+              null,
+              null,
+              <String>[
+                '30 Nguyễn Thị Duệ',
+                'Lê Thanh Nghị',
+                'Hải Phòng 03000',
+                'Việt Nam',
+              ],
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              <dynamic>[null, null, 20.9378591, 106.3129865],
+              '0x31359b7a73d46b89:0xdaca613355f5a7a7',
+              'Bún Cá Cay Nam Béo',
+            ],
+          ]);
+
+      final okClient = MockClient((req) async {
+        final u = req.url.toString();
+        if (u == 'https://maps.app.goo.gl/nambeo') {
+          return http.Response(
+            '',
+            302,
+            headers: const {
+              'location':
+                  'https://www.google.com/maps?ftid=0x31359b7a73d46b89:0xdaca613355f5a7a7&entry=tts'
+            },
+          );
+        }
+        if (u.contains('ftid=0x31359b7a73d46b89')) {
+          return http.Response('<html></html>', 200);
+        }
+        if (u.contains('/maps/preview/place')) {
+          return http.Response.bytes(
+            utf8.encode(previewPayload),
+            200,
+            headers: const {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response('Unexpected: $u', 404);
+      });
+
+      final serviceOk = MultiSourcePoiService(
+        client: okClient,
+        googlePlacesApiKeyProvider: () => null,
+      );
+      final resolved = await serviceOk.tryParseGoogleMapsUrl(
+        'Bún Cá Cay Nam Béo\nhttps://maps.app.goo.gl/nambeo',
+      );
+      expect(resolved, isNotNull);
+      expect(resolved!.name, 'Bún Cá Cay Nam Béo');
+      expect(
+        resolved.address,
+        '30 Nguyễn Thị Duệ, Phường Lê Thanh Nghị, Hải Phòng',
+      );
+      expect(resolved.lat, closeTo(20.9378591, 0.00001));
+      expect(resolved.lng, closeTo(106.3129865, 0.00001));
+
+      // Negative test: generic Google Maps shell with IP staticmap?center=
+      // and failed preview/place MUST return null (never IP center or Lai Châu!).
+      var calledArcGis = false;
+      final badClient = MockClient((req) async {
+        final u = req.url.toString();
+        if (u.contains('arcgis.com')) {
+          calledArcGis = true;
+          return http.Response(
+            jsonEncode({
+              'candidates': [
+                {
+                  'address': 'Nậm Béo, Lai Châu',
+                  'location': {'x': 103.5, 'y': 22.4},
+                  'attributes': {'PlaceName': 'Nậm Béo, Lai Châu'},
+                }
+              ]
+            }),
+            200,
+          );
+        }
+        if (u.contains('/maps/preview/place')) {
+          return http.Response('Not found', 404);
+        }
+        return http.Response(
+          '''
+<html><head>
+<meta property="og:title" content="Google Maps">
+<meta property="og:image" content="https://maps.google.com/maps/api/staticmap?center=21.1222%2C105.9440&amp;zoom=12">
+</head></html>
+''',
+          200,
+        );
+      });
+
+      final serviceBad = MultiSourcePoiService(
+        client: badClient,
+        googlePlacesApiKeyProvider: () => null,
+      );
+      final badResult = await serviceBad.tryParseGoogleMapsUrl(
+        'Bún Cá Cay Nam Béo\nhttps://maps.app.goo.gl/broken',
+      );
+      expect(badResult, isNull);
+      expect(calledArcGis, isFalse);
+    });
   });
 }

@@ -1,7 +1,7 @@
 {
-  "version": "5.38.0",
-  "build": 2516,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.38.0%2B2516/ezwallet-5.38.0%2B2516.apk",
-  "sha256": "ee666aa249cf7ebb0c941bb2753b0e6a6f024d5f9cf457d9244aff38ad056bf4",
-  "changelog": "FinaMap v5.38: Sửa lỗi gắn địa điểm từ Quick Add báo 0đ/0 chi hợp lệ (lưu đúng UUID giao dịch + tự refresh FinaMap), chuẩn hóa tên quán & địa chỉ tiếng Việt (tách riêng tên quán, ghi rõ Phường/Xã), tự dọn link hỏng lk:-1 & tách gọn địa điểm cũ, sửa Chia sẻ từ Google Maps không reload app (singleTask + tự mở tab FinaMap), và tự định vị GPS + chấm xanh + tự điền địa chỉ khi mở sheet ghim."
+  "version": "5.38.1",
+  "build": 2517,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.38.1%2B2517/ezwallet-5.38.1%2B2517.apk",
+  "sha256": "33317c9fe9a5367d34f09ece039a4291487069d978600be1cece96a4568882c7",
+  "changelog": "FinaMap v5.38.1: Sửa triệt để lỗi Share link Google Maps nhảy sang tỉnh khác (tra trực tiếp tọa độ ghim chính xác từ ftid/cid qua Google Maps preview/place, dùng link-preview UA, loại bỏ fallback ArcGIS mù không định vị vùng và bỏ mã bưu chính 03000 trong địa chỉ)."
 }
