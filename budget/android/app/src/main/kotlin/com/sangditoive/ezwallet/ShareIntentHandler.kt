@@ -101,6 +101,7 @@ object ShareIntentHandler {
             val looksMapRelated = lower.contains("http") ||
                 lower.contains("maps") ||
                 lower.contains("goo.gl") ||
+                lower.contains("g.co/") ||
                 lower.contains("share.google") ||
                 Regex("-?\\d{1,2}\\.\\d{3,}\\s*,\\s*-?\\d{1,3}\\.\\d{3,}").containsMatchIn(combined)
             if (!looksMapRelated) return

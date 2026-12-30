@@ -1,7 +1,7 @@
 {
-  "version": "5.37.0",
-  "build": 2515,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.37.0%2B2515/ezwallet-5.37.0%2B2515.apk",
-  "sha256": "415c7338f1718e60b6d85ab717a0376ab266aa40bb4f41ec7fd08fe1a87df44e",
-  "changelog": "FinaMap v5.37: Nâng cấp GPS sang Google Fused Location (khóa vùng cào khớp chấm xanh), sửa triệt để dán link & hỗ trợ Chia sẻ trực tiếp từ Google Maps sang EZWallet, căn tâm ghim 1:1, và thêm tùy chọn nhập khóa Google Places API (New) riêng trên thiết bị."
+  "version": "5.38.0",
+  "build": 2516,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.38.0%2B2516/ezwallet-5.38.0%2B2516.apk",
+  "sha256": "ee666aa249cf7ebb0c941bb2753b0e6a6f024d5f9cf457d9244aff38ad056bf4",
+  "changelog": "FinaMap v5.38: Sửa lỗi gắn địa điểm từ Quick Add báo 0đ/0 chi hợp lệ (lưu đúng UUID giao dịch + tự refresh FinaMap), chuẩn hóa tên quán & địa chỉ tiếng Việt (tách riêng tên quán, ghi rõ Phường/Xã), tự dọn link hỏng lk:-1 & tách gọn địa điểm cũ, sửa Chia sẻ từ Google Maps không reload app (singleTask + tự mở tab FinaMap), và tự định vị GPS + chấm xanh + tự điền địa chỉ khi mở sheet ghim."
 }

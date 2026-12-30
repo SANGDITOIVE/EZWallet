@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -220,9 +221,18 @@ class FinaMapNativeBridge {
         <String, dynamic>{'lat': lat, 'lng': lng},
       );
       if (raw == null) return null;
+      final formatted = MultiSourcePoiService.formatVietnameseAddress(
+        houseNumber: (raw['subThoroughfare'] ?? '').toString(),
+        street: (raw['thoroughfare'] ?? '').toString(),
+        ward: (raw['subLocality'] ?? '').toString(),
+        district: (raw['subAdminArea'] ?? raw['locality'] ?? '').toString(),
+        province: (raw['adminArea'] ?? '').toString(),
+        rawLine: (raw['address'] ?? '').toString(),
+      );
+      final rawFallback = (raw['address'] ?? '').toString().trim();
       return (
         name: (raw['name'] ?? '').toString(),
-        address: (raw['address'] ?? '').toString(),
+        address: formatted.isNotEmpty ? formatted : rawFallback,
       );
     } catch (_) {
       return null;

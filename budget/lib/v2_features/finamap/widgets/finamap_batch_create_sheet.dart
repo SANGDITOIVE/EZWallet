@@ -1,5 +1,6 @@
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
 import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
@@ -89,23 +90,27 @@ class FinaMapBatchCreateSheet extends StatefulWidget {
       }
       try {
         final txPk = const Uuid().v4();
-        await db.into(db.transactions).insert(
-              Transaction(
-                transactionPk: txPk,
-                name: row.title.trim(),
-                amount: -row.amount.abs(),
-                note: 'Ghi từ FinaMap (${place.name})',
-                categoryFk: categoryPk,
-                walletFk: walletPk,
-                dateCreated: now,
-                dateTimeModified: now,
-                income: false,
-                paid: true,
-                skipPaid: false,
-                upcomingTransactionNotification: false,
-                createdAnotherFutureTransaction: false,
-              ),
-            );
+        final insertedTx = Transaction(
+          transactionPk: txPk,
+          name: row.title.trim(),
+          amount: -row.amount.abs(),
+          note: 'Ghi từ FinaMap (${place.name})',
+          categoryFk: categoryPk,
+          walletFk: walletPk,
+          dateCreated: now,
+          dateTimeModified: now,
+          income: false,
+          paid: true,
+          skipPaid: false,
+          upcomingTransactionNotification: false,
+          createdAnotherFutureTransaction: false,
+        );
+        await db.into(db.transactions).insert(insertedTx);
+        await V2ChangelogRecorder.recordTransactionUpsert(
+          db,
+          insertedTx,
+          entityId: txPk,
+        );
         await repo.linkTransactionToPlace(
           transactionPk: txPk,
           placeId: place.placeId,

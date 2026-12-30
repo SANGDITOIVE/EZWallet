@@ -5,7 +5,9 @@ import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
+import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/finamap/services/finamap_sync_policy.dart';
+import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
 import 'package:budget/v2_features/finamap/services/pixel_grid_engine.dart';
 import 'package:uuid/uuid.dart';
 
@@ -109,6 +111,7 @@ class FinaMapStorageRepository {
       placeKey(safeId),
       jsonEncode(normalized.toJson()),
     );
+    FinaMapRuntime.instance.notifyDataChanged();
     return normalized;
   }
 
@@ -152,6 +155,7 @@ class FinaMapStorageRepository {
         placeKey(placeId),
       );
     }
+    FinaMapRuntime.instance.notifyDataChanged();
     return deletedTxCount;
   }
 
@@ -224,6 +228,7 @@ class FinaMapStorageRepository {
     if (previous != null && previous.placeId != placeId) {
       await _autoCleanupIfEmptyPlace(previous.placeId);
     }
+    FinaMapRuntime.instance.notifyDataChanged();
   }
 
   Future<void> linkTransactionsBatch({
@@ -248,6 +253,7 @@ class FinaMapStorageRepository {
       linkKey(transactionPk),
     );
     await _autoCleanupIfEmptyPlace(existing.placeId);
+    FinaMapRuntime.instance.notifyDataChanged();
   }
 
   /// Called when EZWallet deletes transactions anywhere in the app.
@@ -267,6 +273,9 @@ class FinaMapStorageRepository {
     }
     for (final placeId in affectedPlaceIds) {
       await _autoCleanupIfEmptyPlace(placeId);
+    }
+    if (affectedPlaceIds.isNotEmpty) {
+      FinaMapRuntime.instance.notifyDataChanged();
     }
   }
 
@@ -309,6 +318,7 @@ class FinaMapStorageRepository {
     final key = manualRegionKey(regionCode);
     if (!marked) {
       await db.removePluginStorageKeyAtomic(kFinaMapPluginId, key);
+      FinaMapRuntime.instance.notifyDataChanged();
       return;
     }
     final now = DateTime.now().toUtc();
@@ -324,6 +334,7 @@ class FinaMapStorageRepository {
       key,
       jsonEncode(record.toJson()),
     );
+    FinaMapRuntime.instance.notifyDataChanged();
   }
 
   // ---------------------------------------------------------------------------
@@ -353,6 +364,7 @@ class FinaMapStorageRepository {
       jsonEncode(meta.toJson()),
     );
     await pruneOldEpochBuckets(minEpochInclusive: nextEpoch);
+    FinaMapRuntime.instance.notifyDataChanged();
     return nextEpoch;
   }
 
@@ -598,6 +610,7 @@ class FinaMapStorageRepository {
       pendingHintKey(pendingId),
       recordChangelog: false,
     );
+    FinaMapRuntime.instance.notifyDataChanged();
   }
 
   Future<List<FinaMapPendingSuggestion>> listPendingHints() async {
@@ -632,7 +645,63 @@ class FinaMapStorageRepository {
       await db.removePluginStorageKeyAtomic(kFinaMapPluginId, row.storageKey);
       count++;
     }
+    FinaMapRuntime.instance.notifyDataChanged();
     return count;
+  }
+
+  /// One-time safe cleanup for legacy data written before v5.38.0:
+  /// 1. Removes broken links with empty or `"-1"` transactionPk (WITHOUT
+  ///    deleting the place itself so e.g. "Nhà Trà" stays ready to re-link).
+  /// 2. Splits legacy comma-stuffed place names into clean `name` + `address`
+  ///    while preserving coordinates, timestamps, and metadata.
+  Future<int> repairLegacyDanglingLinksAndNames() async {
+    int repaired = 0;
+
+    final links = await listAllLinks();
+    for (final link in links) {
+      final pk = link.transactionPk.trim();
+      if (pk.isEmpty || pk == '-1') {
+        await db.removePluginStorageKeyAtomic(
+          kFinaMapPluginId,
+          linkKey(link.transactionPk),
+        );
+        repaired++;
+      }
+    }
+
+    final places = await listPlaces();
+    for (final place in places) {
+      if (!place.name.contains(',')) continue;
+      final split = MultiSourcePoiService.splitPlaceNameAndAddress(
+        place.name,
+        existingAddress: place.address,
+      );
+      if (split.name.isNotEmpty && split.name != place.name) {
+        await savePlace(
+          FinaMapPlace(
+            placeId: place.placeId,
+            name: split.name,
+            address: split.address,
+            lat: place.lat,
+            lng: place.lng,
+            brandId: place.brandId,
+            categoryTag: place.categoryTag,
+            note: place.note,
+            createdAt: place.createdAt,
+            updatedAt: DateTime.now().toUtc(),
+            hadLinkedTransactions: place.hadLinkedTransactions,
+            schemaV: place.schemaV,
+            deleted: place.deleted,
+          ),
+        );
+        repaired++;
+      }
+    }
+
+    if (repaired > 0) {
+      FinaMapRuntime.instance.notifyDataChanged();
+    }
+    return repaired;
   }
 
   /// Emits delete tombstones for all FinaMap keys on Drive Delta Sync when the

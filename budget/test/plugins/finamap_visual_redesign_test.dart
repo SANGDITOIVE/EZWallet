@@ -2,18 +2,23 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/database/tables.dart';
 import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
 import 'package:budget/v2_features/finamap/services/finamap_fog_geometry.dart';
+import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
 import 'package:budget/v2_features/finamap/services/finamap_vector_map_service.dart';
 import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_top_chrome.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+
+import 'finamap_test_helpers.dart';
 
 double _signedRingArea(List<List<double>> closedRing) {
   double sum = 0.0;
@@ -26,6 +31,8 @@ double _signedRingArea(List<List<double>> closedRing) {
 }
 
 void main() {
+  setUpAll(setupWindowsSqliteForTests);
+
   group('FinaMap v5.36 MapLibre GPU & POI Upgrade', () {
     test('minimal MapLibre style includes glyphs, Noto Sans, and omits POI/housenumber across all 5 themes',
         () {
@@ -446,6 +453,148 @@ void main() {
       await tester.tap(find.text('Địa điểm'));
       expect(tapped, 1);
       expect(tester.takeException(), isNull);
+    });
+
+    test('v5.38 splitPlaceNameAndAddress cleans comma-stuffed titles and preserves plain names',
+        () {
+      final pho = MultiSourcePoiService.splitPlaceNameAndAddress(
+        'Phở Minh, 181 Phạm Văn Đồng, Khu dân cư, Hải Phòng',
+      );
+      expect(pho.name, 'Phở Minh');
+      expect(pho.address, '181 Phạm Văn Đồng, Khu dân cư, Hải Phòng');
+
+      final beanbus = MultiSourcePoiService.splitPlaceNameAndAddress(
+        'Beanbus Coffee Roaster, 27-29 Đ. Thanh Bình, Hải Phòng',
+        existingAddress: 'Thanh Bình, Lê Thanh Nghị, Hải Phòng',
+      );
+      expect(beanbus.name, 'Beanbus Coffee Roaster');
+      expect(beanbus.address, '27-29 Đ. Thanh Bình, Hải Phòng');
+
+      final hihi = MultiSourcePoiService.splitPlaceNameAndAddress(
+        'HiHi Kafe, 5/133 Trương Mỹ, Lê Thanh Nghị, Hải Phòng',
+      );
+      expect(hihi.name, 'HiHi Kafe');
+      expect(hihi.address, '5/133 Trương Mỹ, Lê Thanh Nghị, Hải Phòng');
+
+      final dot = MultiSourcePoiService.splitPlaceNameAndAddress(
+        'Cafe · 12 Nguyễn Trãi',
+      );
+      expect(dot.name, 'Cafe');
+      expect(dot.address, '12 Nguyễn Trãi');
+
+      final plain = MultiSourcePoiService.splitPlaceNameAndAddress('Nhà Trà');
+      expect(plain.name, 'Nhà Trà');
+      expect(plain.address, isEmpty);
+    });
+
+    test('v5.38 formatVietnameseAddress prefixes bare ward with Phường and strips noise',
+        () {
+      final wardFormatted = MultiSourcePoiService.formatVietnameseAddress(
+        houseNumber: '5/133',
+        street: 'Trương Mỹ',
+        ward: 'Lê Thanh Nghị',
+        province: 'Hải Phòng',
+        rawLine: '5/133 Trương Mỹ, Lê Thanh Nghị, 170000, Việt Nam',
+      );
+      expect(wardFormatted, '5/133 Trương Mỹ, Phường Lê Thanh Nghị, Hải Phòng');
+
+      final xaPreserved = MultiSourcePoiService.formatVietnameseAddress(
+        street: 'QL5',
+        ward: 'Ái Quốc',
+        province: 'Hải Dương',
+        rawLine: 'QL5, Xã Ái Quốc, Hải Dương, Việt Nam',
+      );
+      expect(xaPreserved, 'QL5, Xã Ái Quốc, Hải Dương');
+
+      final ttPreserved = MultiSourcePoiService.formatVietnameseAddress(
+        street: 'Trần Phú',
+        ward: 'Nam Sách',
+        province: 'Hải Dương',
+        rawLine: 'Trần Phú, Thị trấn Nam Sách, Hải Dương',
+      );
+      expect(ttPreserved, 'Trần Phú, Thị trấn Nam Sách, Hải Dương');
+
+      final noDupHouse = MultiSourcePoiService.formatVietnameseAddress(
+        houseNumber: '181',
+        street: '181 Phạm Văn Đồng',
+        ward: 'V89F+4X',
+        province: 'Hải Phòng',
+        rawLine: 'V89F+4X, 181 Phạm Văn Đồng, Hải Phòng, Vietnam',
+      );
+      expect(noDupHouse, '181 Phạm Văn Đồng, Hải Phòng');
+    });
+
+    test('v5.38 looksLikeMapsLinkOrCoords accepts g.co and goo.gl shortlinks',
+        () {
+      expect(
+        MultiSourcePoiService.looksLikeMapsLinkOrCoords('https://g.co/kgs/abc123'),
+        isTrue,
+      );
+      expect(
+        MultiSourcePoiService.looksLikeMapsLinkOrCoords('https://goo.gl/maps/xyz'),
+        isTrue,
+      );
+    });
+
+    test('v5.38 repairLegacyDanglingLinksAndNames drops lk:-1 while preserving Nhà Trà and splits legacy names',
+        () async {
+      final db = FinanceDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = FinaMapStorageRepository(
+        db,
+        deviceIdProvider: () async => 'test-device',
+      );
+
+      final nhaTra = await repo.savePlace(
+        FinaMapPlace(
+          placeId: 'p-nhatra',
+          name: 'Nhà Trà',
+          address: '',
+          createdAt: DateTime.utc(2026, 12, 30),
+          updatedAt: DateTime.utc(2026, 12, 30),
+          hadLinkedTransactions: true,
+        ),
+      );
+      await repo.linkTransactionToPlace(
+        transactionPk: '-1',
+        placeId: nhaTra.placeId,
+        source: 'manual',
+      );
+
+      final legacy = await repo.savePlace(
+        FinaMapPlace(
+          placeId: 'p-hihi',
+          name: 'HiHi Kafe, 5/133 Trương Mỹ, Lê Thanh Nghị, Hải Phòng',
+          address: 'Lê Thanh Nghị, Hải Phòng',
+          lat: 20.9381,
+          lng: 106.3152,
+          createdAt: DateTime.utc(2026, 12, 27),
+          updatedAt: DateTime.utc(2026, 12, 27),
+        ),
+      );
+      await repo.linkTransactionToPlace(
+        transactionPk: 'real-tx-uuid',
+        placeId: legacy.placeId,
+        source: 'manual',
+      );
+
+      final repaired = await repo.repairLegacyDanglingLinksAndNames();
+      expect(repaired, 2);
+
+      // Broken lk:-1 removed, Nhà Trà preserved!
+      expect(await repo.getLinkForTransaction('-1'), isNull);
+      final nhaTraAfter = await repo.getPlace('p-nhatra');
+      expect(nhaTraAfter, isNotNull);
+      expect(nhaTraAfter!.name, 'Nhà Trà');
+
+      // Legacy name split cleanly while preserving coordinates & valid link.
+      final hihiAfter = await repo.getPlace('p-hihi');
+      expect(hihiAfter, isNotNull);
+      expect(hihiAfter!.name, 'HiHi Kafe');
+      expect(hihiAfter.address, '5/133 Trương Mỹ, Lê Thanh Nghị, Hải Phòng');
+      expect(hihiAfter.lat, closeTo(20.9381, 0.0001));
+      expect(hihiAfter.lng, closeTo(106.3152, 0.0001));
+      expect((await repo.getLinkForTransaction('real-tx-uuid'))?.placeId, 'p-hihi');
     });
   });
 }

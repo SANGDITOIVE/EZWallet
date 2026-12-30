@@ -2647,12 +2647,15 @@ class _CategoryFirstTransactionFormPageState
         budgetFksExclude: null,
       );
 
-      await database.createOrUpdateTransaction(tx, insert: true);
-      if (_selectedFinaMapPin != null &&
+      final int? rowId = await database.createOrUpdateTransaction(tx, insert: true);
+      if (rowId != null &&
+          _selectedFinaMapPin != null &&
           FinaMapRuntime.instance.isLocationPickerAvailable) {
         try {
+          final Transaction savedTx =
+              await database.getTransactionFromRowId(rowId);
           await TransactionLocationPickerBlock.persistLinkForTransaction(
-            transactionPk: tx.transactionPk,
+            transactionPk: savedTx.transactionPk,
             picked: _selectedFinaMapPin,
           );
         } catch (_) {}

@@ -230,10 +230,224 @@ class MultiSourcePoiService {
     final lower = url.toLowerCase();
     return lower.contains('maps.app.goo.gl') ||
         lower.contains('goo.gl/maps') ||
+        lower.contains('goo.gl/') ||
+        lower.contains('g.co/') ||
         lower.contains('share.google') ||
         lower.contains('google.com/maps') ||
         lower.contains('google.com.vn/maps') ||
         lower.contains('maps.google.');
+  }
+
+  /// Splits Google Maps / legacy place titles like
+  /// `"HiHi Kafe, 5/133 Trương Mỹ, Lê Thanh Nghị, Hải Phòng"` or
+  /// `"Cafe · 12 Nguyễn Trãi"` into a clean place [name] and [address].
+  static ({String name, String address}) splitPlaceNameAndAddress(
+    String rawTitle, {
+    String existingAddress = '',
+  }) {
+    final trimmed = rawTitle.trim();
+    final trimmedExisting = existingAddress.trim();
+    if (trimmed.isEmpty) {
+      return (name: '', address: trimmedExisting);
+    }
+
+    // Case 1: Google Maps `og:title` separator "Name · Address"
+    if (trimmed.contains(' · ')) {
+      final parts = trimmed
+          .split(' · ')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (parts.length >= 2) {
+        final name = parts.first;
+        final fromTitle = parts.sublist(1).join(', ').trim();
+        final address = _pickRicherAddress(fromTitle, trimmedExisting);
+        return (name: name, address: address);
+      }
+    }
+
+    // Case 2: Comma-separated "Name, 181 Phạm Văn Đồng, ..."
+    if (trimmed.contains(',')) {
+      final parts = trimmed
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (parts.length >= 2) {
+        final head = parts.first;
+        final tailParts = parts.sublist(1);
+        final firstTail = tailParts.first;
+        final firstTailLower = normalizeText(firstTail);
+        final looksLikeAddressStart =
+            RegExp(r'^\d+').hasMatch(firstTail) ||
+            RegExp(
+              r'^(so |d\.|duong |pho |ngo |ngach |hem |khu |lo |tang |toa |phuong |p\.|xa |thi tran |tt\.|quan |q\.|huyen |tp\.?\s|thanh pho |tinh )',
+            ).hasMatch(firstTailLower);
+        if (head.isNotEmpty && (looksLikeAddressStart || tailParts.length >= 2)) {
+          final fromTitle = tailParts.join(', ').trim();
+          final address = _pickRicherAddress(fromTitle, trimmedExisting);
+          return (name: head, address: address);
+        }
+      }
+    }
+
+    return (name: trimmed, address: trimmedExisting);
+  }
+
+  static String _pickRicherAddress(String candidateA, String candidateB) {
+    final a = _cleanAddressSegments(candidateA);
+    final b = _cleanAddressSegments(candidateB);
+    if (a.isEmpty) return b;
+    if (b.isEmpty) return a;
+    final normA = normalizeText(a);
+    final normB = normalizeText(b);
+    if (normA == normB) return a;
+    if (normA.contains(normB)) return a;
+    if (normB.contains(normA)) return b;
+    final aHasDigit = RegExp(r'\d').hasMatch(a);
+    final bHasDigit = RegExp(r'\d').hasMatch(b);
+    if (aHasDigit && !bHasDigit) return a;
+    if (bHasDigit && !aHasDigit) return b;
+    return a.length >= b.length ? a : b;
+  }
+
+  static bool _isPlusCode(String segment) {
+    return RegExp(
+      r'^[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}$',
+      caseSensitive: false,
+    ).hasMatch(segment.trim());
+  }
+
+  static bool _isBarePostalOrCountry(String segment) {
+    final trimmed = segment.trim();
+    if (RegExp(r'^\d{5,6}$').hasMatch(trimmed)) return true;
+    final norm = normalizeText(trimmed);
+    return norm == 'viet nam' || norm == 'vietnam' || norm == 'vn';
+  }
+
+  static String _cleanAddressSegments(String raw) {
+    if (raw.trim().isEmpty) return '';
+    final parts = raw.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty);
+    final seen = <String>{};
+    final out = <String>[];
+    for (final p in parts) {
+      if (_isPlusCode(p) || _isBarePostalOrCountry(p)) continue;
+      final norm = normalizeText(p);
+      if (norm.isEmpty || seen.contains(norm)) continue;
+      seen.add(norm);
+      out.add(p);
+    }
+    return out.join(', ');
+  }
+
+  static bool _hasWardAdminPrefix(String segment) {
+    final norm = normalizeText(segment.trim());
+    return RegExp(
+      r'^(phuong |p\.|xa |thi tran |tt\.|khu pho |thon |ap |to )',
+    ).hasMatch(norm);
+  }
+
+  /// Formats Vietnamese structured geocoder fields into an unambiguous string
+  /// (e.g. `"5/133 Trương Mỹ, Phường Lê Thanh Nghị, Hải Phòng"`), stripping
+  /// Plus Codes / postal codes / `"Việt Nam"` and prefixing bare ward names
+  /// with `"Phường "` (unless `rawLine` explicitly specifies `"Xã "` or
+  /// `"Thị trấn "`).
+  static String formatVietnameseAddress({
+    String? houseNumber,
+    String? street,
+    String? ward,
+    String? district,
+    String? province,
+    String? rawLine,
+  }) {
+    final cleanHouse = (houseNumber ?? '').trim();
+    final cleanStreet = (street ?? '').trim();
+    final cleanWardRaw = (ward ?? '').trim();
+    final cleanDistrict = (district ?? '').trim();
+    final cleanProvince = (province ?? '').trim();
+    final cleanRaw = (rawLine ?? '').trim();
+
+    final segments = <String>[];
+    final seenNorm = <String>{};
+
+    void addUnique(String value) {
+      final v = value.trim();
+      if (v.isEmpty || _isPlusCode(v) || _isBarePostalOrCountry(v)) return;
+      final norm = normalizeText(v);
+      if (norm.isEmpty || seenNorm.contains(norm)) return;
+      seenNorm.add(norm);
+      segments.add(v);
+    }
+
+    // 1. Street line (avoid duplicating houseNumber if street already contains it).
+    if (cleanHouse.isNotEmpty && cleanStreet.isNotEmpty) {
+      final streetNorm = normalizeText(cleanStreet);
+      final houseNorm = normalizeText(cleanHouse);
+      if (streetNorm.startsWith(houseNorm)) {
+        addUnique(cleanStreet);
+      } else {
+        addUnique('$cleanHouse $cleanStreet');
+      }
+    } else if (cleanStreet.isNotEmpty) {
+      addUnique(cleanStreet);
+    } else if (cleanHouse.isNotEmpty && !_isPlusCode(cleanHouse)) {
+      addUnique(cleanHouse);
+    }
+
+    // 2. Ward / subLocality — preserve explicit admin prefix or default to "Phường ".
+    String wardNorm = '';
+    if (cleanWardRaw.isNotEmpty &&
+        !_isPlusCode(cleanWardRaw) &&
+        !_isBarePostalOrCountry(cleanWardRaw)) {
+      String formattedWard = cleanWardRaw;
+      if (!_hasWardAdminPrefix(cleanWardRaw)) {
+        final normWard = normalizeText(cleanWardRaw);
+        final normRaw = normalizeText(cleanRaw);
+        if (normRaw.contains('xa $normWard')) {
+          formattedWard = 'Xã $cleanWardRaw';
+        } else if (normRaw.contains('thi tran $normWard')) {
+          formattedWard = 'Thị trấn $cleanWardRaw';
+        } else if (normRaw.contains('phuong $normWard')) {
+          formattedWard = 'Phường $cleanWardRaw';
+        } else {
+          formattedWard = 'Phường $cleanWardRaw';
+        }
+      }
+      wardNorm = normalizeText(cleanWardRaw);
+      final isSameAsProvince = cleanProvince.isNotEmpty &&
+          normalizeText(cleanProvince) == wardNorm;
+      final isSameAsDistrict = cleanDistrict.isNotEmpty &&
+          normalizeText(cleanDistrict) == wardNorm;
+      if (!isSameAsProvince && !isSameAsDistrict) {
+        addUnique(formattedWard);
+      } else if (!isSameAsProvince) {
+        addUnique(formattedWard);
+      }
+    }
+
+    // 3. District (only if distinct from ward and province).
+    if (cleanDistrict.isNotEmpty &&
+        !_isPlusCode(cleanDistrict) &&
+        !_isBarePostalOrCountry(cleanDistrict)) {
+      final dNorm = normalizeText(cleanDistrict);
+      final sameAsWard = wardNorm.isNotEmpty &&
+          (dNorm == wardNorm || dNorm.endsWith(' $wardNorm'));
+      final sameAsProvince = cleanProvince.isNotEmpty &&
+          dNorm == normalizeText(cleanProvince);
+      if (!sameAsWard && !sameAsProvince) {
+        addUnique(cleanDistrict);
+      }
+    }
+
+    // 4. Province / City.
+    if (cleanProvince.isNotEmpty) {
+      addUnique(cleanProvince);
+    }
+
+    if (segments.isNotEmpty) {
+      return segments.join(', ');
+    }
+    return _cleanAddressSegments(cleanRaw);
   }
 
   /// Returns true when the input text contains raw coordinates or a Google Maps
@@ -415,14 +629,18 @@ class MultiSourcePoiService {
       name = _genericGmapsName;
     }
 
+    final split = splitPlaceNameAndAddress(name);
+    final finalName = split.name.isNotEmpty ? split.name : name;
+    final finalAddr = split.address;
+
     return (
       suggestion: PoiSuggestion(
-        name: name,
-        address: '',
+        name: finalName,
+        address: finalAddr,
         lat: lat,
         lng: lng,
         source: 'gmaps',
-        brandId: PlaceIconResolver.matchBrandId(name),
+        brandId: PlaceIconResolver.matchBrandId(finalName),
       ),
       hasExactPin: hasExactPin,
     );
@@ -564,18 +782,14 @@ class MultiSourcePoiService {
     String name = '';
     String address = '';
     if (!_isGenericGmapsTitle(rawTitle)) {
-      if (rawTitle.contains(' · ')) {
-        final parts = rawTitle.split(' · ');
-        name = parts.first.trim();
-        address = parts.sublist(1).join(', ').trim();
-      } else {
-        name = rawTitle.trim();
-      }
+      final split = splitPlaceNameAndAddress(rawTitle);
+      name = split.name;
+      address = split.address;
     }
     if (address.isEmpty &&
         !_isGenericGmapsTitle(rawDesc) &&
         !rawDesc.contains('★★★★★')) {
-      address = rawDesc.trim();
+      address = _cleanAddressSegments(rawDesc);
     }
 
     // Fall back to canonical URL if HTML itself didn't expose coords.
@@ -661,7 +875,12 @@ class MultiSourcePoiService {
     // 1. Extract URL from share text (handles `"Tên quán\nhttps://maps.app.goo.gl/..."`).
     final url = extractUrlFromText(trimmed);
     if (url == null || !_isSupportedMapsUrl(url)) return null;
-    final sharedNameHint = _extractSharedNameHint(trimmed, url);
+    final rawSharedHint = _extractSharedNameHint(trimmed, url);
+    final splitSharedHint = rawSharedHint != null
+        ? splitPlaceNameAndAddress(rawSharedHint)
+        : null;
+    final sharedNameHint = splitSharedHint?.name ?? rawSharedHint;
+    final sharedAddrHint = splitSharedHint?.address ?? '';
 
     // 2. Direct exact pin parse without network.
     final direct = _parseGoogleMapsUrlDetailed(
@@ -734,11 +953,14 @@ class MultiSourcePoiService {
                         bestUrlCandidate.name != _genericGmapsName
                     ? bestUrlCandidate.name
                     : fromHtml.name);
+            final finalAddr = fromHtml.address.isNotEmpty
+                ? fromHtml.address
+                : (bestUrlCandidate?.address.isNotEmpty == true
+                    ? bestUrlCandidate!.address
+                    : sharedAddrHint);
             return fromHtml.copyWith(
               name: finalName,
-              address: fromHtml.address.isNotEmpty
-                  ? fromHtml.address
-                  : (bestUrlCandidate?.address ?? ''),
+              address: finalAddr,
               brandId: PlaceIconResolver.matchBrandId(finalName),
             );
           }
@@ -751,7 +973,11 @@ class MultiSourcePoiService {
       // Keep any candidate already extracted from redirect URLs.
     }
 
-    if (bestUrlCandidate != null) return bestUrlCandidate;
+    if (bestUrlCandidate != null) {
+      return bestUrlCandidate.address.isEmpty && sharedAddrHint.isNotEmpty
+          ? bestUrlCandidate.copyWith(address: sharedAddrHint)
+          : bestUrlCandidate;
+    }
 
     // 4. Final fallback: if URL had a place name/address query but zero coords,
     // resolve via BYOK Google Places / Android Geocoder / ArcGIS.
@@ -811,6 +1037,42 @@ class MultiSourcePoiService {
       ));
     }
     return out;
+  }
+
+  /// Keyless ArcGIS reverse-geocode fallback when Android native Geocoder is
+  /// unavailable or offline-cached empty.
+  Future<String?> reverseGeocodeFallback({
+    required double lat,
+    required double lng,
+  }) async {
+    final uri = Uri.https(
+      'geocode.arcgis.com',
+      '/arcgis/rest/services/World/GeocodeServer/reverseGeocode',
+      <String, String>{
+        'location': '$lng,$lat',
+        'langCode': 'vi',
+        'f': 'json',
+      },
+    );
+    try {
+      final res = await _client
+          .get(uri, headers: const <String, String>{'User-Agent': _userAgent})
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200) return null;
+      final decoded = jsonDecode(utf8.decode(res.bodyBytes));
+      final addr = decoded is Map ? decoded['address'] : null;
+      if (addr is! Map) return null;
+      final formatted = formatVietnameseAddress(
+        street: (addr['Address'] ?? '').toString(),
+        ward: (addr['Neighborhood'] ?? addr['District'] ?? '').toString(),
+        district: (addr['Subregion'] ?? '').toString(),
+        province: (addr['City'] ?? addr['Region'] ?? '').toString(),
+        rawLine: (addr['Match_addr'] ?? addr['LongLabel'] ?? '').toString(),
+      );
+      return formatted.isEmpty ? null : formatted;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Optional BYOK Google Places API (New) Text Search (Pro SKU only).

@@ -180,7 +180,9 @@ object FinaMapLocationManager {
                     val loc = lm.getLastKnownLocation(p) ?: continue
                     if (!isValidFix(loc)) continue
                     val ageMs = System.currentTimeMillis() - loc.time
-                    if (ageMs <= 120_000L && (bestCached == null || loc.accuracy < bestCached!!.accuracy)) {
+                    if (ageMs <= 10 * 60_000L && loc.accuracy <= 100f &&
+                        (bestCached == null || loc.accuracy < bestCached!!.accuracy)
+                    ) {
                         bestCached = loc
                     }
                 } catch (_: Exception) {
@@ -299,11 +301,35 @@ object FinaMapLocationManager {
                         }
                         fusedClient.getCurrentLocation(priority, cts.token)
                             .addOnSuccessListener { fresh ->
-                                mainHandler.removeCallbacks(timeoutRunnable)
                                 if (isValidFix(fresh)) {
+                                    mainHandler.removeCallbacks(timeoutRunnable)
                                     finish(fresh)
-                                } else {
+                                } else if (priority == Priority.PRIORITY_HIGH_ACCURACY) {
+                                    // Indoors HIGH_ACCURACY can return null; try BALANCED before falling back.
+                                    fusedClient.getCurrentLocation(
+                                        Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+                                        cts.token
+                                    )
+                                        .addOnSuccessListener { balanced ->
+                                            mainHandler.removeCallbacks(timeoutRunnable)
+                                            if (isValidFix(balanced)) {
+                                                finish(balanced)
+                                            } else if (bestCached != null) {
+                                                finish(bestCached)
+                                            } else {
+                                                runLocationManagerFallback()
+                                            }
+                                        }
+                                        .addOnFailureListener {
+                                            mainHandler.removeCallbacks(timeoutRunnable)
+                                            if (bestCached != null) finish(bestCached) else runLocationManagerFallback()
+                                        }
+                                } else if (bestCached != null) {
+                                    mainHandler.removeCallbacks(timeoutRunnable)
                                     finish(bestCached)
+                                } else {
+                                    mainHandler.removeCallbacks(timeoutRunnable)
+                                    runLocationManagerFallback()
                                 }
                             }
                             .addOnFailureListener {
@@ -333,6 +359,20 @@ object FinaMapLocationManager {
         runLocationManagerFallback()
     }
 
+    private fun addressToReverseMap(addr: android.location.Address): Map<String, String> {
+        return mapOf(
+            "name" to (addr.featureName ?: addr.thoroughfare ?: ""),
+            "address" to (addr.getAddressLine(0) ?: ""),
+            "subThoroughfare" to (addr.subThoroughfare ?: ""),
+            "thoroughfare" to (addr.thoroughfare ?: ""),
+            "subLocality" to (addr.subLocality ?: ""),
+            "locality" to (addr.locality ?: ""),
+            "subAdminArea" to (addr.subAdminArea ?: ""),
+            "adminArea" to (addr.adminArea ?: ""),
+            "featureName" to (addr.featureName ?: ""),
+        )
+    }
+
     /**
      * Best-effort Android Geocoder reverse lookup. Always runs off the main thread
      * and returns `null` when offline or when no backend geocoder is available.
@@ -356,13 +396,7 @@ object FinaMapLocationManager {
                     geocoder.getFromLocation(lat, lng, 1) { list ->
                         if (delivered) return@getFromLocation
                         delivered = true
-                        val first = list.firstOrNull()
-                        val map = first?.let {
-                            mapOf(
-                                "name" to (it.featureName ?: it.thoroughfare ?: ""),
-                                "address" to (it.getAddressLine(0) ?: ""),
-                            )
-                        }
+                        val map = list.firstOrNull()?.let { addressToReverseMap(it) }
                         mainHandler.post { callback(map) }
                     }
                     mainHandler.postDelayed({
@@ -374,13 +408,7 @@ object FinaMapLocationManager {
                 } else {
                     @Suppress("DEPRECATION")
                     val list = geocoder.getFromLocation(lat, lng, 1)
-                    val first = list?.firstOrNull()
-                    val map = first?.let {
-                        mapOf(
-                            "name" to (it.featureName ?: it.thoroughfare ?: ""),
-                            "address" to (it.getAddressLine(0) ?: ""),
-                        )
-                    }
+                    val map = list?.firstOrNull()?.let { addressToReverseMap(it) }
                     mainHandler.post { callback(map) }
                 }
             } catch (_: Exception) {

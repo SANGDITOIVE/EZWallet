@@ -144,6 +144,9 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
   String? _linkErrorMessage;
   bool _searching = false;
   bool _locating = false;
+  bool _submitting = false;
+  bool _hasLocationPermission = false;
+  bool _userEditedAddress = false;
   bool _showCustomForm = false;
   late LatLng _pinCenter;
   LatLng? _lastNearbyCenter;
@@ -155,6 +158,9 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     super.initState();
     _nameCtrl = TextEditingController(text: widget.initialName);
     _addrCtrl = TextEditingController(text: widget.initialAddress);
+    if (widget.initialAddress.trim().isNotEmpty) {
+      _userEditedAddress = true;
+    }
     if (widget.initialLat != null && widget.initialLng != null) {
       _pinCenter = LatLng(widget.initialLat!, widget.initialLng!);
       _pinMoved = true;
@@ -177,12 +183,74 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     }
 
     final sharedLink = widget.initialSharedLink?.trim() ?? '';
+    unawaited(_syncLocationPermission());
     if (sharedLink.isNotEmpty) {
       _searchCtrl.text = sharedLink;
       unawaited(_resolveAndApplyLink(sharedLink));
+    } else if (widget.initialLat == null && widget.initialLng == null) {
+      _seedNearbyPlaces();
+      unawaited(_autoLocateOnOpen());
     } else {
       _seedNearbyPlaces();
-      unawaited(_loadReverseGeocodeHint(_pinCenter));
+      unawaited(
+        _loadReverseGeocodeHint(
+          _pinCenter,
+          fillAddressIfEmpty: widget.initialAddress.trim().isEmpty,
+        ),
+      );
+    }
+  }
+
+  Future<void> _syncLocationPermission() async {
+    try {
+      final status = await FinaMapNativeBridge.getPermissionStatus();
+      if (!mounted) return;
+      if (status.hasAnyLocationPermission != _hasLocationPermission) {
+        setState(() {
+          _hasLocationPermission = status.hasAnyLocationPermission;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _autoLocateOnOpen() async {
+    try {
+      final status = await FinaMapNativeBridge.getPermissionStatus();
+      if (!mounted) return;
+      if (status.hasAnyLocationPermission != _hasLocationPermission) {
+        setState(() {
+          _hasLocationPermission = status.hasAnyLocationPermission;
+        });
+      }
+      if (!status.hasAnyLocationPermission) {
+        unawaited(_loadReverseGeocodeHint(_pinCenter, fillAddressIfEmpty: true));
+        return;
+      }
+      setState(() => _locating = true);
+      final fix = await FinaMapNativeBridge.getCurrentLocation(timeoutMs: 6000);
+      if (!mounted) return;
+      if (fix == null) {
+        setState(() => _locating = false);
+        unawaited(_loadReverseGeocodeHint(_pinCenter, fillAddressIfEmpty: true));
+        return;
+      }
+      final next = LatLng(fix.lat, fix.lng);
+      setState(() {
+        _pinCenter = next;
+        _lastNearbyCenter = next;
+        _pinMoved = true;
+        _locating = false;
+      });
+      _flyCameraTo(next, 16.8);
+      unawaited(
+        _loadReverseGeocodeHint(
+          next,
+          fillAddressIfEmpty: !_userEditedAddress,
+        ),
+      );
+      unawaited(_fetchRemoteNearby(next));
+    } catch (_) {
+      if (mounted && _locating) setState(() => _locating = false);
     }
   }
 
@@ -230,37 +298,58 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     } catch (_) {}
   }
 
-  Future<void> _loadReverseGeocodeHint(
-    LatLng center, {
-    bool fillAddressIfEmpty = false,
-  }) async {
+  Future<String> _resolveFormattedAddress(LatLng center) async {
     try {
       final geo = await FinaMapNativeBridge.reverseGeocode(
         lat: center.latitude,
         lng: center.longitude,
       );
-      if (!mounted || geo == null) return;
-      if (geo.address.isNotEmpty) {
-        final parts = geo.address
-            .split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty && e.toLowerCase() != 'việt nam')
-            .toList();
-        final area = parts.length >= 2
-            ? parts.sublist(parts.length - 2).join(', ')
-            : (parts.isNotEmpty ? parts.last : '');
-        setState(() {
-          _resolvedHintAddress = geo.address;
-          _resolvedAreaHint = area;
-          if (fillAddressIfEmpty && _addrCtrl.text.trim().isEmpty) {
-            _addrCtrl.text = geo.address;
-            if (_selectedPoi != null && _selectedPoi!.address.isEmpty) {
-              _selectedPoi = _selectedPoi!.copyWith(address: geo.address);
-            }
-          }
-        });
+      if (geo != null && geo.address.trim().isNotEmpty) {
+        return geo.address.trim();
       }
     } catch (_) {}
+    try {
+      final fb = await _poiService.reverseGeocodeFallback(
+        lat: center.latitude,
+        lng: center.longitude,
+      );
+      if (fb != null && fb.trim().isNotEmpty) {
+        return fb.trim();
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  Future<void> _loadReverseGeocodeHint(
+    LatLng center, {
+    bool fillAddressIfEmpty = false,
+    bool forceFillAddress = false,
+  }) async {
+    final resolvedAddress = await _resolveFormattedAddress(center);
+    if (!mounted || resolvedAddress.isEmpty) return;
+
+    final parts = resolvedAddress
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty && e.toLowerCase() != 'việt nam')
+        .toList();
+    final area = parts.length >= 2
+        ? parts.sublist(parts.length - 2).join(', ')
+        : (parts.isNotEmpty ? parts.last : '');
+    setState(() {
+      _resolvedHintAddress = resolvedAddress;
+      _resolvedAreaHint = area;
+      final shouldFill = forceFillAddress ||
+          (fillAddressIfEmpty &&
+              (!_userEditedAddress || _addrCtrl.text.trim().isEmpty));
+      if (shouldFill) {
+        _addrCtrl.text = resolvedAddress;
+        if (_selectedPoi != null &&
+            (forceFillAddress || _selectedPoi!.address.isEmpty)) {
+          _selectedPoi = _selectedPoi!.copyWith(address: resolvedAddress);
+        }
+      }
+    });
   }
 
   void _onCameraIdle() {
@@ -280,12 +369,17 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
             pos.latitude,
             pos.longitude,
           );
-    if (movedMeters >= 50) {
+    if (movedMeters >= 25) {
       _lastNearbyCenter = pos;
       _nearbyDebounce?.cancel();
       _nearbyDebounce = Timer(const Duration(milliseconds: 500), () {
         if (!mounted) return;
-        unawaited(_loadReverseGeocodeHint(pos));
+        unawaited(
+          _loadReverseGeocodeHint(
+            pos,
+            fillAddressIfEmpty: !_userEditedAddress,
+          ),
+        );
         if (_searchCtrl.text.trim().isEmpty) {
           unawaited(_fetchRemoteNearby(pos));
         }
@@ -449,6 +543,11 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     if (!status.hasAnyLocationPermission) {
       status = await FinaMapNativeBridge.requestForegroundPermission();
     }
+    if (mounted && status.hasAnyLocationPermission != _hasLocationPermission) {
+      setState(() {
+        _hasLocationPermission = status.hasAnyLocationPermission;
+      });
+    }
     if (!status.hasAnyLocationPermission) {
       if (mounted) {
         setState(() => _locating = false);
@@ -477,13 +576,14 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
 
     final next = LatLng(fix.lat, fix.lng);
     setState(() {
+      _userEditedAddress = false;
       _pinCenter = next;
       _lastNearbyCenter = next;
       _pinMoved = true;
       _locating = false;
     });
-    _flyCameraTo(next, 16.8);
-    unawaited(_loadReverseGeocodeHint(next));
+    _flyCameraTo(next, 17.0);
+    unawaited(_loadReverseGeocodeHint(next, forceFillAddress: true));
     unawaited(_fetchRemoteNearby(next));
   }
 
@@ -535,7 +635,8 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     }
   }
 
-  void _submit({required bool includeCoordinates}) {
+  Future<void> _submit({required bool includeCoordinates}) async {
+    if (_submitting) return;
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
       setState(() => _showCustomForm = true);
@@ -548,11 +649,25 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
     }
     // Always read the live camera target so rapid drag-and-tap never saves a stale coord.
     final liveTarget = _mapController?.cameraPosition?.target ?? _pinCenter;
+    var finalAddress = _addrCtrl.text.trim().isNotEmpty
+        ? _addrCtrl.text.trim()
+        : (includeCoordinates ? _resolvedHintAddress.trim() : '');
+
+    if (includeCoordinates && finalAddress.isEmpty) {
+      setState(() => _submitting = true);
+      try {
+        finalAddress = await _resolveFormattedAddress(liveTarget)
+            .timeout(const Duration(seconds: 2), onTimeout: () => '');
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() => _submitting = false);
+    }
+
     Navigator.of(context).pop(
       FinaMapPinResult(
         existingPlaceId: _selectedPoi?.existingPlaceId ?? widget.initialPlaceId,
         name: name,
-        address: _addrCtrl.text.trim(),
+        address: finalAddress,
         lat: includeCoordinates ? liveTarget.latitude : null,
         lng: includeCoordinates ? liveTarget.longitude : null,
         brandId: _selectedPoi?.brandId ?? PlaceIconResolver.matchBrandId(name),
@@ -624,6 +739,9 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
                   compassEnabled: false,
                   rotateGesturesEnabled: true,
                   tiltGesturesEnabled: false,
+                  myLocationEnabled: _hasLocationPermission,
+                  myLocationRenderMode: MyLocationRenderMode.normal,
+                  myLocationTrackingMode: MyLocationTrackingMode.none,
                   gestureRecognizers: const <Factory<
                       OneSequenceGestureRecognizer>>{
                     Factory<EagerGestureRecognizer>(
@@ -1289,6 +1407,7 @@ class _FinaMapDragPinSheetState extends State<FinaMapDragPinSheet> {
             const SizedBox(height: 8),
             TextField(
               controller: _addrCtrl,
+              onChanged: (_) => _userEditedAddress = true,
               style: TextStyle(color: t.textPrimary, fontSize: 13),
               decoration: InputDecoration(
                 labelText: 'Địa chỉ (tùy chọn)',

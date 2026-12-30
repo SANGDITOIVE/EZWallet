@@ -83,6 +83,8 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   int _minDay = 0;
   int _maxDay = 0;
   Timer? _replayTimer;
+  Timer? _refreshDebounce;
+  bool _handlingSharedLink = false;
   String _placeSearchQuery = '';
   bool _syncDisclosed = true;
   bool _hideAmountsOnMap = false;
@@ -117,6 +119,9 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     _syncDisclosed = FinaMapSyncPolicy.isSyncDisclosed;
     _readDevicePrefs();
     FinaMapRuntime.instance.state.addListener(_onRuntimeChanged);
+    FinaMapRuntime.instance.dataRevision.addListener(_onExternalDataChanged);
+    FinaMapRuntime.instance.pendingSharedMapLink
+        .addListener(_onPendingSharedLinkChanged);
     FinaMapNativeBridge.attachFixListener(_onLiveLocationFix);
     FinaMapNativeBridge.attachLiveListeners(
       onLiveLocation: _onLivePreviewLocation,
@@ -128,9 +133,13 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     _replayTimer?.cancel();
+    _refreshDebounce?.cancel();
     _mapController?.onFeatureTapped.remove(_onMapFeatureTapped);
     WidgetsBinding.instance.removeObserver(this);
     FinaMapRuntime.instance.state.removeListener(_onRuntimeChanged);
+    FinaMapRuntime.instance.dataRevision.removeListener(_onExternalDataChanged);
+    FinaMapRuntime.instance.pendingSharedMapLink
+        .removeListener(_onPendingSharedLinkChanged);
     FinaMapNativeBridge.attachFixListener(null);
     FinaMapNativeBridge.attachLiveListeners(
       onLiveLocation: null,
@@ -165,9 +174,64 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     unawaited(_loadData());
   }
 
+  void _onExternalDataChanged() {
+    if (!mounted) return;
+    _refreshDebounce?.cancel();
+    _refreshDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (mounted) unawaited(_loadData());
+    });
+  }
+
+  void _onPendingSharedLinkChanged() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_consumePendingSharedMapLink());
+    });
+  }
+
+  Future<void> _consumePendingSharedMapLink() async {
+    if (_handlingSharedLink || !mounted) return;
+    final link = FinaMapRuntime.instance.takePendingSharedMapLink();
+    if (link == null || link.trim().isEmpty) return;
+
+    _handlingSharedLink = true;
+    try {
+      if (_tabIndex != 0 && mounted) {
+        setState(() => _tabIndex = 0);
+      }
+      final places = await _repo.listPlaces();
+      if (!mounted) return;
+      final result = await FinaMapDragPinSheet.show(
+        context,
+        savedPlaces: places,
+        initialSharedLink: link,
+        title: 'Lưu từ Google Maps',
+      );
+      if (result == null) return;
+      await _repo.savePlace(result.toNewPlace());
+      await _loadData();
+      if (mounted) {
+        if (result.hasCoordinates) {
+          _animateCameraTo(LatLng(result.lat!, result.lng!), 16.5);
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Đã lưu "${result.name}" lên FinaMap.')),
+        );
+      }
+    } finally {
+      _handlingSharedLink = false;
+    }
+  }
+
   Future<void> _initializeData() async {
+    try {
+      await _repo.repairLegacyDanglingLinksAndNames();
+    } catch (_) {}
     await _drainNativeFixesAndRefresh();
     await _startLivePreviewIfAllowed();
+    if (mounted) {
+      unawaited(_consumePendingSharedMapLink());
+    }
   }
 
   Future<void> _startLivePreviewIfAllowed() async {
@@ -657,11 +721,20 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     }
   }
 
+  int _validLinkedCountForPlace(String placeId) {
+    final validTxPks = _transactions.map((tx) => tx.transactionPk).toSet();
+    return _links
+        .where((l) =>
+            l.placeId == placeId &&
+            !l.deleted &&
+            validTxPks.contains(l.transactionPk))
+        .length;
+  }
+
   Future<void> _openPlaceDetail(FinaMapPlace place) async {
     final spending = _spendingByPlace[place.placeId] ??
         const PlaceSpendingSummary(grossExpensePrimary: 0, transactionCount: 0);
-    final linkedCount =
-        _links.where((l) => l.placeId == place.placeId && !l.deleted).length;
+    final linkedCount = _validLinkedCountForPlace(place.placeId);
 
     final action = await FinaMapPlaceDetailSheet.show(
       context,
@@ -1454,9 +1527,8 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
                           grossExpensePrimary: 0,
                           transactionCount: 0,
                         );
-                    final linkedCount = _links
-                        .where((l) => l.placeId == place.placeId && !l.deleted)
-                        .length;
+                    final linkedCount =
+                        _validLinkedCountForPlace(place.placeId);
                     return InkWell(
                       onTap: () => _openPlaceDetail(place),
                       child: Padding(
@@ -1613,8 +1685,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   }
 
   Widget _unmappedRow(PluginThemeSnapshot t, FinaMapPlace place) {
-    final linkedCount =
-        _links.where((l) => l.placeId == place.placeId && !l.deleted).length;
+    final linkedCount = _validLinkedCountForPlace(place.placeId);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(

@@ -56,6 +56,23 @@ class FinaMapRuntime {
   final ValueNotifier<FinaMapRuntimeState> state =
       ValueNotifier<FinaMapRuntimeState>(const FinaMapRuntimeState());
 
+  final ValueNotifier<int> dataRevision = ValueNotifier<int>(0);
+  void notifyDataChanged() {
+    dataRevision.value++;
+  }
+
+  final ValueNotifier<String?> pendingSharedMapLink =
+      ValueNotifier<String?>(null);
+  void enqueueSharedMapLink(String rawText) {
+    pendingSharedMapLink.value = rawText;
+  }
+
+  String? takePendingSharedMapLink() {
+    final v = pendingSharedMapLink.value;
+    pendingSharedMapLink.value = null;
+    return v;
+  }
+
   FinanceDatabase? _db;
   PluginManager? _manager;
 
