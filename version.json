@@ -1,7 +1,7 @@
 {
-  "version": "5.42.0",
-  "build": 2523,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.42.0%2B2523/ezwallet-5.42.0%2B2523.apk",
-  "sha256": "e2e00dfaa07dd0642dc92c9dc8b9ae5c85ee60318b0d2c2c6ce85a41dbf8e21e",
-  "changelog": "Bản địa hóa tiếng Anh đầy đủ cho plugin Trợ lý (Assistant): toàn bộ giao diện, thẻ Trang chủ, hộp thoại, kết quả soát lỗi & khớp số dư, mô phỏng Có nên mua?, thông báo, Android widget 4×2, AI prompt/lời chào/kỳ lịch sử và Kho Plugin."
+  "version": "5.43.0",
+  "build": 2524,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.43.0%2B2524/ezwallet-5.43.0%2B2524.apk",
+  "sha256": "7c7f8e0abe9ec78d9df03921442b5a9316e444579ed6f933c8fefce4aec9b64d",
+  "changelog": "Trợ lý AI v1.3: sửa tên trợ lý mặc định EN/VI, trò chuyện đa ngôn ngữ mở kèm chú thích nhỏ khi dùng ngôn ngữ khác, nút Hỏi trước/Turbo đồng bộ Google Drive, AI can thiệp sâu (bỏ qua cảnh báo, giao dịch, ngân sách, mục tiêu, trợ lý) và làm lại tab Dữ liệu (bỏ qua dấu × bụi bay, xem chi tiết & mở giao dịch)."
 }
