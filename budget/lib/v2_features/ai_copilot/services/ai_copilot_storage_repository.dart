@@ -15,10 +15,12 @@ import 'package:uuid/uuid.dart';
 ///
 /// Key layout:
 /// - `pref:profile` — user financial profile & spending rules
+/// - `pref:execution_mode` — synced AI execution mode (`ask` / `turbo`)
 /// - `ag:<agentId>` — user override or custom agent configuration
 /// - `rp:<reportId>` — saved / pinned summary & optimization reports
 /// - `cs:<sessionId>` — chat session metadata
 /// - `cm:<sessionId>:<messageId>` — individual chat messages
+/// - `di:<kind>:<key>` — persisted dismissed audit findings / duplicate bill groups
 class AiCopilotStorageRepository {
   static const Uuid _uuid = Uuid();
 
@@ -58,6 +60,120 @@ class AiCopilotStorageRepository {
     );
     AiCopilotRuntime.instance.notifyDataChanged();
     return updated;
+  }
+
+  // ---------------------------------------------------------------------------
+  // AI Execution Mode (`pref:execution_mode`) — synced via Drive / Delta Sync
+  // ---------------------------------------------------------------------------
+
+  Future<AiExecutionMode> getExecutionMode() async {
+    final raw = await db.getPluginStorageValue(
+      kAiCopilotPluginId,
+      kAiCopilotKeyExecutionMode,
+    );
+    if (raw == null) return AiExecutionMode.ask;
+    final map = _tryDecodeMap(raw);
+    final modeStr = (map?['mode'] ?? '').toString();
+    return modeStr == AiExecutionMode.turbo.name
+        ? AiExecutionMode.turbo
+        : AiExecutionMode.ask;
+  }
+
+  Future<AiExecutionMode> setExecutionMode(AiExecutionMode mode) async {
+    await db.setPluginStorageValueAtomic(
+      kAiCopilotPluginId,
+      kAiCopilotKeyExecutionMode,
+      jsonEncode({
+        'mode': mode.name,
+        'updatedAt': DateTime.now().toUtc().toIso8601String(),
+      }),
+    );
+    AiCopilotRuntime.instance.notifyDataChanged();
+    return mode;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dismissed Issues (`di:<kind>:<key>`) — synced via Drive / Delta Sync
+  // ---------------------------------------------------------------------------
+
+  static String _fnv1aHex(String input) {
+    var hash = 0x811c9dc5;
+    for (final unit in utf8.encode(input)) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
+
+  static String _dismissKey(String kind, String rawKey) {
+    final cleanKind = kind.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_');
+    final prefix = '$kAiCopilotPrefixDismissed$cleanKind:';
+    final sanitized = rawKey
+        .trim()
+        .replaceAll(RegExp(r'\s+'), '_')
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_\-|:]'), '_');
+    final candidate = '$prefix$sanitized';
+    if (sanitized.isNotEmpty && candidate.length <= 110) {
+      return candidate;
+    }
+    final hash = _fnv1aHex(rawKey.trim());
+    final maxSlug = (110 - prefix.length - 9).clamp(0, 64);
+    final slug = sanitized.length > maxSlug
+        ? sanitized.substring(0, maxSlug)
+        : sanitized;
+    return '$prefix${slug.isEmpty ? 'k' : slug}_$hash';
+  }
+
+  Future<Set<String>> listDismissedRawKeys(String kind) async {
+    final cleanKind = kind.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]'), '_');
+    final rows = await db.listPluginStorageEntriesByPrefix(
+      kAiCopilotPluginId,
+      '$kAiCopilotPrefixDismissed$cleanKind:',
+    );
+    final out = <String>{};
+    for (final row in rows) {
+      final map = _tryDecodeMap(row.valueJson);
+      final rawKey = (map?['rawKey'] ?? '').toString().trim();
+      if (rawKey.isNotEmpty) {
+        out.add(rawKey);
+      }
+    }
+    return out;
+  }
+
+  Future<void> dismissIssue({
+    required String kind,
+    required String rawKey,
+    String label = '',
+  }) async {
+    final trimmed = rawKey.trim();
+    if (trimmed.isEmpty) return;
+    await db.setPluginStorageValueAtomic(
+      kAiCopilotPluginId,
+      _dismissKey(kind, trimmed),
+      jsonEncode({
+        'kind': kind.trim().toLowerCase(),
+        'rawKey': trimmed,
+        if (label.trim().isNotEmpty) 'label': label.trim(),
+        'dismissedAt': DateTime.now().toUtc().toIso8601String(),
+      }),
+    );
+    AiCopilotRuntime.instance.notifyDataChanged();
+  }
+
+  Future<void> restoreDismissedIssue({
+    required String kind,
+    required String rawKey,
+  }) async {
+    final trimmed = rawKey.trim();
+    if (trimmed.isEmpty) return;
+    final deleted = await db.removePluginStorageKeyAtomic(
+      kAiCopilotPluginId,
+      _dismissKey(kind, trimmed),
+    );
+    if (deleted > 0) {
+      AiCopilotRuntime.instance.notifyDataChanged();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -343,6 +459,8 @@ class AiCopilotStorageRepository {
       bullets: message.bullets,
       citations: message.citations,
       suggestedFollowUps: message.suggestedFollowUps,
+      actions: message.actions,
+      nonOptimizedLanguage: message.nonOptimizedLanguage,
       usedAi: message.usedAi,
       tokensUsed: message.tokensUsed,
       createdAt: message.createdAt.toUtc(),
@@ -355,6 +473,19 @@ class AiCopilotStorageRepository {
     await _pruneSessionMessages(normalized.sessionId);
     AiCopilotRuntime.instance.notifyDataChanged();
     return normalized;
+  }
+
+  Future<AiChatMessage> updateMessage(AiChatMessage message) async {
+    if (message.messageId.trim().isEmpty || message.sessionId.trim().isEmpty) {
+      return appendMessage(message);
+    }
+    await db.setPluginStorageValueAtomic(
+      kAiCopilotPluginId,
+      messageKey(message.sessionId, message.messageId),
+      jsonEncode(message.toJson()),
+    );
+    AiCopilotRuntime.instance.notifyDataChanged();
+    return message;
   }
 
   Future<void> _pruneSessionMessages(String sessionId) async {

@@ -691,5 +691,271 @@ void main() {
       expect(noKeyReply.headline, 'No AI key configured');
       expect(noKeyReply.summary, contains('On-device snapshot'));
     });
+
+    test('open multilingual chat replies in user language and validates actions',
+        () async {
+      appStateSettings['locale'] = 'en';
+      addTearDown(() => appStateSettings.remove('locale'));
+
+      final localDb = FinanceDatabase(NativeDatabase.memory());
+      addTearDown(() async => localDb.close());
+      final localWallets = await _seedBasics(localDb);
+
+      // Seed 2 duplicate YouTube unpaid bills
+      await localDb.into(localDb.transactions).insert(
+            TransactionsCompanion.insert(
+              transactionPk: const Value('yt_1'),
+              name: 'YouTube',
+              amount: -79000,
+              note: '',
+              categoryFk: 'food',
+              walletFk: const Value('w1'),
+              dateCreated: Value(DateTime(2027, 1, 12)),
+              dateTimeModified: const Value(null),
+              income: const Value(false),
+              paid: const Value(false),
+            ),
+          );
+      await localDb.into(localDb.transactions).insert(
+            TransactionsCompanion.insert(
+              transactionPk: const Value('yt_2'),
+              name: 'YouTube',
+              amount: -79000,
+              note: '',
+              categoryFk: 'food',
+              walletFk: const Value('w1'),
+              dateCreated: Value(DateTime(2027, 1, 13)),
+              dateTimeModified: const Value(null),
+              income: const Value(false),
+              paid: const Value(false),
+            ),
+          );
+
+      String? capturedPrompt;
+      final mockHttp = MockClient((req) async {
+        capturedPrompt = req.body;
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'usage': {'total_tokens': 180},
+              'choices': [
+                {
+                  'message': {
+                    'content': jsonEncode({
+                      'answer': 'Đã bỏ qua cảnh báo trùng YouTube.',
+                      'actions': [
+                        {
+                          'type': 'dismissDuplicateBill',
+                          'title': 'Bỏ qua YouTube',
+                          'args': {
+                            'groupKey': 'youtube|79000',
+                            'name': 'YouTube',
+                          },
+                        },
+                        {
+                          'type': 'deleteDuplicate',
+                          'title': 'Hallucinated delete',
+                          'args': {'txId': 'non_existent_999'},
+                        },
+                      ],
+                    }),
+                  }
+                }
+              ]
+            }),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final orch = AiCopilotOrchestrator(
+        db: localDb,
+        aiClientOverride: MultiAiClient(
+          client: mockHttp,
+          slots: const [
+            AiApiSlot(
+              id: 's1',
+              provider: AiProviderType.openai,
+              apiKey: 'sk-test-123456',
+            ),
+          ],
+        ),
+        nowProvider: () => DateTime(2027, 1, 10),
+      );
+
+      // Vietnamese greeting in EN UI replies in Vietnamese
+      final viGreet = await orch.answerQuestion(
+        question: 'Chào bạn!',
+        allWallets: localWallets,
+        agent: AiCopilotRuntime.fallbackDefaultAgents().first,
+        profile: AiFinancialProfile.empty(),
+        history: const [],
+        settings: const {'customCurrencies': []},
+      );
+      expect(viGreet.summary, 'Chào bạn. Muốn xem chi tiêu hôm nay không?');
+
+      // Prompt allows open multilingual reply + validates real action & strips fake txId
+      final res = await orch.answerQuestion(
+        question: 'Bỏ qua 2 hóa đơn YouTube trùng giúp tôi',
+        allWallets: localWallets,
+        agent: AiCopilotRuntime.fallbackDefaultAgents().first,
+        profile: AiFinancialProfile.empty(),
+        history: const [],
+        settings: const {'customCurrencies': []},
+      );
+      expect(capturedPrompt, contains('EXACT same language'));
+      expect(capturedPrompt, isNot(contains('return JSON in English')));
+      expect(res.nonOptimizedLanguage, isFalse);
+      expect(res.actions.length, 1);
+      expect(res.actions.first.actionType, AiFixActionType.dismissDuplicateBill);
+      expect(res.actions.first.payload['groupKey'], 'youtube|79000');
+
+      // Execute dismiss -> duplicate bill disappears from DailyBriefFacts
+      final exec = await AiFixProposalExecutor(localDb).execute(res.actions.first);
+      expect(exec.ok, isTrue);
+      final afterBrief = await AiLedgerFactEngine.buildDailyBriefFacts(
+        localDb,
+        localWallets,
+        profile: AiFinancialProfile.empty(),
+        settings: const {'customCurrencies': []},
+        now: DateTime(2027, 1, 10),
+      );
+      expect(afterBrief.duplicateBillGroups, isEmpty);
+
+      // Undo -> duplicate bill returns
+      await exec.undo!();
+      final restoredBrief = await AiLedgerFactEngine.buildDailyBriefFacts(
+        localDb,
+        localWallets,
+        profile: AiFinancialProfile.empty(),
+        settings: const {'customCurrencies': []},
+        now: DateTime(2027, 1, 10),
+      );
+      expect(restoredBrief.duplicateBillGroups.length, 1);
+    });
+
+    test('deep executor executes and undoes tx, cap, budget, goal & agent actions',
+        () async {
+      final localDb = FinanceDatabase(NativeDatabase.memory());
+      addTearDown(() async => localDb.close());
+      await _seedBasics(localDb);
+      final executor = AiFixProposalExecutor(localDb);
+
+      // createTransaction + undo
+      final createTx = await executor.execute(
+        const AiFixProposal(
+          proposalId: 'ct1',
+          actionType: AiFixActionType.createTransaction,
+          title: 'Thêm cà phê',
+          description: '',
+          payload: {'name': 'Cà phê', 'amount': 35000, 'income': false},
+        ),
+      );
+      expect(createTx.ok, isTrue);
+      expect(
+        (await localDb.select(localDb.transactions).get())
+            .any((t) => t.name == 'Cà phê'),
+        isTrue,
+      );
+      await createTx.undo!();
+      expect(
+        (await localDb.select(localDb.transactions).get())
+            .any((t) => t.name == 'Cà phê'),
+        isFalse,
+      );
+
+      // updateTransaction + undo
+      final updTx = await executor.execute(
+        const AiFixProposal(
+          proposalId: 'ut1',
+          actionType: AiFixActionType.updateTransaction,
+          title: 'Sửa Highlands',
+          description: '',
+          primaryTxPk: 'tx_real_1',
+          payload: {'name': 'Highlands Coffee', 'amount': 65000},
+        ),
+      );
+      expect(updTx.ok, isTrue);
+      expect((await localDb.getTransactionFromPk('tx_real_1')).name, 'Highlands Coffee');
+      await updTx.undo!();
+      expect((await localDb.getTransactionFromPk('tx_real_1')).name, 'Highlands');
+
+      // updateSpendingCap + undo
+      final capRes = await executor.execute(
+        const AiFixProposal(
+          proposalId: 'cap1',
+          actionType: AiFixActionType.updateSpendingCap,
+          title: 'Cập nhật hạn mức',
+          description: '',
+          payload: {'monthlySpendingCap': 8000000},
+        ),
+      );
+      expect(capRes.ok, isTrue);
+      await capRes.undo!();
+
+      // createOrUpdateBudget + undo
+      final budRes = await executor.execute(
+        const AiFixProposal(
+          proposalId: 'b1',
+          actionType: AiFixActionType.createOrUpdateBudget,
+          title: 'Ngân sách ăn uống',
+          description: '',
+          payload: {'name': 'Ăn uống', 'amount': 3000000},
+        ),
+      );
+      expect(budRes.ok, isTrue);
+      expect(
+        (await localDb.getAllBudgets()).any((b) => b.name == 'Ăn uống'),
+        isTrue,
+      );
+      await budRes.undo!();
+      expect(
+        (await localDb.getAllBudgets()).any((b) => b.name == 'Ăn uống'),
+        isFalse,
+      );
+
+      // createOrUpdateGoal + undo
+      final goalRes = await executor.execute(
+        const AiFixProposal(
+          proposalId: 'g1',
+          actionType: AiFixActionType.createOrUpdateGoal,
+          title: 'Mua laptop',
+          description: '',
+          payload: {'name': 'Laptop mới', 'amount': 25000000},
+        ),
+      );
+      expect(goalRes.ok, isTrue);
+      expect(
+        (await localDb.getAllObjectives(
+          objectiveType: ObjectiveType.goal,
+          isArchived: false,
+        ))
+            .any((g) => g.name == 'Laptop mới'),
+        isTrue,
+      );
+      await goalRes.undo!();
+      expect(
+        (await localDb.getAllObjectives(
+          objectiveType: ObjectiveType.goal,
+          isArchived: false,
+        ))
+            .any((g) => g.name == 'Laptop mới'),
+        isFalse,
+      );
+
+      // createOrUpdateAgent + undo
+      final agRes = await executor.execute(
+        const AiFixProposal(
+          proposalId: 'ag1',
+          actionType: AiFixActionType.createOrUpdateAgent,
+          title: 'Tạo trợ lý trà sữa',
+          description: '',
+          payload: {'name': 'Trà sữa tracker', 'description': 'Soi trà sữa'},
+        ),
+      );
+      expect(agRes.ok, isTrue);
+      await agRes.undo!();
+    });
   });
 }

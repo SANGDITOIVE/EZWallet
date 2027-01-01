@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
@@ -648,5 +649,147 @@ void main() {
     expect(find.text('Issue type'), findsOneWidget);
     expect(find.text('EZ Assistant review tips'), findsOneWidget);
     expect(find.text('Khoảng thời gian'), findsNothing);
+  });
+
+  test('AiCopilotL10n localizes legacy v1.0.0 built-in names and detects non-VI/EN text',
+      () {
+    appStateSettings['locale'] = 'en';
+    addTearDown(() => appStateSettings.remove('locale'));
+
+    final en = AiCopilotL10n.current;
+    expect(en.agentName('master_copilot', 'Trợ lý Tổng EZWallet'), 'General');
+    expect(en.agentName('tx_auditor', 'Kiểm toán & Đối soát Sổ'), 'Data & Balance');
+    expect(en.agentName('summary_optimizer', 'Tối ưu Thu Chi Tháng/Năm'), 'Spending insights');
+    expect(en.agentName('purchase_advisor', 'Cố vấn Quyết định Mua sắm'), 'Should I buy?');
+    expect(en.agentName('portfolio_goals_analyst', 'Phân tích Danh mục & Mục tiêu'), 'Portfolio & Goals');
+    // Custom agent preserves exact user name in every locale
+    expect(en.agentName('custom_123', 'Trợ lý trà sữa'), 'Trợ lý trà sữa');
+
+    appStateSettings['locale'] = 'vi';
+    final vi = AiCopilotL10n.current;
+    expect(vi.agentName('master_copilot', 'Trợ lý Tổng EZWallet'), 'Chung');
+    expect(vi.agentName('custom_123', 'My Coffee Bot'), 'My Coffee Bot');
+
+    // Language detection
+    expect(AiCopilotL10n.isLikelyNonViEnLanguage('Tháng này tiêu bao nhiêu?'), isFalse);
+    expect(AiCopilotL10n.isLikelyNonViEnLanguage('How much did I spend today?'), isFalse);
+    expect(AiCopilotL10n.isLikelyNonViEnLanguage('这个月我花了多少钱？'), isTrue);
+    expect(AiCopilotL10n.isLikelyNonViEnLanguage('今月いくら使いましたか？'), isTrue);
+    expect(AiCopilotL10n.isLikelyNonViEnLanguage('¿Cuánto gasté este mes?'), isTrue);
+    expect(AiCopilotL10n.isLikelyNonViEnLanguage('Bonjour, combien de dépenses?'), isTrue);
+  });
+
+  testWidgets('Chat Ask/Turbo toggle persists and Data tab supports inspect + dismiss with Undo',
+      timeout: const Timeout(Duration(seconds: 30)), (tester) async {
+    appStateSettings['locale'] = 'vi';
+    database = await _createSeededDb();
+    final now = DateTime.now();
+    await database.into(database.transactions).insert(
+          TransactionsCompanion.insert(
+            transactionPk: const Value('dup_a'),
+            name: 'Highlands',
+            amount: -55000,
+            note: 'test',
+            categoryFk: 'food',
+            walletFk: const Value('w1'),
+            dateCreated: Value(now),
+            dateTimeModified: const Value(null),
+            income: const Value(false),
+            paid: const Value(true),
+          ),
+        );
+    await database.into(database.transactions).insert(
+          TransactionsCompanion.insert(
+            transactionPk: const Value('dup_b'),
+            name: 'Highlands',
+            amount: -55000,
+            note: 'test',
+            categoryFk: 'food',
+            walletFk: const Value('w1'),
+            dateCreated: Value(now.add(const Duration(minutes: 2))),
+            dateTimeModified: const Value(null),
+            income: const Value(false),
+            paid: const Value(true),
+          ),
+        );
+
+    AiCopilotRuntime.instance.setTestState(
+      const AiCopilotRuntimeState(
+        lifecycle: AiCopilotLifecycleState.enabledReady,
+        version: '1.2.0',
+      ),
+    );
+    final repo = AiCopilotStorageRepository(database);
+    final session = await repo.saveSession(
+      AiChatSession(
+        sessionId: 's_lang',
+        agentId: 'master_copilot',
+        title: 'Test',
+        createdAt: now.toUtc(),
+        updatedAt: now.toUtc(),
+      ),
+    );
+    await repo.appendMessage(
+      AiChatMessage(
+        messageId: 'm_zh',
+        sessionId: session.sessionId,
+        role: 'assistant',
+        content: '你好！',
+        nonOptimizedLanguage: true,
+        usedAi: true,
+        createdAt: now.toUtc(),
+      ),
+    );
+
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: AiCopilotHubPage(initialTab: 1)),
+    );
+    await pumpAsync(tester);
+
+    // Non-VI/EN footnote appears under nonOptimizedLanguage bubble
+    expect(find.textContaining('chưa tối ưu hoàn toàn'), findsOneWidget);
+
+    // Toggle Ask -> Turbo persists to PluginStorageEntries
+    expect(find.text('Hỏi trước'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat_execution_mode_toggle')));
+    await pumpAsync(tester);
+    expect(find.text('Turbo'), findsOneWidget);
+    expect(await repo.getExecutionMode(), AiExecutionMode.turbo);
+
+    // Switch to Data tab -> inspect finding card + dismiss with X -> Undo
+    await tester.tap(
+      find.descendant(of: find.byType(TabBar), matching: find.text('Dữ liệu')),
+    );
+    await pumpAsync(tester);
+
+    expect(find.text('Highlands'), findsOneWidget);
+    expect(find.text('2 giao dịch'), findsOneWidget);
+    expect(find.text('Xem chi tiết'), findsOneWidget);
+
+    // Tap card opens detail sheet with transaction & ledger buttons
+    await tester.tap(find.text('Highlands'));
+    await pumpAsync(tester);
+    expect(find.text('Mở giao dịch'), findsWidgets);
+    expect(find.text('Xem trong sổ'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await pumpAsync(tester);
+
+    // Dismiss via X button
+    final xFinder = find.byIcon(Icons.close_rounded).first;
+    await tester.tap(xFinder);
+    await pumpAsync(tester);
+    expect(find.text('Highlands'), findsNothing);
+    expect(find.text('Hoàn tác'), findsWidgets);
+    expect(await repo.listDismissedRawKeys('audit'), isNotEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpAsync(tester);
   });
 }

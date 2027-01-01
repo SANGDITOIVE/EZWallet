@@ -6,8 +6,10 @@ import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
+import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:flutter/material.dart' show DateTimeRange;
 
 double _safeRatio(
@@ -114,6 +116,8 @@ class DailyBriefFacts {
         'overdueBills': overdueBills,
         'upcoming7d': upcomingBills7Days,
         'duplicateBillGroupsCount': duplicateBillGroups.length,
+        if (duplicateBillGroups.isNotEmpty)
+          'duplicateBillGroups': duplicateBillGroups.take(8).toList(),
         'topCats': topCategories,
         'goals': goalsProgress,
       };
@@ -240,9 +244,17 @@ class AiLedgerFactEngine {
     required AiFinancialProfile profile,
     Map<String, dynamic>? settings,
     DateTime? now,
+    Set<String>? dismissedBillDupKeys,
   }) async {
     final resolvedSettings = _safeSettings(settings);
     final currentNow = now ?? DateTime.now();
+    Set<String> dismissedDups = dismissedBillDupKeys ?? const <String>{};
+    if (dismissedBillDupKeys == null) {
+      try {
+        dismissedDups = await AiCopilotStorageRepository(db)
+            .listDismissedRawKeys('bill_dup');
+      } catch (_) {}
+    }
     final todayDay = DateTime(currentNow.year, currentNow.month, currentNow.day);
     final monthStart = DateTime(currentNow.year, currentNow.month, 1);
     final monthEnd =
@@ -445,6 +457,7 @@ class AiLedgerFactEngine {
     final duplicateBillGroups = <Map<String, dynamic>>[];
     dupBuckets.forEach((key, items) {
       if (items.length < 2) return;
+      if (dismissedDups.contains(key)) return;
       duplicateBillGroups.add({
         'groupKey': key,
         'name': items.first['name'],
@@ -1311,6 +1324,96 @@ class AiLedgerFactEngine {
         allowedModules.isEmpty || allowedModules.contains(mod);
 
     switch (toolName) {
+      case 'get_audit_findings':
+        if (!hasModule('transactions') && !hasModule('wallets')) {
+          return (
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module transactions bị giới hạn',
+                'Transactions module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
+          );
+        }
+        final lookbackDays =
+            ((args['lookbackDays'] as num?)?.toInt() ?? 30).clamp(7, 365);
+        final report = await AiTransactionAuditorEngine.auditTransactions(
+          db,
+          allWallets,
+          lookbackDays: lookbackDays,
+          now: currentNow,
+          settings: resolvedSettings,
+        );
+        final briefForDups = await buildDailyBriefFacts(
+          db,
+          allWallets,
+          profile: AiFinancialProfile.empty(),
+          settings: resolvedSettings,
+          now: currentNow,
+        );
+        final ids = <String>{...report.validTxIds, ...briefForDups.validTxIds};
+        return (
+          data: {
+            'auditCount': report.findings.length,
+            'lookbackDays': report.lookbackDays,
+            'findings': report.findings.take(25).map((f) => {
+                  ...f.toCompactJson(),
+                  if (f.proposal != null)
+                    'proposalType': f.proposal!.actionType.name,
+                }).toList(),
+            'duplicateBillGroups': briefForDups.duplicateBillGroups.take(15).toList(),
+          },
+          validTxIds: ids,
+        );
+
+      case 'get_categories':
+        final allCats = await db.getAllCategories(includeSubCategories: true);
+        return (
+          data: {
+            'categories': allCats
+                .where((c) => c.categoryPk != '0')
+                .map((c) => {
+                      'categoryPk': c.categoryPk,
+                      'name': c.name,
+                      'income': c.income,
+                    })
+                .toList(),
+          },
+          validTxIds: emptyIds,
+        );
+
+      case 'get_budgets':
+        if (!hasModule('budgets')) {
+          return (
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module budgets bị giới hạn',
+                'Budgets module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
+          );
+        }
+        final allBudgets =
+            (await db.getAllBudgets()).where((b) => !b.archived).toList();
+        return (
+          data: {
+            'budgets': allBudgets
+                .map((b) => {
+                      'budgetPk': b.budgetPk,
+                      'name': b.name,
+                      'amount': _round2(b.amount),
+                      'reoccurrence': b.reoccurrence?.name ?? 'monthly',
+                      'pinned': b.pinned,
+                      'startDate': _isoDate(b.startDate),
+                      'endDate': _isoDate(b.endDate),
+                    })
+                .toList(),
+          },
+          validTxIds: emptyIds,
+        );
+
       case 'get_available_months':
         final coverage = await buildLedgerCoverageContext(
           db,

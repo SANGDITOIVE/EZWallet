@@ -26,6 +26,8 @@ class AiNarrativeResponse {
   final String actionTip;
   final List<AiCitationRef> citations;
   final List<String> suggestedFollowUps;
+  final List<AiFixProposal> actions;
+  final bool nonOptimizedLanguage;
   final bool usedAi;
   final int tokensUsed;
   final String? fallbackReason;
@@ -37,6 +39,8 @@ class AiNarrativeResponse {
     this.actionTip = '',
     this.citations = const [],
     this.suggestedFollowUps = const [],
+    this.actions = const [],
+    this.nonOptimizedLanguage = false,
     this.usedAi = false,
     this.tokensUsed = 0,
     this.fallbackReason,
@@ -105,15 +109,16 @@ class AiCopilotOrchestrator {
   }
 
   /// Detects pure greeting messages so the assistant responds instantly and
-  /// naturally without calling an LLM or showing offline warnings.
-  static bool isGreetingOnly(String raw) {
+  /// naturally in the greeting's language (VI or EN).
+  /// Non-VI/EN greetings return `null` so the LLM responds in the user's language.
+  static String? detectGreetingLanguage(String raw) {
     final cleaned = raw
         .toLowerCase()
         .replaceAll(RegExp(r'[!.,?;:~"' "'" r'()\[\]]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    if (cleaned.isEmpty) return false;
-    const greetings = <String>{
+    if (cleaned.isEmpty) return null;
+    const viGreetings = <String>{
       'chào',
       'chao',
       'xin chào',
@@ -132,17 +137,23 @@ class AiCopilotOrchestrator {
       'chao buoi chieu',
       'chào buổi tối',
       'chao buoi toi',
+      'alo',
+      'ê',
+    };
+    const enGreetings = <String>{
       'hello',
       'hi',
       'hey',
-      'alo',
-      'ê',
       'good morning',
       'good afternoon',
       'good evening',
     };
-    return greetings.contains(cleaned);
+    if (viGreetings.contains(cleaned)) return 'vi';
+    if (enGreetings.contains(cleaned)) return 'en';
+    return null;
   }
+
+  static bool isGreetingOnly(String raw) => detectGreetingLanguage(raw) != null;
 
   static String fallbackHeadlineForReason(String? reason) {
     final l = AiCopilotL10n.current;
@@ -288,6 +299,209 @@ class AiCopilotOrchestrator {
         .where((e) => e.isNotEmpty)
         .take(max)
         .toList(growable: false);
+  }
+
+  List<AiFixProposal> _parseValidatedActions(
+    Object? rawActions, {
+    required Set<String> validTxIds,
+    required Map<String, AuditFinding> findingsById,
+    required List<Map<String, dynamic>> duplicateBillGroups,
+  }) {
+    if (rawActions is! List) return const [];
+    final out = <AiFixProposal>[];
+    final dupGroupsByKey = <String, Map<String, dynamic>>{
+      for (final g in duplicateBillGroups)
+        (g['groupKey'] ?? '').toString(): g,
+    };
+
+    for (var i = 0; i < rawActions.length && out.length < 6; i++) {
+      final item = rawActions[i];
+      if (item is! Map) continue;
+      final typeName = (item['type'] ?? item['actionType'] ?? '').toString().trim();
+      final args = item['args'] is Map
+          ? Map<String, dynamic>.from(item['args'] as Map)
+          : <String, dynamic>{};
+      final rawTitle = (item['title'] ?? '').toString().trim();
+      final rawDesc = (item['description'] ?? '').toString().trim();
+      final proposalId = 'chat_act_${i}_$typeName';
+
+      AiFixActionType? actionType;
+      for (final candidate in AiFixActionType.values) {
+        if (candidate.name == typeName) {
+          actionType = candidate;
+          break;
+        }
+      }
+      if (actionType == null) continue;
+
+      switch (actionType) {
+        case AiFixActionType.dismissAuditFinding:
+          final fid = (args['findingId'] ?? args['id'] ?? '').toString().trim();
+          final matched = findingsById[fid];
+          if (matched == null) continue;
+          out.add(
+            AiFixProposal(
+              proposalId: proposalId,
+              actionType: actionType,
+              title: rawTitle.isNotEmpty ? rawTitle : matched.title,
+              description: rawDesc.isNotEmpty ? rawDesc : matched.reason,
+              primaryTxPk: matched.primaryTxPk,
+              payload: {
+                'findingId': matched.findingId,
+                'label': matched.title,
+              },
+            ),
+          );
+          break;
+
+        case AiFixActionType.dismissDuplicateBill:
+          final rawKey = (args['groupKey'] ?? args['key'] ?? '').toString().trim();
+          final rawName = (args['name'] ?? '').toString().trim().toLowerCase();
+          Map<String, dynamic>? matched = dupGroupsByKey[rawKey];
+          if (matched == null && rawName.isNotEmpty) {
+            for (final g in duplicateBillGroups) {
+              final gName = (g['name'] ?? '').toString().toLowerCase();
+              if (gName.contains(rawName) || rawName.contains(gName)) {
+                matched = g;
+                break;
+              }
+            }
+          }
+          if (matched == null && rawKey.isNotEmpty) {
+            final lowerKey = rawKey.toLowerCase();
+            for (final g in duplicateBillGroups) {
+              final gName = (g['name'] ?? '').toString().toLowerCase();
+              if (gName.contains(lowerKey)) {
+                matched = g;
+                break;
+              }
+            }
+          }
+          if (matched == null) continue;
+          final gKey = (matched['groupKey'] ?? '').toString();
+          final gName = (matched['name'] ?? '').toString();
+          out.add(
+            AiFixProposal(
+              proposalId: proposalId,
+              actionType: actionType,
+              title: rawTitle.isNotEmpty ? rawTitle : gName,
+              description: rawDesc.isNotEmpty ? rawDesc : gName,
+              payload: {
+                'groupKey': gKey,
+                'name': gName,
+              },
+            ),
+          );
+          break;
+
+        case AiFixActionType.restoreDismissedIssue:
+          final rawKey =
+              (args['rawKey'] ?? args['findingId'] ?? args['groupKey'] ?? '')
+                  .toString()
+                  .trim();
+          if (rawKey.isEmpty) continue;
+          out.add(
+            AiFixProposal(
+              proposalId: proposalId,
+              actionType: actionType,
+              title: rawTitle.isNotEmpty ? rawTitle : rawKey,
+              description: rawDesc,
+              payload: {
+                'kind': (args['kind'] ?? 'audit').toString(),
+                'rawKey': rawKey,
+                'label': (args['label'] ?? rawTitle).toString(),
+              },
+            ),
+          );
+          break;
+
+        case AiFixActionType.deleteDuplicate:
+        case AiFixActionType.flipSign:
+        case AiFixActionType.markBillPaid:
+        case AiFixActionType.updateCategory:
+        case AiFixActionType.updateTransaction:
+          final txId = (args['txId'] ?? args['primaryTxPk'] ?? '').toString().trim();
+          if (txId.isEmpty || !validTxIds.contains(txId)) continue;
+          out.add(
+            AiFixProposal(
+              proposalId: proposalId,
+              actionType: actionType,
+              title: rawTitle.isNotEmpty ? rawTitle : typeName,
+              description: rawDesc,
+              primaryTxPk: txId,
+              targetCategoryPk: args['categoryPk']?.toString(),
+              walletPk: args['walletPk']?.toString(),
+              payload: args,
+            ),
+          );
+          break;
+
+        case AiFixActionType.linkTransfer:
+          final tx1 = (args['txId'] ?? args['primaryTxPk'] ?? '').toString().trim();
+          final tx2 = (args['txId2'] ?? args['secondaryTxPk'] ?? '').toString().trim();
+          if (tx1.isEmpty || tx2.isEmpty) continue;
+          if (!validTxIds.contains(tx1) || !validTxIds.contains(tx2)) continue;
+          out.add(
+            AiFixProposal(
+              proposalId: proposalId,
+              actionType: actionType,
+              title: rawTitle.isNotEmpty ? rawTitle : typeName,
+              description: rawDesc,
+              primaryTxPk: tx1,
+              secondaryTxPk: tx2,
+              payload: args,
+            ),
+          );
+          break;
+
+        case AiFixActionType.createAdjustment:
+          final wPk = (args['walletPk'] ?? '').toString().trim();
+          final delta = (args['amount'] ?? args['adjustmentAmount'] as num?)?.toDouble();
+          if (wPk.isEmpty || delta == null || delta == 0) continue;
+          out.add(
+            AiFixProposal(
+              proposalId: proposalId,
+              actionType: actionType,
+              title: rawTitle.isNotEmpty ? rawTitle : typeName,
+              description: rawDesc,
+              walletPk: wPk,
+              adjustmentAmount: delta,
+              payload: args,
+            ),
+          );
+          break;
+
+        case AiFixActionType.createTransaction:
+          final amt = (args['amount'] as num?)?.toDouble() ?? 0;
+          if (amt == 0) continue;
+          out.add(
+            AiFixProposal(
+              proposalId: proposalId,
+              actionType: actionType,
+              title: rawTitle.isNotEmpty ? rawTitle : (args['name'] ?? typeName).toString(),
+              description: rawDesc,
+              payload: args,
+            ),
+          );
+          break;
+
+        case AiFixActionType.updateSpendingCap:
+        case AiFixActionType.createOrUpdateBudget:
+        case AiFixActionType.createOrUpdateGoal:
+        case AiFixActionType.createOrUpdateAgent:
+          out.add(
+            AiFixProposal(
+              proposalId: proposalId,
+              actionType: actionType,
+              title: rawTitle.isNotEmpty ? rawTitle : (args['name'] ?? typeName).toString(),
+              description: rawDesc,
+              payload: args,
+            ),
+          );
+          break;
+      }
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------------------
@@ -631,14 +845,15 @@ class AiCopilotOrchestrator {
     Map<String, dynamic>? settings,
   }) async {
     final l = AiCopilotL10n.current;
-    if (isGreetingOnly(question)) {
+    final greetingLang = detectGreetingLanguage(question);
+    if (greetingLang != null) {
+      final replyVi = greetingLang == 'vi';
       return AiNarrativeResponse(
-        headline: l.t('Trợ lý', 'Assistant'),
-        summary: l.t(
-          'Chào bạn. Muốn xem chi tiêu hôm nay không?',
-          'Hi! Want to check today\'s spending?',
-        ),
-        suggestedFollowUps: l.isVi
+        headline: replyVi ? 'Trợ lý' : 'Assistant',
+        summary: replyVi
+            ? 'Chào bạn. Muốn xem chi tiêu hôm nay không?'
+            : 'Hi! Want to check today\'s spending?',
+        suggestedFollowUps: replyVi
             ? const [
                 'Hôm nay còn tiêu được bao nhiêu?',
                 'Tháng này tiêu nhiều nhất vào gì?',
@@ -654,6 +869,7 @@ class AiCopilotOrchestrator {
       );
     }
 
+    final isNonOptLang = AiCopilotL10n.isLikelyNonViEnLanguage(question);
     final currentNow = _nowProvider();
     final baselineBrief = await AiLedgerFactEngine.buildDailyBriefFacts(
       db,
@@ -663,6 +879,29 @@ class AiCopilotOrchestrator {
       now: currentNow,
     );
     final validTxIds = <String>{...baselineBrief.validTxIds};
+    final allowedMods = agent.allowedModules.toSet();
+    final activeAuditFindings = <AuditFinding>[];
+    if (allowedMods.isEmpty ||
+        allowedMods.contains('transactions') ||
+        allowedMods.contains('wallets')) {
+      try {
+        final audit = await AiTransactionAuditorEngine.auditTransactions(
+          db,
+          allWallets,
+          lookbackDays: 30,
+          now: currentNow,
+          settings: settings,
+        );
+        activeAuditFindings.addAll(audit.findings);
+        validTxIds.addAll(audit.validTxIds);
+      } catch (_) {}
+    }
+    final findingsById = <String, AuditFinding>{
+      for (final f in activeAuditFindings) f.findingId: f,
+    };
+    final dupBillGroups = <Map<String, dynamic>>[
+      ...baselineBrief.duplicateBillGroups,
+    ];
 
     final (client, reason) = _resolveClientWithReason();
     if (client == null) {
@@ -676,6 +915,7 @@ class AiCopilotOrchestrator {
             '${l.t('Còn lại tháng', 'Left this month')}: ${_fmt(baselineBrief.budgetRemaining)} ${baselineBrief.currencySymbol}',
         ],
         actionTip: fallbackTipForReason(reason),
+        nonOptimizedLanguage: isNonOptLang,
         usedAi: false,
         fallbackReason: reason,
       );
@@ -698,7 +938,6 @@ class AiCopilotOrchestrator {
         )
         .toList(growable: false);
 
-    final allowedMods = agent.allowedModules.toSet();
     final baselineJson = AiPrivacyRedactor.redactPayload(
       baselineBrief.toCompactJson(),
       hideSensitiveNotes: _hideNotes,
@@ -740,52 +979,65 @@ class AiCopilotOrchestrator {
       }
     }
 
+    final auditSummaryJson = AiPrivacyRedactor.redactPayload(
+      activeAuditFindings
+          .take(10)
+          .map((f) => {
+                ...f.toCompactJson(),
+                if (f.proposal != null)
+                  'proposalType': f.proposal!.actionType.name,
+              })
+          .toList(),
+      hideSensitiveNotes: _hideNotes,
+    );
+
     final snapshotPayload = <String, dynamic>{
       if (baselineJson is Map) ...Map<String, dynamic>.from(baselineJson),
       'ledgerCoverage': coverageJson,
       if (requestedPeriodJson != null) 'requestedPeriod': requestedPeriodJson,
+      if (activeAuditFindings.isNotEmpty)
+        'activeAuditFindings': auditSummaryJson,
     };
 
     final localizedInstructions =
         l.agentInstructions(agent.agentId, agent.instructions);
     final localizedAgentName = l.agentName(agent.agentId, agent.name);
-    final sysPrompt = l.isVi
-        ? '$localizedInstructions\n'
-            'Giọng điệu: ${agent.tone}. Hồ sơ: ${_profileContextLine(profile, l)}.\n'
-            'Module được phép: ${allowedMods.join(", ")}.\n'
-            'Snapshot cơ bản (kèm ledgerCoverage các tháng có dữ liệu và requestedPeriod nếu câu hỏi nêu kỳ cụ thể):\n${jsonEncode(snapshotPayload)}\n'
-            'Khi người dùng hỏi về tháng trước / tháng cụ thể hoặc hỏi xem được tháng nào, ưu tiên đọc ledgerCoverage và requestedPeriod trước khi gọi tool.\n'
-            'Nếu vẫn cần dữ liệu chi tiết hơn, trả JSON duy nhất {"needTool":{"name":"...","args":{...}}} với schema:\n'
-            '- get_period_summary: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD"} hoặc {"month":"YYYY-MM"}\n'
-            '- get_category_breakdown: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD","month":"YYYY-MM","isIncome":false}\n'
-            '- search_transactions: {"query":"...","start":"YYYY-MM-DD","end":"YYYY-MM-DD","limit":15}\n'
-            '- get_available_months: {}\n'
-            '- get_budget_status: {}\n'
-            '- get_wallet_balances: {}\n'
-            '- get_upcoming_bills: {"days":30}\n'
-            '- get_goals_and_loans: {}\n'
-            '- get_stock_portfolio: {}\n'
-            'Nếu đã đủ dữ liệu, trả JSON:\n'
-            '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}\n'
-            'TUYỆT ĐỐI không bịa số tiền hoặc txId. Nếu thiếu dữ liệu hãy nói rõ không đủ dữ liệu.'
-        : '$localizedInstructions\n'
-            'Tone: ${agent.tone}. Profile: ${_profileContextLine(profile, l)}.\n'
-            'Allowed modules: ${allowedMods.join(", ")}.\n'
-            'Baseline snapshot (includes ledgerCoverage for active months and requestedPeriod when the question mentions a specific period):\n${jsonEncode(snapshotPayload)}\n'
-            'When the user asks about last month, a specific month, or which months have data, check ledgerCoverage and requestedPeriod first before calling a tool.\n'
-            'If you still need more detail, return only JSON {"needTool":{"name":"...","args":{...}}} with schema:\n'
-            '- get_period_summary: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD"} or {"month":"YYYY-MM"}\n'
-            '- get_category_breakdown: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD","month":"YYYY-MM","isIncome":false}\n'
-            '- search_transactions: {"query":"...","start":"YYYY-MM-DD","end":"YYYY-MM-DD","limit":15}\n'
-            '- get_available_months: {}\n'
-            '- get_budget_status: {}\n'
-            '- get_wallet_balances: {}\n'
-            '- get_upcoming_bills: {"days":30}\n'
-            '- get_goals_and_loans: {}\n'
-            '- get_stock_portfolio: {}\n'
-            'If you have enough data, return JSON in English:\n'
-            '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}\n'
-            'NEVER invent amounts or txIds. If data is missing, state clearly there is not enough data.';
+    final sysPrompt = '$localizedInstructions\n'
+        'Tone: ${agent.tone}. Profile: ${_profileContextLine(profile, l)}.\n'
+        'Allowed modules: ${allowedMods.join(", ")}.\n'
+        'LANGUAGE RULE: ALWAYS reply (answer, bullets, suggestedFollowUps, action titles) in the EXACT same language as the user\'s message, regardless of UI language.\n'
+        'Baseline snapshot (includes ledgerCoverage, requestedPeriod, duplicateBillGroups, and activeAuditFindings):\n${jsonEncode(snapshotPayload)}\n'
+        'If you need more detail, return only JSON {"needTool":{"name":"...","args":{...}}} with schema:\n'
+        '- get_period_summary: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD"} or {"month":"YYYY-MM"}\n'
+        '- get_category_breakdown: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD","month":"YYYY-MM","isIncome":false}\n'
+        '- search_transactions: {"query":"...","start":"YYYY-MM-DD","end":"YYYY-MM-DD","limit":15}\n'
+        '- get_audit_findings: {"lookbackDays":30}\n'
+        '- get_categories: {}\n'
+        '- get_budgets: {}\n'
+        '- get_available_months: {}\n'
+        '- get_budget_status: {}\n'
+        '- get_wallet_balances: {}\n'
+        '- get_upcoming_bills: {"days":30}\n'
+        '- get_goals_and_loans: {}\n'
+        '- get_stock_portfolio: {}\n'
+        'If you have enough data, return JSON:\n'
+        '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."],"actions":[{"type":"...","title":"...","args":{...}}]}\n'
+        'Supported "actions" types (include ONLY when the user asks to perform an action):\n'
+        '- dismissAuditFinding: {"findingId":"..."}\n'
+        '- dismissDuplicateBill: {"groupKey":"...","name":"..."}\n'
+        '- deleteDuplicate: {"txId":"..."}\n'
+        '- flipSign: {"txId":"..."}\n'
+        '- updateCategory: {"txId":"...","categoryPk":"..."}\n'
+        '- linkTransfer: {"txId":"...","txId2":"..."}\n'
+        '- markBillPaid: {"txId":"..."}\n'
+        '- createAdjustment: {"walletPk":"...","amount":123}\n'
+        '- createTransaction: {"name":"...","amount":50000,"income":false,"categoryName":"...","walletName":"...","note":"...","date":"YYYY-MM-DD"}\n'
+        '- updateTransaction: {"txId":"...","name":"...","amount":50000,"income":false,"categoryName":"...","walletName":"...","note":"..."}\n'
+        '- updateSpendingCap: {"monthlySpendingCap":5000000,"monthlyIncomeTarget":0,"savingsRateTargetPct":20,"personalRules":"..."}\n'
+        '- createOrUpdateBudget: {"budgetPk":"","name":"...","amount":3000000,"pinned":true}\n'
+        '- createOrUpdateGoal: {"objectivePk":"","name":"...","amount":10000000,"endDate":"YYYY-MM-DD"}\n'
+        '- createOrUpdateAgent: {"agentId":"","name":"...","description":"...","instructions":"...","tone":"concise"}\n'
+        'CRITICAL RULES: Never invent amounts, txIds, findingIds, or groupKeys. Never claim you dismissed, deleted, created, or modified anything unless you emit the matching object inside "actions".';
 
     final redactedQ = AiPrivacyRedactor.redactText(
       question,
@@ -800,7 +1052,7 @@ class AiCopilotOrchestrator {
         history: aiTurns,
         userPrompt: redactedQ,
         temperature: 0.2,
-        maxTokens: tokenSaver ? 850 : 1300,
+        maxTokens: tokenSaver ? 900 : 1400,
       );
       totalTokens += first.tokensUsed;
 
@@ -823,35 +1075,42 @@ class AiCopilotOrchestrator {
           now: currentNow,
         );
         validTxIds.addAll(toolOut.validTxIds);
+        if (toolName == 'get_audit_findings') {
+          final rawGroups = toolOut.data['duplicateBillGroups'];
+          if (rawGroups is List) {
+            dupBillGroups
+              ..clear()
+              ..addAll(
+                rawGroups
+                    .whereType<Map>()
+                    .map((m) => Map<String, dynamic>.from(m)),
+              );
+          }
+        }
         final redactedToolData = AiPrivacyRedactor.redactPayload(
           toolOut.data,
           hideSensitiveNotes: _hideNotes,
         );
 
         // Call #2 (FINAL — never triggers a 3rd call)
-        final secondSys = l.isVi
-            ? '$localizedInstructions\n'
-                'Đây là lượt trả lời CUỐI CÙNG. Không được gọi thêm tool. '
-                'Chỉ dùng dữ liệu đã truy vấn sau đây để trả JSON: '
-                '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}'
-            : '$localizedInstructions\n'
-                'This is the FINAL reply. Do not call another tool. '
-                'Use only the retrieved data below and return JSON in English: '
-                '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}';
+        final secondSys = '$localizedInstructions\n'
+            'LANGUAGE RULE: ALWAYS reply (answer, bullets, suggestedFollowUps, action titles) in the EXACT same language as the user\'s message, regardless of UI language.\n'
+            'This is the FINAL reply. Do not call another tool. Use only the retrieved data below and return JSON:\n'
+            '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."],"actions":[{"type":"...","title":"...","args":{...}}]}\n'
+            'Never claim you changed data unless you emit the matching item in "actions".';
         final second = await client.postChatJsonCompletion(
           systemPrompt: secondSys,
           history: aiTurns,
           userPrompt:
-              '${l.t('Câu hỏi', 'Question')}: $redactedQ\n${l.t('Kết quả tool', 'Tool result')} ($toolName):\n${jsonEncode(redactedToolData)}',
+              'Question: $redactedQ\nTool result ($toolName):\n${jsonEncode(redactedToolData)}',
           temperature: 0.2,
-          maxTokens: tokenSaver ? 900 : 1400,
+          maxTokens: tokenSaver ? 950 : 1450,
         );
         totalTokens += second.tokensUsed;
 
         final j2 = second.json;
         final ans2 = (j2['answer'] ?? j2['summary'] ?? '').toString().trim();
         if (ans2.isEmpty) {
-          // Model stubbornly returned needTool again -> synthesize locally safely.
           return AiNarrativeResponse(
             headline: l.t(
               'Kết quả truy vấn cục bộ ($toolName)',
@@ -862,6 +1121,7 @@ class AiCopilotOrchestrator {
               'Retrieved real data for "$redactedQ". Showing a direct summary from your ledger.',
             ),
             bullets: _summarizeToolDataBriefly(redactedToolData),
+            nonOptimizedLanguage: isNonOptLang,
             usedAi: true,
             tokensUsed: totalTokens,
           );
@@ -872,6 +1132,13 @@ class AiCopilotOrchestrator {
           bullets: _stringList(j2['bullets'], max: 5),
           citations: _filterCitations(j2['citations'], validTxIds),
           suggestedFollowUps: _stringList(j2['suggestedFollowUps'], max: 3),
+          actions: _parseValidatedActions(
+            j2['actions'],
+            validTxIds: validTxIds,
+            findingsById: findingsById,
+            duplicateBillGroups: dupBillGroups,
+          ),
+          nonOptimizedLanguage: isNonOptLang,
           usedAi: true,
           tokensUsed: totalTokens,
         );
@@ -886,6 +1153,13 @@ class AiCopilotOrchestrator {
         bullets: _stringList(j1['bullets'], max: 5),
         citations: _filterCitations(j1['citations'], validTxIds),
         suggestedFollowUps: _stringList(j1['suggestedFollowUps'], max: 3),
+        actions: _parseValidatedActions(
+          j1['actions'],
+          validTxIds: validTxIds,
+          findingsById: findingsById,
+          duplicateBillGroups: dupBillGroups,
+        ),
+        nonOptimizedLanguage: isNonOptLang,
         usedAi: true,
         tokensUsed: totalTokens,
       );
@@ -899,6 +1173,7 @@ class AiCopilotOrchestrator {
           '${l.t('Chi hôm nay', 'Spent today')}: ${_fmt(baselineBrief.todaySpent)} ${baselineBrief.currencySymbol}',
         ],
         actionTip: fallbackTipForReason(errReason),
+        nonOptimizedLanguage: isNonOptLang,
         usedAi: false,
         fallbackReason: errReason,
       );

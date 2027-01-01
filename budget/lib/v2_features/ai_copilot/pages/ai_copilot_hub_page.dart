@@ -2,6 +2,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
@@ -11,6 +12,7 @@ import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.d
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_fix_proposal_executor.dart';
 import 'package:budget/v2_features/ai_copilot/services/daily_brief_service.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_agent_editor_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_audit_view.dart';
@@ -69,7 +71,10 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   bool _sentInitialPrompt = false;
   bool _loaded = false;
   bool _wasTabVisible = false;
-  final Set<String> _dismissedBillDupKeys = <String>{};
+  AiExecutionMode _executionMode = AiExecutionMode.ask;
+  final Map<String, GlobalKey> _billDupBannerKeys = <String, GlobalKey>{};
+  final Map<String, Future<void> Function()> _chatActionUndos =
+      <String, Future<void> Function()>{};
   ({String message, Future<void> Function() undo})? _lastBillUndo;
   String? _lastFallbackReason;
   String? _lastUserQuestion;
@@ -144,6 +149,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
       final agents = await repo.listAgents();
       final reports = await repo.listReports();
       final profile = await repo.getProfile();
+      final executionMode = await repo.getExecutionMode();
       final aw = await _allWallets();
       final facts = await AiLedgerFactEngine.buildDailyBriefFacts(
         database,
@@ -169,6 +175,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
       setState(() {
         _agents = agents;
         _reports = reports;
+        _executionMode = executionMode;
         _briefFacts = facts;
         _anomalyCount = audit.findings.length;
         _activeSession = session;
@@ -299,6 +306,45 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         history: historySnapshot,
       );
 
+      final actionCards = <AiChatActionCard>[];
+      final pendingUndos = <String, Future<void> Function()>{};
+      var executedAny = false;
+      if (reply.actions.isNotEmpty) {
+        final executor = AiFixProposalExecutor(database);
+        for (var i = 0; i < reply.actions.length; i++) {
+          final prop = reply.actions[i];
+          final actionId = '${prop.proposalId}_$i';
+          final preview = await executor.buildPreview(prop);
+          if (prop.isLightAction || _executionMode == AiExecutionMode.turbo) {
+            final res = await executor.execute(prop);
+            executedAny = executedAny || res.ok;
+            if (res.ok && res.undo != null) {
+              pendingUndos[actionId] = res.undo!;
+            }
+            actionCards.add(
+              AiChatActionCard(
+                actionId: actionId,
+                proposal: prop,
+                status: res.ok ? 'executed' : 'failed',
+                resultMessage: res.message,
+                previewBefore: preview.beforeValue,
+                previewAfter: preview.afterValue,
+              ),
+            );
+          } else {
+            actionCards.add(
+              AiChatActionCard(
+                actionId: actionId,
+                proposal: prop,
+                status: 'pending',
+                previewBefore: preview.beforeValue,
+                previewAfter: preview.afterValue,
+              ),
+            );
+          }
+        }
+      }
+
       final assistantMsg = await repo.appendMessage(
         AiChatMessage(
           messageId: '',
@@ -308,11 +354,18 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           bullets: reply.bullets,
           citations: reply.citations,
           suggestedFollowUps: reply.suggestedFollowUps,
+          actions: actionCards,
+          nonOptimizedLanguage: reply.nonOptimizedLanguage,
           usedAi: reply.usedAi,
           tokensUsed: reply.tokensUsed,
           createdAt: DateTime.now().toUtc(),
         ),
       );
+      if (pendingUndos.isNotEmpty) {
+        pendingUndos.forEach((aid, fn) {
+          _chatActionUndos['${assistantMsg.messageId}_$aid'] = fn;
+        });
+      }
       if (mounted) {
         setState(() {
           _messages = [..._messages, assistantMsg];
@@ -320,9 +373,92 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           _lastUserQuestion = text;
         });
       }
+      if (executedAny) {
+        await _reloadData();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<void> _toggleExecutionMode() async {
+    final next = _executionMode == AiExecutionMode.ask
+        ? AiExecutionMode.turbo
+        : AiExecutionMode.ask;
+    setState(() => _executionMode = next);
+    await AiCopilotStorageRepository(database).setExecutionMode(next);
+  }
+
+  Future<void> _updateChatActionCard(
+    AiChatMessage msg,
+    String actionId,
+    AiChatActionCard Function(AiChatActionCard) updater,
+  ) async {
+    final nextActions = msg.actions
+        .map((a) => a.actionId == actionId ? updater(a) : a)
+        .toList(growable: false);
+    final updatedMsg = msg.copyWith(actions: nextActions);
+    await AiCopilotStorageRepository(database).updateMessage(updatedMsg);
+    if (!mounted) return;
+    setState(() {
+      _messages = _messages
+          .map((m) => m.messageId == msg.messageId ? updatedMsg : m)
+          .toList(growable: false);
+    });
+  }
+
+  Future<void> _confirmChatAction(
+    AiChatMessage msg,
+    AiChatActionCard card,
+  ) async {
+    final res = await AiFixProposalExecutor(database).execute(card.proposal);
+    if (res.ok && res.undo != null) {
+      _chatActionUndos['${msg.messageId}_${card.actionId}'] = res.undo!;
+    }
+    await _updateChatActionCard(
+      msg,
+      card.actionId,
+      (c) => c.copyWith(
+        status: res.ok ? 'executed' : 'failed',
+        resultMessage: res.message,
+      ),
+    );
+    if (res.ok) await _reloadData();
+  }
+
+  Future<void> _cancelChatAction(
+    AiChatMessage msg,
+    AiChatActionCard card,
+  ) async {
+    final l = AiCopilotL10n.of(context);
+    await _updateChatActionCard(
+      msg,
+      card.actionId,
+      (c) => c.copyWith(
+        status: 'cancelled',
+        resultMessage: l.t('Đã hủy', 'Cancelled'),
+      ),
+    );
+  }
+
+  Future<void> _undoChatAction(
+    AiChatMessage msg,
+    AiChatActionCard card,
+  ) async {
+    final key = '${msg.messageId}_${card.actionId}';
+    final undo = _chatActionUndos.remove(key);
+    if (undo == null) return;
+    final l = AiCopilotL10n.of(context);
+    await undo();
+    await _updateChatActionCard(
+      msg,
+      card.actionId,
+      (c) => c.copyWith(
+        status: 'cancelled',
+        resultMessage: l.t('Đã hoàn tác', 'Undone'),
+      ),
+    );
+    await _reloadData();
   }
 
   Widget _buildAiIssueAction(String? reason) {
@@ -526,6 +662,44 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     );
   }
 
+  Future<void> _dismissDuplicateBillGroup(Map<String, dynamic> group) async {
+    final key = (group['groupKey'] ?? '').toString();
+    if (key.isEmpty) return;
+    final name = (group['name'] ?? '').toString();
+    final l = AiCopilotL10n.of(context);
+    final boundaryKey = _billDupBannerKeys[key];
+    if (boundaryKey != null && mounted) {
+      await triggerVapourDissolve(context, boundaryKey);
+    }
+    final repo = AiCopilotStorageRepository(database);
+    await repo.dismissIssue(kind: 'bill_dup', rawKey: key, label: name);
+    if (!mounted) return;
+    final msg = l.t(
+      'Đã bỏ qua cảnh báo trùng "$name".',
+      'Dismissed duplicate alert "$name".',
+    );
+    Future<void> undoFn() async {
+      await repo.restoreDismissedIssue(kind: 'bill_dup', rawKey: key);
+      if (mounted) await _reloadData();
+    }
+
+    setState(() => _lastBillUndo = (message: msg, undo: undoFn));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(msg),
+        action: SnackBarAction(
+          label: l.t('Hoàn tác', 'Undo'),
+          onPressed: () async {
+            setState(() => _lastBillUndo = null);
+            await undoFn();
+          },
+        ),
+      ),
+    );
+    await _reloadData();
+  }
+
   Future<void> _openDuplicateBillGroup(Map<String, dynamic> group) async {
     final result = await AiBillDuplicateSheet.show(
       context,
@@ -534,10 +708,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     );
     if (!mounted || result == null) return;
     if (result.choice == BillDuplicateChoice.keepBoth) {
-      final key = (group['groupKey'] ?? '').toString();
-      if (key.isNotEmpty) {
-        setState(() => _dismissedBillDupKeys.add(key));
-      }
+      await _dismissDuplicateBillGroup(group);
       return;
     }
     final exec = result.executionResult;
@@ -866,9 +1037,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   Widget _buildTodayTab(AiCopilotPalette p) {
     final l = AiCopilotL10n.of(context);
     final facts = _briefFacts;
-    final visibleDupGroups = (facts?.duplicateBillGroups ?? const [])
-        .where((g) => !_dismissedBillDupKeys.contains((g['groupKey'] ?? '').toString()))
-        .toList(growable: false);
+    final visibleDupGroups = facts?.duplicateBillGroups ?? const [];
     final builtInCards = _buildBuiltInCards(p);
     final customCards = _buildCustomCards(p);
 
@@ -984,39 +1153,56 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           if (visibleDupGroups.isNotEmpty) ...[
             const SizedBox(height: 14),
             for (final group in visibleDupGroups)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: p.warningSoft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: p.warning.withOpacity(0.45),
-                    width: 0.75,
-                  ),
+              RepaintBoundary(
+                key: _billDupBannerKeys.putIfAbsent(
+                  (group['groupKey'] ?? '').toString(),
+                  GlobalKey.new,
                 ),
-                child: Row(
-                  children: [
-                    Icon(Icons.warning_amber_rounded, color: p.warning, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        l.t(
-                          'Có ${(group['items'] as List).length} dòng "${group['name']}" trùng lặp.',
-                          'Found ${(group['items'] as List).length} duplicate "${group['name']}" entries.',
-                        ),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.textPrimary,
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
+                  decoration: BoxDecoration(
+                    color: p.warningSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: p.warning.withOpacity(0.45),
+                      width: 0.75,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: p.warning, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l.t(
+                            'Có ${(group['items'] as List).length} dòng "${group['name']}" trùng lặp.',
+                            'Found ${(group['items'] as List).length} duplicate "${group['name']}" entries.',
+                          ),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: p.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: () => _openDuplicateBillGroup(group),
-                      child: Text(l.t('Xem & xử lý', 'Review')),
-                    ),
-                  ],
+                      TextButton(
+                        onPressed: () => _openDuplicateBillGroup(group),
+                        child: Text(l.t('Xem & xử lý', 'Review')),
+                      ),
+                      IconButton(
+                        key: Key('bill_dup_dismiss_${group['groupKey']}'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: l.t('Bỏ qua', 'Dismiss'),
+                        onPressed: () => _dismissDuplicateBillGroup(group),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 17,
+                          color: p.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],
@@ -1342,90 +1528,134 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                         alignment: isUser
                             ? Alignment.centerRight
                             : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(12),
-                          constraints: const BoxConstraints(maxWidth: 320),
-                          decoration: BoxDecoration(
-                            color: isUser ? p.accent : p.surfaceElevated,
-                            borderRadius: BorderRadius.circular(14),
-                            border: isUser
-                                ? null
-                                : Border.all(color: p.border, width: 0.75),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                m.content,
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  height: 1.4,
-                                  color: isUser ? p.accentFg : p.textPrimary,
-                                ),
+                        child: Column(
+                          crossAxisAlignment: isUser
+                              ? CrossAxisAlignment.end
+                              : CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              margin: EdgeInsets.only(
+                                bottom: (!isUser && m.nonOptimizedLanguage)
+                                    ? 2
+                                    : 10,
                               ),
-                              for (final b in m.bullets)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    '• $b',
+                              padding: const EdgeInsets.all(12),
+                              constraints: const BoxConstraints(maxWidth: 320),
+                              decoration: BoxDecoration(
+                                color: isUser ? p.accent : p.surfaceElevated,
+                                borderRadius: BorderRadius.circular(14),
+                                border: isUser
+                                    ? null
+                                    : Border.all(color: p.border, width: 0.75),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    m.content,
                                     style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: p.textPrimary,
+                                      fontSize: 13.5,
+                                      height: 1.4,
+                                      color: isUser ? p.accentFg : p.textPrimary,
                                     ),
                                   ),
-                                ),
-                              if (m.citations.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: m.citations
-                                      .map(
-                                        (c) => AiCopilotPillChip(
-                                          label: c.label,
-                                          onTap: () => _openCitationTx(c.txId),
+                                  for (final b in m.bullets)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Text(
+                                        '• $b',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: p.textPrimary,
                                         ),
-                                      )
-                                      .toList(),
-                                ),
-                              ],
-                              if (!isUser &&
-                                  isLatest &&
-                                  m.suggestedFollowUps.isNotEmpty) ...[
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: m.suggestedFollowUps
-                                      .map(
-                                        (q) => AiCopilotPillChip(
-                                          label: q,
-                                          onTap: () => _sendChat(q),
+                                      ),
+                                    ),
+                                  if (!isUser && m.actions.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    for (final card in m.actions)
+                                      _ChatActionCardWidget(
+                                        card: card,
+                                        palette: p,
+                                        hasUndo: _chatActionUndos.containsKey(
+                                          '${m.messageId}_${card.actionId}',
                                         ),
-                                      )
-                                      .toList(),
-                                ),
-                              ],
-                              if (!isUser && !m.usedAi) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  AiCopilotOrchestrator.fallbackHeadlineForReason(
-                                    isLatest ? fallbackReason : null,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: p.warning,
-                                  ),
-                                ),
-                                if (isLatest) ...[
-                                  const SizedBox(height: 6),
-                                  _buildAiIssueAction(fallbackReason),
+                                        onConfirm: () =>
+                                            _confirmChatAction(m, card),
+                                        onCancel: () =>
+                                            _cancelChatAction(m, card),
+                                        onUndo: () => _undoChatAction(m, card),
+                                      ),
+                                  ],
+                                  if (m.citations.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: m.citations
+                                          .map(
+                                            (c) => AiCopilotPillChip(
+                                              label: c.label,
+                                              onTap: () =>
+                                                  _openCitationTx(c.txId),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ],
+                                  if (!isUser &&
+                                      isLatest &&
+                                      m.suggestedFollowUps.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: m.suggestedFollowUps
+                                          .map(
+                                            (q) => AiCopilotPillChip(
+                                              label: q,
+                                              onTap: () => _sendChat(q),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ],
+                                  if (!isUser && !m.usedAi) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      AiCopilotOrchestrator
+                                          .fallbackHeadlineForReason(
+                                        isLatest ? fallbackReason : null,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.warning,
+                                      ),
+                                    ),
+                                    if (isLatest) ...[
+                                      const SizedBox(height: 6),
+                                      _buildAiIssueAction(fallbackReason),
+                                    ],
+                                  ],
                                 ],
-                              ],
-                            ],
-                          ),
+                              ),
+                            ),
+                            if (!isUser && m.nonOptimizedLanguage)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 4,
+                                  top: 1,
+                                  bottom: 10,
+                                ),
+                                child: Text(
+                                  l.nonOptimizedLanguageNotice,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: p.textSecondary.withOpacity(0.75),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       );
                     },
@@ -1434,39 +1664,235 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _chatCtrl,
-                      focusNode: _chatFocusNode,
-                      minLines: 1,
-                      maxLines: 3,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _sendChat(),
-                      decoration: InputDecoration(
-                        hintText: l.t('Nhập câu hỏi...', 'Ask a question...'),
-                        border: const OutlineInputBorder(),
-                        isDense: true,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Material(
+                      color: _executionMode == AiExecutionMode.turbo
+                          ? p.warningSoft
+                          : p.surfaceElevated,
+                      borderRadius: BorderRadius.circular(999),
+                      child: InkWell(
+                        key: const Key('chat_execution_mode_toggle'),
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: _toggleExecutionMode,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: _executionMode == AiExecutionMode.turbo
+                                  ? p.warning.withOpacity(0.5)
+                                  : p.border,
+                              width: 0.75,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _executionMode == AiExecutionMode.turbo
+                                    ? Icons.bolt_rounded
+                                    : Icons.verified_user_outlined,
+                                size: 13.5,
+                                color: _executionMode == AiExecutionMode.turbo
+                                    ? p.warning
+                                    : p.textSecondary,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                _executionMode == AiExecutionMode.turbo
+                                    ? 'Turbo'
+                                    : l.t('Hỏi trước', 'Ask first'),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _executionMode == AiExecutionMode.turbo
+                                      ? p.warning
+                                      : p.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    onPressed: _sending ? null : () => _sendChat(),
-                    icon: _sending
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.send_rounded, size: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _chatCtrl,
+                          focusNode: _chatFocusNode,
+                          minLines: 1,
+                          maxLines: 3,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => _sendChat(),
+                          decoration: InputDecoration(
+                            hintText: l.t('Nhập câu hỏi...', 'Ask a question...'),
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: _sending ? null : () => _sendChat(),
+                        icon: _sending
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.send_rounded, size: 18),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChatActionCardWidget extends StatelessWidget {
+  final AiChatActionCard card;
+  final AiCopilotPalette palette;
+  final bool hasUndo;
+  final VoidCallback onConfirm;
+  final VoidCallback onCancel;
+  final VoidCallback onUndo;
+
+  const _ChatActionCardWidget({
+    required this.card,
+    required this.palette,
+    required this.hasUndo,
+    required this.onConfirm,
+    required this.onCancel,
+    required this.onUndo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AiCopilotL10n.of(context);
+    final isPending = card.status == 'pending';
+    final isExecuted = card.status == 'executed';
+    final borderColor = isPending
+        ? palette.warning.withOpacity(0.45)
+        : (isExecuted ? palette.income.withOpacity(0.45) : palette.border);
+
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor, width: 0.75),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                isExecuted
+                    ? Icons.check_circle_outline_rounded
+                    : (isPending
+                        ? Icons.pending_actions_rounded
+                        : Icons.close_rounded),
+                size: 15,
+                color: isExecuted
+                    ? palette.income
+                    : (isPending ? palette.warning : palette.textSecondary),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  card.proposal.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (isPending &&
+              (card.previewBefore != null || card.previewAfter != null)) ...[
+            const SizedBox(height: 5),
+            Text(
+              '${card.previewBefore ?? ''} → ${card.previewAfter ?? ''}',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: palette.textSecondary,
+                fontFeatures: kAiTabularNums,
+              ),
+            ),
+          ],
+          if (!isPending && (card.resultMessage ?? '').isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    card.resultMessage!,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ),
+                if (isExecuted && hasUndo)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: onUndo,
+                    child: Text(l.t('Hoàn tác', 'Undo')),
+                  ),
+              ],
+            ),
+          ],
+          if (isPending) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: onCancel,
+                    child: Text(l.t('Hủy', 'Cancel')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: onConfirm,
+                    child: Text(l.t('Xác nhận', 'Confirm')),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -10,6 +10,11 @@ enum AiCopilotLifecycleState {
   invalidOrIncompatible,
 }
 
+enum AiExecutionMode {
+  ask,
+  turbo,
+}
+
 enum AiFixActionType {
   deleteDuplicate,
   flipSign,
@@ -17,6 +22,15 @@ enum AiFixActionType {
   linkTransfer,
   createAdjustment,
   markBillPaid,
+  dismissAuditFinding,
+  dismissDuplicateBill,
+  restoreDismissedIssue,
+  createTransaction,
+  updateTransaction,
+  updateSpendingCap,
+  createOrUpdateBudget,
+  createOrUpdateGoal,
+  createOrUpdateAgent,
 }
 
 enum AiAuditAnomalyType {
@@ -246,6 +260,7 @@ class AiFixProposal {
   final String? walletPk;
   final double? adjustmentAmount;
   final double confidence;
+  final Map<String, dynamic> payload;
 
   const AiFixProposal({
     required this.proposalId,
@@ -258,7 +273,13 @@ class AiFixProposal {
     this.walletPk,
     this.adjustmentAmount,
     this.confidence = 0.85,
+    this.payload = const {},
   });
+
+  bool get isLightAction =>
+      actionType == AiFixActionType.dismissAuditFinding ||
+      actionType == AiFixActionType.dismissDuplicateBill ||
+      actionType == AiFixActionType.restoreDismissedIssue;
 
   Map<String, dynamic> toJson() => {
         'proposalId': proposalId,
@@ -271,6 +292,7 @@ class AiFixProposal {
         'walletPk': walletPk,
         'adjustmentAmount': adjustmentAmount,
         'confidence': confidence,
+        if (payload.isNotEmpty) 'payload': payload,
       };
 
   factory AiFixProposal.fromJson(Map<String, dynamic> json) {
@@ -279,6 +301,7 @@ class AiFixProposal {
       (e) => e.name == rawType,
       orElse: () => AiFixActionType.createAdjustment,
     );
+    final rawPayload = json['payload'];
     return AiFixProposal(
       proposalId: (json['proposalId'] ?? '').toString(),
       actionType: action,
@@ -290,6 +313,69 @@ class AiFixProposal {
       walletPk: json['walletPk']?.toString(),
       adjustmentAmount: (json['adjustmentAmount'] as num?)?.toDouble(),
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0.85,
+      payload: rawPayload is Map
+          ? Map<String, dynamic>.from(rawPayload)
+          : const {},
+    );
+  }
+}
+
+@immutable
+class AiChatActionCard {
+  final String actionId;
+  final AiFixProposal proposal;
+
+  /// `'pending'`, `'executed'`, `'cancelled'`, or `'failed'`.
+  final String status;
+  final String? resultMessage;
+  final String? previewBefore;
+  final String? previewAfter;
+
+  const AiChatActionCard({
+    required this.actionId,
+    required this.proposal,
+    this.status = 'pending',
+    this.resultMessage,
+    this.previewBefore,
+    this.previewAfter,
+  });
+
+  AiChatActionCard copyWith({
+    String? status,
+    String? resultMessage,
+    String? previewBefore,
+    String? previewAfter,
+  }) =>
+      AiChatActionCard(
+        actionId: actionId,
+        proposal: proposal,
+        status: status ?? this.status,
+        resultMessage: resultMessage ?? this.resultMessage,
+        previewBefore: previewBefore ?? this.previewBefore,
+        previewAfter: previewAfter ?? this.previewAfter,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'actionId': actionId,
+        'proposal': proposal.toJson(),
+        'status': status,
+        if (resultMessage != null) 'resultMessage': resultMessage,
+        if (previewBefore != null) 'previewBefore': previewBefore,
+        if (previewAfter != null) 'previewAfter': previewAfter,
+      };
+
+  factory AiChatActionCard.fromJson(Map<String, dynamic> json) {
+    final rawProposal = json['proposal'];
+    final proposalMap = rawProposal is Map
+        ? Map<String, dynamic>.from(rawProposal)
+        : const <String, dynamic>{};
+    return AiChatActionCard(
+      actionId: (json['actionId'] ?? '').toString(),
+      proposal: AiFixProposal.fromJson(proposalMap),
+      status: (json['status'] ?? 'pending').toString(),
+      resultMessage: json['resultMessage']?.toString(),
+      previewBefore: json['previewBefore']?.toString(),
+      previewAfter: json['previewAfter']?.toString(),
     );
   }
 }
@@ -459,6 +545,8 @@ class AiChatMessage {
   final List<String> bullets;
   final List<AiCitationRef> citations;
   final List<String> suggestedFollowUps;
+  final List<AiChatActionCard> actions;
+  final bool nonOptimizedLanguage;
   final bool usedAi;
   final int tokensUsed;
   final DateTime createdAt;
@@ -471,10 +559,37 @@ class AiChatMessage {
     this.bullets = const [],
     this.citations = const [],
     this.suggestedFollowUps = const [],
+    this.actions = const [],
+    this.nonOptimizedLanguage = false,
     this.usedAi = false,
     this.tokensUsed = 0,
     required this.createdAt,
   });
+
+  AiChatMessage copyWith({
+    String? content,
+    List<String>? bullets,
+    List<AiCitationRef>? citations,
+    List<String>? suggestedFollowUps,
+    List<AiChatActionCard>? actions,
+    bool? nonOptimizedLanguage,
+    bool? usedAi,
+    int? tokensUsed,
+  }) =>
+      AiChatMessage(
+        messageId: messageId,
+        sessionId: sessionId,
+        role: role,
+        content: content ?? this.content,
+        bullets: bullets ?? this.bullets,
+        citations: citations ?? this.citations,
+        suggestedFollowUps: suggestedFollowUps ?? this.suggestedFollowUps,
+        actions: actions ?? this.actions,
+        nonOptimizedLanguage: nonOptimizedLanguage ?? this.nonOptimizedLanguage,
+        usedAi: usedAi ?? this.usedAi,
+        tokensUsed: tokensUsed ?? this.tokensUsed,
+        createdAt: createdAt,
+      );
 
   Map<String, dynamic> toJson() => {
         'messageId': messageId,
@@ -484,6 +599,9 @@ class AiChatMessage {
         'bullets': bullets,
         'citations': citations.map((c) => c.toJson()).toList(),
         'suggestedFollowUps': suggestedFollowUps,
+        if (actions.isNotEmpty)
+          'actions': actions.map((a) => a.toJson()).toList(),
+        if (nonOptimizedLanguage) 'nonOptimizedLanguage': true,
         'usedAi': usedAi,
         'tokensUsed': tokensUsed,
         'createdAt': createdAt.toUtc().toIso8601String(),
@@ -509,6 +627,14 @@ class AiChatMessage {
               .map((e) => e.toString())
               .toList()
           : const [],
+      actions: (json['actions'] is List)
+          ? (json['actions'] as List)
+              .whereType<Map>()
+              .map((m) =>
+                  AiChatActionCard.fromJson(Map<String, dynamic>.from(m)))
+              .toList()
+          : const [],
+      nonOptimizedLanguage: json['nonOptimizedLanguage'] == true,
       usedAi: json['usedAi'] == true,
       tokensUsed: (json['tokensUsed'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString())

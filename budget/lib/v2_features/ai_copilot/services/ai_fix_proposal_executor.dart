@@ -3,6 +3,7 @@ import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
 import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
@@ -233,6 +234,165 @@ class AiFixProposalExecutor {
             'Paid · ${formatAiMoney(tx.amount.abs())}',
           ),
         );
+
+      case AiFixActionType.dismissAuditFinding:
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : l.t('Bỏ qua cảnh báo', 'Dismiss warning'),
+          subtitle: proposal.description,
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: l.t('Đang hiện ở Dữ liệu', 'Visible in Data'),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: l.t('Đã bỏ qua', 'Dismissed'),
+        );
+
+      case AiFixActionType.dismissDuplicateBill:
+        final name = (proposal.payload['name'] ?? proposal.description).toString();
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : l.t('Bỏ qua hóa đơn trùng', 'Dismiss duplicate bill'),
+          subtitle: name,
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: l.t('Cảnh báo trùng lặp', 'Duplicate alert'),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: l.t('Đã bỏ qua', 'Dismissed'),
+        );
+
+      case AiFixActionType.restoreDismissedIssue:
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : l.t('Khôi phục cảnh báo', 'Restore alert'),
+          subtitle: proposal.description,
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: l.t('Đã bỏ qua', 'Dismissed'),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: l.t('Hiện lại', 'Visible again'),
+        );
+
+      case AiFixActionType.createTransaction:
+        final rawAmt = (proposal.payload['amount'] as num?)?.toDouble() ?? 0;
+        final isInc = proposal.payload['income'] == true;
+        final signed = isInc ? rawAmt.abs() : -rawAmt.abs();
+        final name = (proposal.payload['name'] ?? l.t('Giao dịch mới', 'New transaction')).toString();
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : l.t('Thêm giao dịch', 'Add transaction'),
+          subtitle: name,
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: l.t('Chưa có giao dịch', 'Not in ledger'),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: formatAiMoney(signed),
+        );
+
+      case AiFixActionType.updateTransaction:
+        final pk = proposal.primaryTxPk;
+        if (pk == null || pk.isEmpty) {
+          return AiFixPreviewData(
+            title: proposal.title,
+            subtitle: proposal.description,
+            beforeLabel: l.t('Cũ', 'Before'),
+            beforeValue: l.t('Giao dịch hiện tại', 'Current entry'),
+            afterLabel: l.t('Mới', 'After'),
+            afterValue: l.t('Cập nhật thông tin', 'Updated entry'),
+          );
+        }
+        final tx = await db.getTransactionFromPk(pk);
+        final nextName = (proposal.payload['name'] ?? tx.name).toString();
+        final rawAmt = (proposal.payload['amount'] as num?)?.toDouble();
+        final nextIncome = proposal.payload['income'] is bool
+            ? proposal.payload['income'] as bool
+            : tx.income;
+        final nextAmount = rawAmt != null
+            ? (nextIncome ? rawAmt.abs() : -rawAmt.abs())
+            : (nextIncome ? tx.amount.abs() : -tx.amount.abs());
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : l.t('Sửa giao dịch', 'Edit transaction'),
+          subtitle: txSubtitle(tx),
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: '${tx.name} · ${formatAiMoney(tx.amount)}',
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: '$nextName · ${formatAiMoney(nextAmount)}',
+        );
+
+      case AiFixActionType.updateSpendingCap:
+        final profile = await AiCopilotStorageRepository(db).getProfile();
+        final nextCap = (proposal.payload['monthlySpendingCap'] as num?)?.toDouble() ??
+            profile.monthlySpendingCap;
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : l.t('Cập nhật chi tối đa tháng', 'Update monthly limit'),
+          subtitle: l.t('Cài đặt trợ lý', 'Assistant settings'),
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: profile.monthlySpendingCap > 0
+              ? formatAiMoney(profile.monthlySpendingCap)
+              : l.t('Chưa đặt', 'Not set'),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: formatAiMoney(nextCap),
+        );
+
+      case AiFixActionType.createOrUpdateBudget:
+        final bName = (proposal.payload['name'] ?? l.t('Ngân sách', 'Budget')).toString();
+        final bAmt = (proposal.payload['amount'] as num?)?.toDouble() ?? 0;
+        final isEdit = (proposal.payload['budgetPk'] ?? '').toString().isNotEmpty;
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : (isEdit
+                  ? l.t('Sửa ngân sách', 'Update budget')
+                  : l.t('Tạo ngân sách', 'Create budget')),
+          subtitle: bName,
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: isEdit
+              ? l.t('Ngân sách hiện tại', 'Existing budget')
+              : l.t('Chưa có', 'None'),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: formatAiMoney(bAmt),
+        );
+
+      case AiFixActionType.createOrUpdateGoal:
+        final gName = (proposal.payload['name'] ?? l.t('Mục tiêu', 'Goal')).toString();
+        final gAmt = (proposal.payload['amount'] as num?)?.toDouble() ?? 0;
+        final isEdit = (proposal.payload['objectivePk'] ?? '').toString().isNotEmpty;
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : (isEdit
+                  ? l.t('Sửa mục tiêu', 'Update goal')
+                  : l.t('Tạo mục tiêu', 'Create goal')),
+          subtitle: gName,
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: isEdit
+              ? l.t('Mục tiêu hiện tại', 'Existing goal')
+              : l.t('Chưa có', 'None'),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: formatAiMoney(gAmt),
+        );
+
+      case AiFixActionType.createOrUpdateAgent:
+        final aName = (proposal.payload['name'] ?? l.t('Trợ lý mới', 'New assistant')).toString();
+        final aDesc = (proposal.payload['description'] ?? '').toString();
+        final isEdit = (proposal.payload['agentId'] ?? '').toString().isNotEmpty;
+        return AiFixPreviewData(
+          title: proposal.title.isNotEmpty
+              ? proposal.title
+              : (isEdit
+                  ? l.t('Sửa trợ lý', 'Update assistant')
+                  : l.t('Tạo trợ lý mới', 'Create assistant')),
+          subtitle: aName,
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: isEdit
+              ? l.t('Cấu hình hiện tại', 'Current config')
+              : l.t('Chưa có', 'None'),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: aDesc.isNotEmpty ? aDesc : aName,
+        );
     }
   }
 
@@ -245,6 +405,15 @@ class AiFixProposalExecutor {
         AiFixActionType.linkTransfer => await _linkTransfer(proposal),
         AiFixActionType.createAdjustment => await _createAdjustment(proposal),
         AiFixActionType.markBillPaid => await _markBillPaid(proposal),
+        AiFixActionType.dismissAuditFinding => await _dismissAuditFinding(proposal),
+        AiFixActionType.dismissDuplicateBill => await _dismissDuplicateBill(proposal),
+        AiFixActionType.restoreDismissedIssue => await _restoreDismissedIssue(proposal),
+        AiFixActionType.createTransaction => await _createTransaction(proposal),
+        AiFixActionType.updateTransaction => await _updateTransaction(proposal),
+        AiFixActionType.updateSpendingCap => await _updateSpendingCap(proposal),
+        AiFixActionType.createOrUpdateBudget => await _createOrUpdateBudget(proposal),
+        AiFixActionType.createOrUpdateGoal => await _createOrUpdateGoal(proposal),
+        AiFixActionType.createOrUpdateAgent => await _createOrUpdateAgent(proposal),
       };
       if (result.ok) {
         WidgetSyncCoordinator.scheduleRefresh();
@@ -518,6 +687,556 @@ class AiFixProposalExecutor {
       undo: () async {
         await db.deleteTransactions(undoPks);
         WidgetSyncCoordinator.scheduleRefresh();
+        AiCopilotRuntime.instance.notifyDataChanged();
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Deep Chat Actions (dismissals, transactions, cap, budgets, goals, agents)
+  // ---------------------------------------------------------------------------
+
+  Future<AiFixExecutionResult> _dismissAuditFinding(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final findingId =
+        (p.payload['findingId'] ?? p.proposalId).toString().trim();
+    if (findingId.isEmpty) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t('Thiếu mã cảnh báo.', 'Missing finding ID.'),
+      );
+    }
+    final label = (p.payload['label'] ?? p.title).toString();
+    final repo = AiCopilotStorageRepository(db);
+    await repo.dismissIssue(kind: 'audit', rawKey: findingId, label: label);
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t(
+        'Đã bỏ qua cảnh báo "$label".',
+        'Dismissed warning "$label".',
+      ),
+      undo: () async {
+        await repo.restoreDismissedIssue(kind: 'audit', rawKey: findingId);
+        WidgetSyncCoordinator.scheduleRefresh();
+        AiCopilotRuntime.instance.notifyDataChanged();
+      },
+    );
+  }
+
+  Future<AiFixExecutionResult> _dismissDuplicateBill(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final groupKey = (p.payload['groupKey'] ?? '').toString().trim();
+    if (groupKey.isEmpty) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t('Thiếu mã nhóm hóa đơn trùng.', 'Missing duplicate bill group.'),
+      );
+    }
+    final label = (p.payload['name'] ?? p.title).toString();
+    final repo = AiCopilotStorageRepository(db);
+    await repo.dismissIssue(kind: 'bill_dup', rawKey: groupKey, label: label);
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t(
+        'Đã bỏ qua cảnh báo trùng "$label".',
+        'Dismissed duplicate alert "$label".',
+      ),
+      undo: () async {
+        await repo.restoreDismissedIssue(kind: 'bill_dup', rawKey: groupKey);
+        WidgetSyncCoordinator.scheduleRefresh();
+        AiCopilotRuntime.instance.notifyDataChanged();
+      },
+    );
+  }
+
+  Future<AiFixExecutionResult> _restoreDismissedIssue(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final kind = (p.payload['kind'] ?? 'audit').toString().trim();
+    final rawKey = (p.payload['rawKey'] ?? p.payload['findingId'] ?? p.payload['groupKey'] ?? '')
+        .toString()
+        .trim();
+    if (rawKey.isEmpty) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t('Thiếu mã mục cần khôi phục.', 'Missing item key to restore.'),
+      );
+    }
+    final label = (p.payload['label'] ?? p.title).toString();
+    final repo = AiCopilotStorageRepository(db);
+    await repo.restoreDismissedIssue(kind: kind, rawKey: rawKey);
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t('Đã khôi phục "$label".', 'Restored "$label".'),
+      undo: () async {
+        await repo.dismissIssue(kind: kind, rawKey: rawKey, label: label);
+        WidgetSyncCoordinator.scheduleRefresh();
+        AiCopilotRuntime.instance.notifyDataChanged();
+      },
+    );
+  }
+
+  Future<String?> _resolveWalletPk({String? walletPk, String? walletName}) async {
+    final wallets = await db.getAllWallets();
+    if (wallets.isEmpty) return null;
+    if (walletPk != null && walletPk.trim().isNotEmpty) {
+      final hit = wallets.where((w) => w.walletPk == walletPk.trim());
+      if (hit.isNotEmpty) return hit.first.walletPk;
+    }
+    if (walletName != null && walletName.trim().isNotEmpty) {
+      final lower = walletName.trim().toLowerCase();
+      final hit = wallets.where((w) => w.name.toLowerCase().contains(lower));
+      if (hit.isNotEmpty) return hit.first.walletPk;
+    }
+    return wallets.first.walletPk;
+  }
+
+  Future<String?> _resolveCategoryPk({
+    String? categoryPk,
+    String? categoryName,
+    required bool income,
+  }) async {
+    final cats = (await db.getAllCategories(includeSubCategories: true))
+        .where((c) => c.categoryPk != '0')
+        .toList();
+    if (cats.isEmpty) return null;
+    if (categoryPk != null && categoryPk.trim().isNotEmpty) {
+      final hit = cats.where((c) => c.categoryPk == categoryPk.trim());
+      if (hit.isNotEmpty) return hit.first.categoryPk;
+    }
+    if (categoryName != null && categoryName.trim().isNotEmpty) {
+      final lower = categoryName.trim().toLowerCase();
+      final hit = cats.where((c) => c.name.toLowerCase().contains(lower));
+      if (hit.isNotEmpty) return hit.first.categoryPk;
+    }
+    final byType = cats.where((c) => c.income == income);
+    if (byType.isNotEmpty) return byType.first.categoryPk;
+    return cats.first.categoryPk;
+  }
+
+  Future<AiFixExecutionResult> _createTransaction(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final rawAmt = (p.payload['amount'] as num?)?.toDouble() ?? 0;
+    if (rawAmt == 0) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t('Số tiền phải khác 0.', 'Amount must be non-zero.'),
+      );
+    }
+    final income = p.payload['income'] == true;
+    final signedAmt = income ? rawAmt.abs() : -rawAmt.abs();
+    final wPk = await _resolveWalletPk(
+      walletPk: (p.payload['walletPk'] ?? p.walletPk)?.toString(),
+      walletName: p.payload['walletName']?.toString(),
+    );
+    final cPk = await _resolveCategoryPk(
+      categoryPk: (p.payload['categoryPk'] ?? p.targetCategoryPk)?.toString(),
+      categoryName: p.payload['categoryName']?.toString(),
+      income: income,
+    );
+    if (wPk == null || cPk == null) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t('Chưa có ví hoặc danh mục hợp lệ.', 'No valid wallet or category found.'),
+      );
+    }
+    final now = DateTime.now();
+    final dateParsed = DateTime.tryParse((p.payload['date'] ?? '').toString());
+    final name = (p.payload['name'] ?? l.t('Giao dịch', 'Transaction')).toString().trim();
+    final note = (p.payload['note'] ?? '').toString().trim();
+    final tx = Transaction(
+      transactionPk: 'ai_tx_${_uuid.v4().substring(0, 10)}',
+      name: name,
+      amount: signedAmt,
+      note: note,
+      categoryFk: cPk,
+      walletFk: wPk,
+      dateCreated: dateParsed ?? now,
+      dateTimeModified: now,
+      income: income,
+      paid: p.payload['paid'] != false,
+      skipPaid: false,
+      createdAnotherFutureTransaction: false,
+    );
+    final beforePks = (await db.select(db.transactions).get())
+        .map((t) => t.transactionPk)
+        .toSet();
+    await db.createOrUpdateTransaction(
+      tx,
+      insert: true,
+      updateSharedEntry: false,
+    );
+    final afterRows = await db.select(db.transactions).get();
+    final created = afterRows
+        .where((t) => !beforePks.contains(t.transactionPk))
+        .toList();
+    final undoPks = created.map((t) => t.transactionPk).toList();
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t(
+        'Đã thêm giao dịch "$name" (${formatAiMoney(signedAmt)}).',
+        'Added transaction "$name" (${formatAiMoney(signedAmt)}).',
+      ),
+      undo: undoPks.isEmpty
+          ? null
+          : () async {
+              await db.deleteTransactions(undoPks);
+              WidgetSyncCoordinator.scheduleRefresh();
+              AiCopilotRuntime.instance.notifyDataChanged();
+            },
+    );
+  }
+
+  Future<AiFixExecutionResult> _updateTransaction(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final pk = (p.primaryTxPk ?? p.payload['txId'] ?? '').toString().trim();
+    if (pk.isEmpty) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t('Thiếu mã giao dịch.', 'Missing transaction ID.'),
+      );
+    }
+    final existing = await db.getTransactionFromPk(pk);
+    final nextIncome = p.payload['income'] is bool
+        ? p.payload['income'] as bool
+        : existing.income;
+    final rawAmt = (p.payload['amount'] as num?)?.toDouble();
+    final nextAmount = rawAmt != null
+        ? (nextIncome ? rawAmt.abs() : -rawAmt.abs())
+        : (nextIncome ? existing.amount.abs() : -existing.amount.abs());
+    final nextName = p.payload['name'] != null
+        ? p.payload['name'].toString().trim()
+        : existing.name;
+    final nextNote = p.payload['note'] != null
+        ? p.payload['note'].toString().trim()
+        : existing.note;
+    final wPk = (p.payload['walletPk'] != null || p.payload['walletName'] != null)
+        ? (await _resolveWalletPk(
+              walletPk: p.payload['walletPk']?.toString(),
+              walletName: p.payload['walletName']?.toString(),
+            ) ??
+            existing.walletFk)
+        : existing.walletFk;
+    final cPk = (p.payload['categoryPk'] != null || p.payload['categoryName'] != null || p.targetCategoryPk != null)
+        ? (await _resolveCategoryPk(
+              categoryPk: (p.payload['categoryPk'] ?? p.targetCategoryPk)?.toString(),
+              categoryName: p.payload['categoryName']?.toString(),
+              income: nextIncome,
+            ) ??
+            existing.categoryFk)
+        : existing.categoryFk;
+    final parsedDate = DateTime.tryParse((p.payload['date'] ?? '').toString());
+    final updated = existing.copyWith(
+      name: nextName.isNotEmpty ? nextName : existing.name,
+      amount: nextAmount,
+      income: nextIncome,
+      note: nextNote,
+      walletFk: wPk,
+      categoryFk: cPk,
+      dateCreated: parsedDate ?? existing.dateCreated,
+      dateTimeModified: Value(DateTime.now()),
+    );
+    await db.createOrUpdateTransaction(
+      updated,
+      updateSharedEntry: false,
+      originalTransaction: existing,
+    );
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t(
+        'Đã cập nhật "${updated.name}".',
+        'Updated "${updated.name}".',
+      ),
+      undo: () async {
+        await db.createOrUpdateTransaction(
+          existing,
+          updateSharedEntry: false,
+          originalTransaction: updated,
+        );
+        WidgetSyncCoordinator.scheduleRefresh();
+        AiCopilotRuntime.instance.notifyDataChanged();
+      },
+    );
+  }
+
+  Future<AiFixExecutionResult> _updateSpendingCap(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final repo = AiCopilotStorageRepository(db);
+    final prev = await repo.getProfile();
+    final cap = (p.payload['monthlySpendingCap'] as num?)?.toDouble();
+    final inc = (p.payload['monthlyIncomeTarget'] as num?)?.toDouble();
+    final savePct = (p.payload['savingsRateTargetPct'] as num?)?.toDouble();
+    final rules = p.payload['personalRules']?.toString();
+    final next = prev.copyWith(
+      monthlySpendingCap: cap != null && cap >= 0 ? cap : prev.monthlySpendingCap,
+      monthlyIncomeTarget:
+          inc != null && inc >= 0 ? inc : prev.monthlyIncomeTarget,
+      savingsRateTargetPct:
+          savePct != null && savePct >= 0 && savePct <= 100
+              ? savePct
+              : prev.savingsRateTargetPct,
+      personalRules: rules ?? prev.personalRules,
+    );
+    await repo.saveProfile(next);
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t(
+        'Đã cập nhật chi tối đa tháng thành ${formatAiMoney(next.monthlySpendingCap)}.',
+        'Updated monthly spending limit to ${formatAiMoney(next.monthlySpendingCap)}.',
+      ),
+      undo: () async {
+        await repo.saveProfile(prev);
+        WidgetSyncCoordinator.scheduleRefresh();
+        AiCopilotRuntime.instance.notifyDataChanged();
+      },
+    );
+  }
+
+  Future<AiFixExecutionResult> _createOrUpdateBudget(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final existingPk = (p.payload['budgetPk'] ?? '').toString().trim();
+    final allBudgets = await db.getAllBudgets();
+    Budget? existing;
+    if (existingPk.isNotEmpty) {
+      for (final b in allBudgets) {
+        if (b.budgetPk == existingPk) {
+          existing = b;
+          break;
+        }
+      }
+    }
+    final name = (p.payload['name'] ?? existing?.name ?? '').toString().trim();
+    final amount =
+        (p.payload['amount'] as num?)?.toDouble() ?? existing?.amount ?? 0;
+    if (name.isEmpty || amount <= 0) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t(
+          'Tên và hạn mức ngân sách phải hợp lệ.',
+          'Budget name and positive amount are required.',
+        ),
+      );
+    }
+
+    final now = DateTime.now();
+    if (existing != null) {
+      final prev = existing;
+      final updated = prev.copyWith(
+        name: name,
+        amount: amount,
+        pinned: p.payload['pinned'] is bool
+            ? p.payload['pinned'] as bool
+            : prev.pinned,
+        dateTimeModified: Value(now),
+      );
+      await db.createOrUpdateBudget(updated, updateSharedEntry: false);
+      return AiFixExecutionResult(
+        ok: true,
+        message: l.t(
+          'Đã cập nhật ngân sách "$name" (${formatAiMoney(amount)}).',
+          'Updated budget "$name" (${formatAiMoney(amount)}).',
+        ),
+        undo: () async {
+          await db.createOrUpdateBudget(prev, updateSharedEntry: false);
+          WidgetSyncCoordinator.scheduleRefresh();
+          AiCopilotRuntime.instance.notifyDataChanged();
+        },
+      );
+    }
+
+    final wPk = await _resolveWalletPk(
+          walletPk: p.payload['walletPk']?.toString(),
+          walletName: p.payload['walletName']?.toString(),
+        ) ??
+        '0';
+    final beforePks = allBudgets.map((b) => b.budgetPk).toSet();
+    final budget = Budget(
+      budgetPk: 'ai_bud_${_uuid.v4().substring(0, 8)}',
+      name: name,
+      amount: amount,
+      startDate: DateTime(now.year, now.month, 1),
+      endDate: DateTime(now.year, now.month + 1, 0, 23, 59, 59),
+      income: p.payload['income'] == true,
+      archived: false,
+      addedTransactionsOnly: false,
+      periodLength: 1,
+      reoccurrence: BudgetReoccurence.monthly,
+      dateCreated: now,
+      dateTimeModified: now,
+      pinned: p.payload['pinned'] != false,
+      order: allBudgets.length,
+      walletFk: wPk,
+      isAbsoluteSpendingLimit: true,
+    );
+    await db.createOrUpdateBudget(
+      budget,
+      insert: true,
+      updateSharedEntry: false,
+    );
+    final afterBudgets = await db.getAllBudgets();
+    final created = afterBudgets
+        .where((b) => !beforePks.contains(b.budgetPk))
+        .toList();
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t(
+        'Đã tạo ngân sách "$name" (${formatAiMoney(amount)}).',
+        'Created budget "$name" (${formatAiMoney(amount)}).',
+      ),
+      undo: created.isEmpty
+          ? null
+          : () async {
+              for (final b in created) {
+                await db.deleteBudget(null, b);
+              }
+              WidgetSyncCoordinator.scheduleRefresh();
+              AiCopilotRuntime.instance.notifyDataChanged();
+            },
+    );
+  }
+
+  Future<AiFixExecutionResult> _createOrUpdateGoal(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final existingPk = (p.payload['objectivePk'] ?? '').toString().trim();
+    final allGoals = await db.getAllObjectives(
+      objectiveType: ObjectiveType.goal,
+      isArchived: false,
+    );
+    Objective? existing;
+    if (existingPk.isNotEmpty) {
+      for (final g in allGoals) {
+        if (g.objectivePk == existingPk) {
+          existing = g;
+          break;
+        }
+      }
+    }
+    final name = (p.payload['name'] ?? existing?.name ?? '').toString().trim();
+    final amount =
+        (p.payload['amount'] as num?)?.toDouble() ?? existing?.amount ?? 0;
+    if (name.isEmpty || amount <= 0) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t(
+          'Tên và số tiền mục tiêu phải hợp lệ.',
+          'Goal name and positive amount are required.',
+        ),
+      );
+    }
+
+    final now = DateTime.now();
+    final parsedEnd = DateTime.tryParse((p.payload['endDate'] ?? '').toString());
+    if (existing != null) {
+      final prev = existing;
+      final updated = prev.copyWith(
+        name: name,
+        amount: amount,
+        endDate: Value(parsedEnd ?? prev.endDate),
+        dateTimeModified: Value(now),
+      );
+      await db.createOrUpdateObjective(updated);
+      return AiFixExecutionResult(
+        ok: true,
+        message: l.t(
+          'Đã cập nhật mục tiêu "$name" (${formatAiMoney(amount)}).',
+          'Updated goal "$name" (${formatAiMoney(amount)}).',
+        ),
+        undo: () async {
+          await db.createOrUpdateObjective(prev);
+          WidgetSyncCoordinator.scheduleRefresh();
+          AiCopilotRuntime.instance.notifyDataChanged();
+        },
+      );
+    }
+
+    final wPk = await _resolveWalletPk(
+          walletPk: p.payload['walletPk']?.toString(),
+          walletName: p.payload['walletName']?.toString(),
+        ) ??
+        '0';
+    final beforePks = allGoals.map((g) => g.objectivePk).toSet();
+    final goal = Objective(
+      objectivePk: 'ai_goal_${_uuid.v4().substring(0, 8)}',
+      type: ObjectiveType.goal,
+      name: name,
+      amount: amount,
+      order: allGoals.length,
+      dateCreated: now,
+      endDate: parsedEnd,
+      dateTimeModified: now,
+      income: true,
+      pinned: true,
+      archived: false,
+      walletFk: wPk,
+    );
+    await db.createOrUpdateObjective(goal, insert: true);
+    final afterGoals = await db.getAllObjectives(
+      objectiveType: ObjectiveType.goal,
+      isArchived: false,
+    );
+    final created = afterGoals
+        .where((g) => !beforePks.contains(g.objectivePk))
+        .toList();
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t(
+        'Đã tạo mục tiêu "$name" (${formatAiMoney(amount)}).',
+        'Created goal "$name" (${formatAiMoney(amount)}).',
+      ),
+      undo: created.isEmpty
+          ? null
+          : () async {
+              for (final g in created) {
+                await db.deleteObjective(null, g);
+              }
+              WidgetSyncCoordinator.scheduleRefresh();
+              AiCopilotRuntime.instance.notifyDataChanged();
+            },
+    );
+  }
+
+  Future<AiFixExecutionResult> _createOrUpdateAgent(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final repo = AiCopilotStorageRepository(db);
+    final existingId = (p.payload['agentId'] ?? '').toString().trim();
+    final prev = existingId.isNotEmpty ? await repo.getAgent(existingId) : null;
+    final name = (p.payload['name'] ?? prev?.name ?? '').toString().trim();
+    if (name.isEmpty) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t('Thiếu tên trợ lý.', 'Missing assistant name.'),
+      );
+    }
+    final rawMods = p.payload['allowedModules'];
+    final mods = rawMods is List
+        ? rawMods.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
+        : (prev?.allowedModules ?? const ['summary', 'transactions', 'budgets']);
+    final saved = await repo.saveAgent(
+      AiAgentConfig(
+        agentId: prev?.agentId ?? '',
+        name: name,
+        description: (p.payload['description'] ?? prev?.description ?? '').toString(),
+        iconKey: (p.payload['iconKey'] ?? prev?.iconKey ?? 'assistant').toString(),
+        colorHex: (p.payload['colorHex'] ?? prev?.colorHex ?? '').toString(),
+        instructions: (p.payload['instructions'] ?? prev?.instructions ?? '').toString(),
+        allowedModules: mods,
+        tone: (p.payload['tone'] ?? prev?.tone ?? 'concise').toString(),
+        tokenSaver: prev?.tokenSaver ?? true,
+        isBuiltIn: prev?.isBuiltIn ?? false,
+        pinned: prev?.pinned ?? false,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+    return AiFixExecutionResult(
+      ok: true,
+      message: prev == null
+          ? l.t('Đã tạo trợ lý "$name".', 'Created assistant "$name".')
+          : l.t('Đã cập nhật trợ lý "$name".', 'Updated assistant "$name".'),
+      undo: () async {
+        if (prev == null) {
+          await repo.deleteCustomAgent(saved.agentId);
+        } else {
+          await repo.saveAgent(prev);
+        }
         AiCopilotRuntime.instance.notifyDataChanged();
       },
     );

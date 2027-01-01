@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/charts/v2_accounting_engine.dart';
 import 'package:flutter/foundation.dart';
 
@@ -291,10 +292,18 @@ class AiTransactionAuditorEngine {
     int lookbackDays = 30,
     DateTime? now,
     Map<String, dynamic>? settings,
+    Set<String>? dismissedFindingIds,
   }) async {
     final l = AiCopilotL10n.current;
     final currentNow = now ?? DateTime.now();
     final cutoff = currentNow.subtract(Duration(days: lookbackDays));
+    Set<String> dismissed = dismissedFindingIds ?? const <String>{};
+    if (dismissedFindingIds == null) {
+      try {
+        dismissed =
+            await AiCopilotStorageRepository(db).listDismissedRawKeys('audit');
+      } catch (_) {}
+    }
     final wallets = await db.getAllWallets();
     final walletNameMap = {for (final w in wallets) w.walletPk: w.name};
     final cats = await db.getAllCategories(includeSubCategories: true);
@@ -730,10 +739,16 @@ class AiTransactionAuditorEngine {
       return b.occurredAt.compareTo(a.occurredAt);
     });
 
+    final activeFindings = dismissed.isEmpty
+        ? findings
+        : findings
+            .where((f) => !dismissed.contains(f.findingId))
+            .toList(growable: false);
+
     return AuditReport(
       lookbackDays: lookbackDays,
       scannedCount: recent.length,
-      findings: findings,
+      findings: activeFindings,
       validTxIds: validTxIds,
     );
   }

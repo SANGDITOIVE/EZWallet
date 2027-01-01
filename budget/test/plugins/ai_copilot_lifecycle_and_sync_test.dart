@@ -315,5 +315,59 @@ void main() {
       expect(exported.containsKey(kAiCopilotPrefDailyBriefCache), isFalse);
       expect(exported.containsKey('normal_user_pref'), isTrue);
     });
+
+    test('execution mode and dismissed issues persist and sync via Delta Sync',
+        () async {
+      await repo.setExecutionMode(AiExecutionMode.turbo);
+      expect(await repo.getExecutionMode(), AiExecutionMode.turbo);
+
+      await repo.dismissIssue(
+        kind: 'bill_dup',
+        rawKey: 'youtube|79000',
+        label: 'YouTube',
+      );
+      await repo.dismissIssue(
+        kind: 'audit',
+        rawKey: 'dup_tx1_tx2',
+        label: 'Highlands',
+      );
+      expect(await repo.listDismissedRawKeys('bill_dup'), {'youtube|79000'});
+      expect(await repo.listDismissedRawKeys('audit'), {'dup_tx1_tx2'});
+
+      final ops = await db.select(db.syncChangelog).get();
+      expect(
+        ops.any((o) =>
+            o.entityType == 'plugin_storage' &&
+            o.entityId == '$kAiCopilotPluginId::$kAiCopilotKeyExecutionMode'),
+        isTrue,
+      );
+      expect(
+        ops.any((o) =>
+            o.entityType == 'plugin_storage' &&
+            o.entityId.contains('$kAiCopilotPluginId::di:bill_dup:')),
+        isTrue,
+      );
+
+      // Simulate sync to a second device
+      final srcStore =
+          DriftLocalDeltaStore(db, clock: HlcClock(deviceId: 'dev_a'));
+      final snapshot =
+          await srcStore.buildCleanSnapshotFromLocal(HlcClock(deviceId: 'dev_a'));
+
+      final dstDb = FinanceDatabase(NativeDatabase.memory());
+      addTearDown(() async => dstDb.close());
+      final dstStore =
+          DriftLocalDeltaStore(dstDb, clock: HlcClock(deviceId: 'dev_b'));
+      await dstStore.applyMergedSnapshot(snapshot);
+
+      final dstRepo = AiCopilotStorageRepository(dstDb);
+      expect(await dstRepo.getExecutionMode(), AiExecutionMode.turbo);
+      expect(await dstRepo.listDismissedRawKeys('bill_dup'), {'youtube|79000'});
+      expect(await dstRepo.listDismissedRawKeys('audit'), {'dup_tx1_tx2'});
+
+      // Restore removes entry
+      await repo.restoreDismissedIssue(kind: 'bill_dup', rawKey: 'youtube|79000');
+      expect(await repo.listDismissedRawKeys('bill_dup'), isEmpty);
+    });
   });
 }

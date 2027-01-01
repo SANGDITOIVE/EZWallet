@@ -9,10 +9,12 @@ const int kAiCopilotMaxTotalBytes = 4 * 1024 * 1024; // 4 MiB UTF-8
 
 /// Per-entity storage key layout in `PluginStorageEntries`.
 const String kAiCopilotKeyProfile = 'pref:profile';
+const String kAiCopilotKeyExecutionMode = 'pref:execution_mode';
 const String kAiCopilotPrefixAgent = 'ag:';
 const String kAiCopilotPrefixReport = 'rp:';
 const String kAiCopilotPrefixSession = 'cs:';
 const String kAiCopilotPrefixMessage = 'cm:';
+const String kAiCopilotPrefixDismissed = 'di:';
 
 const int kAiCopilotMaxUnpinnedReports = 60;
 const int kAiCopilotMaxMessagesPerSession = 120;

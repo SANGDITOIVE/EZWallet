@@ -1,15 +1,21 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
+import 'package:budget/pages/addTransactionPage.dart';
+import 'package:budget/pages/transactionFilters.dart';
+import 'package:budget/pages/transactionsSearchPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_reconciliation_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_fix_proposal_executor.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_fix_preview_sheet.dart';
+import 'package:budget/widgets/openPopup.dart';
 import 'package:flutter/material.dart';
 
 class AiAuditView extends StatefulWidget {
@@ -41,6 +47,8 @@ class _AiAuditViewState extends State<AiAuditView> {
   ReconciliationResult? _recResult;
   AiNarrativeResponse? _recAi;
   ({String message, Future<void> Function() undo})? _lastUndoAction;
+  final Map<String, GlobalKey> _findingRowKeys = <String, GlobalKey>{};
+  int _lastDataRev = -1;
 
   static const List<AiAuditAnomalyType> _groupOrder = [
     AiAuditAnomalyType.duplicate,
@@ -57,7 +65,18 @@ class _AiAuditViewState extends State<AiAuditView> {
     _reconcileMode =
         widget.reconcileModeNotifier?.value ?? widget.startInReconciliation;
     widget.reconcileModeNotifier?.addListener(_onModeTrigger);
+    _lastDataRev = AiCopilotRuntime.instance.dataRevision.value;
+    AiCopilotRuntime.instance.dataRevision.addListener(_onExternalDataChanged);
     _init();
+  }
+
+  void _onExternalDataChanged() {
+    final rev = AiCopilotRuntime.instance.dataRevision.value;
+    if (rev == _lastDataRev || !mounted || _scanning) return;
+    _lastDataRev = rev;
+    if (!_reconcileMode) {
+      _runAudit();
+    }
   }
 
   @override
@@ -74,6 +93,7 @@ class _AiAuditViewState extends State<AiAuditView> {
 
   @override
   void dispose() {
+    AiCopilotRuntime.instance.dataRevision.removeListener(_onExternalDataChanged);
     widget.reconcileModeNotifier?.removeListener(_onModeTrigger);
     _actualBalanceCtrl.dispose();
     super.dispose();
@@ -312,58 +332,483 @@ class _AiAuditViewState extends State<AiAuditView> {
     );
   }
 
-  Widget _buildFindingRow(AiCopilotPalette p, AuditFinding f) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: p.border, width: 0.75),
+  String _fmtDateTime(DateTime d) {
+    final local = d.toLocal();
+    final dd = local.day.toString().padLeft(2, '0');
+    final mm = local.month.toString().padLeft(2, '0');
+    final hh = local.hour.toString().padLeft(2, '0');
+    final min = local.minute.toString().padLeft(2, '0');
+    return '$dd/$mm $hh:$min';
+  }
+
+  Future<void> _dismissFinding(AuditFinding f) async {
+    final l = AiCopilotL10n.of(context);
+    final rowKey = _findingRowKeys[f.findingId];
+    if (rowKey != null && mounted) {
+      await triggerVapourDissolve(context, rowKey);
+    }
+    final repo = AiCopilotStorageRepository(database);
+    await repo.dismissIssue(kind: 'audit', rawKey: f.findingId, label: f.title);
+    if (!mounted) return;
+    final currentReport = _report;
+    if (currentReport != null) {
+      setState(() {
+        _report = AuditReport(
+          lookbackDays: currentReport.lookbackDays,
+          scannedCount: currentReport.scannedCount,
+          findings: currentReport.findings
+              .where((item) => item.findingId != f.findingId)
+              .toList(growable: false),
+          validTxIds: currentReport.validTxIds,
+        );
+      });
+    }
+    final msg = l.t(
+      'Đã bỏ qua "${f.title}".',
+      'Dismissed "${f.title}".',
+    );
+    Future<void> undoFn() async {
+      await repo.restoreDismissedIssue(kind: 'audit', rawKey: f.findingId);
+      if (mounted) await _runAudit();
+    }
+
+    setState(() => _lastUndoAction = (message: msg, undo: undoFn));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(msg),
+        action: SnackBarAction(
+          label: l.t('Hoàn tác', 'Undo'),
+          onPressed: () async {
+            setState(() => _lastUndoAction = null);
+            await undoFn();
+          },
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  f.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: p.textPrimary,
+    );
+  }
+
+  Future<void> _openFindingDetail(AuditFinding f) async {
+    final wallets = await database.getAllWallets();
+    final walletNameMap = {for (final w in wallets) w.walletPk: w.name};
+    final cats = await database.getAllCategories(includeSubCategories: true);
+    final catNameMap = {for (final c in cats) c.categoryPk: c.name};
+
+    final txs = <Transaction>[];
+    for (final pk in <String?>[f.primaryTxPk, f.secondaryTxPk]) {
+      if (pk == null || pk.isEmpty) continue;
+      try {
+        txs.add(await database.getTransactionFromPk(pk));
+      } catch (_) {}
+    }
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => AiCopilotThemeScope(
+        child: Builder(
+          builder: (ctx) {
+            final sp = AiCopilotPalette.of(ctx);
+            final sl = AiCopilotL10n.of(ctx);
+            final dayStart = DateTime(
+              f.occurredAt.year,
+              f.occurredAt.month,
+              f.occurredAt.day,
+            );
+            final dayEnd = DateTime(
+              f.occurredAt.year,
+              f.occurredAt.month,
+              f.occurredAt.day,
+              23,
+              59,
+              59,
+            );
+            final searchQuery = txs.isNotEmpty && txs.first.name.trim().isNotEmpty
+                ? txs.first.name.trim()
+                : null;
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sp.warningSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          _typeLabel(sl, f.type),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: sp.warning,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        formatAiMoney(f.amount),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: f.amount < 0 ? sp.expense : sp.income,
+                          fontFeatures: kAiTabularNums,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Text(
+                    f.title,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: sp.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    f.reason,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: sp.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (txs.isEmpty)
+                    Text(
+                      sl.t(
+                        'Không tìm thấy giao dịch gốc trong sổ.',
+                        'Original transaction not found in ledger.',
+                      ),
+                      style: TextStyle(fontSize: 12.5, color: sp.textSecondary),
+                    )
+                  else
+                    for (final tx in txs)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: sp.surfaceElevated,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: sp.border, width: 0.75),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    tx.name.trim().isNotEmpty
+                                        ? tx.name
+                                        : sl.t('Giao dịch', 'Transaction'),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: sp.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  formatAiMoney(tx.amount),
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        tx.amount < 0 ? sp.expense : sp.income,
+                                    fontFeatures: kAiTabularNums,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_fmtDateTime(tx.dateCreated)} · ${walletNameMap[tx.walletFk] ?? tx.walletFk} · ${catNameMap[tx.categoryFk] ?? sl.t('Khác', 'Other')}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: sp.textSecondary,
+                              ),
+                            ),
+                            if (tx.note.trim().isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                tx.note.trim(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: sp.textSecondary,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: OutlinedButton.icon(
+                                onPressed: () async {
+                                  Navigator.of(ctx).pop();
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => AddTransactionPage(
+                                        transaction: tx,
+                                        routesToPopAfterDelete:
+                                            RoutesToPopAfterDelete.One,
+                                      ),
+                                    ),
+                                  );
+                                  if (mounted) await _runAudit();
+                                },
+                                icon: const Icon(
+                                  Icons.open_in_new_rounded,
+                                  size: 15,
+                                ),
+                                label: Text(
+                                  sl.t('Mở giao dịch', 'Open transaction'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => TransactionsSearchPage(
+                            initialFilters: SearchFilters(
+                              dateTimeRange: DateTimeRange(
+                                start: dayStart,
+                                end: dayEnd,
+                              ),
+                              searchQuery: searchQuery,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.list_alt_rounded, size: 16),
+                    label: Text(sl.t('Xem trong sổ', 'View in ledger')),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.of(ctx).pop();
+                            _dismissFinding(f);
+                          },
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                          label: Text(sl.t('Bỏ qua', 'Dismiss')),
+                        ),
+                      ),
+                      if (f.proposal != null) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () {
+                              Navigator.of(ctx).pop();
+                              _applyFix(f.proposal!);
+                            },
+                            child: Text(
+                              f.proposal!.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Text(
-                formatAiMoney(f.amount),
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: f.amount < 0 ? p.expense : p.income,
-                  fontFeatures: kAiTabularNums,
-                ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFindingRow(
+    AiCopilotPalette p,
+    AiCopilotL10n l,
+    AuditFinding f,
+  ) {
+    final hasPair = f.secondaryTxPk != null && f.secondaryTxPk!.isNotEmpty;
+    return RepaintBoundary(
+      key: _findingRowKeys.putIfAbsent(f.findingId, GlobalKey.new),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+          color: p.surfaceElevated,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: p.border, width: 0.75),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            key: Key('audit_finding_${f.findingId}'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _openFindingDetail(f),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          f.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        formatAiMoney(f.amount),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: f.amount < 0 ? p.expense : p.income,
+                          fontFeatures: kAiTabularNums,
+                        ),
+                      ),
+                      IconButton(
+                        key: Key('audit_dismiss_${f.findingId}'),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: l.t('Bỏ qua', 'Dismiss'),
+                        onPressed: () => _dismissFinding(f),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: p.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          '${_fmtDateTime(f.occurredAt)} · ${f.walletName}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: p.textSecondary,
+                            fontFeatures: kAiTabularNums,
+                          ),
+                        ),
+                        if (hasPair)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.surface,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: p.border, width: 0.75),
+                            ),
+                            child: Text(
+                              l.t('2 giao dịch', '2 entries'),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: p.textSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Text(
+                      f.reason,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: p.textSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        if (f.proposal != null) ...[
+                          Flexible(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              onPressed: () => _applyFix(f.proposal!),
+                              child: Text(
+                                f.proposal!.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ] else
+                          const SizedBox.shrink(),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              l.t('Xem chi tiết', 'Inspect'),
+                              maxLines: 1,
+                              softWrap: false,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: p.textSecondary,
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 16,
+                              color: p.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            f.reason,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, color: p.textSecondary),
-          ),
-          if (f.proposal != null) ...[
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => _applyFix(f.proposal!),
-              child: Text(f.proposal!.title),
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -646,7 +1091,7 @@ class _AiAuditViewState extends State<AiAuditView> {
               ],
             ),
             const SizedBox(height: 4),
-            for (final f in grouped[type]!) _buildFindingRow(p, f),
+            for (final f in grouped[type]!) _buildFindingRow(p, l, f),
           ],
     ];
   }
