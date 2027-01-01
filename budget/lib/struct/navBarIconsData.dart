@@ -55,9 +55,9 @@ Map<String, NavBarIconData> getNavBarIconsData() {
     ),
     "aiCopilot": NavBarIconData(
       iconData: Icons.auto_awesome_outlined,
-      label: "AI Copilot",
-      labelShort: "AI",
-      labelLong: "AI Copilot — Trợ lý Tài chính",
+      label: "Trợ lý",
+      labelShort: "Trợ lý",
+      labelLong: "Trợ lý tài chính",
       navigationIndexedStackIndex: 21,
       iconSize: 22,
     ),

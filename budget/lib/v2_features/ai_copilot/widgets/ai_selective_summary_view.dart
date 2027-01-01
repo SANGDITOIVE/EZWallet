@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
@@ -6,6 +7,40 @@ import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.d
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
 import 'package:flutter/material.dart';
+
+/// Standalone page opened from the "Phân tích chi tiêu" assistant card on Tab 0.
+class AiSpendingAnalysisPage extends StatelessWidget {
+  const AiSpendingAnalysisPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AiCopilotThemeScope(
+      child: Builder(
+        builder: (context) {
+          final p = AiCopilotPalette.of(context);
+          return Scaffold(
+            backgroundColor: p.bg,
+            appBar: AppBar(
+              backgroundColor: p.bg,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              surfaceTintColor: Colors.transparent,
+              title: Text(
+                'Phân tích chi tiêu',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: p.textPrimary,
+                ),
+              ),
+            ),
+            body: const AiSelectiveSummaryView(),
+          );
+        },
+      ),
+    );
+  }
+}
 
 class AiSelectiveSummaryView extends StatefulWidget {
   const AiSelectiveSummaryView({super.key});
@@ -80,8 +115,10 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
       final repo = AiCopilotStorageRepository(database);
       final profile = await repo.getProfile();
       final agent = await repo.getAgent('summary_optimizer');
-      final res =
-          await AiCopilotOrchestrator(db: database).generateSelectiveSummary(
+      final res = await AiCopilotOrchestrator(
+        db: database,
+        prefs: sharedPreferences,
+      ).generateSelectiveSummary(
         facts: f,
         profile: profile,
         agent: agent,
@@ -100,9 +137,9 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
       AiSavedReport(
         reportId: '',
         type: 'summary',
-        title: 'Tóm tắt ${f.periodLabel}',
+        title: 'Phân tích ${f.periodLabel}',
         periodLabel: f.periodLabel,
-        headline: ai?.headline ?? 'Tóm tắt ${f.periodLabel}',
+        headline: ai?.headline ?? 'Phân tích ${f.periodLabel}',
         summary: ai?.summary ??
             'Thu ${formatAiMoney(f.income)} · Chi ${formatAiMoney(f.expense)}',
         bullets: ai?.bullets ?? const [],
@@ -121,263 +158,343 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã lưu và ghim báo cáo vào Tổng quan.')),
+      const SnackBar(content: Text('Đã lưu báo cáo vào mục Hôm nay.')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = AiCopilotPalette.of(context);
-    final f = _facts;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+    return AiCopilotThemeScope(
+      child: Builder(
+        builder: (context) {
+          final p = AiCopilotPalette.of(context);
+          final f = _facts;
+          final isEmpty = f != null &&
+              f.income == 0 &&
+              f.expense == 0 &&
+              f.categoryBreakdown.isEmpty;
+
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
-              for (final item in const [
-                ('this_month', 'Tháng này'),
-                ('last_month', 'Tháng trước'),
-                ('quarter', '3 tháng'),
-                ('year', 'Năm nay'),
-              ]) ...[
-                ChoiceChip(
-                  label: Text(item.$2),
-                  selected: _preset == item.$1,
-                  onSelected: (_) {
-                    setState(() => _preset = item.$1);
-                    _loadFacts();
-                  },
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final item in const [
+                      ('this_month', 'Tháng này'),
+                      ('last_month', 'Tháng trước'),
+                      ('quarter', '3 tháng'),
+                      ('year', 'Năm nay'),
+                    ]) ...[
+                      AiCopilotPillChip(
+                        label: item.$2,
+                        selected: _preset == item.$1,
+                        onTap: () {
+                          setState(() => _preset = item.$1);
+                          _loadFacts();
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
                 ),
-                const SizedBox(width: 6),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            ChoiceChip(
-              label: const Text('Cả thu & chi'),
-              selected: _isIncomeFilter == null,
-              onSelected: (_) {
-                setState(() => _isIncomeFilter = null);
-                _loadFacts();
-              },
-            ),
-            const SizedBox(width: 6),
-            ChoiceChip(
-              label: const Text('Chỉ chi'),
-              selected: _isIncomeFilter == false,
-              onSelected: (_) {
-                setState(() => _isIncomeFilter = false);
-                _loadFacts();
-              },
-            ),
-            const SizedBox(width: 6),
-            ChoiceChip(
-              label: const Text('Chỉ thu'),
-              selected: _isIncomeFilter == true,
-              onSelected: (_) {
-                setState(() => _isIncomeFilter = true);
-                _loadFacts();
-              },
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (_loading || f == null)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else ...[
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: p.surfaceElevated,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: p.border, width: 0.75),
-            ),
-            child: Column(
-              children: [
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    AiCopilotPillChip(
+                      label: 'Cả thu & chi',
+                      selected: _isIncomeFilter == null,
+                      onTap: () {
+                        setState(() => _isIncomeFilter = null);
+                        _loadFacts();
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    AiCopilotPillChip(
+                      label: 'Chỉ chi',
+                      selected: _isIncomeFilter == false,
+                      onTap: () {
+                        setState(() => _isIncomeFilter = false);
+                        _loadFacts();
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    AiCopilotPillChip(
+                      label: 'Chỉ thu',
+                      selected: _isIncomeFilter == true,
+                      onTap: () {
+                        setState(() => _isIncomeFilter = true);
+                        _loadFacts();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_loading || f == null)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (isEmpty)
+                Container(
+                  decoration: BoxDecoration(
+                    color: p.surfaceElevated,
+                    borderRadius: BorderRadius.circular(p.cardRadius),
+                    border: Border.all(color: p.border, width: 0.75),
+                  ),
+                  child: AiCopilotEmptyState(
+                    assetKey: 'empty_wallet',
+                    fallbackIcon: Icons.pie_chart_outline_rounded,
+                    message:
+                        'Chưa có giao dịch nào trong khoảng thời gian này.',
+                    buttonLabel: 'Xem năm nay',
+                    accentColor: p.info,
+                    useFilledButton: false,
+                    onPressed: () {
+                      setState(() => _preset = 'year');
+                      _loadFacts();
+                    },
+                  ),
+                )
+              else ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: p.surfaceElevated,
+                    borderRadius: BorderRadius.circular(p.smallCardRadius),
+                    border: Border.all(color: p.border, width: 0.75),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _Metric(
+                              label: 'Tổng thu',
+                              value: formatAiCompactMoney(
+                                f.income,
+                                symbol: f.currencySymbol,
+                              ),
+                              color: p.income,
+                              palette: p,
+                            ),
+                          ),
+                          Expanded(
+                            child: _Metric(
+                              label: 'Tổng chi',
+                              value: formatAiCompactMoney(
+                                f.expense,
+                                symbol: f.currencySymbol,
+                              ),
+                              color: p.expense,
+                              palette: p,
+                            ),
+                          ),
+                          Expanded(
+                            child: _Metric(
+                              label: 'Chênh lệch',
+                              value: formatAiCompactMoney(
+                                f.netCashflow,
+                                symbol: f.currencySymbol,
+                              ),
+                              color: f.netCashflow >= 0 ? p.income : p.expense,
+                              palette: p,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Divider(height: 1, thickness: 0.75, color: p.border),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Tiết kiệm: ${f.savingsRatePct.toStringAsFixed(1)}%',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: p.textSecondary,
+                              fontFeatures: kAiTabularNums,
+                            ),
+                          ),
+                          Text(
+                            'TB chi/ngày: ${formatAiCompactMoney(f.dailyAverageExpense, symbol: f.currencySymbol)}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: p.textSecondary,
+                              fontFeatures: kAiTabularNums,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
-                      child: _Metric(
-                        label: 'Tổng thu',
-                        value: formatAiCompactMoney(f.income, symbol: f.currencySymbol),
-                        color: p.income,
-                        palette: p,
-                      ),
-                    ),
-                    Expanded(
-                      child: _Metric(
-                        label: 'Tổng chi',
-                        value: formatAiCompactMoney(f.expense, symbol: f.currencySymbol),
-                        color: p.expense,
-                        palette: p,
-                      ),
-                    ),
-                    Expanded(
-                      child: _Metric(
-                        label: 'Chênh lệch',
-                        value: formatAiCompactMoney(f.netCashflow, symbol: f.currencySymbol),
-                        color: f.netCashflow >= 0 ? p.income : p.expense,
-                        palette: p,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Divider(height: 1, thickness: 0.75, color: p.border),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Tiết kiệm: ${f.savingsRatePct.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: p.textSecondary,
-                        fontFeatures: kAiTabularNums,
-                      ),
-                    ),
-                    Text(
-                      'TB chi/ngày: ${formatAiCompactMoney(f.dailyAverageExpense, symbol: f.currencySymbol)}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: p.textSecondary,
-                        fontFeatures: kAiTabularNums,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _aiBusy ? null : _analyzeAi,
-                  icon: const Icon(Icons.auto_awesome_outlined, size: 16),
-                  label: Text(
-                    _aiBusy ? 'Đang phân tích...' : 'Phân tích & Tối ưu AI',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.outlined(
-                tooltip: 'Lưu & Ghim báo cáo',
-                onPressed: _saveReport,
-                icon: const Icon(Icons.bookmark_add_outlined, size: 20),
-              ),
-            ],
-          ),
-          if (_aiSummary != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: p.border, width: 0.75),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _aiSummary!.headline,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: p.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    _aiSummary!.summary,
-                    style: TextStyle(fontSize: 12.5, color: p.textSecondary),
-                  ),
-                  for (final b in _aiSummary!.bullets)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        '• $b',
-                        style: TextStyle(fontSize: 12, color: p.textPrimary),
-                      ),
-                    ),
-                  if (_aiSummary!.actionTip.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      _aiSummary!.actionTip,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: p.accent,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          Text(
-            'Top danh mục',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: p.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          for (final c in f.categoryBreakdown)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: p.border, width: 0.75)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${c['name']}',
-                      style: TextStyle(fontSize: 13, color: p.textPrimary),
-                    ),
-                  ),
-                  if (c['deltaPct'] != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: Text(
-                        '${(c['deltaPct'] as num) >= 0 ? '+' : ''}${c['deltaPct']}%',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: (c['deltaPct'] as num) > 0
-                              ? p.expense
-                              : p.income,
-                          fontFeatures: kAiTabularNums,
+                      child: FilledButton.icon(
+                        onPressed: _aiBusy ? null : _analyzeAi,
+                        icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+                        label: Text(
+                          _aiBusy ? 'Đang phân tích...' : 'Phân tích chi tiêu',
                         ),
                       ),
                     ),
-                  Text(
-                    '${formatAiCompactMoney((c['amount'] as num).toDouble(), symbol: f.currencySymbol)} (${c['pct']}%)',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: p.textPrimary,
-                      fontFeatures: kAiTabularNums,
+                    const SizedBox(width: 8),
+                    IconButton.outlined(
+                      tooltip: 'Lưu báo cáo',
+                      onPressed: _saveReport,
+                      icon: const Icon(Icons.bookmark_add_outlined, size: 20),
+                    ),
+                  ],
+                ),
+                if (_aiSummary != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(p.smallCardRadius),
+                      border: Border.all(color: p.border, width: 0.75),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _aiSummary!.headline,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _aiSummary!.summary,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: p.textSecondary,
+                          ),
+                        ),
+                        for (final b in _aiSummary!.bullets)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '• $b',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: p.textPrimary,
+                              ),
+                            ),
+                          ),
+                        if (_aiSummary!.actionTip.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            _aiSummary!.actionTip,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: _aiSummary!.usedAi ? p.accent : p.warning,
+                            ),
+                          ),
+                        ],
+                        if (!_aiSummary!.usedAi &&
+                            _aiSummary!.fallbackReason != null) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              if (_aiSummary!.fallbackReason == 'offline') {
+                                _analyzeAi();
+                              } else {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const AiAssistantHubPage(),
+                                  ),
+                                );
+                              }
+                            },
+                            icon: Icon(
+                              _aiSummary!.fallbackReason == 'offline'
+                                  ? Icons.refresh_rounded
+                                  : Icons.key_outlined,
+                              size: 15,
+                            ),
+                            label: Text(
+                              _aiSummary!.fallbackReason == 'offline'
+                                  ? 'Thử lại'
+                                  : 'Mở Cài đặt AI',
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
-              ),
-            ),
-        ],
-      ],
+                const SizedBox(height: 14),
+                Text(
+                  'Nhóm chi nổi bật',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final c in f.categoryBreakdown)
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: p.border, width: 0.75),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${c['name']}',
+                            style: TextStyle(fontSize: 13, color: p.textPrimary),
+                          ),
+                        ),
+                        if (c['deltaPct'] != null)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: Text(
+                              '${(c['deltaPct'] as num) >= 0 ? '+' : ''}${c['deltaPct']}%',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: (c['deltaPct'] as num) > 0
+                                    ? p.expense
+                                    : p.income,
+                                fontFeatures: kAiTabularNums,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          '${formatAiCompactMoney((c['amount'] as num).toDouble(), symbol: f.currencySymbol)} (${c['pct']}%)',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: p.textPrimary,
+                            fontFeatures: kAiTabularNums,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          );
+        },
+      ),
     );
   }
 }

@@ -31,7 +31,7 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
   final _rulesCtrl = TextEditingController();
 
   late DailyBriefScheduleConfig _schedule;
-  bool _hideNotes = false;
+  bool _hideNotes = true;
   bool _tokenSaver = true;
   bool _deltaSync = true;
   bool _loaded = false;
@@ -130,151 +130,161 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final p = AiCopilotPalette.of(context);
-    if (!_loaded) {
-      return const Padding(
-        padding: EdgeInsets.all(32),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        MediaQuery.viewInsetsOf(context).bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Hồ sơ & Lịch trình AI Copilot',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: p.textPrimary,
-              ),
+    return AiCopilotThemeScope(
+      child: Builder(
+        builder: (context) {
+          final p = AiCopilotPalette.of(context);
+          if (!_loaded) {
+            return const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              MediaQuery.viewInsetsOf(context).bottom + 20,
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _incomeCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Thu nhập mục tiêu / tháng',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _savingsCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Mục tiêu tiết kiệm (%)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _capCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Trần chi tháng (tùy chọn)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _rulesCtrl,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Quy tắc chi tiêu cá nhân',
-                hintText: 'Ví dụ: Ưu tiên tiết kiệm 30%, hạn chế trà sữa...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Divider(height: 1, thickness: 0.75, color: p.border),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Tự làm mới Bản tin sáng/tối'),
-              value: _schedule.enabled,
-              onChanged: (v) =>
-                  setState(() => _schedule = _schedule.copyWith(enabled: v)),
-            ),
-            if (_schedule.enabled) ...[
-              Row(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _pickTime(isMorning: true),
-                      child: Text(
-                        'Sáng: ${_hhmm(_schedule.morningHour, _schedule.morningMinute)}',
-                      ),
+                  Text(
+                    'Cài đặt trợ lý',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _pickTime(isMorning: false),
-                      child: Text(
-                        'Tối: ${_hhmm(_schedule.eveningHour, _schedule.eveningMinute)}',
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _incomeCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Thu nhập mỗi tháng',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _savingsCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Tiết kiệm (%)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _capCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Chi tối đa mỗi tháng',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _rulesCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Nguyên tắc chi tiêu',
+                      hintText: 'Ví dụ: Hạn chế trà sữa, ưu tiên tiết kiệm...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Divider(height: 1, thickness: 0.75, color: p.border),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Tự cập nhật sáng và tối'),
+                    value: _schedule.enabled,
+                    onChanged: (v) => setState(
+                      () => _schedule = _schedule.copyWith(enabled: v),
+                    ),
+                  ),
+                  if (_schedule.enabled) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _pickTime(isMorning: true),
+                            child: Text(
+                              'Sáng: ${_hhmm(_schedule.morningHour, _schedule.morningMinute)}',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _pickTime(isMorning: false),
+                            child: Text(
+                              'Tối: ${_hhmm(_schedule.eveningHour, _schedule.eveningMinute)}',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Báo nhẹ khi có bản tin mới'),
+                      value: _schedule.notificationsEnabled,
+                      onChanged: (v) => setState(
+                        () => _schedule =
+                            _schedule.copyWith(notificationsEnabled: v),
                       ),
                     ),
+                  ],
+                  Divider(height: 1, thickness: 0.75, color: p.border),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Ẩn ghi chú khi gửi AI'),
+                    subtitle: const Text(
+                      'Không gửi ghi chú giao dịch ra ngoài máy.',
+                    ),
+                    value: _hideNotes,
+                    onChanged: (v) => setState(() => _hideNotes = v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Trả lời gọn'),
+                    subtitle: const Text(
+                      'Trả lời ngắn gọn, tập trung vào ý chính.',
+                    ),
+                    value: _tokenSaver,
+                    onChanged: (v) => setState(() => _tokenSaver = v),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Đồng bộ với Drive'),
+                    subtitle: const Text(
+                      'Đồng bộ cài đặt, trợ lý, báo cáo và lịch sử.',
+                    ),
+                    value: _deltaSync,
+                    onChanged: (v) => setState(() => _deltaSync = v),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: Text(_saving ? 'Đang lưu...' : 'Lưu cài đặt'),
                   ),
                 ],
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Thông báo nhẹ khi có Bản tin mới'),
-                value: _schedule.notificationsEnabled,
-                onChanged: (v) => setState(
-                  () => _schedule = _schedule.copyWith(notificationsEnabled: v),
-                ),
-              ),
-            ],
-            Divider(height: 1, thickness: 0.75, color: p.border),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Ẩn ghi chú nhạy cảm khi gửi AI'),
-              subtitle: const Text(
-                'Không gửi nội dung ghi chú cá nhân ra ngoài máy.',
-              ),
-              value: _hideNotes,
-              onChanged: (v) => setState(() => _hideNotes = v),
             ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Chế độ Tiết kiệm Token'),
-              subtitle: const Text('Tối ưu prompt và giới hạn lịch sử hội thoại.'),
-              value: _tokenSaver,
-              onChanged: (v) => setState(() => _tokenSaver = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Đồng bộ Delta Sync (Drive)'),
-              subtitle: const Text(
-                'Đồng bộ hồ sơ, tác tử, báo cáo đã ghim và lịch sử chat. Cache cục bộ không đồng bộ.',
-              ),
-              value: _deltaSync,
-              onChanged: (v) => setState(() => _deltaSync = v),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Đang lưu...' : 'Lưu thiết lập'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

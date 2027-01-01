@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/tables.dart';
@@ -9,6 +11,7 @@ import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_fix_proposal_executor.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -274,6 +277,121 @@ void main() {
         DemoModeManager.activeNotifier.value = false;
       }
     });
+
+    test('diagnoses no_api_key, ai_disabled, offline, auth_error and honors configured prefs',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final emptyPrefs = await SharedPreferences.getInstance();
+      expect(AiCopilotOrchestrator.diagnoseClientIssue(emptyPrefs), 'no_api_key');
+
+      await AiProviderConfig.setAiEnabled(emptyPrefs, false);
+      expect(AiCopilotOrchestrator.diagnoseClientIssue(emptyPrefs), 'ai_disabled');
+
+      await AiProviderConfig.setAiEnabled(emptyPrefs, true);
+      await AiProviderConfig.saveSlots(emptyPrefs, const [
+        AiApiSlot(
+          id: 's1',
+          provider: AiProviderType.openai,
+          apiKey: 'sk-disabled-1234',
+          enabled: false,
+        ),
+      ]);
+      expect(
+        AiCopilotOrchestrator.diagnoseClientIssue(emptyPrefs),
+        'all_slots_disabled',
+      );
+
+      await AiProviderConfig.saveSlots(emptyPrefs, const [
+        AiApiSlot(
+          id: 's1',
+          provider: AiProviderType.openai,
+          apiKey: 'sk-active-1234',
+          enabled: true,
+        ),
+      ]);
+      expect(AiCopilotOrchestrator.diagnoseClientIssue(emptyPrefs), isNull);
+
+      expect(
+        AiCopilotOrchestrator.classifyException(const SocketException('No internet')),
+        'offline',
+      );
+      expect(
+        AiCopilotOrchestrator.classifyException(TimeoutException('timed out')),
+        'offline',
+      );
+      expect(
+        AiCopilotOrchestrator.classifyException(
+          const AiProviderException('Unauthorized', statusCode: 401, isAuthError: true),
+        ),
+        'auth_error',
+      );
+
+      // Network failure during Q&A returns fallbackReason == 'offline'
+      final offlineHttp = MockClient((_) async {
+        throw const SocketException('Network is unreachable');
+      });
+      final failingOrch = AiCopilotOrchestrator(
+        db: db,
+        aiClientOverride: MultiAiClient(
+          client: offlineHttp,
+          slots: const [
+            AiApiSlot(
+              id: 's1',
+              provider: AiProviderType.openai,
+              apiKey: 'sk-test-123456',
+            ),
+          ],
+        ),
+        nowProvider: () => DateTime(2027, 1, 10),
+      );
+      final netRes = await failingOrch.answerQuestion(
+        question: 'Chi hôm nay?',
+        allWallets: allWallets,
+        agent: AiCopilotRuntime.fallbackDefaultAgents().first,
+        profile: AiFinancialProfile.empty(),
+        history: const [],
+        settings: const {'customCurrencies': []},
+      );
+      expect(netRes.usedAi, isFalse);
+      expect(netRes.fallbackReason, 'offline');
+    });
+
+    test('hideSensitiveNotes defaults to true and respects explicit user override',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      sharedPreferences = await SharedPreferences.getInstance();
+      expect(AiCopilotSyncPolicy.hideSensitiveNotes, isTrue);
+
+      await AiCopilotSyncPolicy.setHideSensitiveNotes(false);
+      expect(AiCopilotSyncPolicy.hideSensitiveNotes, isFalse);
+
+      await AiCopilotSyncPolicy.setHideSensitiveNotes(true);
+      expect(AiCopilotSyncPolicy.hideSensitiveNotes, isTrue);
+    });
+
+    test('isGreetingOnly responds naturally without calling LLM', () async {
+      expect(AiCopilotOrchestrator.isGreetingOnly('Xin chào!'), isTrue);
+      expect(AiCopilotOrchestrator.isGreetingOnly('chào bạn'), isTrue);
+      expect(AiCopilotOrchestrator.isGreetingOnly('Hi'), isTrue);
+      expect(AiCopilotOrchestrator.isGreetingOnly('Chào, hôm nay chi gì?'), isFalse);
+
+      final orch = AiCopilotOrchestrator(
+        db: db,
+        nowProvider: () => DateTime(2027, 1, 10),
+      );
+      final reply = await orch.answerQuestion(
+        question: 'Xin chào!',
+        allWallets: allWallets,
+        agent: AiCopilotRuntime.fallbackDefaultAgents().first,
+        profile: AiFinancialProfile.empty(),
+        history: const [],
+        settings: const {'customCurrencies': []},
+      );
+      expect(reply.summary, 'Chào bạn. Muốn xem chi tiêu hôm nay không?');
+      expect(reply.usedAi, isTrue);
+      expect(reply.tokensUsed, 0);
+      expect(reply.suggestedFollowUps, isNotEmpty);
+    });
   });
 
   group('AiFixProposalExecutor (apply + undo)', () {
@@ -400,6 +518,50 @@ void main() {
             .any((t) => t.transactionPk == 'tx_real_2'),
         isTrue,
       );
+
+      // buildPreview (Old -> New) for flipSign
+      final preview = await executor.buildPreview(
+        const AiFixProposal(
+          proposalId: 'prev1',
+          actionType: AiFixActionType.flipSign,
+          title: 'Flip',
+          description: '',
+          primaryTxPk: 'tx_real_1',
+        ),
+      );
+      expect(preview.beforeLabel, contains('Chi'));
+      expect(preview.afterLabel, contains('Thu'));
+      expect(preview.beforeValue, contains('-55.000'));
+      expect(preview.afterValue, contains('55.000'));
+
+      // markBillPaid + undo
+      await db.into(db.transactions).insert(
+            TransactionsCompanion.insert(
+              transactionPk: const Value('bill_1'),
+              name: 'YouTube',
+              amount: -79000,
+              note: '',
+              categoryFk: 'food',
+              walletFk: const Value('w1'),
+              dateCreated: Value(DateTime(2027, 1, 10)),
+              dateTimeModified: const Value(null),
+              income: const Value(false),
+              paid: const Value(false),
+            ),
+          );
+      final billPaid = await executor.execute(
+        const AiFixProposal(
+          proposalId: 'bp1',
+          actionType: AiFixActionType.markBillPaid,
+          title: 'Đã trả',
+          description: '',
+          primaryTxPk: 'bill_1',
+        ),
+      );
+      expect(billPaid.ok, isTrue);
+      expect((await db.getTransactionFromPk('bill_1')).paid, isTrue);
+      await billPaid.undo!();
+      expect((await db.getTransactionFromPk('bill_1')).paid, isFalse);
     });
   });
 }

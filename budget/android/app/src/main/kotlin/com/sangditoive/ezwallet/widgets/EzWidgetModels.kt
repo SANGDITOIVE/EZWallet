@@ -688,12 +688,12 @@ data class EzWidgetSnapshot(
                 "w_goal_short" to "Mục tiêu",
                 "w_this_month" to "tháng này",
                 "w_due_badge" to "Đến hạn",
-                "w_ai_brief" to "Bản tin AI hằng ngày",
-                "w_ai_brief_today_limit" to "Nên tiêu hôm nay",
+                "w_ai_brief" to "Trợ lý hôm nay",
+                "w_ai_brief_today_limit" to "Còn tiêu hôm nay",
                 "w_ai_brief_month_left" to "Còn lại tháng",
                 "w_ai_brief_spent_today" to "Đã chi hôm nay",
-                "w_ai_brief_plugin_off" to "Plugin AI Copilot đang tắt — Chạm để mở Kho Plugin",
-                "w_ai_brief_empty" to "Đặt ngân sách hoặc hạn mức tháng — Chạm để thiết lập"
+                "w_ai_brief_plugin_off" to "Plugin Trợ lý đang tắt — Chạm để mở Kho Plugin",
+                "w_ai_brief_empty" to "Đặt chi tối đa mỗi tháng — Chạm để thiết lập"
             ) else mapOf(
                 "w_add_tx" to "Add transaction",
                 "w_transfer" to "Transfer",
@@ -729,12 +729,12 @@ data class EzWidgetSnapshot(
                 "w_goal_short" to "Goal",
                 "w_this_month" to "this month",
                 "w_due_badge" to "Due",
-                "w_ai_brief" to "AI Daily Brief",
+                "w_ai_brief" to "Today Assistant",
                 "w_ai_brief_today_limit" to "Safe today",
                 "w_ai_brief_month_left" to "Month left",
                 "w_ai_brief_spent_today" to "Spent today",
-                "w_ai_brief_plugin_off" to "AI Copilot plugin is off — Tap to open Plugin Store",
-                "w_ai_brief_empty" to "Set a budget or monthly cap — Tap to configure"
+                "w_ai_brief_plugin_off" to "Assistant plugin is off — Tap to open Plugin Store",
+                "w_ai_brief_empty" to "Set a monthly cap — Tap to configure"
             )
 
         private fun defaultFallbackString(lang: String, key: String): String =

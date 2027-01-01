@@ -1,12 +1,22 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_data/db/drift_delta_store.dart';
+import 'package:budget/v2_data/sync/delta_sync_engine.dart';
+import 'package:budget/v2_data/sync/drive_sync_gateway.dart';
+import 'package:budget/v2_data/sync/hlc_clock.dart';
+import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_purchase_simulator_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_reconciliation_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
-import 'package:drift/drift.dart' show Value;
+import 'package:budget/v2_features/ai_copilot/services/ai_fix_proposal_executor.dart';
+import 'package:drift/drift.dart'
+    show BooleanExpressionOperators, OrderingTerm, Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../plugins/finamap_test_helpers.dart';
 
@@ -168,6 +178,69 @@ void main() {
       expect(facts.safeDailyAllowance, closeTo((6300000 + 100000) / 21, 1));
       expect(facts.validTxIds, contains('t1'));
       expect(facts.validTxIds, isNot(contains('adj1')));
+    });
+
+    test('splits overdue and upcoming bills with dd/MM dates and flags duplicate YouTube bills without deleting',
+        () async {
+      final now = DateTime(2027, 12, 16, 10, 0);
+      await _seedTx(
+        db,
+        pk: 'yt_old',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: -79000,
+        date: DateTime(2027, 12, 15, 9, 0),
+        name: 'YouTube Premium',
+        paid: false,
+        type: TransactionSpecialType.subscription,
+      );
+      await _seedTx(
+        db,
+        pk: 'yt_next',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: -79000,
+        date: DateTime(2027, 12, 18, 9, 0),
+        name: 'YouTube Premium',
+        paid: false,
+        type: TransactionSpecialType.subscription,
+      );
+      await _seedTx(
+        db,
+        pk: 'net_up',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: -245000,
+        date: DateTime(2027, 12, 20, 9, 0),
+        name: 'Internet',
+        paid: false,
+        type: TransactionSpecialType.upcoming,
+      );
+
+      final aw = await _allWallets(db);
+      final facts = await AiLedgerFactEngine.buildDailyBriefFacts(
+        db,
+        aw,
+        profile: AiFinancialProfile.empty(),
+        settings: const {'customCurrencies': [], 'selectedCurrency': 'vnd'},
+        now: now,
+      );
+
+      expect(facts.overdueBills.length, 1);
+      expect(facts.overdueBills.first['txId'], 'yt_old');
+      expect(facts.overdueBills.first['displayDate'], '15/12');
+      expect(facts.upcomingBills7Days.length, 2);
+      expect(
+        facts.upcomingBills7Days.map((b) => b['txId']).toList(),
+        containsAll(['yt_next', 'net_up']),
+      );
+      expect(facts.upcomingBills7Days.any((b) => b['overdue'] == true), isFalse);
+      expect(facts.duplicateBillGroups.length, 1);
+      expect((facts.duplicateBillGroups.first['items'] as List).length, 2);
+
+      // Must never auto-delete suspected duplicates
+      final rows = await db.select(db.transactions).get();
+      expect(rows.where((t) => t.name == 'YouTube Premium').length, 2);
     });
 
     test('executes read-only tools and enforces allowedModules', () async {
@@ -349,6 +422,164 @@ void main() {
       expect(report.countByType(AiAuditAnomalyType.amountOutlier), greaterThanOrEqualTo(1));
       expect(report.countByType(AiAuditAnomalyType.abnormalRecurring), greaterThanOrEqualTo(1));
     });
+
+    test('excludes transfers to own wallets and initial balances from wrongSign while catching "chuyển tiền cho mẹ"',
+        () async {
+      final now = DateTime(2027, 1, 20, 14, 0);
+      await _seedWallet(db, pk: 'w3', name: 'Viettel Money');
+
+      // Transfer via pairedTransactionFk / transfer_excluded (categoryFk != '0')
+      await db.into(db.transactions).insert(
+            TransactionsCompanion.insert(
+              transactionPk: const Value('tr_in'),
+              name: 'Viettel Money',
+              amount: 500000,
+              note: '[Transfer In] Chuyen tien',
+              categoryFk: 'food',
+              walletFk: const Value('w3'),
+              dateCreated: Value(now.subtract(const Duration(days: 1))),
+              dateTimeModified: const Value(null),
+              income: const Value(true),
+              paid: const Value(true),
+              pairedTransactionFk: const Value('tr_out'),
+              budgetFksExclude: const Value(['transfer_excluded']),
+            ),
+          );
+      // Unlinked opposite-sign cross-wallet pair within 24h (must NOT trigger wrongSign)
+      await _seedTx(
+        db,
+        pk: 'pair_out',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: -350000,
+        date: now.subtract(const Duration(hours: 3)),
+        name: 'Chuyển tiền',
+      );
+      await _seedTx(
+        db,
+        pk: 'pair_in',
+        walletFk: 'w2',
+        categoryFk: 'food',
+        amount: 350000,
+        date: now.subtract(const Duration(hours: 2)),
+        name: 'Chuyển tiền',
+      );
+      // Transfer explicitly targeting one of the user's own wallets ("MoMo", "Viettel Money")
+      await _seedTx(
+        db,
+        pk: 'tr_own_momo',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: 2000000,
+        date: now.subtract(const Duration(days: 2)),
+        name: 'Chuyển tiền sang MoMo',
+      );
+      await _seedTx(
+        db,
+        pk: 'tr_own_vt',
+        walletFk: 'w1',
+        categoryFk: 'sal',
+        amount: -1000000,
+        date: now.subtract(const Duration(days: 2)),
+        name: 'Chuyển khoản Viettel Money',
+      );
+      // Initial balance with non-zero categoryFk
+      await _seedTx(
+        db,
+        pk: 'init_bal',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: 10000000,
+        date: now.subtract(const Duration(days: 3)),
+        name: 'Số dư ban đầu',
+      );
+      // Ambiguous phrase "Tài khoản thanh toán" without transfer keyword
+      await _seedTx(
+        db,
+        pk: 'acct_phrase',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: 1500000,
+        date: now.subtract(const Duration(days: 1)),
+        name: 'Tài khoản thanh toán',
+      );
+      // Incoming transfer from someone else must NOT be falsely flagged
+      await _seedTx(
+        db,
+        pk: 'inc_from_mom_1',
+        walletFk: 'w1',
+        categoryFk: 'sal',
+        amount: 1000000,
+        date: now.subtract(const Duration(days: 1)),
+        name: 'Mẹ chuyển tiền',
+      );
+      await _seedTx(
+        db,
+        pk: 'inc_from_mom_2',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: 1000000,
+        date: now.subtract(const Duration(days: 1)),
+        name: 'Nhận chuyển khoản từ mẹ',
+      );
+      // Keyword alone ("chuyển tiền cho mẹ") recorded as income MUST be flagged as wrongSign
+      // in BOTH expense and income categories.
+      await _seedTx(
+        db,
+        pk: 'mom_exp_cat',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: 1000000,
+        date: now.subtract(const Duration(days: 1)),
+        name: 'Chuyển tiền cho mẹ',
+      );
+      await _seedTx(
+        db,
+        pk: 'mom_inc_cat',
+        walletFk: 'w1',
+        categoryFk: 'sal',
+        amount: 1000000,
+        date: now.subtract(const Duration(days: 1)),
+        name: 'chuyển tiền cho mẹ',
+      );
+      // True wrong-sign expense must still be caught
+      await _seedTx(
+        db,
+        pk: 'real_ws',
+        walletFk: 'w1',
+        categoryFk: 'food',
+        amount: 85000,
+        date: now.subtract(const Duration(days: 1)),
+        name: 'Grab bike',
+      );
+
+      final report = await AiTransactionAuditorEngine.auditTransactions(
+        db,
+        await _allWallets(db),
+        lookbackDays: 30,
+        now: now,
+      );
+
+      final wrongSigns = report.findings
+          .where((f) => f.type == AiAuditAnomalyType.wrongSign)
+          .map((f) => f.primaryTxPk)
+          .toSet();
+      expect(wrongSigns, containsAll(['real_ws', 'mom_exp_cat', 'mom_inc_cat']));
+      expect(
+        wrongSigns,
+        isNot(anyOf([
+          'tr_in',
+          'pair_out',
+          'pair_in',
+          'tr_own_momo',
+          'tr_own_vt',
+          'init_bal',
+          'acct_phrase',
+          'inc_from_mom_1',
+          'inc_from_mom_2',
+        ])),
+      );
+    });
   });
 
   group('AiReconciliationEngine', () {
@@ -468,6 +699,233 @@ void main() {
       expect(inst.totalCost, closeTo(19440000, 1));
       expect(inst.monthlyPayment, closeTo(3240000, 1));
       expect(inst.verdict, isNot(PurchaseVerdict.safe));
+    });
+  });
+
+  group('AiFixProposalExecutor duplicate bill delete + Undo + Drive sync', () {
+    test('restores paid balance, recurring schedule, deleteLogs, and Drive sync state after undo',
+        () async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      SharedPreferences.setMockInitialValues({});
+      sharedPreferences = await SharedPreferences.getInstance();
+      appStateSettings = {
+        'sharedBudgets': false,
+        'selectedWalletPk': 'w1',
+      };
+      clientID = 'device_a';
+
+      final dbA = FinanceDatabase(NativeDatabase.memory());
+      final dbB = FinanceDatabase(NativeDatabase.memory());
+      database = dbA;
+      final gateway = InMemoryDriveSyncGateway();
+      final clockA =
+          HlcClock(deviceId: 'device_a', nowMs: () => 1767000000000);
+      final clockB =
+          HlcClock(deviceId: 'device_b', nowMs: () => 1767000001000);
+      V2ChangelogRecorder.attachClock(clockA);
+
+      try {
+        Future<double> paidBalance(FinanceDatabase targetDb) async {
+          final txs = await targetDb.select(targetDb.transactions).get();
+          return txs
+              .where((t) => t.paid && t.walletFk == 'w1')
+              .fold<double>(0.0, (s, t) => s + t.amount);
+        }
+
+        await _seedWallet(dbA, pk: 'w1', name: 'VCB');
+        await _seedCat(dbA, pk: 'sub', name: 'Đăng ký');
+        await _seedTx(
+          dbA,
+          pk: 'init_w1',
+          walletFk: 'w1',
+          categoryFk: 'sub',
+          amount: 5000000,
+          date: DateTime.utc(2027, 1, 1),
+          name: 'Số dư ban đầu',
+        );
+
+        final endDate = DateTime.utc(2028, 12, 15);
+        final originalDue = DateTime.utc(2027, 12, 15);
+        await dbA.into(dbA.transactions).insert(
+              TransactionsCompanion.insert(
+                transactionPk: const Value('yt_paid'),
+                name: 'YouTube Premium',
+                amount: -79000,
+                note: 'Gói gia đình',
+                categoryFk: 'sub',
+                walletFk: const Value('w1'),
+                dateCreated: Value(DateTime.utc(2027, 12, 15)),
+                dateTimeModified: Value(DateTime.utc(2027, 12, 15)),
+                originalDateDue: Value(originalDue),
+                income: const Value(false),
+                paid: const Value(true),
+                type: const Value(TransactionSpecialType.subscription),
+                reoccurrence: const Value(BudgetReoccurence.monthly),
+                periodLength: const Value(1),
+                endDate: Value(endDate),
+                upcomingTransactionNotification: const Value(true),
+                createdAnotherFutureTransaction: const Value(false),
+              ),
+            );
+        await dbA.into(dbA.transactions).insert(
+              TransactionsCompanion.insert(
+                transactionPk: const Value('yt_unpaid'),
+                name: 'YouTube Premium',
+                amount: -79000,
+                note: 'Kỳ tới',
+                categoryFk: 'sub',
+                walletFk: const Value('w1'),
+                dateCreated: Value(DateTime.utc(2027, 12, 18)),
+                dateTimeModified: Value(DateTime.utc(2027, 12, 18)),
+                originalDateDue: Value(originalDue),
+                income: const Value(false),
+                paid: const Value(false),
+                type: const Value(TransactionSpecialType.subscription),
+                reoccurrence: const Value(BudgetReoccurence.monthly),
+                periodLength: const Value(1),
+                endDate: Value(endDate),
+                upcomingTransactionNotification: const Value(true),
+                createdAnotherFutureTransaction: const Value(false),
+              ),
+            );
+
+        final storeA = DriftLocalDeltaStore(dbA, clock: clockA);
+        final storeB = DriftLocalDeltaStore(dbB, clock: clockB);
+        final engineA =
+            DeltaSyncEngine(gateway: gateway, localStore: storeA, clock: clockA);
+        final engineB =
+            DeltaSyncEngine(gateway: gateway, localStore: storeB, clock: clockB);
+
+        // Initial sync baseline
+        final baselineRes = await engineA.syncNow();
+        expect(await paidBalance(dbA), 4921000);
+        expect(await gateway.listChangelogFiles(), isNotEmpty);
+        expect(baselineRes.snapshot.entities['transaction:yt_paid']?.deleted, isFalse);
+        expect(baselineRes.snapshot.entities['transaction:yt_unpaid']?.deleted, isFalse);
+
+        final executor = AiFixProposalExecutor(dbA);
+
+        // 1. Delete paid duplicate recurring bill -> verify balance/deleteLogs/changelog -> Undo
+        final resPaid = await executor.execute(
+          const AiFixProposal(
+            proposalId: 'bill_del_yt_paid',
+            actionType: AiFixActionType.deleteDuplicate,
+            title: 'Xóa bản trùng',
+            description: 'YouTube Premium',
+            primaryTxPk: 'yt_paid',
+          ),
+        );
+        expect(resPaid.ok, isTrue);
+        expect(resPaid.undo, isNotNull);
+        expect(await paidBalance(dbA), 5000000);
+        expect(
+          await (dbA.select(dbA.deleteLogs)
+                ..where((d) => d.entryPk.equals('yt_paid')))
+              .get(),
+          isNotEmpty,
+        );
+        final paidDeleteOps = await (dbA.select(dbA.syncChangelog)
+              ..where((c) =>
+                  c.entityType.equals('transaction') &
+                  c.entityId.equals('yt_paid') &
+                  c.opType.equals('delete') &
+                  c.syncedAt.isNull()))
+            .get();
+        expect(paidDeleteOps, isNotEmpty);
+
+        await resPaid.undo!();
+        expect(await paidBalance(dbA), 4921000);
+        final restoredPaid = await dbA.getTransactionFromPk('yt_paid');
+        expect(restoredPaid.amount, -79000);
+        expect(restoredPaid.paid, isTrue);
+        expect(restoredPaid.type, TransactionSpecialType.subscription);
+        expect(restoredPaid.reoccurrence, BudgetReoccurence.monthly);
+        expect(restoredPaid.periodLength, 1);
+        expect(restoredPaid.endDate?.toUtc(), endDate);
+        expect(restoredPaid.originalDateDue?.toUtc(), originalDue);
+        expect(restoredPaid.upcomingTransactionNotification, isTrue);
+        expect(
+          await (dbA.select(dbA.deleteLogs)
+                ..where((d) => d.entryPk.equals('yt_paid')))
+              .get(),
+          isEmpty,
+        );
+        final paidHistory = await (dbA.select(dbA.syncChangelog)
+              ..where((c) =>
+                  c.entityType.equals('transaction') &
+                  c.entityId.equals('yt_paid'))
+              ..orderBy([(c) => OrderingTerm.asc(c.hlcTimestamp)]))
+            .get();
+        expect(paidHistory.last.opType, 'upsert');
+        expect(
+          paidHistory.last.hlcTimestamp
+              .compareTo(paidDeleteOps.last.hlcTimestamp),
+          greaterThan(0),
+        );
+
+        // 2. Delete unpaid duplicate recurring bill -> verify -> Undo
+        final resUnpaid = await executor.execute(
+          const AiFixProposal(
+            proposalId: 'bill_del_yt_unpaid',
+            actionType: AiFixActionType.deleteDuplicate,
+            title: 'Xóa bản trùng',
+            description: 'YouTube Premium kỳ tới',
+            primaryTxPk: 'yt_unpaid',
+          ),
+        );
+        expect(resUnpaid.ok, isTrue);
+        expect(resUnpaid.undo, isNotNull);
+        expect(await paidBalance(dbA), 4921000); // unpaid doesn't alter paid balance
+        expect(
+          await (dbA.select(dbA.deleteLogs)
+                ..where((d) => d.entryPk.equals('yt_unpaid')))
+              .get(),
+          isNotEmpty,
+        );
+
+        await resUnpaid.undo!();
+        final restoredUnpaid = await dbA.getTransactionFromPk('yt_unpaid');
+        expect(restoredUnpaid.amount, -79000);
+        expect(restoredUnpaid.paid, isFalse);
+        expect(restoredUnpaid.type, TransactionSpecialType.subscription);
+        expect(restoredUnpaid.reoccurrence, BudgetReoccurence.monthly);
+        expect(restoredUnpaid.periodLength, 1);
+        expect(restoredUnpaid.endDate?.toUtc(), endDate);
+        expect(restoredUnpaid.originalDateDue?.toUtc(), originalDue);
+        expect(restoredUnpaid.upcomingTransactionNotification, isTrue);
+        expect(
+          await (dbA.select(dbA.deleteLogs)
+                ..where((d) => d.entryPk.equals('yt_unpaid')))
+              .get(),
+          isEmpty,
+        );
+
+        // 3. Sync Device A -> Drive -> Device B and verify state matches
+        final afterRes = await engineA.syncNow();
+        expect(await storeA.getUnsyncedOps(), isEmpty);
+        expect(afterRes.snapshot.entities['transaction:yt_paid']?.deleted, isFalse);
+        expect(afterRes.snapshot.entities['transaction:yt_unpaid']?.deleted, isFalse);
+
+        await engineB.syncNow();
+        expect(await paidBalance(dbB), 4921000);
+        final bPaid = await dbB.getTransactionFromPk('yt_paid');
+        final bUnpaid = await dbB.getTransactionFromPk('yt_unpaid');
+        expect(bPaid.type, TransactionSpecialType.subscription);
+        expect(bPaid.reoccurrence, BudgetReoccurence.monthly);
+        expect(bPaid.periodLength, 1);
+        expect(bPaid.endDate?.toUtc(), endDate);
+        expect(bPaid.originalDateDue?.toUtc(), originalDue);
+        expect(bPaid.paid, isTrue);
+        expect(bUnpaid.type, TransactionSpecialType.subscription);
+        expect(bUnpaid.reoccurrence, BudgetReoccurence.monthly);
+        expect(bUnpaid.periodLength, 1);
+        expect(bUnpaid.endDate?.toUtc(), endDate);
+        expect(bUnpaid.originalDateDue?.toUtc(), originalDue);
+        expect(bUnpaid.paid, isFalse);
+      } finally {
+        await dbA.close();
+        await dbB.close();
+      }
     });
   });
 }

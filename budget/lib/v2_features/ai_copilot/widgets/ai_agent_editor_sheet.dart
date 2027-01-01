@@ -58,8 +58,9 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
     _iconKey = e?.iconKey ?? 'sparkles';
     _tone = e?.tone ?? 'concise';
     _tokenSaver = e?.tokenSaver ?? true;
-    _modules = (e?.allowedModules ?? const ['summary', 'transactions', 'budgets'])
-        .toSet();
+    _modules =
+        (e?.allowedModules ?? const ['summary', 'transactions', 'budgets'])
+            .toSet();
   }
 
   @override
@@ -75,7 +76,7 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
         'transactions' => 'Giao dịch',
         'budgets' => 'Ngân sách',
         'wallets' => 'Ví',
-        'upcoming' => 'Lịch hẹn',
+        'upcoming' => 'Hóa đơn',
         'goals' => 'Mục tiêu',
         'loans' => 'Vay/Nợ',
         'stocks' => 'Cổ phiếu',
@@ -120,152 +121,179 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final p = AiCopilotPalette.of(context);
-    final isEdit = widget.existing != null;
-    final canDelete = isEdit && !widget.existing!.isBuiltIn;
+    return AiCopilotThemeScope(
+      child: Builder(
+        builder: (context) {
+          final p = AiCopilotPalette.of(context);
+          final isEdit = widget.existing != null;
+          final canDelete = isEdit && !widget.existing!.isBuiltIn;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        MediaQuery.viewInsetsOf(context).bottom + 20,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              isEdit ? 'Chỉnh sửa tác tử AI' : 'Tạo tác tử AI mới',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: p.textPrimary,
-              ),
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              MediaQuery.viewInsetsOf(context).bottom + 20,
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _nameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Tên tác tử',
-                hintText: 'Ví dụ: Soi chi tiêu ăn uống',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _descCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Mô tả ngắn',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _instCtrl,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Hướng dẫn riêng (System prompt)',
-                hintText: 'Tập trung vào điều gì, tránh điều gì...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Biểu tượng',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: p.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              children: _iconKeys.map((k) {
-                final selected = _iconKey == k;
-                return ChoiceChip(
-                  label: Icon(aiAgentIconData(k), size: 17),
-                  selected: selected,
-                  onSelected: (_) => setState(() => _iconKey = k),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Phạm vi dữ liệu được truy vấn',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: p.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: kAiCopilotAllModules.map((m) {
-                final selected = _modules.contains(m);
-                return FilterChip(
-                  label: Text(_moduleLabel(m)),
-                  selected: selected,
-                  onSelected: (v) {
-                    setState(() {
-                      if (v) {
-                        _modules.add(m);
-                      } else {
-                        _modules.remove(m);
-                      }
-                    });
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: _tone,
-              decoration: const InputDecoration(
-                labelText: 'Giọng điệu trả lời',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'concise', child: Text('Ngắn gọn')),
-                DropdownMenuItem(value: 'detailed', child: Text('Chi tiết')),
-                DropdownMenuItem(value: 'friendly', child: Text('Thân thiện')),
-              ],
-              onChanged: (v) {
-                if (v != null) setState(() => _tone = v);
-              },
-            ),
-            const SizedBox(height: 6),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Chế độ Tiết kiệm Token'),
-              value: _tokenSaver,
-              onChanged: (v) => setState(() => _tokenSaver = v),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (canDelete) ...[
-                  TextButton(
-                    onPressed: _saving ? null : _delete,
-                    style: TextButton.styleFrom(foregroundColor: p.expense),
-                    child: const Text('Xóa'),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    isEdit ? 'Sửa trợ lý' : 'Tạo trợ lý mới',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Tên trợ lý',
+                      hintText: 'Ví dụ: Theo dõi tiền ăn',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _descCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Việc trợ lý làm',
+                      hintText: 'Một câu ngắn gọn',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _instCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Cách trợ lý trả lời',
+                      hintText: 'Tập trung vào điều gì, tránh điều gì...',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Biểu tượng',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _iconKeys.map((k) {
+                      final selected = _iconKey == k;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => setState(() => _iconKey = k),
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: selected ? p.pillSelectedBg : p.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: selected
+                                  ? p.pillSelectedBg
+                                  : p.pillUnselectedBorder,
+                              width: 0.75,
+                            ),
+                          ),
+                          child: Icon(
+                            aiAgentIconData(k),
+                            size: 19,
+                            color:
+                                selected ? p.pillSelectedFg : p.textPrimary,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Dữ liệu được xem',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: kAiCopilotAllModules.map((m) {
+                      final selected = _modules.contains(m);
+                      return AiCopilotPillChip(
+                        label: _moduleLabel(m),
+                        selected: selected,
+                        onTap: () {
+                          setState(() {
+                            if (selected) {
+                              _modules.remove(m);
+                            } else {
+                              _modules.add(m);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: _tone,
+                    decoration: const InputDecoration(
+                      labelText: 'Giọng điệu trả lời',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'concise', child: Text('Ngắn gọn')),
+                      DropdownMenuItem(value: 'detailed', child: Text('Chi tiết')),
+                      DropdownMenuItem(value: 'friendly', child: Text('Thân thiện')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _tone = v);
+                    },
+                  ),
+                  const SizedBox(height: 6),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Trả lời gọn'),
+                    value: _tokenSaver,
+                    onChanged: (v) => setState(() => _tokenSaver = v),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (canDelete) ...[
+                        TextButton(
+                          onPressed: _saving ? null : _delete,
+                          style: TextButton.styleFrom(foregroundColor: p.expense),
+                          child: const Text('Xóa'),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: _saving ? null : _save,
+                          child: Text(_saving ? 'Đang lưu...' : 'Lưu trợ lý'),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'Đang lưu...' : 'Lưu tác tử'),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }

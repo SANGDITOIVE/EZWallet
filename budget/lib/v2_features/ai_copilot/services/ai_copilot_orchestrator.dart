@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/tables.dart';
@@ -12,6 +14,7 @@ import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_eng
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 @immutable
@@ -59,14 +62,118 @@ class AiCopilotOrchestrator {
     DateTime Function()? nowProvider,
   }) : _nowProvider = nowProvider ?? DateTime.now;
 
-  MultiAiClient? _resolveClient() {
-    if (DemoModeManager.isActive) return null;
-    if (aiClientOverride != null) {
-      return aiClientOverride!.isConfigured ? aiClientOverride : null;
+  /// Returns a machine-readable reason code when AI is unavailable, or `null`
+  /// when at least one active, configured slot is ready.
+  static String? diagnoseClientIssue(SharedPreferences? prefs) {
+    if (DemoModeManager.isActive) return 'demo_mode';
+    if (prefs == null) return 'no_api_key';
+    if (!AiProviderConfig.isAiEnabled(prefs)) return 'ai_disabled';
+    final allSlots = AiProviderConfig.loadSlots(prefs);
+    if (!allSlots.any((s) => s.isConfigured)) return 'no_api_key';
+    final active = allSlots.where((s) => s.enabled && s.isConfigured).toList();
+    if (active.isEmpty) return 'all_slots_disabled';
+    return null;
+  }
+
+  /// Maps thrown client/network exceptions to clear fallback reason codes.
+  static String classifyException(Object error) {
+    if (error is SocketException ||
+        error is TimeoutException ||
+        error is http.ClientException) {
+      return 'offline';
     }
-    if (prefs == null || !AiProviderConfig.isAiEnabled(prefs)) return null;
+    if (error is AiProviderException && error.isAuthError) {
+      return 'auth_error';
+    }
+    final lower = error.toString().toLowerCase();
+    if (lower.contains('failed host lookup') ||
+        lower.contains('socketexception') ||
+        lower.contains('network is unreachable') ||
+        lower.contains('connection closed') ||
+        lower.contains('connection refused') ||
+        lower.contains('timed out')) {
+      return 'offline';
+    }
+    if (lower.contains('http 401') ||
+        lower.contains('http 403') ||
+        lower.contains('invalid_api_key') ||
+        lower.contains('unauthorized')) {
+      return 'auth_error';
+    }
+    return 'api_error';
+  }
+
+  /// Detects pure greeting messages so the assistant responds instantly and
+  /// naturally without calling an LLM or showing offline warnings.
+  static bool isGreetingOnly(String raw) {
+    final cleaned = raw
+        .toLowerCase()
+        .replaceAll(RegExp(r'[!.,?;:~"' "'" r'()\[\]]+'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (cleaned.isEmpty) return false;
+    const greetings = <String>{
+      'chào',
+      'chao',
+      'xin chào',
+      'xin chao',
+      'chào bạn',
+      'chao ban',
+      'chào trợ lý',
+      'chao tro ly',
+      'chào ai',
+      'chao ai',
+      'chào buổi sáng',
+      'chao buoi sang',
+      'chào buổi trưa',
+      'chao buoi trua',
+      'chào buổi chiều',
+      'chao buoi chieu',
+      'chào buổi tối',
+      'chao buoi toi',
+      'hello',
+      'hi',
+      'hey',
+      'alo',
+      'ê',
+      'good morning',
+      'good afternoon',
+      'good evening',
+    };
+    return greetings.contains(cleaned);
+  }
+
+  static String fallbackHeadlineForReason(String? reason) => switch (reason) {
+        'no_api_key' => 'Chưa có khóa AI',
+        'ai_disabled' => 'AI đang tắt',
+        'all_slots_disabled' => 'Chưa bật khóa AI nào',
+        'offline' => 'Không có kết nối mạng',
+        'auth_error' => 'Khóa AI không hợp lệ',
+        'demo_mode' => 'AI tạm tắt ở chế độ dùng thử',
+        _ => 'Chưa kết nối được AI',
+      };
+
+  static String fallbackTipForReason(String? reason) => switch (reason) {
+        'no_api_key' => 'Thêm khóa AI trong Cài đặt để trò chuyện tự do.',
+        'ai_disabled' => 'Bật lại AI trong Cài đặt để tiếp tục.',
+        'all_slots_disabled' => 'Bật ít nhất một khóa AI trong Cài đặt.',
+        'offline' => 'Kiểm tra mạng rồi bấm thử lại.',
+        'auth_error' => 'Kiểm tra hoặc đổi khóa AI trong Cài đặt.',
+        'demo_mode' => 'Thoát chế độ dùng thử để dùng AI.',
+        _ => 'Thử lại sau hoặc kiểm tra Cài đặt AI.',
+      };
+
+  (MultiAiClient?, String?) _resolveClientWithReason() {
+    if (DemoModeManager.isActive) return (null, 'demo_mode');
+    if (aiClientOverride != null) {
+      return aiClientOverride!.isConfigured
+          ? (aiClientOverride, null)
+          : (null, 'no_api_key');
+    }
+    final issue = diagnoseClientIssue(prefs);
+    if (issue != null) return (null, issue);
     final client = MultiAiClient.fromPrefs(prefs);
-    return client.isConfigured ? client : null;
+    return client.isConfigured ? (client, null) : (null, 'no_api_key');
   }
 
   bool get _hideNotes => AiCopilotSyncPolicy.hideSensitiveNotes;
@@ -83,7 +190,7 @@ class AiCopilotOrchestrator {
       parts.add('tỷ lệ tiết kiệm mục tiêu: ${profile.savingsRateTargetPct.round()}%');
     }
     if (profile.monthlySpendingCap > 0) {
-      parts.add('trần chi tiêu tháng: ${profile.monthlySpendingCap.round()}');
+      parts.add('chi tối đa mỗi tháng: ${profile.monthlySpendingCap.round()}');
     }
     if (profile.personalRules.trim().isNotEmpty) {
       parts.add('quy tắc cá nhân: ${profile.personalRules.trim()}');
@@ -144,7 +251,7 @@ class AiCopilotOrchestrator {
   }) async {
     final localFallback = _localDailyBrief(facts);
     if (forceLocalOnly) return localFallback;
-    final client = _resolveClient();
+    final (client, reason) = _resolveClientWithReason();
     if (client == null) {
       return AiNarrativeResponse(
         headline: localFallback.headline,
@@ -152,7 +259,7 @@ class AiCopilotOrchestrator {
         bullets: localFallback.bullets,
         actionTip: localFallback.actionTip,
         usedAi: false,
-        fallbackReason: DemoModeManager.isActive ? 'demo_mode' : 'no_ai',
+        fallbackReason: reason,
       );
     }
 
@@ -191,7 +298,7 @@ class AiCopilotOrchestrator {
         bullets: localFallback.bullets,
         actionTip: localFallback.actionTip,
         usedAi: false,
-        fallbackReason: 'error',
+        fallbackReason: classifyException(e),
       );
     }
   }
@@ -201,8 +308,17 @@ class AiCopilotOrchestrator {
     AiAgentConfig? agent,
   }) async {
     final localFallback = _localAuditSummary(report);
-    final client = _resolveClient();
-    if (client == null || report.findings.isEmpty) return localFallback;
+    final (client, reason) = _resolveClientWithReason();
+    if (client == null || report.findings.isEmpty) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: localFallback.actionTip,
+        usedAi: false,
+        fallbackReason: report.findings.isEmpty ? null : reason,
+      );
+    }
 
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
@@ -231,8 +347,15 @@ class AiCopilotOrchestrator {
         usedAi: true,
         tokensUsed: res.tokensUsed,
       );
-    } catch (_) {
-      return localFallback;
+    } catch (e) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: localFallback.actionTip,
+        usedAi: false,
+        fallbackReason: classifyException(e),
+      );
     }
   }
 
@@ -241,8 +364,17 @@ class AiCopilotOrchestrator {
     AiAgentConfig? agent,
   }) async {
     final localFallback = _localReconciliationSummary(result);
-    final client = _resolveClient();
-    if (client == null || result.isBalanced) return localFallback;
+    final (client, reason) = _resolveClientWithReason();
+    if (client == null || result.isBalanced) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: localFallback.actionTip,
+        usedAi: false,
+        fallbackReason: result.isBalanced ? null : reason,
+      );
+    }
 
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
@@ -270,8 +402,15 @@ class AiCopilotOrchestrator {
         usedAi: true,
         tokensUsed: res.tokensUsed,
       );
-    } catch (_) {
-      return localFallback;
+    } catch (e) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: localFallback.actionTip,
+        usedAi: false,
+        fallbackReason: classifyException(e),
+      );
     }
   }
 
@@ -281,8 +420,17 @@ class AiCopilotOrchestrator {
     AiAgentConfig? agent,
   }) async {
     final localFallback = _localSelectiveSummary(facts);
-    final client = _resolveClient();
-    if (client == null) return localFallback;
+    final (client, reason) = _resolveClientWithReason();
+    if (client == null) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: localFallback.actionTip,
+        usedAi: false,
+        fallbackReason: reason,
+      );
+    }
 
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
@@ -312,8 +460,15 @@ class AiCopilotOrchestrator {
         usedAi: true,
         tokensUsed: res.tokensUsed,
       );
-    } catch (_) {
-      return localFallback;
+    } catch (e) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: localFallback.actionTip,
+        usedAi: false,
+        fallbackReason: classifyException(e),
+      );
     }
   }
 
@@ -323,8 +478,17 @@ class AiCopilotOrchestrator {
     AiAgentConfig? agent,
   }) async {
     final localFallback = _localPurchaseVerdict(sim);
-    final client = _resolveClient();
-    if (client == null) return localFallback;
+    final (client, reason) = _resolveClientWithReason();
+    if (client == null) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: localFallback.actionTip,
+        usedAi: false,
+        fallbackReason: reason,
+      );
+    }
 
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
@@ -352,8 +516,15 @@ class AiCopilotOrchestrator {
         usedAi: true,
         tokensUsed: res.tokensUsed,
       );
-    } catch (_) {
-      return localFallback;
+    } catch (e) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: localFallback.actionTip,
+        usedAi: false,
+        fallbackReason: classifyException(e),
+      );
     }
   }
 
@@ -369,6 +540,20 @@ class AiCopilotOrchestrator {
     required List<AiChatMessage> history,
     Map<String, dynamic>? settings,
   }) async {
+    if (isGreetingOnly(question)) {
+      return const AiNarrativeResponse(
+        headline: 'Trợ lý',
+        summary: 'Chào bạn. Muốn xem chi tiêu hôm nay không?',
+        suggestedFollowUps: [
+          'Hôm nay còn tiêu được bao nhiêu?',
+          'Tháng này tiêu nhiều nhất vào gì?',
+          'Còn hóa đơn nào sắp đến hạn?',
+        ],
+        usedAi: true,
+        tokensUsed: 0,
+      );
+    }
+
     final currentNow = _nowProvider();
     final baselineBrief = await AiLedgerFactEngine.buildDailyBriefFacts(
       db,
@@ -379,20 +564,20 @@ class AiCopilotOrchestrator {
     );
     final validTxIds = <String>{...baselineBrief.validTxIds};
 
-    final client = _resolveClient();
+    final (client, reason) = _resolveClientWithReason();
     if (client == null) {
       return AiNarrativeResponse(
-        headline: 'Chế độ 0-token cục bộ',
-        summary: _localQaFallback(baselineBrief, question),
+        headline: fallbackHeadlineForReason(reason),
+        summary: _localQaFallback(baselineBrief, question, reason: reason),
         bullets: [
           'Hạn mức an toàn hôm nay: ${_fmt(baselineBrief.safeDailyAllowance)} ${baselineBrief.currencySymbol}',
           'Đã chi tháng này: ${_fmt(baselineBrief.monthSpent)} ${baselineBrief.currencySymbol}',
           if (baselineBrief.hasBudget)
             'Còn lại tháng: ${_fmt(baselineBrief.budgetRemaining)} ${baselineBrief.currencySymbol}',
         ],
-        actionTip: 'Cấu hình API AI trong Cài đặt > Trợ lý AI để hỏi đáp tự do chuyên sâu.',
+        actionTip: fallbackTipForReason(reason),
         usedAi: false,
-        fallbackReason: DemoModeManager.isActive ? 'demo_mode' : 'no_ai',
+        fallbackReason: reason,
       );
     }
 
@@ -523,16 +708,18 @@ class AiCopilotOrchestrator {
         usedAi: true,
         tokensUsed: totalTokens,
       );
-    } catch (_) {
+    } catch (e) {
+      final errReason = classifyException(e);
       return AiNarrativeResponse(
-        headline: 'Dự phòng cục bộ 0-token',
-        summary: _localQaFallback(baselineBrief, question),
+        headline: fallbackHeadlineForReason(errReason),
+        summary: _localQaFallback(baselineBrief, question, reason: errReason),
         bullets: [
           'Chi tháng này: ${_fmt(baselineBrief.monthSpent)} ${baselineBrief.currencySymbol}',
           'Chi hôm nay: ${_fmt(baselineBrief.todaySpent)} ${baselineBrief.currencySymbol}',
         ],
+        actionTip: fallbackTipForReason(errReason),
         usedAi: false,
-        fallbackReason: 'error',
+        fallbackReason: errReason,
       );
     }
   }
@@ -553,7 +740,7 @@ class AiCopilotOrchestrator {
             'Có ${f.upcomingBills7Days.length} hóa đơn sắp đến trong 7 ngày tới.',
         ],
         actionTip:
-            'Đặt ngân sách hoặc trần chi cá nhân để nhận gợi ý mức tiêu an toàn mỗi ngày.',
+            'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
       );
     }
     final statusMsg = f.statusLevel == 'over'
@@ -585,19 +772,19 @@ class AiCopilotOrchestrator {
       return AiNarrativeResponse(
         headline: 'Sổ sách sạch sẽ',
         summary:
-            'Đã quét ${r.scannedCount} giao dịch trong ${r.lookbackDays} ngày qua, chưa thấy bất thường rõ ràng.',
-        actionTip: 'Bạn có thể thử Đối soát số dư ví để kiểm tra khớp ngân hàng.',
+            'Đã quét ${r.scannedCount} giao dịch trong ${r.lookbackDays} ngày qua, chưa thấy lỗi nào.',
+        actionTip: 'Bạn có thể thử Khớp số dư ví để kiểm tra lại.',
       );
     }
     return AiNarrativeResponse(
-      headline: 'Phát hiện ${r.findings.length} mục cần rà soát',
+      headline: 'Có ${r.findings.length} mục cần xem',
       summary:
-          'Quét ${r.scannedCount} giao dịch trong ${r.lookbackDays} ngày qua (0-token). Kiểm tra các mục mức cao trước.',
+          'Đã quét ${r.scannedCount} giao dịch trong ${r.lookbackDays} ngày qua.',
       bullets: r.findings
           .take(4)
           .map((f) => '${f.title}: ${f.reason}')
           .toList(growable: false),
-      actionTip: 'Bấm xác nhận từng đề xuất để sửa an toàn (có Hoàn tác).',
+      actionTip: 'Xem trước từng mục rồi xác nhận để sửa an toàn.',
     );
   }
 
@@ -658,9 +845,18 @@ class AiCopilotOrchestrator {
     );
   }
 
-  String _localQaFallback(DailyBriefFacts f, String q) {
+  String _localQaFallback(DailyBriefFacts f, String q, {String? reason}) {
     final cur = f.currencySymbol;
-    return 'Hiện đang chạy ngoại tuyến/0-token cho câu hỏi "$q". Tháng này bạn thu ${_fmt(f.monthIncome)} $cur, chi ${_fmt(f.monthSpent)} $cur, hôm nay chi ${_fmt(f.todaySpent)} $cur.';
+    final prefix = switch (reason) {
+      'no_api_key' => 'Chưa có khóa AI nên chưa thể trả lời tự do.',
+      'ai_disabled' => 'AI đang tắt trong cài đặt.',
+      'all_slots_disabled' => 'Chưa bật khóa AI nào.',
+      'offline' => 'Không có kết nối mạng để hỏi AI.',
+      'auth_error' => 'Khóa AI không hợp lệ hoặc đã hết hạn.',
+      'demo_mode' => 'Tạm tắt AI khi dùng chế độ dùng thử.',
+      _ => 'Hiện chưa kết nối được AI.',
+    };
+    return '$prefix Số liệu nhanh trên máy: tháng này thu ${_fmt(f.monthIncome)} $cur, chi ${_fmt(f.monthSpent)} $cur, hôm nay chi ${_fmt(f.todaySpent)} $cur.';
   }
 
   List<String> _summarizeToolDataBriefly(dynamic data) {

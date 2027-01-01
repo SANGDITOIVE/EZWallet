@@ -42,6 +42,9 @@ String _isoDate(DateTime d) {
   return '$y-$m-$day';
 }
 
+String _ddMmDate(DateTime d) =>
+    '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+
 double _round2(double v) => (v * 100).roundToDouble() / 100.0;
 
 class DailyBriefFacts {
@@ -60,7 +63,9 @@ class DailyBriefFacts {
   final double todayRemaining;
   final double projectedMonthEndSpend;
   final String statusLevel; // 'ok' | 'warn' | 'over' | 'no_budget'
+  final List<Map<String, dynamic>> overdueBills;
   final List<Map<String, dynamic>> upcomingBills7Days;
+  final List<Map<String, dynamic>> duplicateBillGroups;
   final List<Map<String, dynamic>> topCategories;
   final List<Map<String, dynamic>> goalsProgress;
   final Set<String> validTxIds;
@@ -81,7 +86,9 @@ class DailyBriefFacts {
     required this.todayRemaining,
     required this.projectedMonthEndSpend,
     required this.statusLevel,
+    this.overdueBills = const [],
     required this.upcomingBills7Days,
+    this.duplicateBillGroups = const [],
     required this.topCategories,
     required this.goalsProgress,
     required this.validTxIds,
@@ -103,7 +110,9 @@ class DailyBriefFacts {
         'todayRemaining': _round2(todayRemaining),
         'projectedMonthEnd': _round2(projectedMonthEndSpend),
         'status': statusLevel,
+        'overdueBills': overdueBills,
         'upcoming7d': upcomingBills7Days,
+        'duplicateBillGroupsCount': duplicateBillGroups.length,
         'topCats': topCategories,
         'goals': goalsProgress,
       };
@@ -378,31 +387,68 @@ class AiLedgerFactEngine {
       statusLevel = 'ok';
     }
 
-    // Upcoming bills within next 7 days
-    final sevenDaysLater = todayDay.add(const Duration(days: 7, hours: 23, minutes: 59));
-    final upcomingRows = <Map<String, dynamic>>[];
-    final upcomingPool = allTxs
+    // Split unpaid bills into Overdue (< todayDay) and Upcoming (todayDay..+7d).
+    // Never auto-delete suspected duplicates; surface them in duplicateBillGroups.
+    final sevenDaysLater =
+        todayDay.add(const Duration(days: 7, hours: 23, minutes: 59));
+    final walletsByPk = {for (final w in allWallets.list) w.walletPk: w.name};
+    final unpaidPool = allTxs
         .where((tx) =>
             !tx.paid &&
             !tx.skipPaid &&
             tx.amount < 0 &&
+            tx.categoryFk != '0' &&
             !tx.dateCreated.isAfter(sevenDaysLater))
         .toList()
       ..sort((a, b) => a.dateCreated.compareTo(b.dateCreated));
-    for (final tx in upcomingPool.take(5)) {
+
+    Map<String, dynamic> billToMap(Transaction tx, {required bool overdue}) {
       final converted = tx.amount.abs() *
           _safeRatio(allWallets, tx.walletFk, resolvedSettings);
       validTxIds.add(tx.transactionPk);
-      upcomingRows.add({
+      return {
         'txId': tx.transactionPk,
         'name': tx.name.isNotEmpty
             ? tx.name
             : (catMap[tx.categoryFk]?.name ?? 'Hóa đơn'),
         'date': _isoDate(tx.dateCreated),
+        'displayDate': _ddMmDate(tx.dateCreated),
+        'walletName': walletsByPk[tx.walletFk] ?? tx.walletFk,
         'amount': _round2(converted),
-        'overdue': tx.dateCreated.isBefore(todayDay),
-      });
+        'overdue': overdue,
+      };
     }
+
+    final overdueRows = <Map<String, dynamic>>[];
+    final upcomingRows = <Map<String, dynamic>>[];
+    final dupBuckets = <String, List<Map<String, dynamic>>>{};
+
+    for (final tx in unpaidPool) {
+      final isOverdue = tx.dateCreated.isBefore(todayDay);
+      final row = billToMap(tx, overdue: isOverdue);
+      if (isOverdue) {
+        if (overdueRows.length < 10) overdueRows.add(row);
+      } else {
+        if (upcomingRows.length < 10) upcomingRows.add(row);
+      }
+      final normName = tx.name.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (normName.isNotEmpty) {
+        final roundedAmt = (row['amount'] as num).round();
+        final bucketKey = '$normName|$roundedAmt';
+        dupBuckets.putIfAbsent(bucketKey, () => <Map<String, dynamic>>[]).add(row);
+      }
+    }
+
+    final duplicateBillGroups = <Map<String, dynamic>>[];
+    dupBuckets.forEach((key, items) {
+      if (items.length < 2) return;
+      duplicateBillGroups.add({
+        'groupKey': key,
+        'name': items.first['name'],
+        'amount': items.first['amount'],
+        'items': items,
+      });
+    });
 
     final sortedCats = catTotals.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
@@ -455,7 +501,9 @@ class AiLedgerFactEngine {
       todayRemaining: todayRemaining,
       projectedMonthEndSpend: projectedMonthEnd,
       statusLevel: statusLevel,
+      overdueBills: overdueRows,
       upcomingBills7Days: upcomingRows,
+      duplicateBillGroups: duplicateBillGroups,
       topCategories: topCats,
       goalsProgress: goalsList,
       validTxIds: validTxIds,

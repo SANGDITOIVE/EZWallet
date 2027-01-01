@@ -161,15 +161,16 @@ class AiReconciliationEngine {
         hypotheses.add(
           ReconciliationHypothesis(
             kind: 'wrong_sign',
-            title: 'Nghi ghi sai dấu (+/-): ${_label(tx)}',
-            explanation:
-                'Độ lệch bằng đúng 2 lần giao dịch này. Đảo dấu thu/chi sẽ khớp hoàn toàn.',
+            title: 'Nghi ghi sai thu/chi: ${_label(tx)}',
+            explanation: tx.amount > 0
+                ? 'Độ lệch bằng 2 lần khoản này. Đổi thành chi sẽ khớp.'
+                : 'Độ lệch bằng 2 lần khoản này. Đổi thành thu sẽ khớp.',
             involvedTxPks: [tx.transactionPk],
             confidence: 0.94,
             proposal: AiFixProposal(
               proposalId: 'rec_flip_${tx.transactionPk}',
               actionType: AiFixActionType.flipSign,
-              title: 'Đảo dấu thu/chi',
+              title: tx.amount > 0 ? 'Đổi thành chi' : 'Đổi thành thu',
               description: _label(tx),
               primaryTxPk: tx.transactionPk,
               walletPk: walletPk,

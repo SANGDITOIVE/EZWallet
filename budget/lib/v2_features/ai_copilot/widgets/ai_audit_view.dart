@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_reconciliation_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
@@ -7,12 +8,18 @@ import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.d
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_fix_proposal_executor.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
+import 'package:budget/v2_features/ai_copilot/widgets/ai_fix_preview_sheet.dart';
 import 'package:flutter/material.dart';
 
 class AiAuditView extends StatefulWidget {
   final bool startInReconciliation;
+  final ValueNotifier<bool>? reconcileModeNotifier;
 
-  const AiAuditView({super.key, this.startInReconciliation = false});
+  const AiAuditView({
+    super.key,
+    this.startInReconciliation = false,
+    this.reconcileModeNotifier,
+  });
 
   @override
   State<AiAuditView> createState() => _AiAuditViewState();
@@ -32,18 +39,49 @@ class _AiAuditViewState extends State<AiAuditView> {
   final _actualBalanceCtrl = TextEditingController();
   ReconciliationResult? _recResult;
   AiNarrativeResponse? _recAi;
+  ({String message, Future<void> Function() undo})? _lastUndoAction;
+
+  static const List<AiAuditAnomalyType> _groupOrder = [
+    AiAuditAnomalyType.duplicate,
+    AiAuditAnomalyType.wrongSign,
+    AiAuditAnomalyType.unlinkedTransfer,
+    AiAuditAnomalyType.categoryMismatch,
+    AiAuditAnomalyType.amountOutlier,
+    AiAuditAnomalyType.abnormalRecurring,
+  ];
 
   @override
   void initState() {
     super.initState();
-    _reconcileMode = widget.startInReconciliation;
+    _reconcileMode =
+        widget.reconcileModeNotifier?.value ?? widget.startInReconciliation;
+    widget.reconcileModeNotifier?.addListener(_onModeTrigger);
     _init();
   }
 
   @override
+  void didUpdateWidget(covariant AiAuditView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reconcileModeNotifier != widget.reconcileModeNotifier) {
+      oldWidget.reconcileModeNotifier?.removeListener(_onModeTrigger);
+      widget.reconcileModeNotifier?.addListener(_onModeTrigger);
+      if (widget.reconcileModeNotifier != null) {
+        _reconcileMode = widget.reconcileModeNotifier!.value;
+      }
+    }
+  }
+
+  @override
   void dispose() {
+    widget.reconcileModeNotifier?.removeListener(_onModeTrigger);
     _actualBalanceCtrl.dispose();
     super.dispose();
+  }
+
+  void _onModeTrigger() {
+    final next = widget.reconcileModeNotifier?.value;
+    if (next == null || next == _reconcileMode || !mounted) return;
+    setState(() => _reconcileMode = next);
   }
 
   Future<void> _init() async {
@@ -87,10 +125,12 @@ class _AiAuditViewState extends State<AiAuditView> {
     if (r == null) return;
     setState(() => _aiReviewing = true);
     try {
-      final agent = await AiCopilotStorageRepository(database)
-          .getAgent('tx_auditor');
-      final res = await AiCopilotOrchestrator(db: database)
-          .reviewAuditFindings(report: r, agent: agent);
+      final agent =
+          await AiCopilotStorageRepository(database).getAgent('tx_auditor');
+      final res = await AiCopilotOrchestrator(
+        db: database,
+        prefs: sharedPreferences,
+      ).reviewAuditFindings(report: r, agent: agent);
       if (mounted) setState(() => _aiReview = res);
     } finally {
       if (mounted) setState(() => _aiReviewing = false);
@@ -98,35 +138,33 @@ class _AiAuditViewState extends State<AiAuditView> {
   }
 
   Future<void> _applyFix(AiFixProposal proposal) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(proposal.title),
-        content: Text(proposal.description),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Xác nhận'),
-          ),
-        ],
-      ),
+    final confirmed = await AiFixPreviewSheet.show(
+      context,
+      db: database,
+      proposal: proposal,
     );
-    if (ok != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     final res = await AiFixProposalExecutor(database).execute(proposal);
     if (!mounted) return;
+    if (res.ok && res.undo != null) {
+      setState(() => _lastUndoAction = (message: res.message, undo: res.undo!));
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        duration: const Duration(seconds: 8),
         content: Text(res.message),
         action: res.undo != null
             ? SnackBarAction(
                 label: 'Hoàn tác',
                 onPressed: () async {
                   await res.undo!();
-                  if (mounted) await _runAudit();
+                  if (!mounted) return;
+                  setState(() => _lastUndoAction = null);
+                  if (_reconcileMode) {
+                    await _runReconcile();
+                  } else {
+                    await _runAudit();
+                  }
                 },
               )
             : null,
@@ -169,10 +207,12 @@ class _AiAuditViewState extends State<AiAuditView> {
     if (r == null) return;
     setState(() => _aiReviewing = true);
     try {
-      final agent = await AiCopilotStorageRepository(database)
-          .getAgent('tx_auditor');
-      final res = await AiCopilotOrchestrator(db: database)
-          .reviewReconciliation(result: r, agent: agent);
+      final agent =
+          await AiCopilotStorageRepository(database).getAgent('tx_auditor');
+      final res = await AiCopilotOrchestrator(
+        db: database,
+        prefs: sharedPreferences,
+      ).reviewReconciliation(result: r, agent: agent);
       if (mounted) setState(() => _recAi = res);
     } finally {
       if (mounted) setState(() => _aiReviewing = false);
@@ -180,31 +220,142 @@ class _AiAuditViewState extends State<AiAuditView> {
   }
 
   String _typeLabel(AiAuditAnomalyType t) => switch (t) {
-        AiAuditAnomalyType.duplicate => 'Trùng lặp',
-        AiAuditAnomalyType.unlinkedTransfer => 'Chuyển khoản',
-        AiAuditAnomalyType.wrongSign => 'Sai dấu',
+        AiAuditAnomalyType.duplicate => 'Nghi trùng',
+        AiAuditAnomalyType.unlinkedTransfer => 'Chuyển ví',
+        AiAuditAnomalyType.wrongSign => 'Sai thu/chi',
         AiAuditAnomalyType.categoryMismatch => 'Lệch danh mục',
-        AiAuditAnomalyType.amountOutlier => 'Bất thường',
+        AiAuditAnomalyType.amountOutlier => 'Số tiền lạ',
         AiAuditAnomalyType.abnormalRecurring => 'Định kỳ',
       };
 
   @override
   Widget build(BuildContext context) {
-    final p = AiCopilotPalette.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Kiểm tra 6 nhóm')),
-            ButtonSegment(value: true, label: Text('Đối soát số dư')),
-          ],
-          selected: {_reconcileMode},
-          onSelectionChanged: (s) => setState(() => _reconcileMode = s.first),
+    return AiCopilotThemeScope(
+      child: Builder(
+        builder: (context) {
+          final p = AiCopilotPalette.of(context);
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            children: [
+              SegmentedButton<bool>(
+                style: SegmentedButton.styleFrom(
+                  backgroundColor: p.surface,
+                  foregroundColor: p.textSecondary,
+                  selectedBackgroundColor: p.pillSelectedBg,
+                  selectedForegroundColor: p.pillSelectedFg,
+                  side: BorderSide(color: p.border, width: 0.75),
+                ),
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Soát sổ')),
+                  ButtonSegment(value: true, label: Text('Khớp số dư')),
+                ],
+                selected: {_reconcileMode},
+                onSelectionChanged: (s) {
+                  setState(() => _reconcileMode = s.first);
+                  widget.reconcileModeNotifier?.value = s.first;
+                },
+              ),
+              if (_lastUndoAction != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: p.surfaceElevated,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.border, width: 0.75),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _lastUndoAction!.message,
+                          style: TextStyle(fontSize: 12.5, color: p.textPrimary),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          final undo = _lastUndoAction!.undo;
+                          setState(() => _lastUndoAction = null);
+                          await undo();
+                          if (!mounted) return;
+                          if (_reconcileMode) {
+                            await _runReconcile();
+                          } else {
+                            await _runAudit();
+                          }
+                        },
+                        child: const Text('Hoàn tác'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (!_reconcileMode)
+                ..._buildAuditMode(p)
+              else
+                ..._buildReconcileMode(p),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFindingRow(AiCopilotPalette p, AuditFinding f) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: p.border, width: 0.75),
         ),
-        const SizedBox(height: 12),
-        if (!_reconcileMode) ..._buildAuditMode(p) else ..._buildReconcileMode(p),
-      ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  f.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: p.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                formatAiMoney(f.amount),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: f.amount < 0 ? p.expense : p.income,
+                  fontFeatures: kAiTabularNums,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            f.reason,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, color: p.textSecondary),
+          ),
+          if (f.proposal != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => _applyFix(f.proposal!),
+              child: Text(f.proposal!.title),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -213,22 +364,37 @@ class _AiAuditViewState extends State<AiAuditView> {
     final items = (report?.findings ?? const <AuditFinding>[])
         .where((f) => _filterType == null || f.type == _filterType)
         .toList();
+
+    final grouped = <AiAuditAnomalyType, List<AuditFinding>>{};
+    for (final f in items) {
+      grouped.putIfAbsent(f.type, () => <AuditFinding>[]).add(f);
+    }
+
     return [
       Row(
         children: [
-          for (final d in const [30, 90, 180]) ...[
-            ChoiceChip(
-              label: Text('$d ngày'),
-              selected: _lookbackDays == d,
-              onSelected: (_) {
-                setState(() => _lookbackDays = d);
-                _runAudit();
-              },
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final d in const [30, 90, 180]) ...[
+                    AiCopilotPillChip(
+                      label: '$d ngày',
+                      selected: _lookbackDays == d,
+                      onTap: () {
+                        setState(() => _lookbackDays = d);
+                        _runAudit();
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(width: 6),
-          ],
-          const Spacer(),
+          ),
           IconButton(
+            tooltip: 'Làm mới',
             onPressed: _scanning ? null : _runAudit,
             icon: const Icon(Icons.refresh_rounded, size: 20),
           ),
@@ -239,17 +405,17 @@ class _AiAuditViewState extends State<AiAuditView> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            ChoiceChip(
-              label: Text('Tất cả (${report?.findings.length ?? 0})'),
+            AiCopilotPillChip(
+              label: 'Tất cả (${report?.findings.length ?? 0})',
               selected: _filterType == null,
-              onSelected: (_) => setState(() => _filterType = null),
+              onTap: () => setState(() => _filterType = null),
             ),
             const SizedBox(width: 6),
-            for (final t in AiAuditAnomalyType.values) ...[
-              ChoiceChip(
-                label: Text('${_typeLabel(t)} (${report?.countByType(t) ?? 0})'),
+            for (final t in _groupOrder) ...[
+              AiCopilotPillChip(
+                label: '${_typeLabel(t)} (${report?.countByType(t) ?? 0})',
                 selected: _filterType == t,
-                onSelected: (_) => setState(() => _filterType = t),
+                onTap: () => setState(() => _filterType = t),
               ),
               const SizedBox(width: 6),
             ],
@@ -264,13 +430,17 @@ class _AiAuditViewState extends State<AiAuditView> {
             onPressed: _aiReviewing ? null : _askAiAuditReview,
             icon: const Icon(Icons.auto_awesome_outlined, size: 16),
             label: Text(
-              _aiReviewing ? 'Đang phân tích...' : 'Nhờ AI rà soát ưu tiên',
+              _aiReviewing ? 'Đang xem...' : 'Xem gì trước?',
             ),
           ),
         ),
       if (_aiReview != null) ...[
         const SizedBox(height: 8),
-        _NarrativeBox(response: _aiReview!, palette: p),
+        _NarrativeBox(
+          response: _aiReview!,
+          palette: p,
+          onRetry: _askAiAuditReview,
+        ),
       ],
       const SizedBox(height: 10),
       if (_scanning)
@@ -280,69 +450,63 @@ class _AiAuditViewState extends State<AiAuditView> {
         )
       else if (items.isEmpty)
         Container(
-          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: p.surfaceElevated,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(p.cardRadius),
             border: Border.all(color: p.border, width: 0.75),
           ),
-          child: Text(
-            'Chưa phát hiện giao dịch bất thường trong nhóm này.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: p.textSecondary, fontSize: 13),
+          child: AiCopilotEmptyState(
+            assetKey: 'ledger_clean',
+            fallbackIcon: Icons.verified_user_outlined,
+            message: 'Sổ giao dịch hiện chưa có lỗi cần xử lý.',
+            buttonLabel: 'Khớp số dư ví',
+            accentColor: p.income,
+            useFilledButton: false,
+            onPressed: () {
+              setState(() => _reconcileMode = true);
+              widget.reconcileModeNotifier?.value = true;
+            },
           ),
         )
       else
-        for (final f in items) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: p.border, width: 0.75),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        for (final type in _groupOrder)
+          if (grouped.containsKey(type)) ...[
+            const SizedBox(height: 10),
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        f.title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: p.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      formatAiMoney(f.amount),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: f.amount < 0 ? p.expense : p.income,
-                        fontFeatures: kAiTabularNums,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
                 Text(
-                  '${_typeLabel(f.type)} · ${f.walletName} · ${f.reason}',
-                  style: TextStyle(fontSize: 12, color: p.textSecondary),
-                ),
-                if (f.proposal != null) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: () => _applyFix(f.proposal!),
-                    child: Text(f.proposal!.title),
+                  _typeLabel(type),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
                   ),
-                ],
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.warningSoft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${grouped[type]!.length}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: p.warning,
+                      fontFeatures: kAiTabularNums,
+                    ),
+                  ),
+                ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            for (final f in grouped[type]!) _buildFindingRow(p, f),
+          ],
     ];
   }
 
@@ -352,7 +516,7 @@ class _AiAuditViewState extends State<AiAuditView> {
       DropdownButtonFormField<String>(
         value: _selectedWalletPk,
         decoration: const InputDecoration(
-          labelText: 'Chọn ví cần đối soát',
+          labelText: 'Chọn ví cần khớp',
           border: OutlineInputBorder(),
         ),
         items: _wallets
@@ -373,7 +537,7 @@ class _AiAuditViewState extends State<AiAuditView> {
       const SizedBox(height: 10),
       FilledButton(
         onPressed: _scanning ? null : _runReconcile,
-        child: Text(_scanning ? 'Đang đối soát...' : 'Đối soát ngay (0-token)'),
+        child: Text(_scanning ? 'Đang kiểm tra...' : 'Khớp số dư'),
       ),
       if (rec != null) ...[
         const SizedBox(height: 14),
@@ -381,7 +545,7 @@ class _AiAuditViewState extends State<AiAuditView> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: p.surfaceElevated,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(p.smallCardRadius),
             border: Border.all(color: p.border, width: 0.75),
           ),
           child: Column(
@@ -413,7 +577,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                   onPressed: _aiReviewing ? null : _askAiRecReview,
                   icon: const Icon(Icons.auto_awesome_outlined, size: 16),
                   label: Text(
-                    _aiReviewing ? 'Đang hỏi AI...' : 'Nhờ AI giải thích lệch',
+                    _aiReviewing ? 'Đang xem...' : 'Xem nguyên nhân?',
                   ),
                 ),
               ],
@@ -422,7 +586,11 @@ class _AiAuditViewState extends State<AiAuditView> {
         ),
         if (_recAi != null) ...[
           const SizedBox(height: 8),
-          _NarrativeBox(response: _recAi!, palette: p),
+          _NarrativeBox(
+            response: _recAi!,
+            palette: p,
+            onRetry: _askAiRecReview,
+          ),
         ],
         const SizedBox(height: 10),
         for (final h in rec.hypotheses)
@@ -465,16 +633,26 @@ class _AiAuditViewState extends State<AiAuditView> {
 class _NarrativeBox extends StatelessWidget {
   final AiNarrativeResponse response;
   final AiCopilotPalette palette;
+  final VoidCallback? onRetry;
 
-  const _NarrativeBox({required this.response, required this.palette});
+  const _NarrativeBox({
+    required this.response,
+    required this.palette,
+    this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final reason = response.fallbackReason;
+    final needsSettings = reason == 'no_api_key' ||
+        reason == 'ai_disabled' ||
+        reason == 'all_slots_disabled' ||
+        reason == 'auth_error';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(palette.smallCardRadius),
         border: Border.all(color: palette.border, width: 0.75),
       ),
       child: Column(
@@ -508,9 +686,30 @@ class _NarrativeBox extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: palette.accent,
+                color: response.usedAi ? palette.accent : palette.warning,
               ),
             ),
+          ],
+          if (!response.usedAi && reason != null) ...[
+            const SizedBox(height: 8),
+            if (reason == 'offline' && onRetry != null)
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded, size: 15),
+                label: const Text('Thử lại'),
+              )
+            else if (needsSettings)
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const AiAssistantHubPage(),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.key_outlined, size: 15),
+                label: const Text('Mở Cài đặt AI'),
+              ),
           ],
         ],
       ),

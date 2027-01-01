@@ -300,8 +300,8 @@ class DailyBriefService {
     try {
       const androidDetails = AndroidNotificationDetails(
         'ezwallet_ai_daily_brief',
-        'AI Daily Brief',
-        channelDescription: 'Bản tin chi tiêu hằng ngày từ AI Copilot',
+        'Trợ lý hôm nay',
+        channelDescription: 'Bản tin chi tiêu hằng ngày từ Trợ lý',
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       );
@@ -350,8 +350,8 @@ class DailyBriefService {
             ? 'Sáng'
             : cached.slot == 'evening'
                 ? 'Tối'
-                : (cached.usedAi ? 'AI' : '0-token'))
-        : '0-token';
+                : (cached.usedAi ? 'AI' : 'Hôm nay'))
+        : 'Hôm nay';
 
     final String headline = hasSameDayCache
         ? cached.headline

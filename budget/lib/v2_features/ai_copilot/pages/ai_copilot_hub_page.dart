@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
@@ -11,6 +12,7 @@ import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_reposi
 import 'package:budget/v2_features/ai_copilot/services/daily_brief_service.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_agent_editor_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_audit_view.dart';
+import 'package:budget/v2_features/ai_copilot/widgets/ai_bill_duplicate_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_profile_and_schedule_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_purchase_simulator_sheet.dart';
@@ -20,11 +22,10 @@ import 'package:budget/v2_features/plugins/widgets/plugin_guide_sheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:flutter/material.dart';
 
-/// Main 4-tab hub for the official `ai-copilot` feature_module plugin:
-/// - Tab 0: Tổng quan (Daily Brief, anomaly banner, saved reports)
-/// - Tab 1: Hỏi đáp (Multi-agent Q&A with clickable `txId` citations)
-/// - Tab 2: Kiểm toán (6-category audit & Wallet balance reconciliation)
-/// - Tab 3: Tối ưu (Selective filtered summary & savings optimization)
+/// Main 3-tab hub for the official `ai-copilot` ("Trợ lý") plugin:
+/// - Tab 0: Hôm nay ("Còn tiêu được hôm nay" hero card + 2-column assistant grid)
+/// - Tab 1: Trò chuyện (multi-assistant Q&A with clickable `txId` citations)
+/// - Tab 2: Soát sổ (grouped anomaly checks & wallet balance reconciliation)
 class AiCopilotHubPage extends StatefulWidget {
   final bool showBackButton;
   final int initialTab;
@@ -48,6 +49,7 @@ class AiCopilotHubPage extends StatefulWidget {
 class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  late final ValueNotifier<bool> _auditReconcileTrigger;
 
   DailyBriefSnapshot? _brief;
   DailyBriefFacts? _briefFacts;
@@ -61,27 +63,48 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   bool _sending = false;
   bool _refreshingBrief = false;
   bool _sentInitialPrompt = false;
+  bool _loaded = false;
+  bool _wasTabVisible = false;
+  final Set<String> _dismissedBillDupKeys = <String>{};
+  ({String message, Future<void> Function() undo})? _lastBillUndo;
+  String? _lastFallbackReason;
+  String? _lastUserQuestion;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 4,
+      length: 3,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 3),
+      initialIndex: widget.initialTab.clamp(0, 2),
     );
+    _auditReconcileTrigger = ValueNotifier<bool>(widget.startInReconciliation);
     if (widget.initialAgentId != null && widget.initialAgentId!.isNotEmpty) {
       _activeAgentId = widget.initialAgentId!;
     }
     _brief = DailyBriefService.loadCachedBrief();
+    _wasTabVisible = AiCopilotRuntime.instance.isTabVisible;
+    AiCopilotRuntime.instance.state.addListener(_onRuntimeChanged);
     AiCopilotRuntime.instance.dataRevision.addListener(_reloadData);
     WidgetsBinding.instance.addPostFrameCallback((_) => _initLoad());
   }
 
+  void _onRuntimeChanged() {
+    final visible = AiCopilotRuntime.instance.isTabVisible;
+    if (visible && !_wasTabVisible) {
+      _wasTabVisible = true;
+      _initLoad();
+    } else {
+      _wasTabVisible = visible;
+    }
+  }
+
   @override
   void dispose() {
+    AiCopilotRuntime.instance.state.removeListener(_onRuntimeChanged);
     AiCopilotRuntime.instance.dataRevision.removeListener(_reloadData);
     _tabController.dispose();
+    _auditReconcileTrigger.dispose();
     _chatCtrl.dispose();
     super.dispose();
   }
@@ -143,8 +166,11 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         _activeSession = session;
         _messages = messages;
         _brief = brief;
+        _loaded = true;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() => _loaded = true);
+    }
   }
 
   Future<void> _refreshBriefAi() async {
@@ -229,7 +255,10 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
       }
 
       final aw = await _allWallets();
-      final reply = await AiCopilotOrchestrator(db: database).answerQuestion(
+      final reply = await AiCopilotOrchestrator(
+        db: database,
+        prefs: sharedPreferences,
+      ).answerQuestion(
         question: text,
         allWallets: aw,
         agent: agent,
@@ -252,11 +281,40 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         ),
       );
       if (mounted) {
-        setState(() => _messages = [..._messages, assistantMsg]);
+        setState(() {
+          _messages = [..._messages, assistantMsg];
+          _lastFallbackReason = reply.usedAi ? null : reply.fallbackReason;
+          _lastUserQuestion = text;
+        });
       }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Widget _buildAiIssueAction(String? reason) {
+    if (reason == 'offline' && _lastUserQuestion != null) {
+      return OutlinedButton.icon(
+        onPressed: _sending ? null : () => _sendChat(_lastUserQuestion),
+        icon: const Icon(Icons.refresh_rounded, size: 15),
+        label: const Text('Thử lại'),
+      );
+    }
+    if (reason == 'no_api_key' ||
+        reason == 'ai_disabled' ||
+        reason == 'all_slots_disabled' ||
+        reason == 'auth_error') {
+      return OutlinedButton.icon(
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AiAssistantHubPage()),
+          );
+        },
+        icon: const Icon(Icons.key_outlined, size: 15),
+        label: const Text('Mở Cài đặt AI'),
+      );
+    }
+    return const SizedBox.shrink();
   }
 
   Future<void> _openCitationTx(String txId) async {
@@ -274,41 +332,75 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     } catch (_) {}
   }
 
+  String _shortSingleSentence(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final dot = trimmed.indexOf('.');
+    if (dot > 0 && dot < trimmed.length - 1) {
+      return trimmed.substring(0, dot + 1);
+    }
+    return trimmed;
+  }
+
+  void _openAuditTab({required bool reconcileMode}) {
+    _auditReconcileTrigger.value = reconcileMode;
+    _tabController.animateTo(2);
+  }
+
+  Future<void> _openSpendingAnalysis() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const AiSpendingAnalysisPage()),
+    );
+    await _reloadData();
+  }
+
+  Future<void> _openProfileSettings() async {
+    await AiProfileAndScheduleSheet.show(context);
+    await _reloadData();
+  }
+
+  Future<void> _createOrEditAssistant({AiAgentConfig? existing}) async {
+    final saved = await AiAgentEditorSheet.show(context, existing: existing);
+    await _reloadData();
+    if (saved != null && existing == null && mounted) {
+      await _selectAgent(saved.agentId);
+      _tabController.animateTo(1);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = AiCopilotPalette.of(context);
-    return ValueListenableBuilder<AiCopilotRuntimeState>(
-      valueListenable: AiCopilotRuntime.instance.state,
-      builder: (context, runtime, _) {
-        if (!runtime.isTabVisible) {
-          return Scaffold(
-            backgroundColor: p.bg,
-            appBar: AppBar(
-              backgroundColor: p.bg,
-              elevation: 0,
-              scrolledUnderElevation: 0,
-              automaticallyImplyLeading: widget.showBackButton,
-              title: const Text('AI Copilot'),
-            ),
-            body: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.auto_awesome_outlined,
-                      size: 40,
-                      color: p.textSecondary,
+    return AiCopilotThemeScope(
+      child: Builder(
+        builder: (context) {
+          final p = AiCopilotPalette.of(context);
+          return ValueListenableBuilder<AiCopilotRuntimeState>(
+            valueListenable: AiCopilotRuntime.instance.state,
+            builder: (context, runtime, _) {
+              if (!runtime.isTabVisible) {
+                return Scaffold(
+                  backgroundColor: p.bg,
+                  appBar: AppBar(
+                    backgroundColor: p.bg,
+                    elevation: 0,
+                    scrolledUnderElevation: 0,
+                    automaticallyImplyLeading: widget.showBackButton,
+                    title: Text(
+                      'Trợ lý',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: p.textPrimary,
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Plugin AI Copilot chưa được bật hoặc cài đặt.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 15, color: p.textPrimary),
-                    ),
-                    const SizedBox(height: 14),
-                    FilledButton(
+                  ),
+                  body: Center(
+                    child: AiCopilotEmptyState(
+                      assetKey: 'empty_wallet',
+                      fallbackIcon: Icons.auto_awesome_outlined,
+                      message: 'Plugin Trợ lý chưa được bật.',
+                      buttonLabel: 'Mở Kho Plugin',
+                      accentColor: p.accent,
                       onPressed: () {
                         Navigator.of(context).push(
                           MaterialPageRoute(
@@ -316,193 +408,497 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                           ),
                         );
                       },
-                      child: const Text('Mở Kho Plugin'),
+                    ),
+                  ),
+                );
+              }
+
+              return Scaffold(
+                backgroundColor: p.bg,
+                appBar: AppBar(
+                  backgroundColor: p.bg,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  surfaceTintColor: Colors.transparent,
+                  automaticallyImplyLeading: widget.showBackButton,
+                  title: Text(
+                    'Trợ lý',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                  actions: [
+                    IconButton(
+                      tooltip: 'Hướng dẫn sử dụng',
+                      onPressed: () => showPluginUsageGuideSheet(
+                        context,
+                        pluginId: kAiCopilotPluginId,
+                        pluginName: 'Trợ lý',
+                      ),
+                      icon: Icon(Icons.menu_book_outlined, color: p.textPrimary),
+                    ),
+                    IconButton(
+                      tooltip: 'Cài đặt trợ lý',
+                      onPressed: _openProfileSettings,
+                      icon: Icon(Icons.tune_rounded, color: p.textPrimary),
+                    ),
+                  ],
+                  bottom: TabBar(
+                    controller: _tabController,
+                    labelColor: p.textPrimary,
+                    unselectedLabelColor: p.textSecondary,
+                    labelStyle: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: kAiCopilotFontFamily,
+                    ),
+                    unselectedLabelStyle: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                      fontFamily: kAiCopilotFontFamily,
+                    ),
+                    indicatorColor: p.accent,
+                    dividerColor: p.border,
+                    tabs: const [
+                      Tab(text: 'Hôm nay'),
+                      Tab(text: 'Trò chuyện'),
+                      Tab(text: 'Soát sổ'),
+                    ],
+                  ),
+                ),
+                body: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildTodayTab(p),
+                    _buildChatTab(p),
+                    AiAuditView(
+                      startInReconciliation: widget.startInReconciliation,
+                      reconcileModeNotifier: _auditReconcileTrigger,
                     ),
                   ],
                 ),
-              ),
-            ),
+              );
+            },
           );
-        }
-
-        return Scaffold(
-          backgroundColor: p.bg,
-          appBar: AppBar(
-            backgroundColor: p.bg,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            surfaceTintColor: Colors.transparent,
-            automaticallyImplyLeading: widget.showBackButton,
-            title: Text(
-              'AI Copilot',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: p.textPrimary,
-              ),
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Hướng dẫn sử dụng',
-                onPressed: () => showPluginUsageGuideSheet(
-                  context,
-                  pluginId: kAiCopilotPluginId,
-                  pluginName: 'AI Copilot — Trợ lý Tài chính',
-                ),
-                icon: Icon(Icons.menu_book_outlined, color: p.textPrimary),
-              ),
-              IconButton(
-                tooltip: 'Hồ sơ & Lịch trình',
-                onPressed: () async {
-                  await AiProfileAndScheduleSheet.show(context);
-                  await _reloadData();
-                },
-                icon: Icon(Icons.tune_rounded, color: p.textPrimary),
-              ),
-            ],
-            bottom: TabBar(
-              controller: _tabController,
-              labelColor: p.textPrimary,
-              unselectedLabelColor: p.textSecondary,
-              indicatorColor: p.accent,
-              tabs: const [
-                Tab(text: 'Tổng quan'),
-                Tab(text: 'Hỏi đáp'),
-                Tab(text: 'Kiểm toán'),
-                Tab(text: 'Tối ưu'),
-              ],
-            ),
-          ),
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildOverviewTab(p),
-              _buildChatTab(p),
-              AiAuditView(
-                startInReconciliation: widget.startInReconciliation,
-              ),
-              const AiSelectiveSummaryView(),
-            ],
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 
-  Widget _buildOverviewTab(AiCopilotPalette p) {
+  Future<void> _openDuplicateBillGroup(Map<String, dynamic> group) async {
+    final result = await AiBillDuplicateSheet.show(
+      context,
+      db: database,
+      group: group,
+    );
+    if (!mounted || result == null) return;
+    if (result.choice == BillDuplicateChoice.keepBoth) {
+      final key = (group['groupKey'] ?? '').toString();
+      if (key.isNotEmpty) {
+        setState(() => _dismissedBillDupKeys.add(key));
+      }
+      return;
+    }
+    final exec = result.executionResult;
+    if (exec == null) return;
+    if (exec.undo != null) {
+      setState(() => _lastBillUndo = (message: exec.message, undo: exec.undo!));
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(exec.message),
+        action: exec.undo != null
+            ? SnackBarAction(
+                label: 'Hoàn tác',
+                onPressed: () async {
+                  await exec.undo!();
+                  if (!mounted) return;
+                  setState(() => _lastBillUndo = null);
+                  await _reloadData();
+                },
+              )
+            : null,
+      ),
+    );
+    await _reloadData();
+  }
+
+  Widget _buildBillRow(
+    AiCopilotPalette p,
+    Map<String, dynamic> bill, {
+    required bool isOverdue,
+  }) {
+    final dateText = (bill['displayDate'] ?? bill['date'] ?? '').toString();
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: p.border, width: 0.75)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${bill['name']} · $dateText',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: p.textPrimary),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            formatAiCompactMoney((bill['amount'] as num).toDouble()),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isOverdue ? p.warning : p.expense,
+              fontFeatures: kAiTabularNums,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeroCard(AiCopilotPalette p) {
     final facts = _briefFacts;
     final brief = _brief;
-    final pct = (facts?.budgetPercentUsed ?? 0).clamp(0.0, 100.0) / 100.0;
-    final statusColor = switch (facts?.statusLevel) {
+
+    if (!_loaded || facts == null) {
+      return Container(
+        height: 132,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: p.surfaceElevated,
+          borderRadius: BorderRadius.circular(p.cardRadius),
+          border: Border.all(color: p.border, width: 0.75),
+        ),
+        child: const SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+
+    if (!facts.hasBudget) {
+      return Container(
+        decoration: BoxDecoration(
+          color: p.surfaceElevated,
+          borderRadius: BorderRadius.circular(p.cardRadius),
+          border: Border.all(color: p.border, width: 0.75),
+        ),
+        child: AiCopilotEmptyState(
+          assetKey: 'empty_wallet',
+          fallbackIcon: Icons.account_balance_wallet_outlined,
+          message: 'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
+          buttonLabel: 'Cài đặt trợ lý',
+          accentColor: p.info,
+          onPressed: _openProfileSettings,
+        ),
+      );
+    }
+
+    final pct = facts.budgetPercentUsed.clamp(0.0, 100.0) / 100.0;
+    final isOverToday = facts.todayRemaining < 0;
+    final statusColor = switch (facts.statusLevel) {
       'over' => p.expense,
       'warn' => p.warning,
-      'ok' => p.income,
-      _ => p.textSecondary,
+      _ => isOverToday ? p.expense : p.income,
     };
+    final heroAmount = facts.todayRemaining;
+    final shortNote = isOverToday
+        ? 'Đã vượt mức chi an toàn hôm nay.'
+        : (_shortSingleSentence(brief?.advice ?? '').isNotEmpty
+            ? _shortSingleSentence(brief!.advice)
+            : 'Mức mỗi ngày: ${formatAiCompactMoney(facts.safeDailyAllowance)}.');
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 16),
+      decoration: BoxDecoration(
+        color: p.surfaceElevated,
+        borderRadius: BorderRadius.circular(p.cardRadius),
+        border: Border.all(color: p.border, width: 0.75),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Còn tiêu được hôm nay',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.textSecondary,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Làm mới',
+                visualDensity: VisualDensity.compact,
+                onPressed: _refreshingBrief ? null : _refreshBriefAi,
+                icon: _refreshingBrief
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.8,
+                          color: p.textSecondary,
+                        ),
+                      )
+                    : Icon(
+                        Icons.refresh_rounded,
+                        size: 20,
+                        color: p.textSecondary,
+                      ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatAiMoney(heroAmount),
+              style: TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                color: statusColor,
+                fontFeatures: kAiTabularNums,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            shortNote,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, color: p.textSecondary),
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: pct,
+              minHeight: 5,
+              color: statusColor,
+              backgroundColor: p.border,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _HeroStat(
+                  label: 'Đã chi hôm nay',
+                  value: formatAiCompactMoney(facts.todaySpent),
+                  color: p.expense,
+                  palette: p,
+                ),
+              ),
+              Container(width: 0.75, height: 26, color: p.border),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: _HeroStat(
+                    label: 'Còn lại tháng',
+                    value: formatAiCompactMoney(facts.budgetRemaining),
+                    color: facts.budgetRemaining < 0 ? p.expense : p.income,
+                    palette: p,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<_AssistantCardData> _buildAssistantCards(AiCopilotPalette p) {
+    final cards = <_AssistantCardData>[
+      _AssistantCardData(
+        title: 'Soát sổ',
+        subtitle: 'Tìm giao dịch trùng hoặc sai thu chi.',
+        assetKey: 'audit',
+        fallbackIcon: Icons.search_rounded,
+        accentColor: p.assistantAccent(0),
+        tintBg: p.assistantTintBg(0),
+        tintBorder: p.assistantTintBorder(0),
+        badgeText: _anomalyCount > 0 ? '$_anomalyCount cần xem' : null,
+        badgeColor: p.warning,
+        onTap: () => _openAuditTab(reconcileMode: false),
+      ),
+      _AssistantCardData(
+        title: 'Khớp số dư',
+        subtitle: 'So sánh sổ với số dư thực tế ví.',
+        assetKey: 'reconcile',
+        fallbackIcon: Icons.balance_rounded,
+        accentColor: p.assistantAccent(1),
+        tintBg: p.assistantTintBg(1),
+        tintBorder: p.assistantTintBorder(1),
+        onTap: () => _openAuditTab(reconcileMode: true),
+      ),
+      _AssistantCardData(
+        title: 'Có nên mua?',
+        subtitle: 'Ước tính dòng tiền trước khi chốt mua.',
+        assetKey: 'purchase',
+        fallbackIcon: Icons.shopping_bag_outlined,
+        accentColor: p.assistantAccent(2),
+        tintBg: p.assistantTintBg(2),
+        tintBorder: p.assistantTintBorder(2),
+        onTap: () => AiPurchaseSimulatorSheet.show(context),
+      ),
+      _AssistantCardData(
+        title: 'Phân tích chi tiêu',
+        subtitle: 'Xem nhóm chi nổi bật và lưu báo cáo.',
+        assetKey: 'spending',
+        fallbackIcon: Icons.pie_chart_outline_rounded,
+        accentColor: p.assistantAccent(3),
+        tintBg: p.assistantTintBg(3),
+        tintBorder: p.assistantTintBorder(3),
+        onTap: _openSpendingAnalysis,
+      ),
+    ];
+
+    final customAgents = _agents.where((a) => !a.isBuiltIn).toList();
+    for (var i = 0; i < customAgents.length; i++) {
+      final a = customAgents[i];
+      final colorIdx = 4 + i;
+      cards.add(
+        _AssistantCardData(
+          title: a.name,
+          subtitle: a.description.trim().isNotEmpty
+              ? a.description.trim()
+              : 'Trợ lý riêng do bạn tạo.',
+          assetKey: 'custom_${a.agentId}',
+          fallbackIcon: aiAgentIconData(a.iconKey),
+          accentColor: p.assistantAccent(colorIdx),
+          tintBg: p.assistantTintBg(colorIdx),
+          tintBorder: p.assistantTintBorder(colorIdx),
+          onTap: () async {
+            await _selectAgent(a.agentId);
+            if (mounted) _tabController.animateTo(1);
+          },
+          onEdit: () => _createOrEditAssistant(existing: a),
+        ),
+      );
+    }
+
+    cards.add(
+      _AssistantCardData(
+        title: 'Tạo trợ lý',
+        subtitle: 'Tạo trợ lý riêng theo nhu cầu của bạn.',
+        assetKey: 'create_assistant',
+        fallbackIcon: Icons.add_rounded,
+        accentColor: p.textPrimary,
+        tintBg: p.surfaceElevated,
+        tintBorder: p.border,
+        isCreateCard: true,
+        onTap: () => _createOrEditAssistant(),
+      ),
+    );
+    return cards;
+  }
+
+  Widget _buildTodayTab(AiCopilotPalette p) {
+    final facts = _briefFacts;
+    final visibleDupGroups = (facts?.duplicateBillGroups ?? const [])
+        .where((g) => !_dismissedBillDupKeys.contains((g['groupKey'] ?? '').toString()))
+        .toList(growable: false);
+    final cards = _buildAssistantCards(p);
 
     return RefreshIndicator(
       onRefresh: _reloadData,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: p.surfaceElevated,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: p.border, width: 0.75),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        brief?.headline.isNotEmpty == true
-                            ? brief!.headline
-                            : 'Bản tin hôm nay',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: p.textPrimary,
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: _refreshingBrief ? null : _refreshBriefAi,
-                      icon: const Icon(Icons.auto_awesome_outlined, size: 15),
-                      label: Text(
-                        _refreshingBrief ? 'Đang cập nhật' : 'Làm mới AI',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  brief?.advice.isNotEmpty == true
-                      ? brief!.advice
-                      : (facts?.hasBudget == true
-                          ? 'Mức an toàn hôm nay: ${formatAiMoney(facts!.safeDailyAllowance)}'
-                          : 'Đặt ngân sách hoặc hạn mức tháng trong Hồ sơ để nhận gợi ý tiêu hằng ngày.'),
-                  style: TextStyle(fontSize: 12.5, color: p.textSecondary),
-                ),
-                if (facts?.hasBudget == true) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Nên tiêu hôm nay: ${formatAiCompactMoney(facts!.safeDailyAllowance)}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: statusColor,
-                          fontFeatures: kAiTabularNums,
-                        ),
-                      ),
-                      Text(
-                        'Còn lại tháng: ${formatAiCompactMoney(facts.budgetRemaining)}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.textPrimary,
-                          fontFeatures: kAiTabularNums,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    value: pct,
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(999),
-                    color: statusColor,
-                    backgroundColor: p.border,
-                  ),
-                ],
-              ],
+          _buildHeroCard(p),
+          const SizedBox(height: 16),
+          Text(
+            'Trợ lý của bạn',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: p.textPrimary,
             ),
           ),
-          const SizedBox(height: 12),
-          if (_anomalyCount > 0)
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => _tabController.animateTo(2),
-              child: Container(
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final tileWidth = (constraints.maxWidth - 10) / 2;
+              final tileHeight = tileWidth < 165 ? 176.0 : 164.0;
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: cards.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  mainAxisExtent: tileHeight,
+                ),
+                itemBuilder: (context, idx) =>
+                    _AssistantCard(data: cards[idx], palette: p),
+              );
+            },
+          ),
+          if (_lastBillUndo != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: p.surfaceElevated,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.border, width: 0.75),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _lastBillUndo!.message,
+                      style: TextStyle(fontSize: 12.5, color: p.textPrimary),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      final undo = _lastBillUndo!.undo;
+                      setState(() => _lastBillUndo = null);
+                      await undo();
+                      if (mounted) await _reloadData();
+                    },
+                    child: const Text('Hoàn tác'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (visibleDupGroups.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            for (final group in visibleDupGroups)
+              Container(
+                margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: p.surface,
+                  color: p.warningSoft,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: p.warning.withOpacity(0.5), width: 0.75),
+                  border: Border.all(
+                    color: p.warning.withOpacity(0.45),
+                    width: 0.75,
+                  ),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.verified_user_outlined, color: p.warning, size: 18),
+                    Icon(Icons.warning_amber_rounded, color: p.warning, size: 18),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Phát hiện $_anomalyCount mục bất thường cần kiểm tra (0-token)',
+                        'Có ${(group['items'] as List).length} dòng "${group['name']}" nghi trùng.',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -510,35 +906,32 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                         ),
                       ),
                     ),
-                    Icon(Icons.chevron_right_rounded, color: p.textSecondary),
+                    TextButton(
+                      onPressed: () => _openDuplicateBillGroup(group),
+                      child: const Text('Xem & xử lý'),
+                    ),
                   ],
                 ),
               ),
+          ],
+          if (facts != null && facts.overdueBills.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Hóa đơn quá hạn',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: p.expense,
+              ),
             ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => AiPurchaseSimulatorSheet.show(context),
-                  icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                  label: const Text('Có nên mua?'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _tabController.animateTo(2),
-                  icon: const Icon(Icons.balance_rounded, size: 16),
-                  label: const Text('Đối soát ví'),
-                ),
-              ),
-            ],
-          ),
+            const SizedBox(height: 6),
+            for (final bill in facts.overdueBills)
+              _buildBillRow(p, bill, isOverdue: true),
+          ],
           if (facts != null && facts.upcomingBills7Days.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
-              'Hóa đơn sắp tới 7 ngày',
+              'Hóa đơn sắp tới',
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
@@ -547,31 +940,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
             ),
             const SizedBox(height: 6),
             for (final bill in facts.upcomingBills7Days)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: p.border, width: 0.75)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${bill['name']} · ${bill['date']}',
-                        style: TextStyle(fontSize: 13, color: p.textPrimary),
-                      ),
-                    ),
-                    Text(
-                      formatAiCompactMoney((bill['amount'] as num).toDouble()),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: p.expense,
-                        fontFeatures: kAiTabularNums,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              _buildBillRow(p, bill, isOverdue: false),
           ],
           if (_reports.isNotEmpty) ...[
             const SizedBox(height: 16),
@@ -635,39 +1004,36 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     );
   }
 
+  String _displayAgentChipLabel(AiAgentConfig a) {
+    if (a.agentId == 'master_copilot') return 'Trợ lý chung';
+    return a.name;
+  }
+
   Widget _buildChatTab(AiCopilotPalette p) {
+    final agentsToShow = _agents.isNotEmpty
+        ? _agents
+        : AiCopilotRuntime.fallbackDefaultAgents();
+
     return Column(
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
           child: Row(
             children: [
-              for (final a in _agents) ...[
-                ChoiceChip(
-                  avatar: Icon(aiAgentIconData(a.iconKey), size: 15),
-                  label: Text(a.name),
+              for (final a in agentsToShow) ...[
+                AiCopilotPillChip(
+                  label: _displayAgentChipLabel(a),
+                  icon: aiAgentIconData(a.iconKey),
                   selected: a.agentId == _activeAgentId,
-                  onSelected: (_) => _selectAgent(a.agentId),
+                  onTap: () => _selectAgent(a.agentId),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
               ],
-              ActionChip(
-                avatar: const Icon(Icons.add_rounded, size: 16),
-                label: const Text('Tạo mới'),
-                onPressed: () async {
-                  final created = await AiAgentEditorSheet.show(context);
-                  if (created != null) {
-                    await _reloadData();
-                    await _selectAgent(created.agentId);
-                  }
-                },
-              ),
-              const SizedBox(width: 6),
-              ActionChip(
-                avatar: const Icon(Icons.refresh_rounded, size: 15),
-                label: const Text('Phiên mới'),
-                onPressed: _startNewChat,
+              AiCopilotPillChip(
+                label: 'Cuộc trò chuyện mới',
+                icon: Icons.add_comment_outlined,
+                onTap: _startNewChat,
               ),
             ],
           ),
@@ -676,36 +1042,36 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         Expanded(
           child: _messages.isEmpty
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.chat_bubble_outline_rounded,
-                          size: 32,
-                          color: p.textSecondary,
+                        AiCopilotEmptyState(
+                          assetKey: 'empty_wallet',
+                          fallbackIcon: Icons.chat_bubble_outline_rounded,
+                          message:
+                              'Hỏi nhanh về chi tiêu, ví, ngân sách hoặc mục tiêu.',
+                          buttonLabel: 'Xem chi tiêu hôm nay',
+                          accentColor: p.info,
+                          padding: 4,
+                          onPressed: () =>
+                              _sendChat('Hôm nay còn tiêu được bao nhiêu?'),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Hỏi bất cứ điều gì về thu chi, ngân sách, ví, mục tiêu hoặc danh mục cổ phiếu.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, color: p.textSecondary),
-                        ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         Wrap(
                           spacing: 8,
-                          runSpacing: 6,
+                          runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
                             for (final q in const [
-                              'Tháng này tôi tiêu nhiều nhất vào gì?',
-                              'Hôm nay nên tiêu bao nhiêu?',
-                              'Còn hóa đơn nào sắp đến hạn?',
+                              'Chào bạn',
+                              'Tháng này tiêu nhiều nhất gì?',
+                              'Hóa đơn sắp đến hạn?',
                             ])
-                              ActionChip(
-                                label: Text(q),
-                                onPressed: () => _sendChat(q),
+                              AiCopilotPillChip(
+                                label: q,
+                                onTap: () => _sendChat(q),
                               ),
                           ],
                         ),
@@ -719,6 +1085,11 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                   itemBuilder: (context, idx) {
                     final m = _messages[idx];
                     final isUser = m.role == 'user';
+                    final isLatest = idx == _messages.length - 1;
+                    final fallbackReason = _lastFallbackReason ??
+                        AiCopilotOrchestrator.diagnoseClientIssue(
+                          sharedPreferences,
+                        );
                     return Align(
                       alignment: isUser
                           ? Alignment.centerRight
@@ -740,7 +1111,8 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                             Text(
                               m.content,
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 13.5,
+                                height: 1.4,
                                 color: isUser ? p.accentFg : p.textPrimary,
                               ),
                             ),
@@ -750,7 +1122,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                                 child: Text(
                                   '• $b',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 12.5,
                                     color: p.textPrimary,
                                   ),
                                 ),
@@ -759,30 +1131,50 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                               const SizedBox(height: 8),
                               Wrap(
                                 spacing: 6,
-                                runSpacing: 4,
+                                runSpacing: 6,
                                 children: m.citations
                                     .map(
-                                      (c) => ActionChip(
-                                        visualDensity: VisualDensity.compact,
-                                        label: Text(c.label),
-                                        onPressed: () => _openCitationTx(c.txId),
+                                      (c) => AiCopilotPillChip(
+                                        label: c.label,
+                                        onTap: () => _openCitationTx(c.txId),
                                       ),
                                     )
                                     .toList(),
                               ),
                             ],
-                            if (!isUser) ...[
-                              const SizedBox(height: 6),
+                            if (!isUser &&
+                                isLatest &&
+                                m.suggestedFollowUps.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: m.suggestedFollowUps
+                                    .map(
+                                      (q) => AiCopilotPillChip(
+                                        label: q,
+                                        onTap: () => _sendChat(q),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ],
+                            if (!isUser && !m.usedAi) ...[
+                              const SizedBox(height: 8),
                               Text(
-                                m.usedAi
-                                    ? 'AI · ${m.tokensUsed} token'
-                                    : '0-token cục bộ',
+                                AiCopilotOrchestrator.fallbackHeadlineForReason(
+                                  isLatest ? fallbackReason : null,
+                                ),
                                 style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: p.textSecondary,
-                                  fontFeatures: kAiTabularNums,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.warning,
                                 ),
                               ),
+                              if (isLatest) ...[
+                                const SizedBox(height: 6),
+                                _buildAiIssueAction(fallbackReason),
+                              ],
                             ],
                           ],
                         ),
@@ -805,7 +1197,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => _sendChat(),
                     decoration: const InputDecoration(
-                      hintText: 'Nhập câu hỏi tài chính...',
+                      hintText: 'Nhập câu hỏi...',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
@@ -827,6 +1219,181 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           ),
         ),
       ],
+    );
+  }
+}
+
+class _HeroStat extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+  final AiCopilotPalette palette;
+
+  const _HeroStat({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: color,
+            fontFeatures: kAiTabularNums,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AssistantCardData {
+  final String title;
+  final String subtitle;
+  final String assetKey;
+  final IconData fallbackIcon;
+  final Color accentColor;
+  final Color tintBg;
+  final Color tintBorder;
+  final String? badgeText;
+  final Color? badgeColor;
+  final bool isCreateCard;
+  final VoidCallback onTap;
+  final VoidCallback? onEdit;
+
+  const _AssistantCardData({
+    required this.title,
+    required this.subtitle,
+    required this.assetKey,
+    required this.fallbackIcon,
+    required this.accentColor,
+    required this.tintBg,
+    required this.tintBorder,
+    this.badgeText,
+    this.badgeColor,
+    this.isCreateCard = false,
+    required this.onTap,
+    this.onEdit,
+  });
+}
+
+class _AssistantCard extends StatelessWidget {
+  final _AssistantCardData data;
+  final AiCopilotPalette palette;
+
+  const _AssistantCard({required this.data, required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: data.isCreateCard ? palette.surface : palette.surfaceElevated,
+      borderRadius: BorderRadius.circular(palette.smallCardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(palette.smallCardRadius),
+        onTap: data.onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(palette.smallCardRadius),
+            border: Border.all(
+              color: data.isCreateCard ? palette.border : data.tintBorder,
+              width: 0.75,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AiCopilotIllustration(
+                    assetKey: data.assetKey,
+                    fallbackIcon: data.fallbackIcon,
+                    accentColor: data.accentColor,
+                    tileBg: data.tintBg,
+                    size: 42,
+                  ),
+                  const Spacer(),
+                  if (data.badgeText != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (data.badgeColor ?? palette.warning)
+                            .withOpacity(palette.isDark ? 0.2 : 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        data.badgeText!,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: data.badgeColor ?? palette.warning,
+                        ),
+                      ),
+                    )
+                  else if (data.onEdit != null)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: data.onEdit,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.edit_outlined,
+                          size: 16,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                data.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: palette.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                data.subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.3,
+                  color: palette.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

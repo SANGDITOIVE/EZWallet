@@ -71,9 +71,9 @@ class AiCopilotSyncPolicy {
   static bool get hideSensitiveNotes {
     try {
       return sharedPreferences.getBool(kAiCopilotPrefHideSensitiveNotes) ??
-          false;
+          true;
     } catch (_) {
-      return false;
+      return true;
     }
   }
 

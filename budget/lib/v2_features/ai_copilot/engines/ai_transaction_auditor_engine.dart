@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
+import 'package:budget/v2_features/charts/v2_accounting_engine.dart';
 import 'package:flutter/foundation.dart';
 
 @immutable
@@ -137,10 +138,151 @@ class AiTransactionAuditorEngine {
     'tiền lãi',
   ];
 
+  static const List<String> _initialBalanceKeywords = [
+    'số dư ban đầu',
+    'so du ban dau',
+    'số dư đầu kỳ',
+    'so du dau ky',
+    'khởi tạo số dư',
+    'khoi tao so du',
+    'điều chỉnh số dư',
+    'dieu chinh so du',
+    'cân bằng số dư',
+    'can bang so du',
+    'initial balance',
+    'opening balance',
+    'starting balance',
+    'balance correction',
+    'updated-total-balance',
+  ];
+
+  static const List<String> _transferKeywords = [
+    'chuyển tiền',
+    'chuyen tien',
+    'chuyển khoản',
+    'chuyen khoan',
+    'chuyển ví',
+    'chuyen vi',
+    'chuyển nội bộ',
+    'chuyen noi bo',
+    'nạp ví',
+    'nap vi',
+    'rút ví',
+    'rut vi',
+    'transfer out',
+    'transfer in',
+    'transferred balance',
+    'internal transfer',
+  ];
+
+  static const List<String> _strongOutgoingExpenseKeywords = [
+    'chuyển tiền cho',
+    'chuyen tien cho',
+    'chuyển khoản cho',
+    'chuyen khoan cho',
+    'ck cho ',
+    'gửi tiền cho',
+    'gui tien cho',
+    'chuyển tiền tới',
+    'chuyen tien toi',
+    'chuyển tiền đến',
+    'chuyen tien den',
+    'biếu ',
+    'bieu ',
+  ];
+
+  static const List<String> _incomingTransferKeywords = [
+    'nhận chuyển tiền',
+    'nhan chuyen tien',
+    'nhận chuyển khoản',
+    'nhan chuyen khoan',
+    'được chuyển',
+    'duoc chuyen',
+    'nhận tiền từ',
+    'nhan tien tu',
+  ];
+
+  static const List<String> _ambiguousAccountPhrases = [
+    'tài khoản thanh toán',
+    'tai khoan thanh toan',
+    'viettel money',
+    'viettelpay',
+  ];
+
   static String _norm(String raw) => raw
       .toLowerCase()
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
+
+  static bool isInitialBalanceOrAdjustment(
+    Transaction tx,
+    TransactionCategory? cat,
+  ) {
+    if (tx.categoryFk == '0') return true;
+    final combined = '${_norm(tx.name)} ${_norm(tx.note)} ${_norm(cat?.name ?? '')}';
+    return _initialBalanceKeywords.any(combined.contains);
+  }
+
+  static bool _mentionsOtherUserWallet(
+    String normalizedCombined,
+    Iterable<String> otherWalletNames,
+  ) {
+    for (final rawName in otherWalletNames) {
+      final normWallet = _norm(rawName);
+      if (normWallet.length < 2) continue;
+      final pattern = RegExp(
+        r'(^|[^a-z0-9\u00C0-\u024F\u1E00-\u1EFF])' +
+            RegExp.escape(normWallet) +
+            r'($|[^a-z0-9\u00C0-\u024F\u1E00-\u1EFF])',
+      );
+      if (pattern.hasMatch(normalizedCombined)) return true;
+    }
+    return false;
+  }
+
+  static bool isTransferTransaction(
+    Transaction tx,
+    TransactionCategory? cat, {
+    Iterable<String> otherWalletNames = const [],
+    bool hasOppositeWalletPair = false,
+  }) {
+    final hasPaired =
+        tx.pairedTransactionFk != null && tx.pairedTransactionFk!.isNotEmpty;
+    if (V2AccountingEngine.classifyIsTransfer(
+      pairedTransactionFk: hasPaired ? tx.pairedTransactionFk : null,
+      budgetFksExclude: tx.budgetFksExclude,
+    )) {
+      return true;
+    }
+    final noteTrimmed = tx.note.trimLeft();
+    if (noteTrimmed.startsWith('[Transfer Out]') ||
+        noteTrimmed.startsWith('[Transfer In]')) {
+      return true;
+    }
+    if (hasOppositeWalletPair) {
+      return true;
+    }
+    final combined = '${_norm(tx.name)} ${_norm(tx.note)} ${_norm(cat?.name ?? '')}';
+    return _transferKeywords.any(combined.contains) &&
+        _mentionsOtherUserWallet(combined, otherWalletNames);
+  }
+
+  static bool _isPairedTransfer(Transaction tx) {
+    final hasPaired =
+        tx.pairedTransactionFk != null && tx.pairedTransactionFk!.isNotEmpty;
+    return V2AccountingEngine.classifyIsTransfer(
+      pairedTransactionFk: hasPaired ? tx.pairedTransactionFk : null,
+      budgetFksExclude: tx.budgetFksExclude,
+    );
+  }
+
+  static String _stripAmbiguousPhrases(String text) {
+    var out = text;
+    for (final phrase in _ambiguousAccountPhrases) {
+      out = out.replaceAll(phrase, ' ');
+    }
+    return out;
+  }
 
   static Future<AuditReport> auditTransactions(
     FinanceDatabase db,
@@ -158,7 +300,10 @@ class AiTransactionAuditorEngine {
 
     final allTxs = await db.select(db.transactions).get();
     final paidTxs = allTxs
-        .where((t) => t.paid && t.categoryFk != '0' && t.amount != 0)
+        .where((t) =>
+            t.paid &&
+            t.amount != 0 &&
+            !isInitialBalanceOrAdjustment(t, catMap[t.categoryFk]))
         .toList()
       ..sort((a, b) => b.dateCreated.compareTo(a.dateCreated));
 
@@ -171,12 +316,13 @@ class AiTransactionAuditorEngine {
     final findings = <AuditFinding>[];
     final validTxIds = <String>{};
 
-    // Build historical statistics from ALL paid transactions.
+    // Build historical statistics from ALL paid non-transfer transactions.
     final merchantCatCounts = <String, Map<String, int>>{};
     final catAmounts = <String, List<double>>{};
     final merchantByMonth = <String, Map<String, List<Transaction>>>{};
 
     for (final tx in paidTxs) {
+      if (_isPairedTransfer(tx)) continue;
       final normName = _norm(tx.name);
       if (normName.isNotEmpty) {
         final counts =
@@ -203,8 +349,10 @@ class AiTransactionAuditorEngine {
     final dupPairs = <String>{};
     for (var i = 0; i < recent.length; i++) {
       final a = recent[i];
+      if (_isPairedTransfer(a)) continue;
       for (var j = i + 1; j < recent.length; j++) {
         final b = recent[j];
+        if (_isPairedTransfer(b)) continue;
         if (a.walletFk != b.walletFk) continue;
         if ((a.amount - b.amount).abs() > 0.01) continue;
         final minsDiff = a.dateCreated.difference(b.dateCreated).inMinutes.abs();
@@ -227,8 +375,8 @@ class AiTransactionAuditorEngine {
               severity: AiAuditSeverity.high,
               title: a.name.isNotEmpty ? a.name : 'Giao dịch nghi trùng lặp',
               reason: minsDiff <= 15
-                  ? 'Cùng ví, cùng số tiền, cách nhau $minsDiff phút.'
-                  : 'Cùng ví, cùng tên và số tiền trong cùng ngày.',
+                  ? 'Cùng ví, cùng số tiền, cách $minsDiff phút.'
+                  : 'Cùng ví, cùng tên và số tiền trong ngày.',
               primaryTxPk: a.transactionPk,
               secondaryTxPk: b.transactionPk,
               amount: a.amount,
@@ -251,6 +399,7 @@ class AiTransactionAuditorEngine {
 
     // 2. UNLINKED TRANSFER detection
     final transferPairs = <String>{};
+    final unlinkedTransferTxPks = <String>{};
     for (var i = 0; i < recent.length; i++) {
       final a = recent[i];
       if (a.pairedTransactionFk != null && a.pairedTransactionFk!.isNotEmpty) {
@@ -268,6 +417,9 @@ class AiTransactionAuditorEngine {
         if (hoursDiff > 24) continue;
         final key = '${a.transactionPk}|${b.transactionPk}';
         if (!transferPairs.add(key)) continue;
+        unlinkedTransferTxPks
+          ..add(a.transactionPk)
+          ..add(b.transactionPk);
         validTxIds
           ..add(a.transactionPk)
           ..add(b.transactionPk);
@@ -276,9 +428,9 @@ class AiTransactionAuditorEngine {
             findingId: 'tr_${a.transactionPk}_${b.transactionPk}',
             type: AiAuditAnomalyType.unlinkedTransfer,
             severity: AiAuditSeverity.medium,
-            title: 'Chuyển khoản chưa ghép cặp',
+            title: 'Chuyển ví chưa ghép',
             reason:
-                'Hai ví "${walletNameMap[a.walletFk] ?? a.walletFk}" và "${walletNameMap[b.walletFk] ?? b.walletFk}" có cùng số tiền trái dấu cách nhau ${hoursDiff}h.',
+                'Cùng số tiền trái dấu giữa hai ví trong $hoursDiff giờ.',
             primaryTxPk: a.transactionPk,
             secondaryTxPk: b.transactionPk,
             amount: a.amount.abs(),
@@ -287,8 +439,8 @@ class AiTransactionAuditorEngine {
             proposal: AiFixProposal(
               proposalId: 'fix_tr_${a.transactionPk}',
               actionType: AiFixActionType.linkTransfer,
-              title: 'Ghép cặp chuyển khoản',
-              description: 'Liên kết 2 giao dịch để không bị tính trùng thu/chi.',
+              title: 'Ghép chuyển ví',
+              description: 'Ghép hai dòng thành một lần chuyển ví.',
               primaryTxPk: a.transactionPk,
               secondaryTxPk: b.transactionPk,
               confidence: 0.90,
@@ -300,20 +452,39 @@ class AiTransactionAuditorEngine {
 
     // 3, 4, 5. Per-transaction checks
     for (final tx in recent) {
+      if (_isPairedTransfer(tx)) continue;
       final cat = catMap[tx.categoryFk];
+      if (isInitialBalanceOrAdjustment(tx, cat)) continue;
       final normName = _norm(tx.name);
       final combinedLower = '${_norm(tx.name)} ${_norm(tx.note)}';
+      final scrubbedForKeywords = _stripAmbiguousPhrases(combinedLower);
       final isRefund = _refundKeywords.any(combinedLower.contains);
-      final hasExpenseKw = _expenseKeywords.any(combinedLower.contains);
-      final hasIncomeKw = _incomeKeywords.any(combinedLower.contains);
+      final hasExpenseKw = _expenseKeywords.any(scrubbedForKeywords.contains);
+      final hasIncomeKw = _incomeKeywords.any(scrubbedForKeywords.contains);
 
-      // 3. WRONG SIGN
-      final wrongPositiveExpense = tx.amount > 0 &&
+      // 3. WRONG SIGN (skip only verified/paired transfers, transfers to own wallets, and initial balances)
+      final otherWalletNames = wallets
+          .where((w) => w.walletPk != tx.walletFk)
+          .map((w) => w.name);
+      final isTransfer = isTransferTransaction(
+        tx,
+        cat,
+        otherWalletNames: otherWalletNames,
+        hasOppositeWalletPair: unlinkedTransferTxPks.contains(tx.transactionPk),
+      );
+      final isIncomingTransfer =
+          _incomingTransferKeywords.any(combinedLower.contains);
+      final hasStrongOutgoingExpense =
+          _strongOutgoingExpenseKeywords.any(scrubbedForKeywords.contains);
+      final wrongPositiveExpense = !isTransfer &&
+          tx.amount > 0 &&
           !isRefund &&
-          (cat?.income != true) &&
-          hasExpenseKw;
-      final wrongNegativeIncome =
-          tx.amount < 0 && (cat?.income == true || hasIncomeKw);
+          !isIncomingTransfer &&
+          !hasIncomeKw &&
+          ((cat?.income != true && hasExpenseKw) || hasStrongOutgoingExpense);
+      final wrongNegativeIncome = !isTransfer &&
+          tx.amount < 0 &&
+          (cat?.income == true || hasIncomeKw);
       if (wrongPositiveExpense || wrongNegativeIncome) {
         validTxIds.add(tx.transactionPk);
         findings.add(
@@ -323,8 +494,8 @@ class AiTransactionAuditorEngine {
             severity: AiAuditSeverity.high,
             title: tx.name.isNotEmpty ? tx.name : (cat?.name ?? 'Sai dấu'),
             reason: wrongPositiveExpense
-                ? 'Khoản giống chi tiêu nhưng đang ghi là thu (+).'
-                : 'Khoản thuộc nhóm thu nhập nhưng đang ghi là chi (-).',
+                ? 'Giống khoản chi nhưng đang ghi là thu.'
+                : 'Thuộc nhóm thu nhưng đang ghi là chi.',
             primaryTxPk: tx.transactionPk,
             amount: tx.amount,
             walletName: walletNameMap[tx.walletFk] ?? tx.walletFk,
@@ -332,10 +503,10 @@ class AiTransactionAuditorEngine {
             proposal: AiFixProposal(
               proposalId: 'fix_sign_${tx.transactionPk}',
               actionType: AiFixActionType.flipSign,
-              title: 'Đảo dấu thu/chi',
+              title: wrongPositiveExpense ? 'Đổi thành chi' : 'Đổi thành thu',
               description: wrongPositiveExpense
-                  ? 'Đổi từ khoản thu (+) sang khoản chi (-).'
-                  : 'Đổi từ khoản chi (-) sang khoản thu (+).',
+                  ? 'Đổi từ khoản thu sang khoản chi.'
+                  : 'Đổi từ khoản chi sang khoản thu.',
               primaryTxPk: tx.transactionPk,
               walletPk: tx.walletFk,
               confidence: 0.88,
@@ -362,7 +533,6 @@ class AiTransactionAuditorEngine {
                 dominantCat != tx.categoryFk &&
                 dominantCount / total >= 0.75) {
               validTxIds.add(tx.transactionPk);
-              final oldName = cat?.name ?? 'Khác';
               final newName = catMap[dominantCat!]?.name ?? dominantCat!;
               findings.add(
                 AuditFinding(
@@ -371,7 +541,7 @@ class AiTransactionAuditorEngine {
                   severity: AiAuditSeverity.low,
                   title: tx.name,
                   reason:
-                      'Đang gắn "$oldName", nhưng $dominantCount/$total lần trước gắn "$newName".',
+                      'Thường gắn "$newName" ($dominantCount/$total lần trước).',
                   primaryTxPk: tx.transactionPk,
                   amount: tx.amount,
                   walletName: walletNameMap[tx.walletFk] ?? tx.walletFk,
@@ -412,8 +582,8 @@ class AiTransactionAuditorEngine {
                     ? tx.name
                     : (cat?.name ?? 'Số tiền bất thường'),
                 reason: extraZero
-                    ? 'Cao gấp ${ratio.toStringAsFixed(1)}x trung vị danh mục — kiểm tra xem có gõ thừa số 0.'
-                    : 'Cao gấp ${ratio.toStringAsFixed(1)}x mức trung vị thông thường của danh mục.',
+                    ? 'Cao gấp ${ratio.toStringAsFixed(1)} lần bình thường, coi chừng thừa số 0.'
+                    : 'Cao gấp ${ratio.toStringAsFixed(1)} lần mức bình thường.',
                 primaryTxPk: tx.transactionPk,
                 amount: tx.amount,
                 walletName: walletNameMap[tx.walletFk] ?? tx.walletFk,
@@ -458,7 +628,7 @@ class AiTransactionAuditorEngine {
               severity: AiAuditSeverity.medium,
               title: '${latest.name} (tăng giá định kỳ)',
               reason:
-                  'Khoản định kỳ tăng ${pct.toStringAsFixed(0)}% so với trung bình các tháng trước.',
+                  'Tăng ${pct.toStringAsFixed(0)}% so với mức trung bình trước đó.',
               primaryTxPk: latest.transactionPk,
               amount: latest.amount,
               walletName: walletNameMap[latest.walletFk] ?? latest.walletFk,
@@ -486,7 +656,7 @@ class AiTransactionAuditorEngine {
               severity: AiAuditSeverity.high,
               title: '${sortedCurrent[0].name} (trừ lặp định kỳ)',
               reason:
-                  'Khoản định kỳ xuất hiện 2 lần trong vòng ${math.max(1, daysGap)} ngày.',
+                  'Xuất hiện 2 lần chỉ cách nhau ${math.max(1, daysGap)} ngày.',
               primaryTxPk: sortedCurrent[0].transactionPk,
               secondaryTxPk: sortedCurrent[1].transactionPk,
               amount: sortedCurrent[0].amount,

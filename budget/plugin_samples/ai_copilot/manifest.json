@@ -1,10 +1,10 @@
 {
   "id": "ai-copilot",
-  "name": "AI Copilot — Trợ lý Tài chính",
-  "version": "1.0.0",
+  "name": "Trợ lý",
+  "version": "1.1.0",
   "kind": "feature_module",
   "entry": "module.json",
-  "description": "Trợ lý AI đa tác tử nhúng sâu: Bản tin sáng/tối & widget 4x2, kiểm toán giao dịch 6 nhóm, đối soát số dư ví, tóm tắt tối ưu chọn lọc và mô phỏng mua sắm.",
+  "description": "Theo dõi mức chi hôm nay, soát sổ, khớp số dư ví, phân tích chi tiêu và hỏi đáp tài chính.",
   "author": "EZWallet",
   "permissions": [
     "storage.own",

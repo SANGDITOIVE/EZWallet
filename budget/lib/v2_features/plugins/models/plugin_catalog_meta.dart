@@ -162,23 +162,23 @@ class PluginCatalogMeta {
     'ai-copilot': PluginCatalogMetaEntry(
       category: PluginStoreCategory.daily,
       fallbackIcon: Icons.auto_awesome_outlined,
-      shortTagline: 'Trợ lý AI đa tác tử: Bản tin ngày, kiểm toán 6 nhóm, đối soát ví & hỏi đáp.',
+      shortTagline: 'Theo dõi mức chi hôm nay, soát sổ, khớp số dư và hỏi đáp.',
       whatChanges: [
-        'Thêm thẻ Bản tin hôm nay trên Trang chủ và widget Android 4×2 (sáng/tối).',
-        'Thêm tab AI Copilot trong Tiện ích mở rộng (kéo-thả được ra thanh menu dưới).',
-        'Thêm nút Kiểm toán & Tối ưu nhanh ở Giao dịch, Biểu đồ, Cổ phiếu và Mục tiêu.',
+        'Thêm thẻ Hôm nay trên Trang chủ và widget Android 4×2 (sáng/tối).',
+        'Thêm mục Trợ lý trong Tiện ích mở rộng (kéo được ra thanh dưới).',
+        'Thêm lối tắt Soát sổ và Phân tích ở Giao dịch, Biểu đồ, Mục tiêu.',
       ],
       usageNote:
-          'Dùng chung API AI đã cấu hình trong Cài đặt (có chế độ 0-token offline dự phòng). Dữ liệu hồ sơ, tác tử, báo cáo và lịch sử chat có công tắc đồng bộ Delta Sync riêng.',
+          'Dùng chung khóa AI trong Cài đặt. Vẫn xem số liệu trên máy khi ngoại tuyến và hỗ trợ đồng bộ với Drive.',
       guide: PluginUsageGuide(
         intro:
-            'AI Copilot phân tích số liệu cục bộ chính xác 0-token trước, chỉ gửi JSON tóm tắt đã ẩn thông tin nhạy cảm tới AI khi bạn yêu cầu.',
+            'Trợ lý tính số liệu ngay trên máy, chỉ gửi thông tin tóm tắt đã ẩn ghi chú khi bạn hỏi AI.',
         steps: [
-          'Cấu hình API AI tại Cài đặt > Trợ lý AI; khi ngoại tuyến hoặc chưa có khóa, mọi tính toán vẫn chạy cục bộ 0-token.',
-          'Mở tab Tổng quan để xem Bản tin hôm nay, ghim widget Android 4×2 và dùng Mô phỏng mua sắm trước khi chốt đơn.',
-          'Vào tab Hỏi đáp để trò chuyện với 6 tác tử tích hợp (hoặc tạo tác tử riêng), kèm trích dẫn giao dịch thật có thể chạm mở.',
-          'Dùng tab Kiểm toán & Đối soát số dư ví để phát hiện 6 nhóm bất thường và sửa lỗi chỉ với 1 chạm (có Hoàn tác).',
-          'Mở tab Tối ưu để tóm tắt có chọn lọc và vào nút Hồ sơ & Lịch trình góc trên để chỉnh giờ bản tin hoặc Delta Sync.',
+          'Thêm khóa AI tại Cài đặt > Trợ lý AI nếu muốn trò chuyện tự do.',
+          'Mở tab Hôm nay để xem mức còn tiêu, hóa đơn và chọn trợ lý cần dùng.',
+          'Vào tab Trò chuyện để hỏi nhanh về chi tiêu, ví, cổ phiếu hoặc mục tiêu.',
+          'Mở tab Soát sổ để tìm lỗi theo nhóm và khớp số dư ví, luôn có xem trước và Hoàn tác.',
+          'Bấm biểu tượng Cài đặt trợ lý góc trên để chỉnh mức chi tối đa hoặc đồng bộ với Drive.',
         ],
       ),
     ),

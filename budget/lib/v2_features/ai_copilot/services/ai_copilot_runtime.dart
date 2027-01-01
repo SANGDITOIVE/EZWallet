@@ -254,13 +254,12 @@ class AiCopilotRuntime {
     return <AiAgentConfig>[
       AiAgentConfig(
         agentId: 'master_copilot',
-        name: 'Trợ lý Tổng EZWallet',
-        description:
-            'Hỏi đáp tự do mọi thông tin thu chi, ngân sách, ví, cổ phiếu, mục tiêu tiết kiệm và nợ.',
+        name: 'Trợ lý chung',
+        description: 'Hỏi đáp thu chi, ví, ngân sách, cổ phiếu, mục tiêu.',
         iconKey: 'sparkles',
         colorHex: '#0075DE',
         instructions:
-            'Bạn là Trợ lý Tài chính Tổng của EZWallet. Trả lời bằng tiếng Việt súc tích, chính xác, dựa trên số liệu thực tế được cung cấp. Tuyệt đối không bịa số tiền hoặc mã giao dịch. Nếu thiếu dữ liệu, hãy nói rõ là không đủ dữ liệu.',
+            'Bạn là Trợ lý Tài chính của EZWallet. Trả lời bằng tiếng Việt súc tích, chính xác, dựa trên số liệu thực tế được cung cấp. Tuyệt đối không bịa số tiền hoặc mã giao dịch. Nếu thiếu dữ liệu, hãy nói rõ là không đủ dữ liệu.',
         allowedModules: kAiCopilotAllModules,
         tone: 'concise',
         tokenSaver: true,
@@ -270,9 +269,8 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'daily_brief_coach',
-        name: 'Cố vấn Chi tiêu Hằng ngày',
-        description:
-            'Phân tích nhịp tiêu hôm nay, gợi ý hạn mức an toàn và cảnh báo ngân sách tháng.',
+        name: 'Nhịp chi hôm nay',
+        description: 'Theo dõi mức tiêu an toàn mỗi ngày và tháng.',
         iconKey: 'calendar',
         colorHex: '#16A34A',
         instructions:
@@ -285,13 +283,12 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'tx_auditor',
-        name: 'Kiểm toán & Đối soát Sổ',
-        description:
-            'Giải thích các giao dịch bất thường 6 nhóm và chênh lệch khi đối soát số dư ví thực tế.',
+        name: 'Soát sổ & Khớp số dư',
+        description: 'Giải thích lỗi sổ sách và chênh lệch ví.',
         iconKey: 'shield',
         colorHex: '#D97706',
         instructions:
-            'Bạn là kiểm toán viên tài chính cá nhân. Chỉ giải thích các bất thường và giả thuyết đối soát đã được tính sẵn từ sổ. Nêu rõ mã giao dịch liên quan và gợi ý bước kiểm tra an toàn.',
+            'Bạn là trợ lý soát sổ tài chính cá nhân. Chỉ giải thích các bất thường và giả thuyết khớp số dư đã được tính sẵn từ sổ. Nêu rõ mã giao dịch liên quan và gợi ý bước kiểm tra an toàn.',
         allowedModules: const ['transactions', 'wallets', 'summary'],
         tone: 'concise',
         tokenSaver: true,
@@ -300,13 +297,12 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'summary_optimizer',
-        name: 'Tối ưu Thu Chi Tháng/Năm',
-        description:
-            'Tóm tắt có chọn lọc theo bộ lọc và đề xuất cách cắt giảm/tối ưu chi tiêu hàng tháng/năm.',
+        name: 'Phân tích chi tiêu',
+        description: 'Xem nhóm chi nổi bật và gợi ý tiết kiệm.',
         iconKey: 'chart',
         colorHex: '#2563EB',
         instructions:
-            'Bạn là chuyên gia tối ưu dòng tiền cá nhân. So sánh kỳ hiện tại với kỳ trước theo đúng số liệu được cung cấp, chỉ ra nhóm chi tăng bất thường hoặc chiếm tỷ trọng cao, rồi đề xuất 2-3 cách tối ưu cụ thể khả thi.',
+            'Bạn là chuyên gia phân tích dòng tiền cá nhân. So sánh kỳ hiện tại với kỳ trước theo đúng số liệu được cung cấp, chỉ ra nhóm chi tăng cao hoặc chiếm tỷ trọng lớn, rồi đề xuất 2-3 cách tiết kiệm khả thi.',
         allowedModules: const ['summary', 'transactions', 'budgets', 'wallets'],
         tone: 'detailed',
         tokenSaver: true,
@@ -315,9 +311,8 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'purchase_advisor',
-        name: 'Cố vấn Quyết định Mua sắm',
-        description:
-            'Đánh giá có nên mua món đồ trả thẳng hay trả góp dựa trên dòng tiền và mục tiêu.',
+        name: 'Có nên mua?',
+        description: 'Ước tính dòng tiền trước khi mua trả thẳng hoặc góp.',
         iconKey: 'bag',
         colorHex: '#9333EA',
         instructions:
@@ -336,9 +331,8 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'portfolio_goals_analyst',
-        name: 'Phân tích Danh mục & Mục tiêu',
-        description:
-            'Đánh giá danh mục cổ phiếu Việt Nam, tiến độ mục tiêu tiết kiệm và các khoản vay/nợ.',
+        name: 'Danh mục & Mục tiêu',
+        description: 'Theo dõi cổ phiếu, mục tiêu tiết kiệm và vay nợ.',
         iconKey: 'trending',
         colorHex: '#0D9488',
         instructions:

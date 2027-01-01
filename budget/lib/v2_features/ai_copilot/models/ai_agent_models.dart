@@ -15,6 +15,7 @@ enum AiFixActionType {
   updateCategory,
   linkTransfer,
   createAdjustment,
+  markBillPaid,
 }
 
 enum AiAuditAnomalyType {
