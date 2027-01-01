@@ -30,6 +30,7 @@ import 'package:budget/v2_features/plugins/services/ginger_cat_unlock_service.da
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_registry_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:budget/v2_features/plugins/widgets/plugin_guide_sheet.dart';
 import 'package:budget/v2_features/plugins/widgets/plugins_bottom_bar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1541,6 +1542,139 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       height: 1.4,
                     ),
                   ),
+                  if (PluginCatalogMeta.forId(entry.id).whatChanges.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'Tiện ích này thêm gì?',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ...PluginCatalogMeta.forId(entry.id).whatChanges.map(
+                          (line) => Padding(
+                            padding: const EdgeInsets.only(bottom: 7),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      color: t.textTertiary,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    line,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: t.textSecondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                  ],
+                  if (PluginCatalogMeta.forId(entry.id).guide != null) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      'Hướng dẫn sử dụng',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: t.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    for (int i = 0;
+                        i < PluginCatalogMeta.forId(entry.id).guide!.steps.length;
+                        i++)
+                      Padding(
+                        padding: EdgeInsets.only(
+                          bottom: i ==
+                                  PluginCatalogMeta.forId(entry.id)
+                                          .guide!
+                                          .steps
+                                          .length -
+                                      1
+                              ? 0
+                              : 7,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 20,
+                              height: 20,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: t.bgElevated,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: t.borderSubtle,
+                                  width: 0.75,
+                                ),
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: t.textPrimary,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                PluginCatalogMeta.forId(entry.id)
+                                    .guide!
+                                    .steps[i],
+                                style: TextStyle(
+                                  fontSize: 12.8,
+                                  color: t.textSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  if (PluginCatalogMeta.forId(entry.id).usageNote != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: t.bgElevated,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: t.borderSubtle, width: 0.75),
+                      ),
+                      child: Text(
+                        PluginCatalogMeta.forId(entry.id).usageNote!,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: t.textSecondary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 12),
                 Text(
@@ -1702,6 +1836,12 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   ),
                 _sheetActionTile(
                   t,
+                  icon: Icons.menu_book_outlined,
+                  label: 'Hướng dẫn sử dụng',
+                  onTap: () => Navigator.of(ctx).pop('guide'),
+                ),
+                _sheetActionTile(
+                  t,
                   icon: Icons.info_outline_rounded,
                   label: 'plugins.info_permissions'.tr(),
                   onTap: () => Navigator.of(ctx).pop('info'),
@@ -1742,6 +1882,18 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         break;
       case 'toggle':
         await _toggleEnabled(plugin, !plugin.enabled);
+        break;
+      case 'guide':
+        String desc = '';
+        try {
+          desc = PluginManifest.fromJsonString(plugin.manifestJson).description;
+        } catch (_) {}
+        await showPluginUsageGuideSheet(
+          context,
+          pluginId: plugin.pluginId,
+          pluginName: plugin.name,
+          description: desc,
+        );
         break;
       case 'info':
         await _showInstalledInfoSheet(plugin);
@@ -1927,6 +2079,131 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         ),
                       ),
                     ),
+                ],
+                if (manifest != null &&
+                    manifest.permissions.isNotEmpty &&
+                    PluginCatalogMeta.forId(plugin.pluginId)
+                        .whatChanges
+                        .isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    'Tiện ích này thêm gì?',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ...PluginCatalogMeta.forId(plugin.pluginId).whatChanges.map(
+                        (line) => Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            '• $line',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: t.textSecondary,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ),
+                ],
+                if (PluginCatalogMeta.forId(plugin.pluginId).guide != null) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    'Hướng dẫn sử dụng',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (int i = 0;
+                      i <
+                          PluginCatalogMeta.forId(plugin.pluginId)
+                              .guide!
+                              .steps
+                              .length;
+                      i++)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: i ==
+                                PluginCatalogMeta.forId(plugin.pluginId)
+                                        .guide!
+                                        .steps
+                                        .length -
+                                    1
+                            ? 0
+                            : 7,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: t.bgElevated,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: t.borderSubtle,
+                                width: 0.75,
+                              ),
+                            ),
+                            child: Text(
+                              '${i + 1}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: t.textPrimary,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              PluginCatalogMeta.forId(plugin.pluginId)
+                                  .guide!
+                                  .steps[i],
+                              style: TextStyle(
+                                fontSize: 12.8,
+                                color: t.textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+                if (manifest != null &&
+                    manifest.permissions.isNotEmpty &&
+                    PluginCatalogMeta.forId(plugin.pluginId).usageNote !=
+                        null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: t.bgElevated,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: t.borderSubtle, width: 0.75),
+                    ),
+                    child: Text(
+                      PluginCatalogMeta.forId(plugin.pluginId).usageNote!,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: t.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
                 ],
                 if (manifest != null && manifest.networkDomains.isNotEmpty) ...[
                   const SizedBox(height: 10),

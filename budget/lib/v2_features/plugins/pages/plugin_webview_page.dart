@@ -7,7 +7,6 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
-import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/services/plugin_ai_bridge_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_host_channel.dart';
@@ -17,6 +16,7 @@ import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_network_proxy.dart';
 import 'package:budget/v2_features/plugins/services/plugin_proposal_service.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:budget/v2_features/plugins/widgets/plugin_guide_sheet.dart';
 import 'package:budget/v2_features/plugins/widgets/plugin_proposal_sheets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -292,162 +292,11 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
   }
 
   Future<void> _showGuideSheet(PluginThemeSnapshot t) async {
-    final guide = PluginCatalogMeta.guideFor(
-      _plugin.pluginId,
+    await showPluginUsageGuideSheet(
+      context,
+      pluginId: _plugin.pluginId,
       pluginName: _plugin.name,
       description: _manifest.description,
-    );
-    final String? artPath = PluginCatalogMeta.artAssetPathOf(_plugin.pluginId);
-    final IconData fallbackIcon =
-        PluginCatalogMeta.fallbackIconOf(_plugin.pluginId);
-
-    Widget iconFallback() => Icon(
-          fallbackIcon,
-          size: 20,
-          color: t.textPrimary,
-        );
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: t.bgElevated2,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: t.bgElevated,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: t.borderSubtle, width: 0.75),
-                      ),
-                      alignment: Alignment.center,
-                      child: artPath != null
-                          ? Image.asset(
-                              artPath,
-                              width: 26,
-                              height: 26,
-                              fit: BoxFit.contain,
-                              color: t.textPrimary,
-                              colorBlendMode: BlendMode.srcIn,
-                              filterQuality: FilterQuality.medium,
-                              errorBuilder: (_, __, ___) => iconFallback(),
-                            )
-                          : iconFallback(),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        _plugin.name,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: t.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  guide.intro,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: t.textSecondary,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Divider(height: 0.75, thickness: 0.75, color: t.borderSubtle),
-                const SizedBox(height: 14),
-                Text(
-                  'Cách sử dụng',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: t.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                for (int i = 0; i < guide.steps.length; i++)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: i == guide.steps.length - 1 ? 0 : 10,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 22,
-                          height: 22,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: t.bgElevated,
-                            shape: BoxShape.circle,
-                            border:
-                                Border.all(color: t.borderSubtle, width: 0.75),
-                          ),
-                          child: Text(
-                            '${i + 1}',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: t.textPrimary,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures()
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            guide.steps[i],
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              color: t.textSecondary,
-                              height: 1.42,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: t.pillBg,
-                      foregroundColor: t.pillFg,
-                      elevation: 0,
-                      shape: const StadiumBorder(),
-                    ),
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text(
-                      'Đã hiểu',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 

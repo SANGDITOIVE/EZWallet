@@ -1,7 +1,7 @@
 {
-  "version": "5.39.0",
-  "build": 2518,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.39.0%2B2518/ezwallet-5.39.0%2B2518.apk",
-  "sha256": "b6fbbf588aa5dd792038b778c6db0f0e4c02445708ca37d079c7451a6a34194f",
-  "changelog": "AI Copilot v5.39.0: Thêm plugin chính thức AI Copilot (tùy chọn cài từ Kho Plugin) — Bản tin chi tiêu sáng/tối + widget 4x2, hỏi đáp đa tác tử tiết kiệm token có trích dẫn giao dịch, kiểm toán 6 nhóm bất thường & đối soát số dư ví 1 chạm, tóm tắt tối ưu chọn lọc và mô phỏng mua sắm."
+  "version": "5.39.1",
+  "build": 2519,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.39.1%2B2519/ezwallet-5.39.1%2B2519.apk",
+  "sha256": "648e02baf0b80fc8f1b9ca70e031291848187876d0189ce0e957805db6a917ed",
+  "changelog": "Thêm hướng dẫn sử dụng, icon 2D tối giản và ảnh minh họa 16:9 cho plugin FinaMap và AI Copilot."
 }

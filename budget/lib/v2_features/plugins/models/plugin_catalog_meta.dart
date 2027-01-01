@@ -151,10 +151,11 @@ class PluginCatalogMeta {
         intro:
             'FinaMap gắn chi tiêu với từng địa điểm thực tế và mở khóa bản đồ ô pixel theo hành trình khám phá của bạn.',
         steps: [
-          'Mở tab FinaMap từ Tiện ích mở rộng hoặc kéo ra thanh menu chính.',
-          'Chạm giữ/kéo ghim trên bản đồ (Drag Pin) hoặc nhập tay khi ngoại tuyến để lưu địa điểm.',
-          'Gắn 1 hoặc nhiều giao dịch đã có vào địa điểm để xem tổng chi gộp đã xác nhận.',
-          'Bật phiên ghi khám phá ở tab Bản đồ và xem tiến độ mở ô theo ngày hoặc 34 tỉnh/TP VN.',
+          'Mở tab FinaMap từ Tiện ích mở rộng (hoặc kéo ra thanh menu chính) và xem 4 mục: Bản đồ, Địa điểm, Cần duyệt, Khám phá.',
+          'Chạm giữ hoặc kéo ghim trên bản đồ (Drag Pin) để lưu địa điểm; hỗ trợ nhập tay khi ngoại tuyến.',
+          'Chia sẻ link trực tiếp từ Google Maps để tự động nhận diện tọa độ chính xác và gắn vào quán.',
+          'Gắn 1 hoặc nhiều giao dịch vào cùng một địa điểm để xem tổng chi gộp đã xác nhận và phát lại hành trình theo ngày.',
+          'Mở Cài đặt FinaMap để quản lý ghi hành trình, tiến độ 34 tỉnh/TP VN, ẩn số tiền hoặc bật/tắt Delta Sync riêng.',
         ],
       ),
     ),
@@ -173,10 +174,11 @@ class PluginCatalogMeta {
         intro:
             'AI Copilot phân tích số liệu cục bộ chính xác 0-token trước, chỉ gửi JSON tóm tắt đã ẩn thông tin nhạy cảm tới AI khi bạn yêu cầu.',
         steps: [
-          'Cấu hình API AI tại Cài đặt > Trợ lý AI (hoặc dùng chế độ 0-token khi ngoại tuyến).',
-          'Mở tab AI Copilot để xem Bản tin ngày, đặt mục tiêu chi tiêu và lịch sáng/tối.',
-          'Dùng Kiểm toán 6 nhóm & Đối soát số dư ví để phát hiện và sửa lỗi chỉ với 1 chạm.',
-          'Chuyển sang Hỏi đáp để trò chuyện với Trợ lý Tổng hoặc tạo tác tử chuyên biệt riêng.',
+          'Cấu hình API AI tại Cài đặt > Trợ lý AI; khi ngoại tuyến hoặc chưa có khóa, mọi tính toán vẫn chạy cục bộ 0-token.',
+          'Mở tab Tổng quan để xem Bản tin hôm nay, ghim widget Android 4×2 và dùng Mô phỏng mua sắm trước khi chốt đơn.',
+          'Vào tab Hỏi đáp để trò chuyện với 6 tác tử tích hợp (hoặc tạo tác tử riêng), kèm trích dẫn giao dịch thật có thể chạm mở.',
+          'Dùng tab Kiểm toán & Đối soát số dư ví để phát hiện 6 nhóm bất thường và sửa lỗi chỉ với 1 chạm (có Hoàn tác).',
+          'Mở tab Tối ưu để tóm tắt có chọn lọc và vào nút Hồ sơ & Lịch trình góc trên để chỉnh giờ bản tin hoặc Delta Sync.',
         ],
       ),
     ),
@@ -345,6 +347,8 @@ class PluginCatalogMeta {
   };
 
   static const Set<String> _artSupportedIds = {
+    'fina-map',
+    'ai-copilot',
     'split-bill-group',
     'compound-fire-planner',
     'impulse-buy-blocker',
@@ -371,6 +375,8 @@ class PluginCatalogMeta {
   };
 
   static const Set<String> _previewSupportedIds = {
+    'fina-map',
+    'ai-copilot',
     'icon-pack-classic-color',
     'icon-pack-material-symbols',
     'icon-pack-pro-3d',
@@ -378,6 +384,17 @@ class PluginCatalogMeta {
     'font-pack-dm-sans',
     'font-pack-metropolis',
     'font-pack-roboto-condensed',
+  };
+
+  static const Set<String> _assetPackIds = {
+    'icon-pack-classic-color',
+    'icon-pack-material-symbols',
+    'icon-pack-pro-3d',
+    'icon-pack-festive-fun',
+    'font-pack-dm-sans',
+    'font-pack-metropolis',
+    'font-pack-roboto-condensed',
+    'decor-ginger-cat',
   };
 
   static PluginCatalogMetaEntry forId(String pluginId) {
@@ -414,8 +431,7 @@ class PluginCatalogMeta {
   }
 
   static bool isAssetPackId(String pluginId) =>
-      _previewSupportedIds.contains(pluginId) ||
-      pluginId == 'decor-ginger-cat';
+      _assetPackIds.contains(pluginId);
 
   static PluginUsageGuide guideFor(
     String pluginId, {

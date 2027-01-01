@@ -207,6 +207,8 @@ void main() {
         'gold-savings-vault',
         'crypto-price-tracker',
         'offline-sandbox-demo',
+        'fina-map',
+        'ai-copilot',
         'unknown-custom-plugin',
       ];
       for (final id in allIds) {
@@ -219,6 +221,29 @@ void main() {
         );
         expect(guide.steps.length, greaterThanOrEqualTo(3),
             reason: 'Expected >=3 steps for $id');
+      }
+
+      for (final id in const ['fina-map', 'ai-copilot']) {
+        final artPath = PluginCatalogMeta.artAssetPathOf(id);
+        expect(artPath, isNotNull, reason: 'Missing art path for $id');
+        expect(
+          File(artPath!).existsSync(),
+          isTrue,
+          reason: 'Missing bundled art asset $artPath',
+        );
+        final previewUrl = PluginCatalogMeta.previewImageUrlOf(id);
+        expect(previewUrl, isNotNull, reason: 'Missing preview URL for $id');
+        expect(previewUrl!, endsWith('/$id.webp'));
+        expect(
+          File('../plugins/previews/$id.webp').existsSync(),
+          isTrue,
+          reason: 'Missing GitHub preview asset for $id',
+        );
+        expect(
+          PluginCatalogMeta.isAssetPackId(id),
+          isFalse,
+          reason: '$id is a feature_module, not an asset pack',
+        );
       }
 
       for (final name in [

@@ -4,6 +4,7 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
+import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
@@ -15,6 +16,7 @@ import 'package:budget/v2_features/ai_copilot/widgets/ai_profile_and_schedule_sh
 import 'package:budget/v2_features/ai_copilot/widgets/ai_purchase_simulator_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_selective_summary_view.dart';
 import 'package:budget/v2_features/plugins/pages/plugins_hub_page.dart';
+import 'package:budget/v2_features/plugins/widgets/plugin_guide_sheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:flutter/material.dart';
 
@@ -340,6 +342,15 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
               ),
             ),
             actions: [
+              IconButton(
+                tooltip: 'Hướng dẫn sử dụng',
+                onPressed: () => showPluginUsageGuideSheet(
+                  context,
+                  pluginId: kAiCopilotPluginId,
+                  pluginName: 'AI Copilot — Trợ lý Tài chính',
+                ),
+                icon: Icon(Icons.menu_book_outlined, color: p.textPrimary),
+              ),
               IconButton(
                 tooltip: 'Hồ sơ & Lịch trình',
                 onPressed: () async {

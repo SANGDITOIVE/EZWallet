@@ -160,6 +160,17 @@ void main() {
     await tester.tap(find.text('Tối ưu'));
     await pumpAsync(tester);
     expect(find.text('Tháng này'), findsOneWidget);
+
+    final guideBtn = find.byTooltip('Hướng dẫn sử dụng');
+    expect(guideBtn, findsOneWidget);
+    await tester.tap(guideBtn);
+    await pumpAsync(tester);
+    expect(find.text('Cách sử dụng'), findsOneWidget);
+    expect(find.text('Đã hiểu'), findsOneWidget);
+    await tester.ensureVisible(find.text('Đã hiểu'));
+    await tester.tap(find.text('Đã hiểu'));
+    await pumpAsync(tester);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpAsync(tester);
   });

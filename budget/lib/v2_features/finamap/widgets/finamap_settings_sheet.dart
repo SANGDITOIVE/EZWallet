@@ -6,6 +6,7 @@ import 'package:budget/v2_features/finamap/services/finamap_storage_repository.d
 import 'package:budget/v2_features/finamap/services/finamap_sync_policy.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:budget/v2_features/plugins/widgets/plugin_guide_sheet.dart';
 import 'package:flutter/material.dart';
 
 class FinaMapSettingsSheet extends StatefulWidget {
@@ -409,6 +410,44 @@ class _FinaMapSettingsSheetState extends State<FinaMapSettingsSheet> {
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: t.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Usage guide shortcut (accessible from all 4 FinaMap tabs).
+              Container(
+                decoration: FinaMapThemeHelper.cardDecoration(t),
+                child: ListTile(
+                  leading: Icon(
+                    EzLucide.bookOpen,
+                    size: 18,
+                    color: t.textPrimary,
+                  ),
+                  title: Text(
+                    'Hướng dẫn sử dụng',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    'Cách ghim địa điểm, cào bản đồ & chia sẻ từ Google Maps',
+                    style: TextStyle(fontSize: 12, color: t.textSecondary),
+                  ),
+                  trailing: Icon(
+                    EzLucide.chevronRight,
+                    size: 16,
+                    color: t.textTertiary,
+                  ),
+                  onTap: () {
+                    final parentContext = context;
+                    showPluginUsageGuideSheet(
+                      parentContext,
+                      pluginId: kFinaMapPluginId,
+                      pluginName: 'FinaMap — Bản đồ Chi tiêu',
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 12),

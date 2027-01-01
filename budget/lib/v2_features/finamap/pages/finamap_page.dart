@@ -30,6 +30,7 @@ import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_top_chrome.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
+import 'package:budget/v2_features/plugins/widgets/plugin_guide_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
@@ -798,6 +799,14 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     }
   }
 
+  void _openGuide() {
+    showPluginUsageGuideSheet(
+      context,
+      pluginId: kFinaMapPluginId,
+      pluginName: 'FinaMap — Bản đồ Chi tiêu',
+    );
+  }
+
   Future<void> _openSettings() async {
     await FinaMapSettingsSheet.show(
       context,
@@ -905,6 +914,13 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
                     tooltip: 'Phát lại hành trình',
                     active: _showReplay,
                     onTap: _toggleReplay,
+                  ),
+                  const SizedBox(height: 8),
+                  _floatingCircleBtn(
+                    t,
+                    icon: EzLucide.bookOpen,
+                    tooltip: 'Hướng dẫn sử dụng',
+                    onTap: _openGuide,
                   ),
                 ],
               ),
