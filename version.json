@@ -1,7 +1,7 @@
 {
   "version": "5.40.0",
   "build": 2521,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.40.0%2B2521/ezwallet-5.40.0.2521.apk",
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.40.0%2B2521/ezwallet-5.40.0%2B2521.apk",
   "sha256": "24b40f8a40d8f35074b32a40250795b4a3dca66c25dcb82b5c06e77798b7b5bf",
   "changelog": "Làm mới toàn diện plugin Trợ lý: bố cục 3 tab (Hôm nay / Trò chuyện / Soát sổ), màu Pro & font Inter, bộ 7 hình kính mờ 3D sáng/tối, sửa lỗi sai dấu chuyển tiền và hoàn tác đồng bộ Drive."
 }
