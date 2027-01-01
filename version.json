@@ -1,7 +1,7 @@
 {
-  "version": "5.41.0",
-  "build": 2522,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.41.0%2B2522/ezwallet-5.41.0%2B2522.apk",
-  "sha256": "264f5c548bdb5504247388374f0f01f45f0fef8b6fb2d2c8b93749f9c43e6883",
-  "changelog": "Nâng cấp Trợ lý v1.2: sửa AI đọc lịch sử các tháng trước, thẻ Trợ lý Trang chủ mới (ảnh nền & icon 3D kính mờ, 3 lối tắt ngang cố định, tùy chỉnh thông tin), tab Hôm nay cân đối (badge chỉ hiện số), tab Trò chuyện 1 pill chọn trợ lý kèm đổi màu nền đồng bộ & lịch sử hội thoại, đổi Soát sổ thành Dữ liệu (Trùng lặp) với 1 thanh lọc & Gợi ý rà soát của trợ lý EZ."
+  "version": "5.42.0",
+  "build": 2523,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.42.0%2B2523/ezwallet-5.42.0%2B2523.apk",
+  "sha256": "e2e00dfaa07dd0642dc92c9dc8b9ae5c85ee60318b0d2c2c6ce85a41dbf8e21e",
+  "changelog": "Bản địa hóa tiếng Anh đầy đủ cho plugin Trợ lý (Assistant): toàn bộ giao diện, thẻ Trang chủ, hộp thoại, kết quả soát lỗi & khớp số dư, mô phỏng Có nên mua?, thông báo, Android widget 4×2, AI prompt/lời chào/kỳ lịch sử và Kho Plugin."
 }
