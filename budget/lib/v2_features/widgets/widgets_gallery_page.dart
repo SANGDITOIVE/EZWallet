@@ -4,6 +4,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/widgets/widget_localization.dart';
 import 'package:budget/v2_features/widgets/widget_snapshot_models.dart';
 import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
@@ -277,8 +278,10 @@ class _WidgetsGalleryPageState extends State<WidgetsGalleryPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                for (final type in EzWidgetType.values
-                    .where((t) => t.sizeGroupKey == sizeKey)) ...[
+                for (final type in EzWidgetType.values.where((t) =>
+                    t.sizeGroupKey == sizeKey &&
+                    (t != EzWidgetType.aiDailyBrief ||
+                        AiCopilotRuntime.instance.isTabVisible))) ...[
                   _GalleryWidgetCard(
                     type: type,
                     theme: _selectedTheme,

@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
 import '../../struct/settings.dart';
+import '../../v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import '../../v2_features/finamap/services/finamap_sync_policy.dart';
 import '../../v2_features/plugins/services/asset_pack_controllers.dart';
 import '../sync/delta_sync_engine.dart';
@@ -211,7 +212,8 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     }
     final pluginStorage = await db.select(db.pluginStorageEntries).get();
     for (final e in pluginStorage) {
-      if (!FinaMapSyncPolicy.shouldSyncPluginStorage(e.pluginId)) continue;
+      if (!FinaMapSyncPolicy.shouldSyncPluginStorage(e.pluginId) ||
+          !AiCopilotSyncPolicy.shouldSyncPluginStorage(e.pluginId)) continue;
       await _appendIfCatalogChanged(
         snapshot: snapshot,
         clock: clock,
@@ -617,7 +619,8 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
       );
     }
     for (final e in await db.select(db.pluginStorageEntries).get()) {
-      if (!FinaMapSyncPolicy.shouldSyncPluginStorage(e.pluginId)) continue;
+      if (!FinaMapSyncPolicy.shouldSyncPluginStorage(e.pluginId) ||
+          !AiCopilotSyncPolicy.shouldSyncPluginStorage(e.pluginId)) continue;
       putUpsert(
         'plugin_storage',
         '${e.pluginId}::${e.storageKey}',
@@ -659,14 +662,20 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
     };
     for (final entry in priorKeys.entries) {
       if (entities.containsKey(entry.key)) continue;
-      // When FinaMap Delta Sync is disabled on this device, NEVER emit delete
-      // tombstones for remote FinaMap entries — preserve them verbatim so other
-      // devices keep their data intact.
-      if (!FinaMapSyncPolicy.isDeltaSyncEnabled &&
+      // When FinaMap or AI Copilot Delta Sync is disabled on this device,
+      // NEVER emit delete tombstones for remote entries — preserve them verbatim
+      // so other devices keep their data intact.
+      final blockedFinaMap = !FinaMapSyncPolicy.isDeltaSyncEnabled &&
           FinaMapSyncPolicy.isFinaMapEntity(
             entry.value.entityType,
             entry.value.entityId,
-          )) {
+          );
+      final blockedAiCopilot = !AiCopilotSyncPolicy.isDeltaSyncEnabled &&
+          AiCopilotSyncPolicy.isAiCopilotEntity(
+            entry.value.entityType,
+            entry.value.entityId,
+          );
+      if (blockedFinaMap || blockedAiCopilot) {
         if (previousRemoteSnapshot != null &&
             previousRemoteSnapshot.entities.containsKey(entry.key)) {
           entities[entry.key] = previousRemoteSnapshot.entities[entry.key]!;
@@ -2275,7 +2284,8 @@ class DriftLocalDeltaStore implements LocalDeltaStore {
             (sep >= 0 ? rec.entityId.substring(sep + 2) : ''))
         .toString();
     if (pluginId.isEmpty || key.isEmpty) return;
-    if (!FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) return;
+    if (!FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId) ||
+        !AiCopilotSyncPolicy.shouldSyncPluginStorage(pluginId)) return;
     if (rec.deleted) {
       await (db.delete(db.pluginStorageEntries)
             ..where(

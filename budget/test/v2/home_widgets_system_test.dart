@@ -138,7 +138,7 @@ void main() {
   group('Android manifest & widget catalog integrity', () {
     test('All 14 widget catalog entries + 4 migrated providers are registered',
         () {
-      expect(EzWidgetType.values.length, 14);
+      expect(EzWidgetType.values.length, 15);
       final manifest =
           File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       for (final type in EzWidgetType.values) {
@@ -146,6 +146,7 @@ void main() {
         expect(manifest, contains(simple),
             reason: 'AndroidManifest missing $simple');
       }
+      expect(manifest, contains('AiDailyBriefWidgetProvider'));
       expect(manifest, contains('NetWorthPlusWidgetProvider'));
       expect(manifest, contains('WidgetConfigActivity'));
       expect(manifest, contains('EzWidgetSystemReceiver'));
@@ -157,7 +158,12 @@ void main() {
           .whereType<File>()
           .where((f) => f.path.endsWith('_widget.xml'))
           .toList();
-      expect(xmlFiles.length, greaterThanOrEqualTo(15));
+      expect(xmlFiles.length, greaterThanOrEqualTo(16));
+      expect(
+        File('android/app/src/main/res/xml/ai_daily_brief_widget.xml')
+            .existsSync(),
+        isTrue,
+      );
       for (final xml in xmlFiles) {
         final content = xml.readAsStringSync();
         expect(content, contains('WidgetConfigActivity'));
@@ -335,10 +341,8 @@ void main() {
 
       expect(find.text('Tiện ích màn hình chính'), findsOneWidget);
       expect(find.text('Material You'), findsNothing);
-      expect(find.text('Pastel Mặc định'), findsOneWidget);
-      expect(find.text('Đồng Vàng'), findsOneWidget);
-      expect(find.text('Ngày Mưa'), findsOneWidget);
-      expect(find.text('Bầu Trời Đêm'), findsOneWidget);
+      expect(find.text('Sáng'), findsOneWidget);
+      expect(find.text('Tối'), findsOneWidget);
 
       // Scroll down to verify size groups & gallery cards build cleanly
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -1200));

@@ -179,6 +179,7 @@ object EzWidgetRemoteViewsHelper {
             EzWidgetType.MONTHLY_TREND -> R.layout.ez_w_monthly_trend
             EzWidgetType.SUBSCRIPTIONS -> R.layout.ez_w_subscriptions
             EzWidgetType.DASHBOARD -> R.layout.ez_w_dashboard
+            EzWidgetType.AI_DAILY_BRIEF -> R.layout.ez_w_ai_daily_brief
         }
 
         val views = RemoteViews(context.packageName, layoutId)
@@ -200,10 +201,11 @@ object EzWidgetRemoteViewsHelper {
             EzWidgetType.MONTHLY_TREND -> bindMonthlyTrend(context, views, palette, snapshot, config, widthDp, heightDp, chartMaxPixels)
             EzWidgetType.SUBSCRIPTIONS -> bindSubscriptions(context, views, palette, snapshot, config, heightDp)
             EzWidgetType.DASHBOARD -> bindDashboard(context, views, palette, snapshot, config, widthDp, heightDp, chartMaxPixels)
+            EzWidgetType.AI_DAILY_BRIEF -> bindAiDailyBrief(views, palette, snapshot, config, heightDp)
         }
 
         if (includePendingIntents) {
-            attachClickIntents(context, views, type, providerClassName, widgetId)
+            attachClickIntents(context, views, type, providerClassName, widgetId, snapshot)
         }
         return views
     }
@@ -213,7 +215,8 @@ object EzWidgetRemoteViewsHelper {
         views: RemoteViews,
         type: EzWidgetType,
         providerClassName: String,
-        widgetId: Int
+        widgetId: Int,
+        snapshot: EzWidgetSnapshot
     ) {
         when (type) {
             EzWidgetType.SHORTCUTS -> {
@@ -254,6 +257,17 @@ object EzWidgetRemoteViewsHelper {
                 views.setOnClickPendingIntent(
                     R.id.ez_dash_qa_history,
                     launchPendingIntent(context, "ezwallet://history", widgetId * 10 + 4)
+                )
+            }
+            EzWidgetType.AI_DAILY_BRIEF -> {
+                val uri = if (snapshot.aiBrief.pluginActive) {
+                    "ezwallet://ai-brief"
+                } else {
+                    "ezwallet://plugins"
+                }
+                views.setOnClickPendingIntent(
+                    R.id.ez_widget_container,
+                    launchPendingIntent(context, uri, widgetId)
                 )
             }
             else -> {
@@ -825,6 +839,75 @@ object EzWidgetRemoteViewsHelper {
                 views.setViewVisibility(rowIds[i], View.GONE)
             }
         }
+    }
+
+    private fun bindAiDailyBrief(
+        views: RemoteViews,
+        palette: EzWidgetPalette,
+        snapshot: EzWidgetSnapshot,
+        config: EzWidgetConfig,
+        heightDp: Int
+    ) {
+        bindHeader(views, snapshot.str("w_ai_brief"), palette)
+        val brief = snapshot.aiBrief
+        if (!brief.pluginActive) {
+            views.setViewVisibility(R.id.ez_ai_slot_pill, View.GONE)
+            bindEmptyState(views, snapshot.str("w_ai_brief_plugin_off"), palette)
+            return
+        }
+        if (brief.slotLabel.isNotBlank()) {
+            views.setViewVisibility(R.id.ez_ai_slot_pill, View.VISIBLE)
+            views.setTextViewText(R.id.ez_ai_slot_pill, brief.slotLabel)
+            views.setTextColor(R.id.ez_ai_slot_pill, palette.chipText)
+            views.setInt(R.id.ez_ai_slot_pill, "setBackgroundResource", pillBgRes(palette.theme))
+        } else {
+            views.setViewVisibility(R.id.ez_ai_slot_pill, View.GONE)
+        }
+        if (!brief.hasBudget) {
+            bindEmptyState(views, snapshot.str("w_ai_brief_empty"), palette)
+            return
+        }
+        showDataBox(views)
+
+        val cardBg = subcardBgRes(palette.theme)
+        views.setInt(R.id.ez_ai_card_today, "setBackgroundResource", cardBg)
+        views.setInt(R.id.ez_ai_card_month, "setBackgroundResource", cardBg)
+
+        val statusColor = when (brief.statusLevel) {
+            "over" -> palette.expense
+            "warn" -> palette.primary
+            else -> palette.income
+        }
+
+        views.setTextViewText(R.id.ez_ai_lbl_today, snapshot.str("w_ai_brief_today_limit"))
+        views.setTextColor(R.id.ez_ai_lbl_today, palette.textSecondary)
+        views.setTextViewText(
+            R.id.ez_ai_val_today,
+            snapshot.maskIfHidden(brief.safeDailyFormatted, config.hideAmounts)
+        )
+        views.setTextColor(R.id.ez_ai_val_today, statusColor)
+
+        views.setTextViewText(R.id.ez_ai_lbl_month, snapshot.str("w_ai_brief_month_left"))
+        views.setTextColor(R.id.ez_ai_lbl_month, palette.textSecondary)
+        views.setTextViewText(
+            R.id.ez_ai_val_month,
+            snapshot.maskIfHidden(brief.monthRemainingFormatted, config.hideAmounts)
+        )
+        views.setTextColor(R.id.ez_ai_val_month, palette.textPrimary)
+
+        views.setTextViewText(R.id.ez_ai_headline, brief.headline)
+        views.setTextColor(R.id.ez_ai_headline, palette.textPrimary)
+        views.setViewVisibility(
+            R.id.ez_ai_headline,
+            if (heightDp < 92 || brief.headline.isBlank()) View.GONE else View.VISIBLE
+        )
+
+        views.setTextViewText(R.id.ez_ai_advice, brief.advice)
+        views.setTextColor(R.id.ez_ai_advice, palette.textSecondary)
+        views.setViewVisibility(
+            R.id.ez_ai_advice,
+            if (heightDp < 106 || brief.advice.isBlank()) View.GONE else View.VISIBLE
+        )
     }
 
     // #14 Dashboard

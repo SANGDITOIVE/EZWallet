@@ -95,6 +95,13 @@ class WidgetLocalization {
       'w_size_4x4': 'Full Dashboard · 4×4',
       'w_got_it': 'Got it',
       'w_shortcut_actions': 'Shortcuts',
+      'w_ai_brief': 'AI Daily Brief',
+      'w_ai_brief_today_limit': 'Safe today',
+      'w_ai_brief_month_left': 'Month left',
+      'w_ai_brief_spent_today': 'Spent today',
+      'w_ai_brief_plugin_off':
+          'AI Copilot plugin is off — Tap to open Plugin Store',
+      'w_ai_brief_empty': 'Set a budget or monthly cap — Tap to configure',
     },
     'vi': {
       'w_add_tx': 'Thêm giao dịch',
@@ -184,6 +191,14 @@ class WidgetLocalization {
       'w_size_4x4': 'Bảng điều khiển · 4×4',
       'w_got_it': 'Đã hiểu',
       'w_shortcut_actions': 'Phím tắt',
+      'w_ai_brief': 'Bản tin AI hằng ngày',
+      'w_ai_brief_today_limit': 'Nên tiêu hôm nay',
+      'w_ai_brief_month_left': 'Còn lại tháng',
+      'w_ai_brief_spent_today': 'Đã chi hôm nay',
+      'w_ai_brief_plugin_off':
+          'Plugin AI Copilot đang tắt — Chạm để mở Kho Plugin',
+      'w_ai_brief_empty':
+          'Đặt ngân sách hoặc hạn mức tháng — Chạm để thiết lập',
     },
   };
 

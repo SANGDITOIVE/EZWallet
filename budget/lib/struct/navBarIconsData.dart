@@ -53,6 +53,14 @@ Map<String, NavBarIconData> getNavBarIconsData() {
       navigationIndexedStackIndex: 20,
       iconSize: 22,
     ),
+    "aiCopilot": NavBarIconData(
+      iconData: Icons.auto_awesome_outlined,
+      label: "AI Copilot",
+      labelShort: "AI",
+      labelLong: "AI Copilot — Trợ lý Tài chính",
+      navigationIndexedStackIndex: 21,
+      iconSize: 22,
+    ),
     "budgets": NavBarIconData(
       iconData: appStateSettings["outlinedIcons"]
           ? Icons.donut_small_outlined

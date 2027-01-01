@@ -69,6 +69,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ezwallet" android:host="addTransaction"/>
                 <data android:scheme="ezwallet" android:host="addTransactionRoute"/>
+                <data android:scheme="ezwallet" android:host="ai-brief"/>
+                <data android:scheme="ezwallet" android:host="plugins"/>
             </intent-filter>
 
             <!-- Specifies an Android theme to apply to this Activity as soon as
@@ -304,6 +306,14 @@
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/dashboard_widget" />
         </receiver>
+        <receiver android:name="AiDailyBriefWidgetProvider"
+            android:exported="true" android:label="@string/widget_label_ai_brief">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/ai_daily_brief_widget" />
+        </receiver>
         <activity
             android:name=".widgets.WidgetConfigActivity"
             android:exported="true"
@@ -328,6 +338,8 @@
                 <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
                 <action android:name="com.sangditoive.ezwallet.ACTION_WIDGET_MIDNIGHT_ROLLOVER" />
+                <action android:name="com.sangditoive.ezwallet.ACTION_AI_BRIEF_MORNING" />
+                <action android:name="com.sangditoive.ezwallet.ACTION_AI_BRIEF_EVENING" />
             </intent-filter>
         </receiver>
         <provider

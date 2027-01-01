@@ -1,7 +1,7 @@
 {
-  "version": "5.38.1",
-  "build": 2517,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.38.1%2B2517/ezwallet-5.38.1%2B2517.apk",
-  "sha256": "33317c9fe9a5367d34f09ece039a4291487069d978600be1cece96a4568882c7",
-  "changelog": "FinaMap v5.38.1: Sửa triệt để lỗi Share link Google Maps nhảy sang tỉnh khác (tra trực tiếp tọa độ ghim chính xác từ ftid/cid qua Google Maps preview/place, dùng link-preview UA, loại bỏ fallback ArcGIS mù không định vị vùng và bỏ mã bưu chính 03000 trong địa chỉ)."
+  "version": "5.39.0",
+  "build": 2518,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.39.0%2B2518/ezwallet-5.39.0.2518.apk",
+  "sha256": "b6fbbf588aa5dd792038b778c6db0f0e4c02445708ca37d079c7451a6a34194f",
+  "changelog": "AI Copilot v5.39.0: Thêm plugin chính thức AI Copilot (tùy chọn cài từ Kho Plugin) — Bản tin chi tiêu sáng/tối + widget 4x2, hỏi đáp đa tác tử tiết kiệm token có trích dẫn giao dịch, kiểm toán 6 nhóm bất thường & đối soát số dư ví 1 chạm, tóm tắt tối ưu chọn lọc và mô phỏng mua sắm."
 }

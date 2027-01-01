@@ -13,6 +13,8 @@ import 'package:budget/widgets/scrollbarWrap.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/transactionsSearchPage.dart';
+import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/widgets/selectedTransactionsAppBar.dart';
 import 'package:budget/widgets/monthSelector.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
@@ -135,6 +137,23 @@ class TransactionsListPageState extends State<TransactionsListPage>
       scrollbar: false,
       showHeaderBottomBorder: MediaQuery.sizeOf(context).height <= 800,
       actions: [
+        ValueListenableBuilder<AiCopilotRuntimeState>(
+          valueListenable: AiCopilotRuntime.instance.state,
+          builder: (context, copilot, _) {
+            if (!copilot.isTabVisible) return const SizedBox.shrink();
+            return IconButton(
+              tooltip: 'Kiểm toán AI',
+              padding: const EdgeInsetsDirectional.all(15 - 8),
+              onPressed: () {
+                pushRoute(
+                  context,
+                  const AiCopilotHubPage(showBackButton: true, initialTab: 2),
+                );
+              },
+              icon: const Icon(Icons.verified_user_outlined, size: 21),
+            );
+          },
+        ),
         IconButton(
           tooltip: "filters".tr(),
           onPressed: () {

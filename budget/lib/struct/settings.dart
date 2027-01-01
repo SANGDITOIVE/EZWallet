@@ -609,7 +609,8 @@ bool _shouldExcludePrefFromBackup(String key) {
   final lower = key.toLowerCase();
   if (lower.startsWith('voice_model_') ||
       lower.contains('sherpa') ||
-      lower.startsWith('finamap_device_')) return true;
+      lower.startsWith('finamap_device_') ||
+      lower.startsWith('ai_copilot_device_')) return true;
   return false;
 }
 

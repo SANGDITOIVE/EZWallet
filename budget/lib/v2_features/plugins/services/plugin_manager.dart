@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
@@ -421,6 +422,7 @@ class PluginManager {
   }) async {
     await AssetPackRuntime.handlePluginUninstalled(pluginId);
     await FinaMapRuntime.instance.handlePluginUninstalled(pluginId);
+    await AiCopilotRuntime.instance.handlePluginUninstalled(pluginId);
     final rootDir = await getRootDir();
     await db.deleteInstalledPlugin(pluginId);
     final pluginDir = Directory(p.join(rootDir.path, pluginId));

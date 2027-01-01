@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../database/tables.dart';
 import '../../struct/databaseGlobal.dart';
 import '../../v2_core/config/feature_flags.dart';
+import '../../v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import '../../v2_features/finamap/services/finamap_sync_policy.dart';
 import '../db/vnd_amount_mapper.dart';
 import 'hlc_clock.dart';
@@ -838,7 +839,8 @@ class V2ChangelogRecorder {
     PluginStorageEntry e, {
     bool notify = true,
   }) async {
-    if (!FinaMapSyncPolicy.shouldSyncPluginStorage(e.pluginId)) {
+    if (!FinaMapSyncPolicy.shouldSyncPluginStorage(e.pluginId) ||
+        !AiCopilotSyncPolicy.shouldSyncPluginStorage(e.pluginId)) {
       return;
     }
     return _appendOp(
@@ -857,7 +859,8 @@ class V2ChangelogRecorder {
     String storageKey, {
     bool notify = true,
   }) async {
-    if (!FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+    if (!FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId) ||
+        !AiCopilotSyncPolicy.shouldSyncPluginStorage(pluginId)) {
       return;
     }
     return recordDelete(

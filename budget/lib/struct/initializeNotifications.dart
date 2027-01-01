@@ -6,6 +6,9 @@ import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/upcomingTransactionsFunctions.dart';
+import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
+import 'package:budget/v2_features/plugins/pages/plugins_hub_page.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/notificationsSettings.dart';
 import 'package:budget/widgets/openPopup.dart';
@@ -82,6 +85,14 @@ Future<bool> runNotificationPayLoads(context) async {
     pushRoute(
       context,
       UpcomingOverdueTransactions(overdueTransactions: null),
+    );
+    return true;
+  } else if (notificationPayload == "ai_daily_brief") {
+    pushRoute(
+      context,
+      AiCopilotRuntime.instance.isTabVisible
+          ? const AiCopilotHubPage(showBackButton: true)
+          : const PluginsHubPage(),
     );
     return true;
   } else if (notificationPayload?.split("?")[0] == "openTransaction") {

@@ -126,6 +126,14 @@ enum EzWidgetType {
     cellsHeight: 4,
     titleKey: 'w_dashboard',
     sizeGroupKey: 'w_size_4x4',
+  ),
+  aiDailyBrief(
+    id: 'ai_daily_brief',
+    providerClass: 'AiDailyBriefWidgetProvider',
+    cellsWidth: 4,
+    cellsHeight: 2,
+    titleKey: 'w_ai_brief',
+    sizeGroupKey: 'w_size_4x2',
   );
 
   final String id;
@@ -485,6 +493,61 @@ class WidgetRecentTxItem {
       };
 }
 
+class WidgetAiBriefData {
+  final bool pluginActive;
+  final bool hasBudget;
+  final String statusLevel; // 'ok' | 'warn' | 'over' | 'no_budget' | 'inactive'
+  final String slotLabel;
+  final String safeDailyFormatted;
+  final String todaySpentFormatted;
+  final String monthRemainingFormatted;
+  final double budgetUsedPct;
+  final String headline;
+  final String advice;
+  final bool usedAi;
+
+  const WidgetAiBriefData({
+    required this.pluginActive,
+    required this.hasBudget,
+    required this.statusLevel,
+    required this.slotLabel,
+    required this.safeDailyFormatted,
+    required this.todaySpentFormatted,
+    required this.monthRemainingFormatted,
+    required this.budgetUsedPct,
+    required this.headline,
+    required this.advice,
+    this.usedAi = false,
+  });
+
+  const WidgetAiBriefData.inactive()
+      : pluginActive = false,
+        hasBudget = false,
+        statusLevel = 'inactive',
+        slotLabel = '',
+        safeDailyFormatted = '₫0',
+        todaySpentFormatted = '₫0',
+        monthRemainingFormatted = '₫0',
+        budgetUsedPct = 0,
+        headline = '',
+        advice = '',
+        usedAi = false;
+
+  Map<String, dynamic> toJson() => {
+        'pluginActive': pluginActive,
+        'hasBudget': hasBudget,
+        'statusLevel': statusLevel,
+        'slotLabel': slotLabel,
+        'safeDailyFormatted': safeDailyFormatted,
+        'todaySpentFormatted': todaySpentFormatted,
+        'monthRemainingFormatted': monthRemainingFormatted,
+        'budgetUsedPct': budgetUsedPct,
+        'headline': headline,
+        'advice': advice,
+        'usedAi': usedAi,
+      };
+}
+
 class WidgetSnapshot {
   final int schemaVersion;
   final int generatedAtMs;
@@ -517,6 +580,7 @@ class WidgetSnapshot {
   final WidgetTrendData trend;
   final List<WidgetUpcomingItem> upcoming;
   final List<WidgetRecentTxItem> recentTransactions;
+  final WidgetAiBriefData aiBrief;
   final Map<String, String> strings;
 
   const WidgetSnapshot({
@@ -547,6 +611,7 @@ class WidgetSnapshot {
     required this.trend,
     required this.upcoming,
     required this.recentTransactions,
+    this.aiBrief = const WidgetAiBriefData.inactive(),
     required this.strings,
   });
 
@@ -579,6 +644,7 @@ class WidgetSnapshot {
         'upcoming': upcoming.map((u) => u.toJson()).toList(),
         'recentTransactions':
             recentTransactions.map((r) => r.toJson()).toList(),
+        'aiBrief': aiBrief.toJson(),
         'strings': strings,
       };
 }

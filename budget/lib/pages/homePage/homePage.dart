@@ -16,6 +16,7 @@ import 'package:budget/pages/homePage/homePageUsername.dart';
 import 'package:budget/pages/homePage/homePageBudgets.dart';
 import 'package:budget/pages/homePage/homePageUpcomingTransactions.dart';
 import 'package:budget/pages/homePage/homePageAllSpendingSummary.dart';
+import 'package:budget/v2_features/ai_copilot/widgets/home_ai_daily_brief_card.dart';
 import 'package:budget/pages/editHomePage.dart';
 import 'package:budget/pages/settingsPage.dart';
 import 'package:budget/pages/homePage/homePageCreditDebts.dart';
@@ -209,6 +210,9 @@ class HomePageState extends State<HomePage> with TickerProviderStateMixin {
     Map<String, Widget?> homePageSections = {
       "wallets": isHomeScreenSectionEnabled(context, "showWalletSwitcher")
           ? HomePageWalletSwitcher()
+          : null,
+      "aiDailyBrief": isHomeScreenSectionEnabled(context, "showAiDailyBrief")
+          ? const HomeAiDailyBriefCard()
           : null,
       "walletsList": isHomeScreenSectionEnabled(context, "showWalletList")
           ? HomePageWalletList()

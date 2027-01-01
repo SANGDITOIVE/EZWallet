@@ -1,7 +1,7 @@
 {
   "payload": {
     "schemaVersion": 1,
-    "generatedAt": "2026-12-28T14:09:25Z",
+    "generatedAt": "2027-01-01T09:45:01Z",
     "revokedPlugins": [],
     "plugins": [
       {
@@ -23,7 +23,7 @@
         "archiveSha256": "eb860006d3e88d8beeab89d88685c9f7d419c23e5b3e4a7cfbe3da7c4f328aa6",
         "packageSha256": "e7277abe1d219356db7e2da9f66e85fc0fccca491b6cafa695ed8cff8b66c5c2",
         "sizeBytes": 13747,
-        "signature": "MEUCIEcG3IMeRdgXTgiWurgXFd+KJN2VWP7lj3H5T0hNEmFoAiEA3ZoPHx1Sxicsjzd/LlrQxMkLhyT9ZyXYXKnLhaFCKGA="
+        "signature": "MEUCIQCqOofsbbIjfahYgtJiF411IIwXV1IGiulN2NEEAyXsSAIgCDZcKsaVc1htq5K2wTzbgBUGblnYhMy3n8ENanXPz3s="
       },
       {
         "id": "compound-fire-planner",
@@ -43,7 +43,7 @@
         "archiveSha256": "6120e221b13349474634a8af425514935f1bd9ff512df251ce0cd1d8264aeff7",
         "packageSha256": "d1d3a18f4761753b37295d4a809c7c27268ccd4e2bcc43fb42624a142a30e7e3",
         "sizeBytes": 9660,
-        "signature": "MEUCIQD4TmLm9zNkKVPV1K5S1hh5GdKMW78jBTl8a8KegK4vWwIgHNC3Ock5Chmjj1fV3Z6tD16EFz/nWGfXj9m+PlvEQw8="
+        "signature": "MEUCIDi+4aHhRYzsvugKcpsBuRe001w/f+/nt3WnYaiCiw63AiEA4I2jCg8scByOSk+6k9bmmdiPg/5RM0yijfoKd8Jfz1w="
       },
       {
         "id": "impulse-buy-blocker",
@@ -64,7 +64,7 @@
         "archiveSha256": "3346067c32b63dafcac8636ec593ae3aa247cac224146b6a6a3a04c584fd8519",
         "packageSha256": "d69d2ff55e3ee1e989d6f6f19fc3de7c0cb25055e9aaca262a35284125a8c2d1",
         "sizeBytes": 9200,
-        "signature": "MEUCIH2icQotjrNmOBezYgGJ37v61HccMPfb7UEyH9ex64YyAiEAud7WPyi7ewzhgJVol647ojnce9NWQoZOkjjBOZUH4Nw="
+        "signature": "MEYCIQDu2FoALV3xwpghlUjC8/+gr2wTX+/gzGoqM/7nznGKNgIhAOJ/xapzIYuB9tPbRDgcjMaaURipbWSFsHbPrrF/wffG"
       },
       {
         "id": "loan-installment-lab",
@@ -85,7 +85,7 @@
         "archiveSha256": "782bcacebeb42ebaf75341039e86bd36c08f2907a74135ebb03eaeb6cea8b5ba",
         "packageSha256": "b7bf6339e6d6d4f23cf05fd335b24e128237bd670cbf830927e9b6716d56cc8a",
         "sizeBytes": 10762,
-        "signature": "MEUCIQDhzyQFQOn/bLQ3AhTbarfdCuX6Y8fLU0+biXWfIpxfGAIgOjxK5kYQE4TvfoyDgFaJGkKNfYR8pTcFeg+z0yI89rs="
+        "signature": "MEQCIAHTX9YYzMUaV0adDAqS2NXeXP6IRoNhTwX7fn9Z3pbYAiATj0bgniwAYdSeH+7TMIZ5scVoDlKs2gt/FKjkHCFzRg=="
       },
       {
         "id": "vn-salary-tax-calc",
@@ -106,7 +106,7 @@
         "archiveSha256": "9f4d021a240d2e5837442734c0be9a58cce9c5c8f8c37056a69136effe37fbcc",
         "packageSha256": "58f91ddb5463e96fefbfc98a862beeed287b7ad295d62a0628ecaaffd5f0bc20",
         "sizeBytes": 7770,
-        "signature": "MEUCICPtX1Do1WAkV6YdePH2PMn3eWMWqQir5jNgD5PG+HVBAiEAoxJoCp4nlyE3Zdmelhkc2Nx2hUYbGH9xoR8wyksO//M="
+        "signature": "MEQCIHumZR3Hh1W1eVTFEHk7/6IL6C3x0zJxVFvpyBl8Lg9fAiAkSNqxME+UgjeNFMrcqmm4x7TfMh/7jbQLYJ4qOAoBXQ=="
       },
       {
         "id": "financial-health-wrapped",
@@ -127,7 +127,7 @@
         "archiveSha256": "8969698b6a551152cc63298f4a070562af1401c645fdff674d7a8a33488ccea0",
         "packageSha256": "0ed257e53944512dfceab0822adddd656fa74a276b8b103bf132689d31068035",
         "sizeBytes": 9523,
-        "signature": "MEUCIDHc0Kl94HvbvK0bgCvBCRH1EiVRzR0j1TWYfEnT/gN8AiEAjO9d8ipHtJamTXnE0ze1XN7oAQ2aqmN8V5yAfmgBZIc="
+        "signature": "MEUCIQDGMWeAgU33qJibzfY5T+Xk+23qNb+51DeaZGFQ+FSXjAIgF7CM0xsmfnV3+xhl4/UNiIS6B6oHkZ0d6kaAVvityIs="
       },
       {
         "id": "vehicle-utility-tracker",
@@ -149,7 +149,7 @@
         "archiveSha256": "280d2a6560c5c21be991d9de57c8ebc451713e36d16a3ad17c49fc946d708e8b",
         "packageSha256": "d8302be2c02c064a926347df60e34b3b7fae4764b6d751bab05f7fcfda4c09bc",
         "sizeBytes": 9686,
-        "signature": "MEQCIDcxgJ1wOsZjsa2Ly4iqOHnCgeQQRleeKnhNuRRaQrnHAiAzjtaM1p6brUONdBE3CmeouqJeUNatc9AX3VwHULL61g=="
+        "signature": "MEUCIFrGLtNBCNmc20EwvEWM/tkpw5r2EvQEaqN99fn7s16MAiEAm3/YYH2NcYwfnEs5zffzZ+hu56xNvN5AIR2bMdxJ6ac="
       },
       {
         "id": "gold-savings-vault",
@@ -173,7 +173,7 @@
         "archiveSha256": "8cf3971ffe165b98e4014a2be8e000a74ad4cacefb64152a33977b816d68e893",
         "packageSha256": "dbfd23e0840f7d9fda57745b732a2abce01ea81dfa60286f612ea7f814a5f0f2",
         "sizeBytes": 9986,
-        "signature": "MEQCIEIF0QeOfRIQTPIBWrA2f/Y3NIP6x2FxEDO3TGoiiYaBAiAfTEW71fvaX1rmnYcOYXXm2ZRRxbuZJfuptl/1mgs1iA=="
+        "signature": "MEYCIQDDk2YrujSI615DkdVVdg0YZQX1iws9qoIHh7yMFW4iEwIhAK6atCjpCLQemcFTh3HjdRrZ5KSvkHcHeG/k5RoDcMUG"
       },
       {
         "id": "crypto-price-tracker",
@@ -195,7 +195,7 @@
         "archiveSha256": "df052ee00d605c6d141eb8681b74d2c98beb5fe514588f9aaa992d87cfef461c",
         "packageSha256": "a5ce3a18ee50ec17b0e59723c7b082c82e38e214693e9b19f9d765607bda226a",
         "sizeBytes": 11332,
-        "signature": "MEUCIQDTyML+zvt7HAF+LthVxWmukPxdy5fsmpFhPVxMDC3ImAIgeMuhC36vy4yPpu+lhzi2XW7bNWw7gcXFtJBePfU7OYQ="
+        "signature": "MEUCIQDCiNN6KE2QGxVlVHQTZnaVXRj6BbujlswhAr+LROT2GgIgZmc0Q3Y0tqymmvZkE4ZB8YugWFDIchl9TbLETkOhNwI="
       },
       {
         "id": "offline-sandbox-demo",
@@ -217,7 +217,7 @@
         "archiveSha256": "09bfd77d5fd1679a46b8a1aa355604c397e13a6780fcda81c9c3f83f72c9284e",
         "packageSha256": "bdd2b9b52f2ca77324123f5c1dd0f35c5e0757753b9c1b083b8b25c686270afe",
         "sizeBytes": 6117,
-        "signature": "MEYCIQDZHOJkWh0hrQg6PKgdTPbIG4fsFf3TQAAbV7GXaq6i8gIhAMuVqmUjO1m0HBqS9ulvBb7WQE+bOBvGfVWYbdhQLYfp"
+        "signature": "MEUCIH0IRqQuZZCpNWhcN+qODDGZ65MWyhA2J8eyhOjUoTkBAiEApcWEPuzBRZXJimsJr8lg3oV1xCz3sxTc2NBZZ23Nats="
       },
       {
         "id": "icon-pack-classic-color",
@@ -232,7 +232,7 @@
         "archiveSha256": "d7d5a21a417e053d4ef23874fc1c97dcc510a7557ba806b2666653d1b6a81390",
         "packageSha256": "5bd35dc02a72ce28ae80d5800e878c0596078cb3a9e2ea5cee05de2ee346b31d",
         "sizeBytes": 1458132,
-        "signature": "MEYCIQCzqUBPu63hAvcQlvjPyC4RfO29ZcgWj3QFnzgAQF+SOAIhAPO3cyfdPiH4ABuZJoGP5SB1fA3lNrbOx2ds88xjAVB5",
+        "signature": "MEUCIQC8cnQcw4JefwI8zMOSDRDAVySPy2Ec6ARn9Ui/CxQCVwIgVngzT17ioWm6Q3MlFdiadPemt9wgNT/Olv/2Msv7wc4=",
         "kind": "icon_pack"
       },
       {
@@ -248,7 +248,7 @@
         "archiveSha256": "c847f3d52ebb9e1e5e7bf862b1a23edccddae8698f368e3c610670fd77755e49",
         "packageSha256": "77a4f8a86829c36738aef2c3fc4dab85d33dbb080060335f2bd9769e7ccd6ee2",
         "sizeBytes": 93765,
-        "signature": "MEUCIQCtlmHntFlGuUgduTb0oSKBoNea8BcUxDDI+TRG2ekeqwIgRO7uGLywwGPjPpM1u8B/OWyAGRupuJ/vhWSTRZ+3bLA=",
+        "signature": "MEUCIE+mOBRVtDaq6eAhZyHXiNsvVo8A56IX4Yb6smkiEk2fAiEA8K5nSdQ7oujr7JUsWnj48zcd/ZCTrdlkOGr6raup/nY=",
         "kind": "icon_pack"
       },
       {
@@ -264,7 +264,7 @@
         "archiveSha256": "6e322df6dc546f5ef74e8d53f0274225c6003bd6195ed3a84dc36617a99d1345",
         "packageSha256": "702a40bb5e75ac9d270b173473f2f61cf5a4c6fd4a3f0d7cde6887dbc09770b6",
         "sizeBytes": 42355,
-        "signature": "MEUCIQC7dfn1YmKFqswSEypeUMbpt0rHihgIxcY+GrHGBqqvZwIgLrtlT5tA6OR9jpTtjCXFwtWmrb1jpGQgnwofFRwQy+0=",
+        "signature": "MEQCIF0dPyi8YWXn39O2dWmxsHKUHPueAwdLWfwOKSnzwl3tAiA+sHA5ObbMvshnEk+2MJ23RfY+GWySMWzFrd7bVyi7DQ==",
         "kind": "icon_pack"
       },
       {
@@ -280,7 +280,7 @@
         "archiveSha256": "2f7cdcc58284995a40b0db922e1026db141ea5371316bbcd36d3982a86dc703f",
         "packageSha256": "dcd6585e4cacb2b192b96e424d5161e2059d44a632ef6d46ac7f800e7ea8e392",
         "sizeBytes": 575290,
-        "signature": "MEYCIQDd45CkBTTGkS1fCCb+b/XvOgf5Zny8T1mAugnw0QMuIAIhAKL1+RKxLcm/B/w9u6M96G26hcN317Bcumyy/TMztgCP",
+        "signature": "MEQCIHHB3MVae5zlEJLhHUJGncHA0N2SxN1Abh41JZlGtPy3AiB1qGq7jqq7eITwmR5lsQzcKy6QFN3F9ohBIqvOzMgIYg==",
         "kind": "icon_pack"
       },
       {
@@ -296,7 +296,7 @@
         "archiveSha256": "eb443bfeeff5c317825b55e7a844a7950bf8be08025642d03ac0fa89c5901f60",
         "packageSha256": "0f7746f0bf48aea554b6732c18925fed44cb5c1edad298c43392bea74d55e6bc",
         "sizeBytes": 266867,
-        "signature": "MEYCIQChh2se3U88wnPWyXmljNrE7Xvq0btsPLJsBU+pGqibUQIhAM0n2VgPZSQRwH+Tum4ii8aE/hEO0++n6mbgtwWce8Ze",
+        "signature": "MEUCIBC74DtOsYtC9nJTRAF4x2wndnOZay87CLI0jRFFdm+UAiEA4Ve4PoIScanuWX0xM+XoSVlLMVZZdQrqcBTvFwAKnA4=",
         "kind": "icon_pack"
       },
       {
@@ -312,7 +312,7 @@
         "archiveSha256": "14024a5e782c48290e27f03d1eebfcf5e643ef6a679963460ff5eead2fb6dc7e",
         "packageSha256": "161a6f27044435bc29183269536caa00b4abd0aa829dc22134d24f600f276cc3",
         "sizeBytes": 78863,
-        "signature": "MEUCIQCP0/GI8TUlJSew4Gxua7aWtL9rQj9OtYLqwz+uG0/DUQIgeay6lYtMTqpyzfpJF6HQkTu63GHiDkw6GoUu6ggld50=",
+        "signature": "MEYCIQCziPIAvUucNOko9DkdyzYJWgb2rQz7eqVyaQRWokdfkQIhANgAMP0by7fVLaOgeMqhyELCbBzBFM4BEivoRNrcF9c4",
         "kind": "font_pack"
       },
       {
@@ -328,7 +328,7 @@
         "archiveSha256": "c10bb2ea25b0da82de2d4c5cb13d949dd182e0bcdbfe2ca50f8ee8ede8cc908d",
         "packageSha256": "d5f5474f7218106d1ac8cfc4cf1b916ba962a063c3176aa8636a7c3c719fc873",
         "sizeBytes": 36618,
-        "signature": "MEUCICYa1jQDQ9JpZIbgD3ADOnCgDnwCF8idj5q8rlBEYUIRAiEAvdQXvEGpYVD8zta3yG7pvZ3fcLHpsmirizyCdNJU2Cs=",
+        "signature": "MEUCIDQtMy1MzLrq5OoH11vA76RCfNg59ggVomGyqBWgXGXIAiEAzIy/IithvcUxb8MJwmcmzcQCsAko1A/+ZUz4Gs5GvwI=",
         "kind": "font_pack"
       },
       {
@@ -344,7 +344,7 @@
         "archiveSha256": "aa789e8d3bdca82e48228f3e9c784c0e866bfdb01a50d6bcee1ef927696ca1df",
         "packageSha256": "e8f7bd21533968a62dba0672f7af8a76c0c9bffeceb11aa4d2b8ed23c517c424",
         "sizeBytes": 174726,
-        "signature": "MEUCIQCFvnE15WK6v6p3PciepwNe3AlQDZewcg5hCOSAA4ycqwIge/9uB0l6/XvfF6pM4B6RvlqQj8VGy6AcIfNfCpqtBcQ=",
+        "signature": "MEUCIADucZZurlquKTiC5i2Ss1OuKYsiAaHKZpk1dCBxcxdsAiEA34L/uH/hPWIdC5YHWQMCeO3+fl0kPUFbMJrnwddzysI=",
         "kind": "font_pack"
       },
       {
@@ -371,10 +371,33 @@
         "archiveSha256": "cc78ec03ad2b109a48d692c14f97ccc74ea92d5b7c311370443e2de5a011f37e",
         "packageSha256": "d2b5dc2f18b363a2ad204081ef8b0552525c4cdf3806d089e81fa79e3ff27acd",
         "sizeBytes": 3462,
-        "signature": "MEUCIHqv28xWBhkeLIm2x4pe43RZbXI3RdgQ5VRbNhMddK3tAiEAvCxnSJEu6F9RekKXsksWhfsHz+3m3wEP6MDGgxyzQXU=",
+        "signature": "MEUCIQCBXP0nw6d9hdqd6/en7LxOpf9eL87ig/CK9XBrDJsAkAIgbR7TEh4n7HzCi9KyFSHIY+ecASlAFcFOqNxj6z+NHj8=",
+        "kind": "feature_module"
+      },
+      {
+        "id": "ai-copilot",
+        "name": "AI Copilot — Trợ lý Tài chính",
+        "version": "1.0.0",
+        "description": "Trợ lý AI đa tác tử nhúng sâu: Bản tin sáng/tối & widget 4x2, kiểm toán giao dịch 6 nhóm, đối soát số dư ví, tóm tắt tối ưu chọn lọc và mô phỏng mua sắm.",
+        "author": "EZWallet",
+        "reviewedAt": "2027-01-01",
+        "permissions": [
+          "ai.invoke",
+          "ledger.draft.create",
+          "ledger.summary.read",
+          "ledger.transactions.read",
+          "storage.own",
+          "theme.read"
+        ],
+        "networkDomains": [],
+        "downloadUrl": "https://raw.githubusercontent.com/SANGDITOIVE/EZWallet/main/plugins/packages/ai-copilot-1.0.0.ezplugin",
+        "archiveSha256": "3e494281ac543a135d06b855aadb6ffe169a18aca53e75a4a496a1977a6a1113",
+        "packageSha256": "d9cc41694494ff7a211a9751123cde4779d08f16cd6f0b962f42b4e93fd708f9",
+        "sizeBytes": 2519,
+        "signature": "MEQCIEDxnYKQJB97AW6JRAzM8hKewVy/oDh29BC0Nc6fRCxWAiBMYrBEgv1YBYdX8PaYZJ3iF3C22jgY4FoE1xRu/GMdtg==",
         "kind": "feature_module"
       }
     ]
   },
-  "signature": "MEUCIQDGVY0qoSPt57fcUPr+WAvPFKQntR/+QMFQucaUxvAH+AIgRhmW/XuPYRndbwzq3sVf+m3IMuOTYhCGdHzCnSv8lJc="
+  "signature": "MEQCIFTJbmd2vYJKdzDjIlYKZW7cfZXfrRbdvnd5Zt0p403kAiARFID9Gz88wBVFciNl/bnjLRheen/e3XRFWS1e2U5G9A=="
 }

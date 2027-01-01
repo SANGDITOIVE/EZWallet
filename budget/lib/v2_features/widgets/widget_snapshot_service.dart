@@ -19,6 +19,7 @@ import 'package:flutter/widgets.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:budget/v2_features/ai_copilot/services/daily_brief_service.dart';
 import 'widget_localization.dart';
 import 'widget_snapshot_models.dart';
 
@@ -744,6 +745,13 @@ class WidgetSnapshotBuilder {
       ),
       upcoming: upcomingList,
       recentTransactions: recentItems,
+      aiBrief: await DailyBriefService.buildWidgetAiBriefData(
+        db,
+        allWallets,
+        settings: resolvedSettings,
+        now: currentNow,
+        moneyFormatter: fmt,
+      ),
       strings: WidgetLocalization.allForLanguage(lang),
     );
   }

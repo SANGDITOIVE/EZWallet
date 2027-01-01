@@ -95,6 +95,18 @@ class AiProviderException implements Exception {
   String toString() => message;
 }
 
+/// A single prior conversation turn passed to [MultiAiClient.postChatJsonCompletion].
+class AiChatTurn {
+  /// `'user'` or `'assistant'`.
+  final String role;
+  final String content;
+
+  const AiChatTurn({
+    required this.role,
+    required this.content,
+  });
+}
+
 class MultiAiJsonResult {
   final Map<String, dynamic> json;
   final AiProviderType provider;
@@ -102,6 +114,7 @@ class MultiAiJsonResult {
   final String model;
   final bool usedFallback;
   final bool usedModelAutoDiscovery;
+  final int tokensUsed;
 
   const MultiAiJsonResult({
     required this.json,
@@ -110,6 +123,7 @@ class MultiAiJsonResult {
     required this.model,
     required this.usedFallback,
     this.usedModelAutoDiscovery = false,
+    this.tokensUsed = 0,
   });
 }
 
@@ -194,6 +208,31 @@ class MultiAiClient {
     return _executeAcrossSlots(
       systemPrompt: systemPrompt,
       userPrompt: userPrompt,
+      history: const [],
+      imageBytes: null,
+      mimeType: null,
+      temperature: temperature,
+      maxTokens: maxTokens,
+    );
+  }
+
+  /// Sends a multi-turn chat JSON completion request across enabled slots in order.
+  Future<MultiAiJsonResult> postChatJsonCompletion({
+    required String systemPrompt,
+    required List<AiChatTurn> history,
+    required String userPrompt,
+    double temperature = 0.2,
+    int maxTokens = 1400,
+  }) async {
+    if (DemoModeManager.isActive) {
+      throw const AiProviderException(
+        'AI chat API calls are disabled while in Demo Mode.',
+      );
+    }
+    return _executeAcrossSlots(
+      systemPrompt: systemPrompt,
+      userPrompt: userPrompt,
+      history: history,
       imageBytes: null,
       mimeType: null,
       temperature: temperature,
@@ -218,6 +257,7 @@ class MultiAiClient {
     return _executeAcrossSlots(
       systemPrompt: systemPrompt,
       userPrompt: userPrompt,
+      history: const [],
       imageBytes: imageBytes,
       mimeType: mimeType,
       temperature: temperature,
@@ -277,6 +317,7 @@ class MultiAiClient {
   Future<MultiAiJsonResult> _executeAcrossSlots({
     required String systemPrompt,
     required String userPrompt,
+    required List<AiChatTurn> history,
     required Uint8List? imageBytes,
     required String? mimeType,
     required double temperature,
@@ -324,19 +365,20 @@ class MultiAiClient {
           for (final model in models) {
             if (!triedModels.add(model)) continue;
             try {
-              final text = await _callSlotModel(
+              final callRes = await _callSlotModel(
                 httpClient: activeClient,
                 slot: slot,
                 model: model,
                 systemPrompt: systemPrompt,
                 userPrompt: userPrompt,
+                history: history,
                 imageBytes: imageBytes,
                 mimeType: mimeType,
                 temperature: temperature,
                 maxTokens: maxTokens,
                 secretKeys: secretKeys,
               );
-              final decoded = decodeJsonObject(text);
+              final decoded = decodeJsonObject(callRes.text);
               _workingModelCache[key] = model;
               return MultiAiJsonResult(
                 json: decoded,
@@ -345,6 +387,7 @@ class MultiAiClient {
                 model: model,
                 usedFallback: slotIndex > 0,
                 usedModelAutoDiscovery: fromDiscovery,
+                tokensUsed: callRes.tokensUsed,
               );
             } catch (e) {
               if (e is AiProviderException) {
@@ -705,12 +748,13 @@ class MultiAiClient {
     return score;
   }
 
-  Future<String> _callSlotModel({
+  Future<({String text, int tokensUsed})> _callSlotModel({
     required http.Client httpClient,
     required AiApiSlot slot,
     required String model,
     required String systemPrompt,
     required String userPrompt,
+    required List<AiChatTurn> history,
     required Uint8List? imageBytes,
     required String? mimeType,
     required double temperature,
@@ -725,6 +769,7 @@ class MultiAiClient {
           model: model,
           systemPrompt: systemPrompt,
           userPrompt: userPrompt,
+          history: history,
           imageBytes: imageBytes,
           mimeType: mimeType,
           temperature: temperature,
@@ -738,6 +783,7 @@ class MultiAiClient {
           model: model,
           systemPrompt: systemPrompt,
           userPrompt: userPrompt,
+          history: history,
           imageBytes: imageBytes,
           mimeType: mimeType,
           temperature: temperature,
@@ -754,6 +800,7 @@ class MultiAiClient {
           model: model,
           systemPrompt: systemPrompt,
           userPrompt: userPrompt,
+          history: history,
           imageBytes: imageBytes,
           mimeType: mimeType,
           temperature: temperature,
@@ -779,12 +826,13 @@ class MultiAiClient {
     return Uri.parse(raw);
   }
 
-  Future<String> _callOpenAiCompatible({
+  Future<({String text, int tokensUsed})> _callOpenAiCompatible({
     required http.Client httpClient,
     required AiApiSlot slot,
     required String model,
     required String systemPrompt,
     required String userPrompt,
+    required List<AiChatTurn> history,
     required Uint8List? imageBytes,
     required String? mimeType,
     required double temperature,
@@ -818,6 +866,16 @@ class MultiAiClient {
       required bool includeTemperature,
       required bool useMaxCompletionTokens,
     }) {
+      final messages = <Map<String, dynamic>>[
+        {'role': 'system', 'content': systemPrompt},
+        for (final turn in history)
+          if (turn.content.trim().isNotEmpty)
+            {
+              'role': turn.role == 'assistant' ? 'assistant' : 'user',
+              'content': turn.content,
+            },
+        {'role': 'user', 'content': userContent},
+      ];
       final body = <String, dynamic>{
         'model': model,
         if (includeTemperature) 'temperature': temperature,
@@ -825,10 +883,7 @@ class MultiAiClient {
             maxTokens,
         if (includeResponseFormat)
           'response_format': const {'type': 'json_object'},
-        'messages': <Map<String, dynamic>>[
-          {'role': 'system', 'content': systemPrompt},
-          {'role': 'user', 'content': userContent},
-        ],
+        'messages': messages,
       };
       return httpClient
           .post(uri, headers: headers, body: jsonEncode(body))
@@ -888,7 +943,7 @@ class MultiAiClient {
         if (first is Map && first['message'] is Map) {
           final content = first['message']['content'];
           if (content != null && content.toString().trim().isNotEmpty) {
-            return content.toString();
+            return (text: content.toString(), tokensUsed: totalTokens);
           }
         }
       }
@@ -898,12 +953,13 @@ class MultiAiClient {
     );
   }
 
-  Future<String> _callGemini({
+  Future<({String text, int tokensUsed})> _callGemini({
     required http.Client httpClient,
     required AiApiSlot slot,
     required String model,
     required String systemPrompt,
     required String userPrompt,
+    required List<AiChatTurn> history,
     required Uint8List? imageBytes,
     required String? mimeType,
     required double temperature,
@@ -930,6 +986,48 @@ class MultiAiClient {
       required bool includeSystemInstruction,
       required bool includeTemperature,
     }) {
+      final filteredHistory =
+          history.where((h) => h.content.trim().isNotEmpty).toList();
+      final contents = <Map<String, dynamic>>[];
+      for (var i = 0; i < filteredHistory.length; i++) {
+        final turn = filteredHistory[i];
+        final isFirstAndNoSys = !includeSystemInstruction && i == 0;
+        final role = turn.role == 'assistant' ? 'model' : 'user';
+        final text = (isFirstAndNoSys && role == 'user')
+            ? '$systemPrompt\n\n${turn.content}'
+            : turn.content;
+        if (isFirstAndNoSys && role != 'user') {
+          contents.add({
+            'role': 'user',
+            'parts': [
+              {'text': systemPrompt}
+            ],
+          });
+        }
+        contents.add({
+          'role': role,
+          'parts': [
+            {'text': text}
+          ],
+        });
+      }
+      final needsSysOnFinal = !includeSystemInstruction && contents.isEmpty;
+      contents.add({
+        'role': 'user',
+        'parts': needsSysOnFinal
+            ? [
+                {'text': '$systemPrompt\n\n$userPrompt'},
+                if (imageBytes != null)
+                  {
+                    'inline_data': {
+                      'mime_type': mimeType ?? 'image/jpeg',
+                      'data': base64Encode(imageBytes),
+                    },
+                  },
+              ]
+            : parts,
+      });
+
       final body = <String, dynamic>{
         if (includeSystemInstruction)
           'system_instruction': {
@@ -937,23 +1035,7 @@ class MultiAiClient {
               {'text': systemPrompt}
             ],
           },
-        'contents': [
-          {
-            'role': 'user',
-            'parts': includeSystemInstruction
-                ? parts
-                : [
-                    {'text': '$systemPrompt\n\n$userPrompt'},
-                    if (imageBytes != null)
-                      {
-                        'inline_data': {
-                          'mime_type': mimeType ?? 'image/jpeg',
-                          'data': base64Encode(imageBytes),
-                        },
-                      },
-                  ],
-          },
-        ],
+        'contents': contents,
         'generationConfig': {
           if (includeTemperature) 'temperature': temperature,
           'maxOutputTokens': maxTokens,
@@ -1032,7 +1114,9 @@ class MultiAiClient {
               .map((p) => p['text']?.toString() ?? '')
               .where((t) => t.trim().isNotEmpty)
               .join('\n');
-          if (textParts.isNotEmpty) return textParts;
+          if (textParts.isNotEmpty) {
+            return (text: textParts, tokensUsed: totalTokens);
+          }
         }
         final finishReason = first is Map ? first['finishReason']?.toString() : null;
         if (finishReason != null && finishReason.isNotEmpty) {
@@ -1051,12 +1135,13 @@ class MultiAiClient {
     throw const AiProviderException('Unexpected Gemini response shape');
   }
 
-  Future<String> _callAnthropic({
+  Future<({String text, int tokensUsed})> _callAnthropic({
     required http.Client httpClient,
     required AiApiSlot slot,
     required String model,
     required String systemPrompt,
     required String userPrompt,
+    required List<AiChatTurn> history,
     required Uint8List? imageBytes,
     required String? mimeType,
     required double temperature,
@@ -1078,15 +1163,46 @@ class MultiAiClient {
       {'type': 'text', 'text': userPrompt},
     ];
 
+    // Coalesce consecutive same-role turns so Anthropic strict alternating-role
+    // validation always passes.
+    final coalescedMessages = <Map<String, dynamic>>[];
+    for (final turn in history) {
+      if (turn.content.trim().isEmpty) continue;
+      final role = turn.role == 'assistant' ? 'assistant' : 'user';
+      if (coalescedMessages.isNotEmpty &&
+          coalescedMessages.last['role'] == role) {
+        final prevList = coalescedMessages.last['content'] as List<Map<String, dynamic>>;
+        prevList.add({'type': 'text', 'text': '\n\n${turn.content}'});
+      } else {
+        coalescedMessages.add({
+          'role': role,
+          'content': <Map<String, dynamic>>[
+            {'type': 'text', 'text': turn.content},
+          ],
+        });
+      }
+    }
+    // Anthropic requires the first message to have role 'user'.
+    while (coalescedMessages.isNotEmpty &&
+        coalescedMessages.first['role'] != 'user') {
+      coalescedMessages.removeAt(0);
+    }
+    if (coalescedMessages.isNotEmpty &&
+        coalescedMessages.last['role'] == 'user') {
+      final prevList =
+          coalescedMessages.last['content'] as List<Map<String, dynamic>>;
+      prevList.addAll(userContent);
+    } else {
+      coalescedMessages.add({'role': 'user', 'content': userContent});
+    }
+
     Future<http.Response> send({required bool includeTemperature}) {
       final body = <String, dynamic>{
         'model': model,
         'max_tokens': maxTokens,
         if (includeTemperature) 'temperature': temperature,
         'system': systemPrompt,
-        'messages': [
-          {'role': 'user', 'content': userContent},
-        ],
+        'messages': coalescedMessages,
       };
 
       return httpClient
@@ -1149,7 +1265,9 @@ class MultiAiClient {
             .map((b) => b['text']?.toString() ?? '')
             .join('\n')
             .trim();
-        if (text.isNotEmpty) return text;
+        if (text.isNotEmpty) {
+          return (text: text, tokensUsed: totalTokens);
+        }
       }
     }
     throw const AiProviderException('Unexpected Anthropic response shape');

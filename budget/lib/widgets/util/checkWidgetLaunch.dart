@@ -11,7 +11,10 @@ import 'package:budget/pages/upcomingOverdueTransactionsPage.dart';
 import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/home/quick_add_bar.dart';
+import 'package:budget/v2_features/plugins/pages/plugins_hub_page.dart';
 import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:flutter/material.dart';
@@ -124,6 +127,14 @@ class _CheckWidgetLaunchState extends State<CheckWidgetLaunch> {
         context,
         UpcomingOverdueTransactions(overdueTransactions: null),
       );
+    } else if (routeHost == "ai-brief") {
+      if (AiCopilotRuntime.instance.isTabVisible) {
+        pushRoute(context, const AiCopilotHubPage(showBackButton: true));
+      } else {
+        pushRoute(context, const PluginsHubPage());
+      }
+    } else if (routeHost == "plugins") {
+      pushRoute(context, const PluginsHubPage());
     }
   }
 

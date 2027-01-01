@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/v2_core/ai/ai_notification_reviewer.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
@@ -363,6 +364,145 @@ void main() {
       ).postJsonCompletion(systemPrompt: 'sys', userPrompt: 'usr');
       expect(paramCalls, 2);
       expect(paramRes.json['ok'], isTrue);
+    });
+
+    test('postChatJsonCompletion sends history and returns tokensUsed across OpenAI, Gemini, Anthropic',
+        () async {
+      // OpenAI-compatible
+      Map<String, dynamic>? openAiBody;
+      final openAiClient = MultiAiClient(
+        client: MockClient((req) async {
+          openAiBody = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'usage': {'total_tokens': 321},
+              'choices': [
+                {
+                  'message': {'content': '{"answer":"ok_openai"}'}
+                }
+              ]
+            }),
+            200,
+          );
+        }),
+        slots: const [
+          AiApiSlot(
+            id: 'oa',
+            provider: AiProviderType.openai,
+            apiKey: 'sk-test-openai-1234',
+          ),
+        ],
+      );
+      final oaRes = await openAiClient.postChatJsonCompletion(
+        systemPrompt: 'sys',
+        history: const [
+          AiChatTurn(role: 'user', content: 'Hi'),
+          AiChatTurn(role: 'assistant', content: 'Hello'),
+        ],
+        userPrompt: 'Total spent?',
+      );
+      expect(oaRes.tokensUsed, 321);
+      expect(oaRes.json['answer'], 'ok_openai');
+      expect((openAiBody!['messages'] as List).length, 4);
+
+      // Gemini
+      Map<String, dynamic>? gemBody;
+      final gemClient = MultiAiClient(
+        client: MockClient((req) async {
+          gemBody = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'usageMetadata': {'totalTokenCount': 456},
+              'candidates': [
+                {
+                  'content': {
+                    'parts': [
+                      {'text': '{"answer":"ok_gemini"}'}
+                    ]
+                  }
+                }
+              ]
+            }),
+            200,
+          );
+        }),
+        slots: const [
+          AiApiSlot(
+            id: 'gm',
+            provider: AiProviderType.gemini,
+            apiKey: 'AIzaTestGemini1234',
+          ),
+        ],
+      );
+      final gmRes = await gemClient.postChatJsonCompletion(
+        systemPrompt: 'sys',
+        history: const [
+          AiChatTurn(role: 'user', content: 'Hi'),
+          AiChatTurn(role: 'assistant', content: 'Hello'),
+        ],
+        userPrompt: 'Total spent?',
+      );
+      expect(gmRes.tokensUsed, 456);
+      expect(gmRes.json['answer'], 'ok_gemini');
+      final gemContents = gemBody!['contents'] as List;
+      expect(gemContents.length, 3);
+      expect((gemContents[1] as Map)['role'], 'model');
+
+      // Anthropic coalesces consecutive same-role turns & drops leading assistant
+      Map<String, dynamic>? antBody;
+      final antClient = MultiAiClient(
+        client: MockClient((req) async {
+          antBody = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response(
+            jsonEncode({
+              'usage': {'input_tokens': 110, 'output_tokens': 45},
+              'content': [
+                {'type': 'text', 'text': '{"answer":"ok_claude"}'}
+              ]
+            }),
+            200,
+          );
+        }),
+        slots: const [
+          AiApiSlot(
+            id: 'an',
+            provider: AiProviderType.anthropic,
+            apiKey: 'sk-ant-test-123456',
+          ),
+        ],
+      );
+      final anRes = await antClient.postChatJsonCompletion(
+        systemPrompt: 'sys',
+        history: const [
+          AiChatTurn(role: 'assistant', content: 'orphan'),
+          AiChatTurn(role: 'user', content: 'u1'),
+          AiChatTurn(role: 'user', content: 'u2'),
+          AiChatTurn(role: 'assistant', content: 'a1'),
+        ],
+        userPrompt: 'u3',
+      );
+      expect(anRes.tokensUsed, 155);
+      expect(anRes.json['answer'], 'ok_claude');
+      final antMsgs = antBody!['messages'] as List;
+      expect(antMsgs.length, 3);
+      expect(antMsgs[0]['role'], 'user');
+      expect(antMsgs[1]['role'], 'assistant');
+      expect(antMsgs[2]['role'], 'user');
+
+      // DemoMode guard
+      DemoModeManager.activeNotifier.value = true;
+      try {
+        await expectLater(
+          () => openAiClient.postChatJsonCompletion(
+            systemPrompt: 'sys',
+            history: const [],
+            userPrompt: 'blocked',
+          ),
+          throwsA(isA<AiProviderException>()),
+        );
+      } finally {
+        DemoModeManager.activeNotifier.value = false;
+      }
     });
   });
 

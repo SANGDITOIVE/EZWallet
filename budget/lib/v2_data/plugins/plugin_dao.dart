@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
+import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/services/finamap_sync_policy.dart';
 import 'package:drift/drift.dart';
@@ -12,11 +14,21 @@ const int kMaxPluginValueBytes = 64 * 1024; // 64 KB UTF-8 per value
 const int kMaxPluginKeys = 100;
 const int kMaxPluginTotalBytes = 2 * 1024 * 1024; // 2 MB UTF-8 per plugin
 
-int _maxKeysForPlugin(String pluginId) =>
-    pluginId == kFinaMapPluginId ? kFinaMapMaxKeys : kMaxPluginKeys;
+int _maxKeysForPlugin(String pluginId) {
+  if (pluginId == kFinaMapPluginId) return kFinaMapMaxKeys;
+  if (pluginId == kAiCopilotPluginId) return kAiCopilotMaxKeys;
+  return kMaxPluginKeys;
+}
 
-int _maxTotalBytesForPlugin(String pluginId) =>
-    pluginId == kFinaMapPluginId ? kFinaMapMaxTotalBytes : kMaxPluginTotalBytes;
+int _maxTotalBytesForPlugin(String pluginId) {
+  if (pluginId == kFinaMapPluginId) return kFinaMapMaxTotalBytes;
+  if (pluginId == kAiCopilotPluginId) return kAiCopilotMaxTotalBytes;
+  return kMaxPluginTotalBytes;
+}
+
+bool _shouldSyncPluginStorage(String pluginId) =>
+    FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId) &&
+    AiCopilotSyncPolicy.shouldSyncPluginStorage(pluginId);
 
 class PluginQuotaException implements Exception {
   final String code;
@@ -189,7 +201,7 @@ extension PluginDao on FinanceDatabase {
       if (deleted > 0 &&
           recordChangelog &&
           kEnableV2DeltaSync &&
-          FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+          _shouldSyncPluginStorage(pluginId)) {
         await into(syncChangelog).insert(
           V2ChangelogRecorder.buildPluginStorageDeleteCompanion(pluginId, key),
           mode: InsertMode.insertOrReplace,
@@ -199,7 +211,7 @@ extension PluginDao on FinanceDatabase {
     });
     if (count > 0 &&
         recordChangelog &&
-        FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+        _shouldSyncPluginStorage(pluginId)) {
       V2ChangelogRecorder.notifyMutation();
     }
     return count;
@@ -279,7 +291,7 @@ extension PluginDao on FinanceDatabase {
 
       if (recordChangelog &&
           kEnableV2DeltaSync &&
-          FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+          _shouldSyncPluginStorage(pluginId)) {
         final saved = await (select(pluginStorageEntries)
               ..where((t) =>
                   t.pluginId.equals(pluginId) & t.storageKey.equals(key)))
@@ -292,7 +304,7 @@ extension PluginDao on FinanceDatabase {
     });
 
     if (recordChangelog &&
-        FinaMapSyncPolicy.shouldSyncPluginStorage(pluginId)) {
+        _shouldSyncPluginStorage(pluginId)) {
       V2ChangelogRecorder.notifyMutation();
     }
   }

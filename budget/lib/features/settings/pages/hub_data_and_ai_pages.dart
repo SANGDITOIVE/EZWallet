@@ -11,6 +11,11 @@ import 'package:budget/v2_core/auth/auth_service.dart';
 import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
+import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
+import 'package:budget/v2_features/ai_copilot/widgets/ai_profile_and_schedule_sheet.dart';
+import 'package:budget/v2_features/plugins/pages/plugins_hub_page.dart';
 import 'package:budget/v2_features/settings_auto/voice_settings_section.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
 import 'package:budget/widgets/exportCSV.dart';
@@ -844,6 +849,60 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
               },
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<AiCopilotRuntimeState>(
+          valueListenable: AiCopilotRuntime.instance.state,
+          builder: (context, copilotState, _) {
+            if (!copilotState.isTabVisible) {
+              return SettingGroupCard(
+                children: <Widget>[
+                  SettingRow.nav(
+                    title: isVi
+                        ? 'Plugin AI Copilot (Tùy chọn)'
+                        : 'AI Copilot Plugin (Optional)',
+                    description: isVi
+                        ? 'Cài đặt từ Kho Plugin để mở Bản tin sáng/tối, kiểm toán & hỏi đáp'
+                        : 'Install from Plugin Store for Daily Brief, audit & Q&A',
+                    icon: Icons.extension_outlined,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PluginsHubPage(),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+            return SettingGroupCard(
+              title: 'AI Copilot',
+              children: <Widget>[
+                SettingRow.nav(
+                  title: isVi ? 'Mở AI Copilot' : 'Open AI Copilot',
+                  description: isVi
+                      ? 'Bản tin ngày, hỏi đáp đa tác tử, kiểm toán & tối ưu'
+                      : 'Daily Brief, multi-agent Q&A, audit & optimization',
+                  icon: Icons.auto_awesome_outlined,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const AiCopilotHubPage(showBackButton: true),
+                    ),
+                  ),
+                ),
+                SettingRow.nav(
+                  title: isVi
+                      ? 'Hồ sơ, Lịch trình & Quyền riêng tư'
+                      : 'Profile, Schedule & Privacy',
+                  description: AiCopilotSyncPolicy.isDeltaSyncEnabled
+                      ? (isVi ? 'Delta Sync: Bật' : 'Delta Sync: On')
+                      : (isVi ? 'Delta Sync: Tắt' : 'Delta Sync: Off'),
+                  icon: Icons.tune_rounded,
+                  onTap: () => AiProfileAndScheduleSheet.show(context),
+                ),
+              ],
+            );
+          },
         ),
         if (_statusMessage.isNotEmpty) ...<Widget>[
           const SizedBox(height: 12),

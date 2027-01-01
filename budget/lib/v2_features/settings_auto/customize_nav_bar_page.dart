@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:budget/main.dart';
 import 'package:budget/struct/navBarIconsData.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_core/widgets/liquid_glass.dart';
@@ -40,6 +42,7 @@ List<String> getAvailableCustomizableNavBarTabs() {
   return <String>[
     ...kAllCustomizableNavBarTabs,
     if (FinaMapRuntime.instance.isTabVisible) kFinaMapTabKey,
+    if (AiCopilotRuntime.instance.isTabVisible) kAiCopilotTabKey,
   ];
 }
 

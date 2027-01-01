@@ -19,6 +19,8 @@ import 'package:budget/pages/walletDetailsPage.dart';
 import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
+import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_core/brands/brand_widgets.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
@@ -163,6 +165,25 @@ class _SecuritiesWalletDetailPageState
           ],
         ),
         actions: [
+          ValueListenableBuilder<AiCopilotRuntimeState>(
+            valueListenable: AiCopilotRuntime.instance.state,
+            builder: (context, copilot, _) {
+              if (!copilot.isTabVisible) return const SizedBox.shrink();
+              return IconButton(
+                tooltip: isVi ? 'Phân tích danh mục AI' : 'AI Portfolio review',
+                icon: const Icon(Icons.auto_awesome_outlined),
+                onPressed: () => pushRoute(
+                  context,
+                  const AiCopilotHubPage(
+                    showBackButton: true,
+                    initialTab: 1,
+                    initialAgentId: 'portfolio_goals_analyst',
+                    initialPrompt: 'Phân tích danh mục cổ phiếu hiện tại',
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: isVi ? 'Quét lệnh đã khớp' : 'Scan order receipt',
             icon: const Icon(Icons.document_scanner_rounded),

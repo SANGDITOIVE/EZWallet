@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../v2_core/theme/notion_tokens.dart';
 import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
+import '../ai_copilot/pages/ai_copilot_hub_page.dart';
+import '../ai_copilot/services/ai_copilot_runtime.dart';
 import 'budget_bullet_card.dart';
 import 'cashflow_chart_card.dart';
 import 'category_donut_card.dart';
@@ -71,6 +73,24 @@ class ChartsDashboardPage extends ConsumerWidget {
               tooltip: 'v2.charts.prev_period'.tr(),
               onPressed: () => _shiftPeriod(ref, filter, -1),
               icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            ValueListenableBuilder<AiCopilotRuntimeState>(
+              valueListenable: AiCopilotRuntime.instance.state,
+              builder: (context, copilot, _) {
+                if (!copilot.isTabVisible) return const SizedBox.shrink();
+                return IconButton(
+                  tooltip: 'Tối ưu AI',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const AiCopilotHubPage(
+                        showBackButton: true,
+                        initialTab: 3,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.auto_awesome_outlined, size: 20),
+                );
+              },
             ),
             IconButton(
               tooltip: 'v2.charts.next_period'.tr(),

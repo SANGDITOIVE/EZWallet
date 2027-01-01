@@ -63,6 +63,8 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "showAllSpendingSummaryFullScreen": false,
     "showNetWorth": true,
     "showNetWorthFullScreen": true,
+    "showAiDailyBrief": true,
+    "showAiDailyBriefFullScreen": true,
     "showMarketIndex": true,
     "showMarketIndexFullScreen": true,
     "showStockPortfolio": true,
@@ -87,6 +89,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     "enableGreetingMessage": true,
     "homePageOrder": [
       "wallets",
+      "aiDailyBrief",
       "walletsList",
       "budgets",
       "objectives",
@@ -104,6 +107,7 @@ Future<Map<String, dynamic>> getDefaultPreferences() async {
     ],
     "homePageOrderFullScreen": [
       "wallets",
+      "aiDailyBrief",
       "walletsList",
       "budgets",
       "ORDER:LEFT",

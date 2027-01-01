@@ -16,4 +16,5 @@
     <string name="widget_label_trend">Xu hướng tháng</string>
     <string name="widget_label_subs">Đăng ký &amp; Lịch hẹn</string>
     <string name="widget_label_dashboard">Bảng điều khiển</string>
+    <string name="widget_label_ai_brief">Bản tin AI hằng ngày</string>
 </resources>

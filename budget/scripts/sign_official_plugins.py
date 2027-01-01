@@ -52,6 +52,7 @@ OFFICIAL_PLUGIN_DIRS = [
     ("font_pack_metropolis", "2026-12-27"),
     ("font_pack_roboto_condensed", "2026-12-27"),
     ("fina_map", "2026-12-28"),
+    ("ai_copilot", "2027-01-01"),
 ]
 
 OUTPUT_DIR = REPO_ROOT / "plugins"

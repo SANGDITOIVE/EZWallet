@@ -3,6 +3,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/struct/syncClient.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/plugins/services/asset_pack_controllers.dart';
 import 'package:budget/v2_features/plugins/services/plugin_manager.dart';
 import 'package:budget/widgets/globalSnackbar.dart';
@@ -52,6 +53,7 @@ Future<String?> importDBFileFromDevice(BuildContext context) async {
       final pm = PluginManager(database);
       await pm.reconcile();
       await AssetPackRuntime.restoreFromSettings(db: database, manager: pm);
+      await AiCopilotRuntime.instance.refresh(db: database, manager: pm);
     } catch (_) {}
   }
   await resetLanguageToSystem(context);

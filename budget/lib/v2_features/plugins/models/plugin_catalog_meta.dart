@@ -158,6 +158,28 @@ class PluginCatalogMeta {
         ],
       ),
     ),
+    'ai-copilot': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.daily,
+      fallbackIcon: Icons.auto_awesome_outlined,
+      shortTagline: 'Trợ lý AI đa tác tử: Bản tin ngày, kiểm toán 6 nhóm, đối soát ví & hỏi đáp.',
+      whatChanges: [
+        'Thêm thẻ Bản tin hôm nay trên Trang chủ và widget Android 4×2 (sáng/tối).',
+        'Thêm tab AI Copilot trong Tiện ích mở rộng (kéo-thả được ra thanh menu dưới).',
+        'Thêm nút Kiểm toán & Tối ưu nhanh ở Giao dịch, Biểu đồ, Cổ phiếu và Mục tiêu.',
+      ],
+      usageNote:
+          'Dùng chung API AI đã cấu hình trong Cài đặt (có chế độ 0-token offline dự phòng). Dữ liệu hồ sơ, tác tử, báo cáo và lịch sử chat có công tắc đồng bộ Delta Sync riêng.',
+      guide: PluginUsageGuide(
+        intro:
+            'AI Copilot phân tích số liệu cục bộ chính xác 0-token trước, chỉ gửi JSON tóm tắt đã ẩn thông tin nhạy cảm tới AI khi bạn yêu cầu.',
+        steps: [
+          'Cấu hình API AI tại Cài đặt > Trợ lý AI (hoặc dùng chế độ 0-token khi ngoại tuyến).',
+          'Mở tab AI Copilot để xem Bản tin ngày, đặt mục tiêu chi tiêu và lịch sáng/tối.',
+          'Dùng Kiểm toán 6 nhóm & Đối soát số dư ví để phát hiện và sửa lỗi chỉ với 1 chạm.',
+          'Chuyển sang Hỏi đáp để trò chuyện với Trợ lý Tổng hoặc tạo tác tử chuyên biệt riêng.',
+        ],
+      ),
+    ),
     'split-bill-group': PluginCatalogMetaEntry(
       category: PluginStoreCategory.daily,
       fallbackIcon: Icons.receipt_long_rounded,

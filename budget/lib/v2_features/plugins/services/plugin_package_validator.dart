@@ -210,7 +210,7 @@ class PluginPackageValidator {
         if (entryBytes != null) {
           final decoded = jsonDecode(utf8.decode(entryBytes));
           if (decoded is Map) {
-            for (final key in const ['regionsFile', 'countriesFile']) {
+            for (final key in const ['regionsFile', 'countriesFile', 'agentsFile']) {
               final ref = decoded[key];
               if (ref is String && ref.trim().isNotEmpty) {
                 final normRef = PluginManifest.normalizeEntryPath(ref.trim());

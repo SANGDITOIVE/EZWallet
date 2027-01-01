@@ -5,6 +5,8 @@ import 'package:budget/functions.dart';
 import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/editObjectivesPage.dart';
 import 'package:budget/pages/objectivePage.dart';
+import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/randomConstants.dart';
@@ -252,6 +254,31 @@ class ObjectivesListPageState extends State<ObjectivesListPage> {
       backButton: widget.backButton,
       horizontalPaddingConstrained: enableDoubleColumn(context) == false,
       actions: [
+        ValueListenableBuilder<AiCopilotRuntimeState>(
+          valueListenable: AiCopilotRuntime.instance.state,
+          builder: (context, copilot, _) {
+            if (!copilot.isTabVisible) return const SizedBox.shrink();
+            return IconButton(
+              padding: const EdgeInsetsDirectional.all(15),
+              tooltip: 'Đánh giá mục tiêu AI',
+              onPressed: () {
+                pushRoute(
+                  context,
+                  const AiCopilotHubPage(
+                    showBackButton: true,
+                    initialTab: 1,
+                    initialAgentId: 'portfolio_goals_analyst',
+                    initialPrompt: 'Đánh giá tiến độ các mục tiêu tiết kiệm hiện tại',
+                  ),
+                );
+              },
+              icon: Icon(
+                Icons.auto_awesome_outlined,
+                color: Theme.of(context).colorScheme.onSecondaryContainer,
+              ),
+            );
+          },
+        ),
         IconButton(
           padding: EdgeInsetsDirectional.all(15),
           tooltip: "edit-goals".tr(),

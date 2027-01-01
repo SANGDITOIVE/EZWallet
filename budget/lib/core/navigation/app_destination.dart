@@ -95,6 +95,7 @@ class AppDestinations {
   static const String titlesDetails = 'titlesDetails';
   static const String goalsDetails = 'goalsDetails';
   static const String analytics = 'analytics';
+  static const String aiCopilot = 'aiCopilot';
   static const String autoSync = 'autoSync';
   static const String customizeNavBar = 'customizeNavBar';
   static const String widgetsGallery = 'widgetsGallery';
@@ -249,6 +250,14 @@ class AppDestinations {
       iconKey: 'analytics',
       group: AppDestinationGroup.planning,
       stackedIndex: 19,
+    ),
+    AppDestination(
+      id: aiCopilot,
+      labelKey: 'AI Copilot',
+      iconKey: 'aiCopilot',
+      group: AppDestinationGroup.planning,
+      stackedIndex: 21,
+      customizable: true,
     ),
     AppDestination(
       id: autoSync,

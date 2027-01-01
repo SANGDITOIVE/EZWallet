@@ -500,6 +500,28 @@ class MainActivity : FlutterFragmentActivity() {
                         )
                         result.success(ok)
                     }
+                    "configureAiBriefSchedule" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        val morningHour = call.argument<Number>("morningHour")?.toInt() ?: 7
+                        val morningMinute = call.argument<Number>("morningMinute")?.toInt() ?: 30
+                        val eveningHour = call.argument<Number>("eveningHour")?.toInt() ?: 20
+                        val eveningMinute = call.argument<Number>("eveningMinute")?.toInt() ?: 0
+                        com.sangditoive.ezwallet.widgets.EzWidgetWorkScheduler.configureAiBriefSchedule(
+                            context = applicationContext,
+                            enabled = enabled,
+                            morningHour = morningHour,
+                            morningMinute = morningMinute,
+                            eveningHour = eveningHour,
+                            eveningMinute = eveningMinute
+                        )
+                        result.success(true)
+                    }
+                    "cancelAiBriefSchedule" -> {
+                        com.sangditoive.ezwallet.widgets.EzWidgetWorkScheduler.cancelAiBriefSchedule(
+                            applicationContext
+                        )
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }

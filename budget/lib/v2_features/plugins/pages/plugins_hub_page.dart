@@ -17,6 +17,10 @@ import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
+import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
+import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
+import 'package:budget/v2_features/ai_copilot/services/daily_brief_service.dart';
 import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/pages/finamap_page.dart';
 import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
@@ -823,6 +827,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
 
       var plugins = await database.getAllInstalledPlugins();
       await FinaMapRuntime.instance.refresh(db: database, manager: _manager);
+      await AiCopilotRuntime.instance.refresh(db: database, manager: _manager);
       if (registry != null) {
         int autoDisabled = 0;
         for (final plugin in plugins) {
@@ -1989,6 +1994,13 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     await database.setPluginEnabled(plugin.pluginId, enabled);
     if (plugin.pluginId == kFinaMapPluginId) {
       await FinaMapRuntime.instance.refresh(db: database, manager: _manager);
+    } else if (plugin.pluginId == kAiCopilotPluginId) {
+      await AiCopilotRuntime.instance.refresh(db: database, manager: _manager);
+      if (enabled && AiCopilotRuntime.instance.isAvailable) {
+        await DailyBriefService.syncScheduleWithNative();
+      } else {
+        await DailyBriefService.cancelNativeSchedule();
+      }
     }
     await _refresh();
   }
@@ -2202,6 +2214,18 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         await Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => const FinaMapPage(showBackButton: true),
+          ),
+        );
+        await _refresh();
+        return;
+      }
+      if (manifest.kind == PluginKind.featureModule &&
+          plugin.pluginId == kAiCopilotPluginId) {
+        await AiCopilotRuntime.instance.refresh(db: database, manager: _manager);
+        if (!mounted) return;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => const AiCopilotHubPage(showBackButton: true),
           ),
         );
         await _refresh();

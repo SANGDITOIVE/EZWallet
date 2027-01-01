@@ -3,6 +3,7 @@ import 'package:budget/colors.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/pages/homePage/homePageAllSpendingSummary.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/pages/homePage/homePageBudgets.dart';
 import 'package:budget/pages/homePage/homePageCreditDebts.dart';
 import 'package:budget/pages/homePage/homePageHeatmap.dart';
@@ -231,6 +232,15 @@ class _EditHomePageState extends State<EditHomePage> {
               switchHomeScreenSection(context, "showStockPortfolio", value);
             },
           ),
+          if (AiCopilotRuntime.instance.isTabVisible)
+            "aiDailyBrief": EditHomePageItem(
+              icon: Icons.auto_awesome_outlined,
+              name: "Bản tin AI hôm nay",
+              isEnabled: isHomeScreenSectionEnabled(context, "showAiDailyBrief"),
+              onSwitched: (value) {
+                switchHomeScreenSection(context, "showAiDailyBrief", value);
+              },
+            ),
           "spendingGraph": EditHomePageItem(
             icon: Icons.insights_rounded,
             name: "spending-graph".tr(),

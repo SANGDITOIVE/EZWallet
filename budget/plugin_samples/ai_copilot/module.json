@@ -1,0 +1,5 @@
+{
+  "moduleId": "ai_copilot",
+  "minAppVersion": "5.39.0",
+  "agentsFile": "default_agents.json"
+}

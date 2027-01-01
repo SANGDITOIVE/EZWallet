@@ -16,4 +16,5 @@
     <string name="widget_label_trend">Monthly trend</string>
     <string name="widget_label_subs">Subscriptions &amp; scheduled</string>
     <string name="widget_label_dashboard">Dashboard</string>
+    <string name="widget_label_ai_brief">AI Daily Brief</string>
 </resources>

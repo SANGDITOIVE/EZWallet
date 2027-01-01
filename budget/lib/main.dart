@@ -53,6 +53,8 @@ import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/widgets/adaptive_nav/tablet_floating_nav_shell.dart';
 import 'package:budget/widgets/globalLoadingProgress.dart';
 import 'package:budget/struct/scrollBehaviorOverride.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
+import 'package:budget/v2_features/ai_copilot/services/daily_brief_service.dart';
 import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
@@ -190,6 +192,20 @@ void main() async {
             .timeout(const Duration(seconds: 2));
       } catch (e) {
         debugPrint('FinaMapRuntime.initialize non-fatal: $e');
+      }
+      try {
+        DailyBriefService.wireRuntimeHooks();
+        await AiCopilotRuntime.instance
+            .initialize(
+              db: database,
+              manager: PluginManager(database),
+            )
+            .timeout(const Duration(seconds: 2));
+        if (AiCopilotRuntime.instance.isAvailable) {
+          await DailyBriefService.syncScheduleWithNative();
+        }
+      } catch (e) {
+        debugPrint('AiCopilotRuntime.initialize non-fatal: $e');
       }
     } catch (e) {
       debugPrint('AssetPackRuntime.restoreFromSettings non-fatal: $e');
@@ -768,6 +784,10 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
 @pragma('vm:entry-point')
 Future<void> ezwalletWidgetBackgroundSync() =>
     ezwalletWidgetBackgroundSyncImpl();
+
+@pragma('vm:entry-point')
+Future<void> ezwalletAiDailyBriefBackgroundSync() =>
+    DailyBriefService.runBackgroundScheduledBrief();
 
 /// Root wrapper that cleanly rebuilds `ProviderScope` with the active
 /// `database` whenever `DemoModeManager` swaps between `db.sqlite` and

@@ -65,6 +65,12 @@ void main() {
         reg.plugins.any((e) => e.id == 'crypto-price-tracker'),
         isTrue,
       );
+      expect(
+        reg.plugins.any(
+          (e) => e.id == 'ai-copilot' && e.kind == PluginKind.featureModule,
+        ),
+        isTrue,
+      );
       expect(verifier.verifiedPayloads, hasLength(1));
     });
 

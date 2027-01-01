@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../v2_core/auth/auth_service.dart';
 import '../../v2_core/config/feature_flags.dart';
+import '../../v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import '../../v2_features/finamap/services/finamap_sync_policy.dart';
 import '../db/drift_delta_store.dart';
 import '../db/v2_db_provider.dart';
@@ -316,17 +317,31 @@ class DeltaSyncEngine {
     // so mid-sync user edits are never overwritten by an older snapshot.
     // Note: ignore ops already pending from failed MCP uploads in this pass so we
     // never spin-loop synchronously when the network is down.
+    bool isBlockedPluginEntity(String entityType, String entityId) {
+      if (!FinaMapSyncPolicy.isDeltaSyncEnabled &&
+          FinaMapSyncPolicy.isFinaMapEntity(entityType, entityId)) {
+        return true;
+      }
+      if (!AiCopilotSyncPolicy.isDeltaSyncEnabled &&
+          AiCopilotSyncPolicy.isAiCopilotEntity(entityType, entityId)) {
+        return true;
+      }
+      return false;
+    }
+
+    final anyPluginSyncDisabled = !FinaMapSyncPolicy.isDeltaSyncEnabled ||
+        !AiCopilotSyncPolicy.isDeltaSyncEnabled;
+
     final rawMidFlightUnsynced = await localStore.getUnsyncedOps();
-    final midFlightUnsynced = FinaMapSyncPolicy.isDeltaSyncEnabled
+    final midFlightUnsynced = !anyPluginSyncDisabled
         ? rawMidFlightUnsynced
         : rawMidFlightUnsynced
-            .where((op) =>
-                !FinaMapSyncPolicy.isFinaMapEntity(op.entityType, op.entityId))
+            .where((op) => !isBlockedPluginEntity(op.entityType, op.entityId))
             .toList(growable: false);
 
-    // Filter out local FinaMap entities when Delta Sync for FinaMap is OFF,
-    // while preserving remote FinaMap entities during compaction.
-    final filteredLocalSnapshot = FinaMapSyncPolicy.isDeltaSyncEnabled
+    // Filter out local entries for plugins whose Delta Sync is OFF,
+    // while preserving remote entries verbatim during compaction.
+    final filteredLocalSnapshot = !anyPluginSyncDisabled
         ? localSnapshot
         : LedgerSnapshot(
             version: localSnapshot.version,
@@ -334,7 +349,7 @@ class DeltaSyncEngine {
             lastHlc: localSnapshot.lastHlc,
             entities: Map<String, SyncEntityRecord>.fromEntries(
               localSnapshot.entities.entries.where((e) =>
-                  !FinaMapSyncPolicy.isFinaMapEntity(
+                  !isBlockedPluginEntity(
                     e.value.entityType,
                     e.value.entityId,
                   )),
@@ -344,17 +359,15 @@ class DeltaSyncEngine {
     // Merge local + remote snapshot entities + remote, freshly-pushed, and mid-flight ops via LWW
     final baseMerged = _mergeSnapshots(filteredLocalSnapshot, remoteSnapshot);
     var finalMerged = baseMerged.applyOps([...remoteOps, ...pushedOps]);
-    if (!FinaMapSyncPolicy.isDeltaSyncEnabled) {
-      // Explicitly preserve remote FinaMap entries from remoteSnapshot + remoteOps
-      // verbatim so compaction on this disabled device never drops another device's data.
-      final remoteOnlyFinaMap = remoteSnapshot.applyOps(
-        remoteOps.where((op) =>
-            FinaMapSyncPolicy.isFinaMapEntity(op.entityType, op.entityId)),
+    if (anyPluginSyncDisabled) {
+      final remoteOnlyBlocked = remoteSnapshot.applyOps(
+        remoteOps.where(
+            (op) => isBlockedPluginEntity(op.entityType, op.entityId)),
       );
       final preservedEntities =
           Map<String, SyncEntityRecord>.from(finalMerged.entities);
-      for (final entry in remoteOnlyFinaMap.entities.entries) {
-        if (FinaMapSyncPolicy.isFinaMapEntity(
+      for (final entry in remoteOnlyBlocked.entities.entries) {
+        if (isBlockedPluginEntity(
           entry.value.entityType,
           entry.value.entityId,
         )) {
@@ -546,11 +559,17 @@ class DeltaSyncEngine {
 
   Future<List<DeltaOp>> _pushUnsyncedOps() async {
     final allUnsynced = await localStore.getUnsyncedOps();
-    final unsynced = FinaMapSyncPolicy.isDeltaSyncEnabled
+    final unsynced = (FinaMapSyncPolicy.isDeltaSyncEnabled &&
+            AiCopilotSyncPolicy.isDeltaSyncEnabled)
         ? allUnsynced
         : allUnsynced
             .where((op) =>
-                !FinaMapSyncPolicy.isFinaMapEntity(op.entityType, op.entityId))
+                (FinaMapSyncPolicy.isDeltaSyncEnabled ||
+                    !FinaMapSyncPolicy.isFinaMapEntity(
+                        op.entityType, op.entityId)) &&
+                (AiCopilotSyncPolicy.isDeltaSyncEnabled ||
+                    !AiCopilotSyncPolicy.isAiCopilotEntity(
+                        op.entityType, op.entityId)))
             .toList(growable: false);
     if (unsynced.isEmpty) return const [];
     final pushed = <DeltaOp>[];

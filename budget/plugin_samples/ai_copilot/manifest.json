@@ -1,0 +1,18 @@
+{
+  "id": "ai-copilot",
+  "name": "AI Copilot — Trợ lý Tài chính",
+  "version": "1.0.0",
+  "kind": "feature_module",
+  "entry": "module.json",
+  "description": "Trợ lý AI đa tác tử nhúng sâu: Bản tin sáng/tối & widget 4x2, kiểm toán giao dịch 6 nhóm, đối soát số dư ví, tóm tắt tối ưu chọn lọc và mô phỏng mua sắm.",
+  "author": "EZWallet",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.summary.read",
+    "ledger.transactions.read",
+    "ledger.draft.create",
+    "ai.invoke"
+  ],
+  "networkDomains": []
+}

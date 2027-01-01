@@ -129,6 +129,13 @@ enum class EzWidgetType(
         cellsW = 4,
         cellsH = 4,
         tapUri = "ezwallet://home"
+    ),
+    AI_DAILY_BRIEF(
+        id = "ai_daily_brief",
+        providerClassName = "com.sangditoive.ezwallet.AiDailyBriefWidgetProvider",
+        cellsW = 4,
+        cellsH = 2,
+        tapUri = "ezwallet://ai-brief"
     );
 
     companion object {
@@ -319,6 +326,20 @@ data class SnapshotRecentTx(
     val iconName: String
 )
 
+data class SnapshotAiBrief(
+    val pluginActive: Boolean,
+    val hasBudget: Boolean,
+    val statusLevel: String,
+    val slotLabel: String,
+    val safeDailyFormatted: String,
+    val todaySpentFormatted: String,
+    val monthRemainingFormatted: String,
+    val budgetUsedPct: Double,
+    val headline: String,
+    val advice: String,
+    val usedAi: Boolean
+)
+
 data class EzWidgetSnapshot(
     val languageCode: String,
     val currencySymbol: String,
@@ -343,6 +364,7 @@ data class EzWidgetSnapshot(
     val trend: SnapshotTrend,
     val upcoming: List<SnapshotUpcomingItem>,
     val recentTransactions: List<SnapshotRecentTx>,
+    val aiBrief: SnapshotAiBrief,
     val strings: Map<String, String>
 ) {
     fun str(key: String): String = strings[key] ?: defaultFallbackString(languageCode, key)
@@ -404,6 +426,19 @@ data class EzWidgetSnapshot(
                 trend = SnapshotTrend(emptyList(), "", "", ""),
                 upcoming = emptyList(),
                 recentTransactions = emptyList(),
+                aiBrief = SnapshotAiBrief(
+                    pluginActive = false,
+                    hasBudget = false,
+                    statusLevel = "inactive",
+                    slotLabel = "",
+                    safeDailyFormatted = "₫0",
+                    todaySpentFormatted = "₫0",
+                    monthRemainingFormatted = "₫0",
+                    budgetUsedPct = 0.0,
+                    headline = "",
+                    advice = "",
+                    usedAi = false
+                ),
                 strings = defaultMap(lang)
             )
         }
@@ -557,6 +592,37 @@ data class EzWidgetSnapshot(
                 )
             }
 
+            val aiObj = obj.optJSONObject("aiBrief")
+            val aiBrief = if (aiObj != null) {
+                SnapshotAiBrief(
+                    pluginActive = aiObj.optBoolean("pluginActive", false),
+                    hasBudget = aiObj.optBoolean("hasBudget", false),
+                    statusLevel = aiObj.optString("statusLevel", "inactive"),
+                    slotLabel = aiObj.optString("slotLabel", ""),
+                    safeDailyFormatted = aiObj.optString("safeDailyFormatted", "₫0"),
+                    todaySpentFormatted = aiObj.optString("todaySpentFormatted", "₫0"),
+                    monthRemainingFormatted = aiObj.optString("monthRemainingFormatted", "₫0"),
+                    budgetUsedPct = aiObj.optDouble("budgetUsedPct", 0.0),
+                    headline = aiObj.optString("headline", ""),
+                    advice = aiObj.optString("advice", ""),
+                    usedAi = aiObj.optBoolean("usedAi", false)
+                )
+            } else {
+                SnapshotAiBrief(
+                    pluginActive = false,
+                    hasBudget = false,
+                    statusLevel = "inactive",
+                    slotLabel = "",
+                    safeDailyFormatted = "₫0",
+                    todaySpentFormatted = "₫0",
+                    monthRemainingFormatted = "₫0",
+                    budgetUsedPct = 0.0,
+                    headline = "",
+                    advice = "",
+                    usedAi = false
+                )
+            }
+
             return EzWidgetSnapshot(
                 languageCode = lang,
                 currencySymbol = obj.optString("currencySymbol", "₫"),
@@ -581,6 +647,7 @@ data class EzWidgetSnapshot(
                 trend = trend,
                 upcoming = upcoming,
                 recentTransactions = recents,
+                aiBrief = aiBrief,
                 strings = stringsMap
             )
         }
@@ -620,7 +687,13 @@ data class EzWidgetSnapshot(
                 "w_history" to "Lịch sử",
                 "w_goal_short" to "Mục tiêu",
                 "w_this_month" to "tháng này",
-                "w_due_badge" to "Đến hạn"
+                "w_due_badge" to "Đến hạn",
+                "w_ai_brief" to "Bản tin AI hằng ngày",
+                "w_ai_brief_today_limit" to "Nên tiêu hôm nay",
+                "w_ai_brief_month_left" to "Còn lại tháng",
+                "w_ai_brief_spent_today" to "Đã chi hôm nay",
+                "w_ai_brief_plugin_off" to "Plugin AI Copilot đang tắt — Chạm để mở Kho Plugin",
+                "w_ai_brief_empty" to "Đặt ngân sách hoặc hạn mức tháng — Chạm để thiết lập"
             ) else mapOf(
                 "w_add_tx" to "Add transaction",
                 "w_transfer" to "Transfer",
@@ -655,7 +728,13 @@ data class EzWidgetSnapshot(
                 "w_history" to "History",
                 "w_goal_short" to "Goal",
                 "w_this_month" to "this month",
-                "w_due_badge" to "Due"
+                "w_due_badge" to "Due",
+                "w_ai_brief" to "AI Daily Brief",
+                "w_ai_brief_today_limit" to "Safe today",
+                "w_ai_brief_month_left" to "Month left",
+                "w_ai_brief_spent_today" to "Spent today",
+                "w_ai_brief_plugin_off" to "AI Copilot plugin is off — Tap to open Plugin Store",
+                "w_ai_brief_empty" to "Set a budget or monthly cap — Tap to configure"
             )
 
         private fun defaultFallbackString(lang: String, key: String): String =

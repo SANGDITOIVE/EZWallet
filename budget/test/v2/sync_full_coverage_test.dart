@@ -82,6 +82,20 @@ void main() {
           hlcTimestamp: clock.tick().serialize(),
         ),
         DeltaOp(
+          opId: 'op-ai-copilot-storage',
+          deviceId: 'devA',
+          entityType: 'plugin_storage',
+          entityId: 'ai-copilot::pref:profile',
+          opType: 'upsert',
+          payload: const {
+            'plugin_id': 'ai-copilot',
+            'storage_key': 'pref:profile',
+            'value_json': '{"monthlyIncomeTarget":25000000}',
+            'byte_size': 32,
+          },
+          hlcTimestamp: clock.tick().serialize(),
+        ),
+        DeltaOp(
           opId: 'op-plugin-receipt',
           deviceId: 'devA',
           entityType: 'plugin_proposal_receipt',
