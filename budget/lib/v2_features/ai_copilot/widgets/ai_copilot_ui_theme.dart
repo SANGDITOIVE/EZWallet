@@ -367,16 +367,64 @@ String formatAiCompactMoney(double value, {String symbol = '₫'}) {
   return '$prefix${absVal.round()} $symbol';
 }
 
+/// Curated color dots for per-assistant background tinting (empty = default theme).
+const List<String> kAiAgentColorPresets = <String>[
+  '',
+  '#2563EB',
+  '#0D9488',
+  '#16A34A',
+  '#D97706',
+  '#E11D48',
+  '#7C3AED',
+  '#475569',
+];
+
+Color? parseAiAgentColor(String? rawHex) {
+  final cleaned = (rawHex ?? '').trim().replaceAll('#', '');
+  if (cleaned.isEmpty) return null;
+  if (cleaned.length == 6) {
+    final val = int.tryParse('FF$cleaned', radix: 16);
+    if (val != null) return Color(val);
+  } else if (cleaned.length == 8) {
+    final val = int.tryParse(cleaned, radix: 16);
+    if (val != null) return Color(val);
+  }
+  return null;
+}
+
+/// Subtle synced tint for the chat tab canvas matching the active agent color.
+Color aiAgentChatBgTint(AiCopilotPalette p, String? colorHex) {
+  final c = parseAiAgentColor(colorHex);
+  if (c == null) return p.bg;
+  return Color.alphaBlend(c.withOpacity(p.isDark ? 0.11 : 0.065), p.bg);
+}
+
+/// Subtle synced tint for the long agent selector pill & icon chip.
+Color aiAgentPillBgTint(AiCopilotPalette p, String? colorHex) {
+  final c = parseAiAgentColor(colorHex);
+  if (c == null) return p.surfaceElevated;
+  return Color.alphaBlend(
+    c.withOpacity(p.isDark ? 0.22 : 0.12),
+    p.surfaceElevated,
+  );
+}
+
+Color aiAgentPillBorder(AiCopilotPalette p, String? colorHex) {
+  final c = parseAiAgentColor(colorHex);
+  if (c == null) return p.border;
+  return c.withOpacity(p.isDark ? 0.45 : 0.35);
+}
+
 IconData aiAgentIconData(String iconKey) {
   return switch (iconKey) {
-    'sparkles' => Icons.auto_awesome_outlined,
+    'assistant' || 'sparkles' => Icons.blur_circular_rounded,
     'calendar' => Icons.calendar_today_outlined,
-    'shield' => Icons.verified_user_outlined,
+    'shield' => Icons.fact_check_outlined,
     'chart' => Icons.bar_chart_rounded,
     'bag' => Icons.shopping_bag_outlined,
     'trending' => Icons.trending_up_rounded,
     'wallet' => Icons.account_balance_wallet_outlined,
     'coffee' => Icons.local_cafe_outlined,
-    _ => Icons.smart_toy_outlined,
+    _ => Icons.chat_bubble_outline_rounded,
   };
 }

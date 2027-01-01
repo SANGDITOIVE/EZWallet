@@ -603,14 +603,65 @@ class AiCopilotOrchestrator {
       baselineBrief.toCompactJson(),
       hideSensitiveNotes: _hideNotes,
     );
+    final coverageRaw = await AiLedgerFactEngine.buildLedgerCoverageContext(
+      db,
+      allWallets,
+      settings: settings,
+      now: currentNow,
+    );
+    final coverageJson = AiPrivacyRedactor.redactPayload(
+      coverageRaw,
+      hideSensitiveNotes: _hideNotes,
+    );
+
+    Map<String, dynamic>? requestedPeriodJson;
+    final detectedPeriod =
+        AiLedgerFactEngine.extractPeriodFromQuestion(question, currentNow);
+    if (detectedPeriod != null) {
+      final periodFacts = await AiLedgerFactEngine.buildSelectiveSummaryFacts(
+        db,
+        allWallets,
+        start: detectedPeriod.start,
+        end: detectedPeriod.end,
+        periodLabel: detectedPeriod.label,
+        walletPks: agent.scopedWalletPks,
+        categoryPks: agent.scopedCategoryPks,
+        settings: settings,
+      );
+      validTxIds.addAll(periodFacts.validTxIds);
+      final redacted = AiPrivacyRedactor.redactPayload(
+        periodFacts.toCompactJson(),
+        hideSensitiveNotes: _hideNotes,
+      );
+      if (redacted is Map<String, dynamic>) {
+        requestedPeriodJson = redacted;
+      } else if (redacted is Map) {
+        requestedPeriodJson = Map<String, dynamic>.from(redacted);
+      }
+    }
+
+    final snapshotPayload = <String, dynamic>{
+      if (baselineJson is Map) ...Map<String, dynamic>.from(baselineJson),
+      'ledgerCoverage': coverageJson,
+      if (requestedPeriodJson != null) 'requestedPeriod': requestedPeriodJson,
+    };
 
     final sysPrompt =
         '${agent.instructions}\n'
         'Giọng điệu: ${agent.tone}. Hồ sơ: ${_profileContextLine(profile)}.\n'
         'Module được phép: ${allowedMods.join(", ")}.\n'
-        'Snapshot cơ bản:\n${jsonEncode(baselineJson)}\n'
-        'Nếu cần dữ liệu chi tiết hơn, trả JSON duy nhất:\n'
-        '{"needTool":{"name":"get_period_summary|search_transactions|get_category_breakdown|get_budget_status|get_wallet_balances|get_upcoming_bills|get_goals_and_loans|get_stock_portfolio","args":{}}}\n'
+        'Snapshot cơ bản (kèm ledgerCoverage các tháng có dữ liệu và requestedPeriod nếu câu hỏi nêu kỳ cụ thể):\n${jsonEncode(snapshotPayload)}\n'
+        'Khi người dùng hỏi về tháng trước / tháng cụ thể hoặc hỏi xem được tháng nào, ưu tiên đọc ledgerCoverage và requestedPeriod trước khi gọi tool.\n'
+        'Nếu vẫn cần dữ liệu chi tiết hơn, trả JSON duy nhất {"needTool":{"name":"...","args":{...}}} với schema:\n'
+        '- get_period_summary: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD"} hoặc {"month":"YYYY-MM"}\n'
+        '- get_category_breakdown: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD","month":"YYYY-MM","isIncome":false}\n'
+        '- search_transactions: {"query":"...","start":"YYYY-MM-DD","end":"YYYY-MM-DD","limit":15}\n'
+        '- get_available_months: {}\n'
+        '- get_budget_status: {}\n'
+        '- get_wallet_balances: {}\n'
+        '- get_upcoming_bills: {"days":30}\n'
+        '- get_goals_and_loans: {}\n'
+        '- get_stock_portfolio: {}\n'
         'Nếu đã đủ dữ liệu, trả JSON:\n'
         '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}\n'
         'TUYỆT ĐỐI không bịa số tiền hoặc txId. Nếu thiếu dữ liệu hãy nói rõ không đủ dữ liệu.';

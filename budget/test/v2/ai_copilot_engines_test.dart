@@ -927,5 +927,78 @@ void main() {
         await dbB.close();
       }
     });
+
+    test('buildLedgerCoverageContext, extractPeriodFromQuestion and flexible executeLocalTool handle historical Dec 2026',
+        () async {
+      final db = FinanceDatabase(NativeDatabase.memory());
+      try {
+        await _seedWallet(db, pk: 'w1', name: 'VCB');
+        await _seedCat(db, pk: 'food', name: 'Ăn uống');
+        await _seedTx(
+          db,
+          pk: 'dec_1',
+          walletFk: 'w1',
+          categoryFk: 'food',
+          amount: -250000,
+          date: DateTime(2026, 12, 12),
+          name: 'Cơm trưa T12',
+        );
+        await _seedTx(
+          db,
+          pk: 'dec_2',
+          walletFk: 'w1',
+          categoryFk: 'food',
+          amount: -150000,
+          date: DateTime(2026, 12, 20),
+          name: 'Cà phê T12',
+        );
+        final aw = await _allWallets(db);
+        final now = DateTime(2027, 1, 1);
+
+        final p1 = AiLedgerFactEngine.extractPeriodFromQuestion('tháng 12/2026', now);
+        expect(p1?.label, '12/2026');
+        final p2 = AiLedgerFactEngine.extractPeriodFromQuestion('tháng trước tiêu gì', now);
+        expect(p2?.label, '12/2026');
+        final p3 = AiLedgerFactEngine.extractPeriodFromQuestion('so sánh tháng 11', now);
+        expect(p3?.label, '11/2026');
+
+        final coverage = await AiLedgerFactEngine.buildLedgerCoverageContext(
+          db,
+          aw,
+          settings: const {'customCurrencies': []},
+          now: now,
+        );
+        expect(coverage['totalPaidTxCount'], 2);
+        final months = coverage['recentActiveMonths'] as List;
+        expect(months.length, 1);
+        expect((months.first as Map)['month'], '2026-12');
+        expect((months.first as Map)['expense'], 400000);
+
+        final toolOut = await AiLedgerFactEngine.executeLocalTool(
+          db,
+          aw,
+          toolName: 'get_period_summary',
+          args: const {'month': '12/2026'},
+          allowedModules: const {'summary', 'transactions'},
+          settings: const {'customCurrencies': []},
+          now: now,
+        );
+        expect(toolOut.data['expense'], 400000);
+        expect(toolOut.validTxIds, containsAll(['dec_1', 'dec_2']));
+
+        final availOut = await AiLedgerFactEngine.executeLocalTool(
+          db,
+          aw,
+          toolName: 'get_available_months',
+          args: const {},
+          allowedModules: const {'summary'},
+          settings: const {'customCurrencies': []},
+          now: now,
+        );
+        expect(availOut.data['totalTxCount'], 2);
+      } finally {
+        await db.close();
+      }
+    });
   });
 }

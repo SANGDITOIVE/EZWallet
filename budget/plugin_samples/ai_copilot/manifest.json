@@ -1,10 +1,10 @@
 {
   "id": "ai-copilot",
   "name": "Trợ lý",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "kind": "feature_module",
   "entry": "module.json",
-  "description": "Theo dõi mức chi hôm nay, soát sổ, khớp số dư ví, phân tích chi tiêu và hỏi đáp tài chính.",
+  "description": "Theo dõi mức chi hôm nay, rà soát dữ liệu, khớp số dư ví, phân tích chi tiêu và hỏi đáp tài chính.",
   "author": "EZWallet",
   "permissions": [
     "storage.own",

@@ -254,10 +254,10 @@ class AiCopilotRuntime {
     return <AiAgentConfig>[
       AiAgentConfig(
         agentId: 'master_copilot',
-        name: 'Trợ lý chung',
+        name: 'Chung',
         description: 'Hỏi đáp thu chi, ví, ngân sách, cổ phiếu, mục tiêu.',
-        iconKey: 'sparkles',
-        colorHex: '#0075DE',
+        iconKey: 'assistant',
+        colorHex: '',
         instructions:
             'Bạn là Trợ lý Tài chính của EZWallet. Trả lời bằng tiếng Việt súc tích, chính xác, dựa trên số liệu thực tế được cung cấp. Tuyệt đối không bịa số tiền hoặc mã giao dịch. Nếu thiếu dữ liệu, hãy nói rõ là không đủ dữ liệu.',
         allowedModules: kAiCopilotAllModules,
@@ -283,12 +283,12 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'tx_auditor',
-        name: 'Soát sổ & Khớp số dư',
+        name: 'Dữ liệu & Khớp số dư',
         description: 'Giải thích lỗi sổ sách và chênh lệch ví.',
         iconKey: 'shield',
         colorHex: '#D97706',
         instructions:
-            'Bạn là trợ lý soát sổ tài chính cá nhân. Chỉ giải thích các bất thường và giả thuyết khớp số dư đã được tính sẵn từ sổ. Nêu rõ mã giao dịch liên quan và gợi ý bước kiểm tra an toàn.',
+            'Bạn là trợ lý rà soát dữ liệu tài chính cá nhân. Chỉ giải thích các bất thường và giả thuyết khớp số dư đã được tính sẵn từ sổ. Nêu rõ mã giao dịch liên quan và gợi ý bước kiểm tra an toàn.',
         allowedModules: const ['transactions', 'wallets', 'summary'],
         tone: 'concise',
         tokenSaver: true,

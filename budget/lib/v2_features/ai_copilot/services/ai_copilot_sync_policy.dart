@@ -100,4 +100,52 @@ class AiCopilotSyncPolicy {
       await sharedPreferences.setBool(kAiCopilotPrefTokenSaver, value);
     } catch (_) {}
   }
+
+  static String get lastActiveAgentId {
+    try {
+      final raw = sharedPreferences.getString(kAiCopilotPrefLastAgentId)?.trim();
+      if (raw != null && raw.isNotEmpty) return raw;
+    } catch (_) {}
+    return 'master_copilot';
+  }
+
+  static Future<void> setLastActiveAgentId(String agentId) async {
+    final cleaned = agentId.trim().isEmpty ? 'master_copilot' : agentId.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(kAiCopilotPrefLastAgentId, cleaned);
+    try {
+      await sharedPreferences.setString(kAiCopilotPrefLastAgentId, cleaned);
+    } catch (_) {}
+  }
+
+  /// Device-local home widget field customization (intentionally NOT synced to Drive).
+  static List<String> get homeWidgetFields {
+    try {
+      final raw = sharedPreferences.getStringList(kAiCopilotPrefHomeWidgetFields);
+      if (raw != null) {
+        final valid = raw
+            .where((k) => kAiCopilotAllHomeWidgetFields.contains(k))
+            .toList(growable: false);
+        if (valid.isNotEmpty) return valid;
+      }
+    } catch (_) {}
+    return List<String>.from(kAiCopilotDefaultHomeWidgetFields);
+  }
+
+  static Future<void> setHomeWidgetFields(List<String> fields) async {
+    final dedup = <String>[];
+    for (final k in fields) {
+      if (kAiCopilotAllHomeWidgetFields.contains(k) && !dedup.contains(k)) {
+        dedup.add(k);
+      }
+    }
+    final next = dedup.isEmpty
+        ? List<String>.from(kAiCopilotDefaultHomeWidgetFields)
+        : dedup.take(4).toList(growable: false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(kAiCopilotPrefHomeWidgetFields, next);
+    try {
+      await sharedPreferences.setStringList(kAiCopilotPrefHomeWidgetFields, next);
+    } catch (_) {}
+  }
 }

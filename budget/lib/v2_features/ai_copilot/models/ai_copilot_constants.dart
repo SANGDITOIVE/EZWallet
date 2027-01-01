@@ -28,6 +28,25 @@ const String kAiCopilotPrefTokenSaver = 'ai_copilot_device_token_saver';
 const String kAiCopilotPrefDailyBriefCache =
     'ai_copilot_device_daily_brief_cache_v1';
 const String kAiCopilotPrefScheduleConfig = 'ai_copilot_device_schedule_v1';
+const String kAiCopilotPrefLastAgentId = 'ai_copilot_device_last_agent_id';
+const String kAiCopilotPrefHomeWidgetFields =
+    'ai_copilot_device_home_widget_fields_v1';
+
+const List<String> kAiCopilotAllHomeWidgetFields = <String>[
+  'today_remaining',
+  'month_remaining',
+  'today_spent',
+  'upcoming_bills',
+  'data_issues',
+  'short_tip',
+];
+
+const List<String> kAiCopilotDefaultHomeWidgetFields = <String>[
+  'today_remaining',
+  'month_remaining',
+  'upcoming_bills',
+  'short_tip',
+];
 
 /// Canonical agent module identifiers enforced by local query tools.
 const List<String> kAiCopilotAllModules = <String>[

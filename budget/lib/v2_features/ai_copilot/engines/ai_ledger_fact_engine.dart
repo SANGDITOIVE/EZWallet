@@ -853,7 +853,357 @@ class AiLedgerFactEngine {
     );
   }
 
-  /// Executes one of the 8 read-only local query tools while strictly
+  static Future<Map<String, dynamic>> buildLedgerCoverageContext(
+    FinanceDatabase db,
+    AllWallets allWallets, {
+    Map<String, dynamic>? settings,
+    DateTime? now,
+    int maxMonths = 6,
+  }) async {
+    final resolvedSettings = _safeSettings(settings);
+    final allCats = await db.getAllCategories(includeSubCategories: true);
+    final catMap = {for (final c in allCats) c.categoryPk: c};
+    final allTxs = await db.select(db.transactions).get();
+
+    DateTime? earliest;
+    DateTime? latest;
+    int totalPaid = 0;
+
+    final monthBuckets = <String,
+        ({
+          double income,
+          double expense,
+          int txCount,
+          Map<String, double> cats,
+        })>{};
+
+    for (final tx in allTxs) {
+      if (!tx.paid || tx.categoryFk == '0') continue;
+      totalPaid++;
+      final dt = tx.dateCreated;
+      if (earliest == null || dt.isBefore(earliest)) earliest = dt;
+      if (latest == null || dt.isAfter(latest)) latest = dt;
+      final ym =
+          '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}';
+      final converted =
+          tx.amount * _safeRatio(allWallets, tx.walletFk, resolvedSettings);
+      final prev = monthBuckets[ym] ??
+          (income: 0.0, expense: 0.0, txCount: 0, cats: <String, double>{});
+      double nextInc = prev.income;
+      double nextExp = prev.expense;
+      if (converted > 0) {
+        nextInc += converted;
+      } else if (converted < 0) {
+        final absVal = converted.abs();
+        nextExp += absVal;
+        final catName = catMap[tx.categoryFk]?.name ?? 'Khác';
+        prev.cats[catName] = (prev.cats[catName] ?? 0) + absVal;
+      }
+      monthBuckets[ym] = (
+        income: nextInc,
+        expense: nextExp,
+        txCount: prev.txCount + 1,
+        cats: prev.cats,
+      );
+    }
+
+    final sortedMonths = monthBuckets.keys.toList()
+      ..sort((a, b) => b.compareTo(a));
+    final activeMonths = sortedMonths.take(maxMonths).map((ym) {
+      final b = monthBuckets[ym]!;
+      final topCats = b.cats.entries.toList()
+        ..sort((a, c) => c.value.compareTo(a.value));
+      return <String, dynamic>{
+        'month': ym,
+        'income': _round2(b.income),
+        'expense': _round2(b.expense),
+        'txCount': b.txCount,
+        'topCats': topCats
+            .take(3)
+            .map((e) => {'name': e.key, 'amount': _round2(e.value)})
+            .toList(growable: false),
+      };
+    }).toList(growable: false);
+
+    return <String, dynamic>{
+      'earliestDate': earliest != null ? _isoDate(earliest) : null,
+      'latestDate': latest != null ? _isoDate(latest) : null,
+      'totalPaidTxCount': totalPaid,
+      'recentActiveMonths': activeMonths,
+    };
+  }
+
+  static ({DateTime start, DateTime end, String label}) _monthRange(
+    int year,
+    int month,
+  ) {
+    final safeMonth = month.clamp(1, 12);
+    final start = DateTime(year, safeMonth, 1);
+    final end = DateTime(year, safeMonth + 1, 0, 23, 59, 59, 999);
+    final label =
+        '${safeMonth.toString().padLeft(2, '0')}/${year.toString().padLeft(4, '0')}';
+    return (start: start, end: end, label: label);
+  }
+
+  static DateTime? _parseFlexibleDate(Object? raw, {bool isEnd = false}) {
+    if (raw == null) return null;
+    final s = raw.toString().trim();
+    if (s.isEmpty) return null;
+
+    final iso = DateTime.tryParse(s);
+    if (iso != null) {
+      return isEnd
+          ? DateTime(iso.year, iso.month, iso.day, 23, 59, 59, 999)
+          : DateTime(iso.year, iso.month, iso.day);
+    }
+
+    final dmy = RegExp(r'^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$').firstMatch(s);
+    if (dmy != null) {
+      final d = int.tryParse(dmy.group(1)!);
+      final m = int.tryParse(dmy.group(2)!);
+      final y = int.tryParse(dmy.group(3)!);
+      if (d != null && m != null && y != null && m >= 1 && m <= 12) {
+        final maxDay = DateTime(y, m + 1, 0).day;
+        final safeDay = d.clamp(1, maxDay);
+        return isEnd
+            ? DateTime(y, m, safeDay, 23, 59, 59, 999)
+            : DateTime(y, m, safeDay);
+      }
+    }
+
+    final ym = RegExp(r'^(\d{4})[\/\-](\d{1,2})$').firstMatch(s);
+    if (ym != null) {
+      final y = int.tryParse(ym.group(1)!);
+      final m = int.tryParse(ym.group(2)!);
+      if (y != null && m != null && m >= 1 && m <= 12) {
+        final r = _monthRange(y, m);
+        return isEnd ? r.end : r.start;
+      }
+    }
+
+    final my = RegExp(r'^(\d{1,2})[\/\-](\d{4})$').firstMatch(s);
+    if (my != null) {
+      final m = int.tryParse(my.group(1)!);
+      final y = int.tryParse(my.group(2)!);
+      if (y != null && m != null && m >= 1 && m <= 12) {
+        final r = _monthRange(y, m);
+        return isEnd ? r.end : r.start;
+      }
+    }
+    return null;
+  }
+
+  static ({DateTime start, DateTime end, String label})? _parseMonthSpec(
+    Object? raw, {
+    int? yearHint,
+  }) {
+    if (raw == null) return null;
+    if (raw is int && raw >= 1 && raw <= 12 && yearHint != null) {
+      return _monthRange(yearHint, raw);
+    }
+    final s = raw.toString().toLowerCase().trim();
+    if (s.isEmpty) return null;
+
+    final ym = RegExp(r'(\d{4})[\/\-](\d{1,2})').firstMatch(s);
+    if (ym != null) {
+      final y = int.tryParse(ym.group(1)!);
+      final m = int.tryParse(ym.group(2)!);
+      if (y != null && m != null && m >= 1 && m <= 12) {
+        return _monthRange(y, m);
+      }
+    }
+
+    final my = RegExp(r'(?:tháng\s*|thang\s*|t)?(\d{1,2})[\/\-](\d{4})')
+        .firstMatch(s);
+    if (my != null) {
+      final m = int.tryParse(my.group(1)!);
+      final y = int.tryParse(my.group(2)!);
+      if (y != null && m != null && m >= 1 && m <= 12) {
+        return _monthRange(y, m);
+      }
+    }
+
+    final onlyM = RegExp(r'^(\d{1,2})$').firstMatch(s);
+    if (onlyM != null && yearHint != null) {
+      final m = int.tryParse(onlyM.group(1)!);
+      if (m != null && m >= 1 && m <= 12) {
+        return _monthRange(yearHint, m);
+      }
+    }
+    return null;
+  }
+
+  static ({DateTime start, DateTime end, String label})? resolvePeriodFromArgs(
+    Map<String, dynamic> args,
+    DateTime currentNow,
+  ) {
+    final startRaw = args['start'] ?? args['startDate'] ?? args['from'] ?? args['fromDate'];
+    final endRaw = args['end'] ?? args['endDate'] ?? args['to'] ?? args['toDate'];
+    final parsedStart = _parseFlexibleDate(startRaw, isEnd: false);
+    final parsedEnd = _parseFlexibleDate(endRaw, isEnd: true);
+    if (parsedStart != null || parsedEnd != null) {
+      final s = parsedStart ??
+          DateTime(parsedEnd!.year, parsedEnd.month, 1);
+      final e = parsedEnd ??
+          DateTime(s.year, s.month + 1, 0, 23, 59, 59, 999);
+      return (
+        start: s,
+        end: e,
+        label: '${_ddMmDate(s)} - ${_ddMmDate(e)}',
+      );
+    }
+
+    final yearHint = (args['year'] is num)
+        ? (args['year'] as num).toInt()
+        : int.tryParse((args['year'] ?? '').toString());
+    if (args['month'] != null) {
+      final mRange = _parseMonthSpec(
+        args['month'],
+        yearHint: yearHint ?? currentNow.year,
+      );
+      if (mRange != null) return mRange;
+    }
+
+    final periodRaw = (args['period'] ?? '').toString().toLowerCase().trim();
+    if (periodRaw.isNotEmpty) {
+      if (periodRaw == 'last_month' ||
+          periodRaw == 'tháng trước' ||
+          periodRaw == 'thang truoc') {
+        final prev = DateTime(currentNow.year, currentNow.month - 1, 1);
+        return _monthRange(prev.year, prev.month);
+      }
+      if (periodRaw == 'this_month' ||
+          periodRaw == 'tháng này' ||
+          periodRaw == 'thang nay') {
+        return _monthRange(currentNow.year, currentNow.month);
+      }
+      if (periodRaw == 'this_year' ||
+          periodRaw == 'năm nay' ||
+          periodRaw == 'nam nay') {
+        return (
+          start: DateTime(currentNow.year, 1, 1),
+          end: DateTime(currentNow.year, 12, 31, 23, 59, 59, 999),
+          label: 'Năm ${currentNow.year}',
+        );
+      }
+      if (periodRaw == 'last_year' ||
+          periodRaw == 'năm ngoái' ||
+          periodRaw == 'nam ngoai') {
+        final y = currentNow.year - 1;
+        return (
+          start: DateTime(y, 1, 1),
+          end: DateTime(y, 12, 31, 23, 59, 59, 999),
+          label: 'Năm $y',
+        );
+      }
+      final parsedPeriodMonth = _parseMonthSpec(
+        periodRaw,
+        yearHint: yearHint ?? currentNow.year,
+      );
+      if (parsedPeriodMonth != null) return parsedPeriodMonth;
+    }
+
+    if (yearHint != null && yearHint >= 2000 && yearHint <= 2100) {
+      return (
+        start: DateTime(yearHint, 1, 1),
+        end: DateTime(yearHint, 12, 31, 23, 59, 59, 999),
+        label: 'Năm $yearHint',
+      );
+    }
+
+    final daysRaw = (args['days'] as num?)?.toInt();
+    if (daysRaw != null && daysRaw > 0) {
+      final safeDays = daysRaw.clamp(1, 366);
+      final end = DateTime(
+        currentNow.year,
+        currentNow.month,
+        currentNow.day,
+        23,
+        59,
+        59,
+        999,
+      );
+      final start = DateTime(
+        currentNow.year,
+        currentNow.month,
+        currentNow.day,
+      ).subtract(Duration(days: safeDays - 1));
+      return (
+        start: start,
+        end: end,
+        label: '$safeDays ngày gần nhất',
+      );
+    }
+
+    return null;
+  }
+
+  static ({DateTime start, DateTime end, String label})? extractPeriodFromQuestion(
+    String question,
+    DateTime currentNow,
+  ) {
+    final lower = question.toLowerCase().trim();
+    if (lower.isEmpty) return null;
+
+    if (lower.contains('tháng trước') || lower.contains('thang truoc')) {
+      final prev = DateTime(currentNow.year, currentNow.month - 1, 1);
+      return _monthRange(prev.year, prev.month);
+    }
+
+    final myMatch = RegExp(
+      r'(?:(?:tháng|thang|t)\s*)?(\d{1,2})\s*[\/\-]\s*(20\d{2})',
+    ).firstMatch(lower);
+    if (myMatch != null) {
+      final m = int.tryParse(myMatch.group(1)!);
+      final y = int.tryParse(myMatch.group(2)!);
+      if (m != null && y != null && m >= 1 && m <= 12) {
+        return _monthRange(y, m);
+      }
+    }
+
+    final ymMatch = RegExp(r'\b(20\d{2})\s*[\/\-]\s*(\d{1,2})\b').firstMatch(lower);
+    if (ymMatch != null) {
+      final y = int.tryParse(ymMatch.group(1)!);
+      final m = int.tryParse(ymMatch.group(2)!);
+      if (m != null && y != null && m >= 1 && m <= 12) {
+        return _monthRange(y, m);
+      }
+    }
+
+    final mOnly = RegExp(r'(?:tháng|thang)\s+(\d{1,2})\b').firstMatch(lower);
+    if (mOnly != null) {
+      final m = int.tryParse(mOnly.group(1)!);
+      if (m != null && m >= 1 && m <= 12) {
+        final y = m > currentNow.month ? currentNow.year - 1 : currentNow.year;
+        return _monthRange(y, m);
+      }
+    }
+
+    if (lower.contains('năm ngoái') || lower.contains('nam ngoai')) {
+      final y = currentNow.year - 1;
+      return (
+        start: DateTime(y, 1, 1),
+        end: DateTime(y, 12, 31, 23, 59, 59, 999),
+        label: 'Năm $y',
+      );
+    }
+
+    final yOnly = RegExp(r'(?:năm|nam)\s+(20\d{2})\b').firstMatch(lower);
+    if (yOnly != null) {
+      final y = int.tryParse(yOnly.group(1)!);
+      if (y != null) {
+        return (
+          start: DateTime(y, 1, 1),
+          end: DateTime(y, 12, 31, 23, 59, 59, 999),
+          label: 'Năm $y',
+        );
+      }
+    }
+
+    return null;
+  }
+
+  /// Executes one of the 9 read-only local query tools while strictly
   /// respecting agent module / wallet / category scopes.
   static Future<({Map<String, dynamic> data, Set<String> validTxIds})>
       executeLocalTool(
@@ -874,28 +1224,39 @@ class AiLedgerFactEngine {
     bool hasModule(String mod) =>
         allowedModules.isEmpty || allowedModules.contains(mod);
 
-    DateTime parseDate(Object? raw, DateTime fallback) {
-      if (raw is String && raw.trim().isNotEmpty) {
-        return DateTime.tryParse(raw.trim()) ?? fallback;
-      }
-      return fallback;
-    }
-
     switch (toolName) {
+      case 'get_available_months':
+        final coverage = await buildLedgerCoverageContext(
+          db,
+          allWallets,
+          settings: resolvedSettings,
+          now: currentNow,
+          maxMonths: 24,
+        );
+        return (
+          data: {
+            'earliestDate': coverage['earliestDate'],
+            'latestDate': coverage['latestDate'],
+            'totalTxCount': coverage['totalPaidTxCount'],
+            'months': coverage['recentActiveMonths'],
+          },
+          validTxIds: emptyIds,
+        );
+
       case 'get_period_summary':
         if (!hasModule('summary')) {
           return (data: {'error': 'Module summary bị giới hạn'}, validTxIds: emptyIds);
         }
-        final start = parseDate(
-          args['start'],
-          DateTime(currentNow.year, currentNow.month, 1),
-        );
-        final end = parseDate(args['end'], currentNow);
+        final resolved = resolvePeriodFromArgs(args, currentNow);
+        final start =
+            resolved?.start ?? DateTime(currentNow.year, currentNow.month, 1);
+        final end = resolved?.end ?? currentNow;
         final facts = await buildSelectiveSummaryFacts(
           db,
           allWallets,
           start: start,
           end: end,
+          periodLabel: resolved?.label,
           walletPks: scopedWalletPks,
           categoryPks: scopedCategoryPks,
           settings: resolvedSettings,
@@ -911,12 +1272,11 @@ class AiLedgerFactEngine {
         }
         final query = (args['query'] ?? '').toString().trim().toLowerCase();
         final limit = ((args['limit'] as num?)?.toInt() ?? 15).clamp(1, 25);
-        final start = args['start'] != null
-            ? DateTime.tryParse(args['start'].toString())
-            : currentNow.subtract(const Duration(days: 90));
-        final end = args['end'] != null
-            ? DateTime.tryParse(args['end'].toString())
-            : currentNow.add(const Duration(days: 1));
+        final resolved = resolvePeriodFromArgs(args, currentNow);
+        final start =
+            resolved?.start ?? currentNow.subtract(const Duration(days: 90));
+        final end =
+            resolved?.end ?? currentNow.add(const Duration(days: 1));
         final minAmt = (args['minAmount'] as num?)?.toDouble();
         final maxAmt = (args['maxAmount'] as num?)?.toDouble();
         final walletSet = (scopedWalletPks != null && scopedWalletPks.isNotEmpty)
@@ -935,8 +1295,8 @@ class AiLedgerFactEngine {
         final ids = <String>{};
         for (final tx in allTxs) {
           if (!tx.paid || tx.categoryFk == '0') continue;
-          if (start != null && tx.dateCreated.isBefore(start)) continue;
-          if (end != null && tx.dateCreated.isAfter(end)) continue;
+          if (tx.dateCreated.isBefore(start)) continue;
+          if (tx.dateCreated.isAfter(end)) continue;
           if (walletSet != null && !walletSet.contains(tx.walletFk)) continue;
           if (catSet != null && !catSet.contains(tx.categoryFk)) continue;
           final converted = tx.amount *
@@ -973,17 +1333,17 @@ class AiLedgerFactEngine {
             validTxIds: emptyIds
           );
         }
-        final start = parseDate(
-          args['start'],
-          DateTime(currentNow.year, currentNow.month, 1),
-        );
-        final end = parseDate(args['end'], currentNow);
+        final resolved = resolvePeriodFromArgs(args, currentNow);
+        final start =
+            resolved?.start ?? DateTime(currentNow.year, currentNow.month, 1);
+        final end = resolved?.end ?? currentNow;
         final isIncome = args['isIncome'] is bool ? args['isIncome'] as bool : false;
         final facts = await buildSelectiveSummaryFacts(
           db,
           allWallets,
           start: start,
           end: end,
+          periodLabel: resolved?.label,
           walletPks: scopedWalletPks,
           categoryPks: scopedCategoryPks,
           isIncome: isIncome,

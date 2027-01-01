@@ -161,12 +161,12 @@ class PluginCatalogMeta {
     ),
     'ai-copilot': PluginCatalogMetaEntry(
       category: PluginStoreCategory.daily,
-      fallbackIcon: Icons.auto_awesome_outlined,
-      shortTagline: 'Theo dõi mức chi hôm nay, soát sổ, khớp số dư và hỏi đáp.',
+      fallbackIcon: Icons.blur_circular_rounded,
+      shortTagline: 'Theo dõi mức chi hôm nay, rà soát dữ liệu, khớp số dư và hỏi đáp.',
       whatChanges: [
-        'Thêm thẻ Hôm nay trên Trang chủ và widget Android 4×2 (sáng/tối).',
+        'Thêm thẻ Trợ lý trên Trang chủ và widget Android 4×2 (sáng/tối).',
         'Thêm mục Trợ lý trong Tiện ích mở rộng (kéo được ra thanh dưới).',
-        'Thêm lối tắt Soát sổ và Phân tích ở Giao dịch, Biểu đồ, Mục tiêu.',
+        'Thêm lối tắt Dữ liệu và Phân tích ở Giao dịch, Biểu đồ, Mục tiêu.',
       ],
       usageNote:
           'Dùng chung khóa AI trong Cài đặt. Vẫn xem số liệu trên máy khi ngoại tuyến và hỗ trợ đồng bộ với Drive.',
@@ -177,7 +177,7 @@ class PluginCatalogMeta {
           'Thêm khóa AI tại Cài đặt > Trợ lý AI nếu muốn trò chuyện tự do.',
           'Mở tab Hôm nay để xem mức còn tiêu, hóa đơn và chọn trợ lý cần dùng.',
           'Vào tab Trò chuyện để hỏi nhanh về chi tiêu, ví, cổ phiếu hoặc mục tiêu.',
-          'Mở tab Soát sổ để tìm lỗi theo nhóm và khớp số dư ví, luôn có xem trước và Hoàn tác.',
+          'Mở tab Dữ liệu để tìm mục trùng lặp theo nhóm và khớp số dư ví, luôn có xem trước và Hoàn tác.',
           'Bấm biểu tượng Cài đặt trợ lý góc trên để chỉnh mức chi tối đa hoặc đồng bộ với Drive.',
         ],
       ),
@@ -368,6 +368,7 @@ class PluginCatalogMeta {
   };
 
   static const Set<String> _fullColorArtIds = {
+    'ai-copilot',
     'icon-pack-classic-color',
     'icon-pack-pro-3d',
     'icon-pack-festive-fun',

@@ -86,7 +86,7 @@ class AiBillDuplicateSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Nghi trùng hóa đơn "$groupName"',
+              'Trùng lặp hóa đơn "$groupName"',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,

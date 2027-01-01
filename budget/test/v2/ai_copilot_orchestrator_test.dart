@@ -392,6 +392,85 @@ void main() {
       expect(reply.tokensUsed, 0);
       expect(reply.suggestedFollowUps, isNotEmpty);
     });
+
+    test('includes ledgerCoverage and requestedPeriod when asking about Dec 2026 from Jan 1 2027',
+        () async {
+      await db.into(db.transactions).insert(
+            TransactionsCompanion.insert(
+              transactionPk: const Value('tx_dec_2026'),
+              name: 'Ăn tối tháng 12',
+              amount: -450000,
+              note: '',
+              categoryFk: 'food',
+              walletFk: const Value('w1'),
+              dateCreated: Value(DateTime(2026, 12, 18)),
+              dateTimeModified: const Value(null),
+              income: const Value(false),
+              paid: const Value(true),
+            ),
+          );
+
+      String? capturedSystemPrompt;
+      final mockHttp = MockClient((req) async {
+        final decoded = jsonDecode(req.body) as Map<String, dynamic>;
+        final msgs = decoded['messages'] as List;
+        capturedSystemPrompt = (msgs.first as Map)['content'].toString();
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'usage': {'total_tokens': 120},
+              'choices': [
+                {
+                  'message': {
+                    'content': jsonEncode({
+                      'answer': 'Tháng 12/2026 bạn chi 450.000 ₫ cho Ăn uống.',
+                      'bullets': [],
+                      'citations': [
+                        {'txId': 'tx_dec_2026', 'label': 'Ăn tối tháng 12'},
+                      ],
+                    }),
+                  }
+                }
+              ]
+            }),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final orch = AiCopilotOrchestrator(
+        db: db,
+        aiClientOverride: MultiAiClient(
+          client: mockHttp,
+          slots: const [
+            AiApiSlot(
+              id: 's1',
+              provider: AiProviderType.openai,
+              apiKey: 'sk-test-123456',
+            ),
+          ],
+        ),
+        nowProvider: () => DateTime(2027, 1, 1),
+      );
+
+      final reply = await orch.answerQuestion(
+        question: 'tháng 12/2026 tiêu nhiều nhất vào gì?',
+        allWallets: allWallets,
+        agent: AiCopilotRuntime.fallbackDefaultAgents().first,
+        profile: AiFinancialProfile.empty(),
+        history: const [],
+        settings: const {'customCurrencies': []},
+      );
+
+      expect(reply.usedAi, isTrue);
+      expect(reply.citations.map((c) => c.txId).toList(), ['tx_dec_2026']);
+      expect(capturedSystemPrompt, contains('ledgerCoverage'));
+      expect(capturedSystemPrompt, contains('2026-12'));
+      expect(capturedSystemPrompt, contains('requestedPeriod'));
+      expect(capturedSystemPrompt, contains('450000'));
+      expect(capturedSystemPrompt, contains('get_available_months'));
+    });
   });
 
   group('AiFixProposalExecutor (apply + undo)', () {

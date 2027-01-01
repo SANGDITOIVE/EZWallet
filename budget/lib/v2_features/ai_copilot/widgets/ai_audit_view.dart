@@ -220,7 +220,7 @@ class _AiAuditViewState extends State<AiAuditView> {
   }
 
   String _typeLabel(AiAuditAnomalyType t) => switch (t) {
-        AiAuditAnomalyType.duplicate => 'Nghi trùng',
+        AiAuditAnomalyType.duplicate => 'Trùng lặp',
         AiAuditAnomalyType.unlinkedTransfer => 'Chuyển ví',
         AiAuditAnomalyType.wrongSign => 'Sai thu/chi',
         AiAuditAnomalyType.categoryMismatch => 'Lệch danh mục',
@@ -246,7 +246,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                   side: BorderSide(color: p.border, width: 0.75),
                 ),
                 segments: const [
-                  ButtonSegment(value: false, label: Text('Soát sổ')),
+                  ButtonSegment(value: false, label: Text('Dữ liệu')),
                   ButtonSegment(value: true, label: Text('Khớp số dư')),
                 ],
                 selected: {_reconcileMode},
@@ -359,6 +359,113 @@ class _AiAuditViewState extends State<AiAuditView> {
     );
   }
 
+  Future<void> _showFilterAndAdviceSheet(AiCopilotPalette p) async {
+    final report = _report;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        return AiCopilotThemeScope(
+          child: StatefulBuilder(
+            builder: (ctx, setSheetState) {
+              final sp = AiCopilotPalette.of(ctx);
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Khoảng thời gian',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: sp.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final d in const [30, 90, 180])
+                          AiCopilotPillChip(
+                            label: '$d ngày',
+                            selected: _lookbackDays == d,
+                            onTap: () {
+                              setSheetState(() {});
+                              setState(() => _lookbackDays = d);
+                              _runAudit();
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'Loại mục',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: sp.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        AiCopilotPillChip(
+                          label: 'Tất cả (${report?.findings.length ?? 0})',
+                          selected: _filterType == null,
+                          onTap: () {
+                            setSheetState(() {});
+                            setState(() => _filterType = null);
+                          },
+                        ),
+                        for (final t in _groupOrder)
+                          AiCopilotPillChip(
+                            label:
+                                '${_typeLabel(t)} (${report?.countByType(t) ?? 0})',
+                            selected: _filterType == t,
+                            onTap: () {
+                              setSheetState(() {});
+                              setState(() => _filterType = t);
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Divider(height: 1, thickness: 0.75, color: sp.border),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      key: const Key('data_filter_ai_advice_button'),
+                      onPressed: (report != null &&
+                              report.findings.isNotEmpty &&
+                              !_aiReviewing)
+                          ? () {
+                              Navigator.of(ctx).pop();
+                              _askAiAuditReview();
+                            }
+                          : null,
+                      icon: const Icon(Icons.lightbulb_outline_rounded, size: 17),
+                      label: Text(
+                        _aiReviewing
+                            ? 'Đang xem...'
+                            : 'Gợi ý rà soát của trợ lý EZ',
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
   List<Widget> _buildAuditMode(AiCopilotPalette p) {
     final report = _report;
     final items = (report?.findings ?? const <AuditFinding>[])
@@ -370,72 +477,87 @@ class _AiAuditViewState extends State<AiAuditView> {
       grouped.putIfAbsent(f.type, () => <AuditFinding>[]).add(f);
     }
 
+    final filterLabel =
+        _filterType == null ? 'Tất cả' : _typeLabel(_filterType!);
+
     return [
-      Row(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final d in const [30, 90, 180]) ...[
-                    AiCopilotPillChip(
-                      label: '$d ngày',
-                      selected: _lookbackDays == d,
-                      onTap: () {
-                        setState(() => _lookbackDays = d);
-                        _runAudit();
-                      },
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Làm mới',
-            onPressed: _scanning ? null : _runAudit,
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      Container(
+        height: 44,
+        decoration: BoxDecoration(
+          color: p.surfaceElevated,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: p.border, width: 0.75),
+        ),
         child: Row(
           children: [
-            AiCopilotPillChip(
-              label: 'Tất cả (${report?.findings.length ?? 0})',
-              selected: _filterType == null,
-              onTap: () => setState(() => _filterType = null),
-            ),
-            const SizedBox(width: 6),
-            for (final t in _groupOrder) ...[
-              AiCopilotPillChip(
-                label: '${_typeLabel(t)} (${report?.countByType(t) ?? 0})',
-                selected: _filterType == t,
-                onTap: () => setState(() => _filterType = t),
+            Expanded(
+              child: InkWell(
+                key: const Key('data_single_filter_block'),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(12),
+                ),
+                onTap: () => _showFilterAndAdviceSheet(p),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.tune_rounded,
+                        size: 16,
+                        color: p.textSecondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '$_lookbackDays ngày · $filterLabel (${items.length})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: p.textPrimary,
+                            fontFeatures: kAiTabularNums,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 18,
+                        color: p.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(width: 6),
-            ],
+            ),
+            Container(width: 0.75, height: 22, color: p.border),
+            SizedBox(
+              width: 44,
+              height: 44,
+              child: IconButton(
+                tooltip: 'Làm mới',
+                onPressed: _scanning ? null : _runAudit,
+                icon: _scanning
+                    ? SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.8,
+                          color: p.textSecondary,
+                        ),
+                      )
+                    : Icon(
+                        Icons.refresh_rounded,
+                        size: 18,
+                        color: p.textPrimary,
+                      ),
+              ),
+            ),
           ],
         ),
       ),
-      const SizedBox(height: 10),
-      if (report != null && report.findings.isNotEmpty)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: _aiReviewing ? null : _askAiAuditReview,
-            icon: const Icon(Icons.auto_awesome_outlined, size: 16),
-            label: Text(
-              _aiReviewing ? 'Đang xem...' : 'Xem gì trước?',
-            ),
-          ),
-        ),
       if (_aiReview != null) ...[
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         _NarrativeBox(
           response: _aiReview!,
           palette: p,
@@ -575,7 +697,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   onPressed: _aiReviewing ? null : _askAiRecReview,
-                  icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+                  icon: const Icon(Icons.lightbulb_outline_rounded, size: 16),
                   label: Text(
                     _aiReviewing ? 'Đang xem...' : 'Xem nguyên nhân?',
                   ),

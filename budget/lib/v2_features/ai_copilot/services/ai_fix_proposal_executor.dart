@@ -72,7 +72,7 @@ class AiFixProposalExecutor {
             title: proposal.title,
             subtitle: proposal.description,
             beforeLabel: 'Hiện tại',
-            beforeValue: 'Bản ghi nghi trùng',
+            beforeValue: 'Bản ghi trùng lặp',
             afterLabel: 'Sau khi sửa',
             afterValue: 'Đã xóa khỏi sổ',
             warningNote: 'Bạn có thể bấm Hoàn tác ngay sau khi xóa.',

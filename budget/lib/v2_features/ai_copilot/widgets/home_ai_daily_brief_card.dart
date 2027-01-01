@@ -1,16 +1,23 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
+import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
+import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:budget/v2_features/ai_copilot/services/daily_brief_service.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_purchase_simulator_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-/// Compact editorial card shown on HomePage when the official `ai-copilot`
-/// ("Trợ lý") plugin is enabled. Collapses to `SizedBox.shrink()` otherwise.
+/// Redesigned editorial card shown on HomePage when the official `ai-copilot`
+/// ("Trợ lý") plugin is enabled. Uses subtle 3D glass backgrounds, the new
+/// frosted glass mark (no 3-star sparkle), customizable device-local info
+/// slots (not synced to Drive), and 3 fixed shortcuts in one horizontal bar.
 class HomeAiDailyBriefCard extends StatefulWidget {
   const HomeAiDailyBriefCard({super.key});
 
@@ -20,14 +27,29 @@ class HomeAiDailyBriefCard extends StatefulWidget {
 
 class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
   DailyBriefSnapshot? _brief;
+  int _overdueBillsCount = 0;
+  int _upcomingBillsCount = 0;
+  int _dataIssuesCount = 0;
+  int _lastAuditedRevision = -1;
   bool _loading = false;
+  late List<String> _selectedFields;
+
+  static const Map<String, String> _fieldLabels = <String, String>{
+    'today_remaining': 'Còn tiêu hôm nay',
+    'month_remaining': 'Còn lại tháng',
+    'today_spent': 'Đã chi hôm nay',
+    'upcoming_bills': 'Hóa đơn sắp tới',
+    'data_issues': 'Mục dữ liệu cần xem',
+    'short_tip': 'Gợi ý ngắn',
+  };
 
   @override
   void initState() {
     super.initState();
+    _selectedFields = AiCopilotSyncPolicy.homeWidgetFields;
     _brief = DailyBriefService.loadCachedBrief();
     AiCopilotRuntime.instance.dataRevision.addListener(_onDataChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshNumeric());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshData());
   }
 
   @override
@@ -37,10 +59,10 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
   }
 
   void _onDataChanged() {
-    _refreshNumeric();
+    _refreshData();
   }
 
-  Future<void> _refreshNumeric() async {
+  Future<void> _refreshData({bool forceAudit = false}) async {
     if (!mounted || !AiCopilotRuntime.instance.isTabVisible) return;
     setState(() => _loading = true);
     try {
@@ -59,8 +81,41 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
         allWallets,
         scheduleWidget: false,
       );
-      if (mounted && next != null) {
-        setState(() => _brief = next);
+
+      int overdueCount = _overdueBillsCount;
+      int upcomingCount = _upcomingBillsCount;
+      int issueCount = _dataIssuesCount;
+      final needBills = _selectedFields.contains('upcoming_bills');
+      final needIssues = _selectedFields.contains('data_issues');
+      final rev = AiCopilotRuntime.instance.dataRevision.value;
+
+      if (needBills) {
+        final profile = await AiCopilotStorageRepository(database).getProfile();
+        final facts = await AiLedgerFactEngine.buildDailyBriefFacts(
+          database,
+          allWallets,
+          profile: profile,
+        );
+        overdueCount = facts.overdueBills.length;
+        upcomingCount = facts.upcomingBills7Days.length;
+      }
+      if (needIssues && (forceAudit || _lastAuditedRevision != rev)) {
+        final audit = await AiTransactionAuditorEngine.auditTransactions(
+          database,
+          allWallets,
+          lookbackDays: 30,
+        );
+        issueCount = audit.findings.length;
+        _lastAuditedRevision = rev;
+      }
+
+      if (mounted) {
+        setState(() {
+          if (next != null) _brief = next;
+          _overdueBillsCount = overdueCount;
+          _upcomingBillsCount = upcomingCount;
+          _dataIssuesCount = issueCount;
+        });
       }
     } catch (_) {
     } finally {
@@ -77,6 +132,87 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
         ),
       ),
     );
+  }
+
+  Future<void> _openCustomizeSheet() async {
+    final current = List<String>.from(_selectedFields);
+    final updated = await showModalBottomSheet<List<String>>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        return AiCopilotThemeScope(
+          child: StatefulBuilder(
+            builder: (ctx, setSheetState) {
+              final p = AiCopilotPalette.of(ctx);
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Tùy chỉnh thẻ Trợ lý',
+                            style: TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${current.length}/4',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: p.textSecondary,
+                            fontFeatures: kAiTabularNums,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final key in kAiCopilotAllHomeWidgetFields)
+                          AiCopilotPillChip(
+                            label: _fieldLabels[key] ?? key,
+                            selected: current.contains(key),
+                            onTap: () {
+                              setSheetState(() {
+                                if (current.contains(key)) {
+                                  if (current.length > 1) current.remove(key);
+                                } else if (current.length < 4) {
+                                  current.add(key);
+                                }
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(current),
+                      child: const Text('Áp dụng'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+    if (updated == null || !mounted) return;
+    await AiCopilotSyncPolicy.setHomeWidgetFields(updated);
+    if (!mounted) return;
+    setState(() => _selectedFields = List<String>.from(updated));
+    await _refreshData(forceAudit: updated.contains('data_issues'));
   }
 
   @override
@@ -104,166 +240,338 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                           ? 'Tối'
                           : null));
 
+          final bgAsset = p.isDark
+              ? 'assets/plugins/ai_copilot/home_widget_bg_dark.webp'
+              : 'assets/plugins/ai_copilot/home_widget_bg_light.webp';
+
+          final showTodayRem = _selectedFields.contains('today_remaining');
+          final showMonthRem = _selectedFields.contains('month_remaining');
+          final showTodaySpent = _selectedFields.contains('today_spent');
+          final showBills = _selectedFields.contains('upcoming_bills');
+          final showIssues = _selectedFields.contains('data_issues');
+          final showTip = _selectedFields.contains('short_tip');
+
+          final kpiWidgets = <Widget>[];
+          if (brief?.hasBudget == true) {
+            if (showTodayRem) {
+              kpiWidgets.add(
+                _KpiColumn(
+                  label: 'Còn tiêu hôm nay',
+                  value: formatAiCompactMoney(brief!.todayRemaining),
+                  valueColor:
+                      brief.todayRemaining < 0 ? p.expense : statusColor,
+                  palette: p,
+                  large: kpiWidgets.isEmpty,
+                ),
+              );
+            }
+            if (showMonthRem) {
+              kpiWidgets.add(
+                _KpiColumn(
+                  label: 'Còn lại tháng',
+                  value: formatAiCompactMoney(brief!.budgetRemaining),
+                  valueColor: brief.budgetRemaining < 0 ? p.expense : p.income,
+                  palette: p,
+                  large: kpiWidgets.isEmpty,
+                ),
+              );
+            }
+            if (showTodaySpent) {
+              kpiWidgets.add(
+                _KpiColumn(
+                  label: 'Đã chi hôm nay',
+                  value: formatAiCompactMoney(brief!.todaySpent),
+                  valueColor: p.expense,
+                  palette: p,
+                  large: kpiWidgets.isEmpty,
+                ),
+              );
+            }
+          } else if (showTodaySpent && brief != null) {
+            kpiWidgets.add(
+              _KpiColumn(
+                label: 'Đã chi hôm nay',
+                value: formatAiCompactMoney(brief.todaySpent),
+                valueColor: p.expense,
+                palette: p,
+                large: true,
+              ),
+            );
+          }
+
+          final hasBudgetPrompt =
+              brief?.hasBudget != true && (showTodayRem || showMonthRem);
+
+          final infoChips = <Widget>[];
+          if (showBills) {
+            final label = _overdueBillsCount > 0
+                ? 'Hóa đơn: $_overdueBillsCount quá hạn'
+                : 'Hóa đơn sắp tới: $_upcomingBillsCount';
+            final dotColor = _overdueBillsCount > 0 ? p.expense : p.info;
+            infoChips.add(
+              _InlineStatusTag(
+                label: label,
+                dotColor: dotColor,
+                palette: p,
+              ),
+            );
+          }
+          if (showIssues) {
+            infoChips.add(
+              _InlineStatusTag(
+                label: 'Dữ liệu: $_dataIssuesCount',
+                dotColor: _dataIssuesCount > 0 ? p.warning : p.income,
+                palette: p,
+              ),
+            );
+          }
+
+          final tipText = (brief?.advice ?? '').trim();
+
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-            child: Material(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(p.smallCardRadius),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(p.smallCardRadius),
-                onTap: () => _openHub(context, initialTab: 0),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(p.smallCardRadius),
-                    border: Border.all(color: p.border, width: 0.75),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.auto_awesome_outlined,
-                            size: 17,
-                            color: p.accent,
-                          ),
-                          const SizedBox(width: 7),
-                          Expanded(
-                            child: Text(
-                              'Hôm nay',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                                color: p.textPrimary,
-                              ),
-                            ),
-                          ),
-                          if (slotTag != null) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: p.surfaceElevated,
-                                borderRadius: BorderRadius.circular(999),
-                                border:
-                                    Border.all(color: p.border, width: 0.75),
-                              ),
-                              child: Text(
-                                slotTag,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.textSecondary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          InkWell(
-                            borderRadius: BorderRadius.circular(999),
-                            onTap: _loading ? null : _refreshNumeric,
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: _loading
-                                  ? SizedBox(
-                                      width: 14,
-                                      height: 14,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 1.6,
-                                        color: p.textSecondary,
-                                      ),
-                                    )
-                                  : Icon(
-                                      Icons.refresh_rounded,
-                                      size: 16,
-                                      color: p.textSecondary,
-                                    ),
-                            ),
-                          ),
-                        ],
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(p.cardRadius),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(p.cardRadius),
+                  border: Border.all(color: p.border, width: 0.75),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: Image.asset(
+                        bgAsset,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                       ),
-                      const SizedBox(height: 10),
-                      if (brief?.hasBudget == true) ...[
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: _KpiColumn(
-                                label: 'Còn tiêu được hôm nay',
-                                value: formatAiCompactMoney(
-                                  brief!.todayRemaining,
-                                ),
-                                valueColor: brief.todayRemaining < 0
-                                    ? p.expense
-                                    : statusColor,
-                                palette: p,
-                                large: true,
-                              ),
-                            ),
-                            Container(
-                              width: 0.75,
-                              height: 30,
-                              color: p.border,
-                            ),
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 10),
-                                child: _KpiColumn(
-                                  label: 'Còn lại tháng',
-                                  value: formatAiCompactMoney(
-                                    brief.budgetRemaining,
+                    ),
+                    Positioned.fill(
+                      child: ColoredBox(
+                        color: p.surface.withOpacity(p.isDark ? 0.56 : 0.62),
+                      ),
+                    ),
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _openHub(context, initialTab: 0),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  AiCopilotIllustration(
+                                    assetKey: 'assistant_mark',
+                                    fallbackIcon: Icons.blur_circular_rounded,
+                                    accentColor: p.accent,
+                                    tileBg: p.surfaceElevated,
+                                    size: 26,
                                   ),
-                                  valueColor: brief.budgetRemaining < 0
-                                      ? p.expense
-                                      : p.income,
-                                  palette: p,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Trợ lý',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: p.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  if (slotTag != null) ...[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: p.surfaceElevated
+                                            .withOpacity(0.85),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        border: Border.all(
+                                          color: p.border,
+                                          width: 0.75,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        slotTag,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: p.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                  ],
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: _openCustomizeSheet,
+                                    child: Tooltip(
+                                      message: 'Tùy chỉnh thẻ',
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(5),
+                                        child: Icon(
+                                          Icons.tune_rounded,
+                                          size: 16,
+                                          color: p.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: _loading
+                                        ? null
+                                        : () => _refreshData(forceAudit: true),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(5),
+                                      child: _loading
+                                          ? SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 1.6,
+                                                color: p.textSecondary,
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.refresh_rounded,
+                                              size: 16,
+                                              color: p.textSecondary,
+                                            ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (kpiWidgets.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    for (var i = 0;
+                                        i < kpiWidgets.length;
+                                        i++) ...[
+                                      if (i > 0)
+                                        Container(
+                                          width: 0.75,
+                                          height: 30,
+                                          margin: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                          ),
+                                          color: p.border,
+                                        ),
+                                      Expanded(
+                                        flex: i == 0 && kpiWidgets.length > 1
+                                            ? 2
+                                            : 1,
+                                        child: kpiWidgets[i],
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                              if (hasBudgetPrompt) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    height: 1.35,
+                                    color: p.textSecondary,
+                                  ),
+                                ),
+                              ],
+                              if (infoChips.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: infoChips,
+                                ),
+                              ],
+                              if (showTip && tipText.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  tipText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: p.textSecondary,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 12),
+                              Container(
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: p.surface.withOpacity(
+                                    p.isDark ? 0.80 : 0.90,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: p.border,
+                                    width: 0.75,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: _ShortcutSegment(
+                                        icon: Icons.chat_bubble_outline_rounded,
+                                        label: 'Trò chuyện',
+                                        palette: p,
+                                        onTap: () =>
+                                            _openHub(context, initialTab: 1),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 0.75,
+                                      height: 18,
+                                      color: p.border,
+                                    ),
+                                    Expanded(
+                                      child: _ShortcutSegment(
+                                        icon: Icons.fact_check_outlined,
+                                        label: 'Dữ liệu',
+                                        palette: p,
+                                        onTap: () =>
+                                            _openHub(context, initialTab: 2),
+                                      ),
+                                    ),
+                                    Container(
+                                      width: 0.75,
+                                      height: 18,
+                                      color: p.border,
+                                    ),
+                                    Expanded(
+                                      child: _ShortcutSegment(
+                                        icon: Icons.shopping_bag_outlined,
+                                        label: 'Có nên mua?',
+                                        palette: p,
+                                        onTap: () =>
+                                            AiPurchaseSimulatorSheet.show(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ] else ...[
-                        Text(
-                          'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.35,
-                            color: p.textSecondary,
+                            ],
                           ),
                         ),
-                      ],
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          AiCopilotPillChip(
-                            label: 'Trò chuyện',
-                            icon: Icons.chat_bubble_outline_rounded,
-                            onTap: () => _openHub(context, initialTab: 1),
-                          ),
-                          AiCopilotPillChip(
-                            label: 'Soát sổ',
-                            icon: Icons.search_rounded,
-                            onTap: () => _openHub(context, initialTab: 2),
-                          ),
-                          AiCopilotPillChip(
-                            label: 'Có nên mua?',
-                            icon: Icons.shopping_bag_outlined,
-                            onTap: () =>
-                                AiPurchaseSimulatorSheet.show(context),
-                          ),
-                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -298,21 +606,114 @@ class _KpiColumn extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 10.5, color: palette.textSecondary),
+          style: TextStyle(fontSize: 11, color: palette.textSecondary),
         ),
         const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: large ? 17 : 13.5,
-            fontWeight: FontWeight.w700,
-            color: valueColor,
-            fontFeatures: kAiTabularNums,
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: large ? 19 : 14,
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+              fontFeatures: kAiTabularNums,
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _InlineStatusTag extends StatelessWidget {
+  final String label;
+  final Color dotColor;
+  final AiCopilotPalette palette;
+
+  const _InlineStatusTag({
+    required this.label,
+    required this.dotColor,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: palette.surfaceElevated.withOpacity(palette.isDark ? 0.85 : 0.92),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: palette.border, width: 0.75),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: palette.textPrimary,
+              fontFeatures: kAiTabularNums,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortcutSegment extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final AiCopilotPalette palette;
+  final VoidCallback onTap;
+
+  const _ShortcutSegment({
+    required this.icon,
+    required this.label,
+    required this.palette,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 15, color: palette.textPrimary),
+            const SizedBox(width: 5),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

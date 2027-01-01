@@ -9,6 +9,7 @@ import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:budget/v2_features/ai_copilot/services/daily_brief_service.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_agent_editor_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_audit_view.dart';
@@ -23,9 +24,9 @@ import 'package:budget/widgets/openPopup.dart';
 import 'package:flutter/material.dart';
 
 /// Main 3-tab hub for the official `ai-copilot` ("Trợ lý") plugin:
-/// - Tab 0: Hôm nay ("Còn tiêu được hôm nay" hero card + 2-column assistant grid)
-/// - Tab 1: Trò chuyện (multi-assistant Q&A with clickable `txId` citations)
-/// - Tab 2: Soát sổ (grouped anomaly checks & wallet balance reconciliation)
+/// - Tab 0: Hôm nay ("Còn tiêu được hôm nay" hero card + balanced assistant grid + full-width "Tạo trợ lý" bar)
+/// - Tab 1: Trò chuyện (single long pill selector, color-synced chat canvas, `+` create, `>` session history)
+/// - Tab 2: Dữ liệu (grouped anomaly checks, single filter block & wallet balance reconciliation)
 class AiCopilotHubPage extends StatefulWidget {
   final bool showBackButton;
   final int initialTab;
@@ -60,7 +61,9 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   AiChatSession? _activeSession;
   List<AiChatMessage> _messages = const [];
   final _chatCtrl = TextEditingController();
+  final _chatFocusNode = FocusNode();
   bool _sending = false;
+  bool _reloading = false;
   bool _refreshingBrief = false;
   bool _sentInitialPrompt = false;
   bool _loaded = false;
@@ -81,6 +84,8 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     _auditReconcileTrigger = ValueNotifier<bool>(widget.startInReconciliation);
     if (widget.initialAgentId != null && widget.initialAgentId!.isNotEmpty) {
       _activeAgentId = widget.initialAgentId!;
+    } else {
+      _activeAgentId = AiCopilotSyncPolicy.lastActiveAgentId;
     }
     _brief = DailyBriefService.loadCachedBrief();
     _wasTabVisible = AiCopilotRuntime.instance.isTabVisible;
@@ -106,6 +111,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     _tabController.dispose();
     _auditReconcileTrigger.dispose();
     _chatCtrl.dispose();
+    _chatFocusNode.dispose();
     super.dispose();
   }
 
@@ -130,7 +136,8 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   }
 
   Future<void> _reloadData() async {
-    if (!mounted || !AiCopilotRuntime.instance.isTabVisible) return;
+    if (!mounted || !AiCopilotRuntime.instance.isTabVisible || _reloading) return;
+    _reloading = true;
     try {
       final repo = AiCopilotStorageRepository(database);
       final agents = await repo.listAgents();
@@ -170,6 +177,8 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
       });
     } catch (_) {
       if (mounted) setState(() => _loaded = true);
+    } finally {
+      _reloading = false;
     }
   }
 
@@ -192,6 +201,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   }
 
   Future<void> _selectAgent(String agentId) async {
+    await AiCopilotSyncPolicy.setLastActiveAgentId(agentId);
     final repo = AiCopilotStorageRepository(database);
     final sessions = await repo.listSessions(agentId: agentId);
     final session = sessions.isNotEmpty ? sessions.first : null;
@@ -206,10 +216,32 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     });
   }
 
-  Future<void> _startNewChat() async {
+  Future<void> _selectAgentSession(
+    String agentId,
+    AiChatSession session,
+  ) async {
+    await AiCopilotSyncPolicy.setLastActiveAgentId(agentId);
+    final repo = AiCopilotStorageRepository(database);
+    final msgs = await repo.listMessages(session.sessionId);
+    if (!mounted) return;
     setState(() {
+      _activeAgentId = agentId;
+      _activeSession = session;
+      _messages = msgs;
+    });
+  }
+
+  Future<void> _startNewChat({String? agentId}) async {
+    final targetId = agentId ?? _activeAgentId;
+    await AiCopilotSyncPolicy.setLastActiveAgentId(targetId);
+    if (!mounted) return;
+    setState(() {
+      _activeAgentId = targetId;
       _activeSession = null;
       _messages = const [];
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _chatFocusNode.requestFocus();
     });
   }
 
@@ -397,7 +429,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                   body: Center(
                     child: AiCopilotEmptyState(
                       assetKey: 'empty_wallet',
-                      fallbackIcon: Icons.auto_awesome_outlined,
+                      fallbackIcon: Icons.blur_circular_rounded,
                       message: 'Plugin Trợ lý chưa được bật.',
                       buttonLabel: 'Mở Kho Plugin',
                       accentColor: p.accent,
@@ -464,7 +496,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     tabs: const [
                       Tab(text: 'Hôm nay'),
                       Tab(text: 'Trò chuyện'),
-                      Tab(text: 'Soát sổ'),
+                      Tab(text: 'Dữ liệu'),
                     ],
                   ),
                 ),
@@ -720,17 +752,17 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     );
   }
 
-  List<_AssistantCardData> _buildAssistantCards(AiCopilotPalette p) {
-    final cards = <_AssistantCardData>[
+  List<_AssistantCardData> _buildBuiltInCards(AiCopilotPalette p) {
+    return <_AssistantCardData>[
       _AssistantCardData(
-        title: 'Soát sổ',
-        subtitle: 'Tìm giao dịch trùng hoặc sai thu chi.',
+        title: 'Dữ liệu',
+        subtitle: 'Tìm trùng lặp hoặc sai thu chi.',
         assetKey: 'audit',
         fallbackIcon: Icons.search_rounded,
         accentColor: p.assistantAccent(0),
         tintBg: p.assistantTintBg(0),
         tintBorder: p.assistantTintBorder(0),
-        badgeText: _anomalyCount > 0 ? '$_anomalyCount cần xem' : null,
+        badgeText: _anomalyCount > 0 ? '$_anomalyCount' : null,
         badgeColor: p.warning,
         onTap: () => _openAuditTab(reconcileMode: false),
       ),
@@ -765,11 +797,15 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         onTap: _openSpendingAnalysis,
       ),
     ];
+  }
 
+  List<_AssistantCardData> _buildCustomCards(AiCopilotPalette p) {
+    final cards = <_AssistantCardData>[];
     final customAgents = _agents.where((a) => !a.isBuiltIn).toList();
     for (var i = 0; i < customAgents.length; i++) {
       final a = customAgents[i];
       final colorIdx = 4 + i;
+      final customColor = parseAiAgentColor(a.colorHex);
       cards.add(
         _AssistantCardData(
           title: a.name,
@@ -778,9 +814,13 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
               : 'Trợ lý riêng do bạn tạo.',
           assetKey: 'custom_${a.agentId}',
           fallbackIcon: aiAgentIconData(a.iconKey),
-          accentColor: p.assistantAccent(colorIdx),
-          tintBg: p.assistantTintBg(colorIdx),
-          tintBorder: p.assistantTintBorder(colorIdx),
+          accentColor: customColor ?? p.assistantAccent(colorIdx),
+          tintBg: customColor != null
+              ? customColor.withOpacity(p.isDark ? 0.18 : 0.10)
+              : p.assistantTintBg(colorIdx),
+          tintBorder: customColor != null
+              ? customColor.withOpacity(p.isDark ? 0.36 : 0.24)
+              : p.assistantTintBorder(colorIdx),
           onTap: () async {
             await _selectAgent(a.agentId);
             if (mounted) _tabController.animateTo(1);
@@ -789,20 +829,6 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         ),
       );
     }
-
-    cards.add(
-      _AssistantCardData(
-        title: 'Tạo trợ lý',
-        subtitle: 'Tạo trợ lý riêng theo nhu cầu của bạn.',
-        assetKey: 'create_assistant',
-        fallbackIcon: Icons.add_rounded,
-        accentColor: p.textPrimary,
-        tintBg: p.surfaceElevated,
-        tintBorder: p.border,
-        isCreateCard: true,
-        onTap: () => _createOrEditAssistant(),
-      ),
-    );
     return cards;
   }
 
@@ -811,7 +837,8 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     final visibleDupGroups = (facts?.duplicateBillGroups ?? const [])
         .where((g) => !_dismissedBillDupKeys.contains((g['groupKey'] ?? '').toString()))
         .toList(growable: false);
-    final cards = _buildAssistantCards(p);
+    final builtInCards = _buildBuiltInCards(p);
+    final customCards = _buildCustomCards(p);
 
     return RefreshIndicator(
       onRefresh: _reloadData,
@@ -832,19 +859,63 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           LayoutBuilder(
             builder: (context, constraints) {
               final tileWidth = (constraints.maxWidth - 10) / 2;
-              final tileHeight = tileWidth < 165 ? 176.0 : 164.0;
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: cards.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  mainAxisExtent: tileHeight,
-                ),
-                itemBuilder: (context, idx) =>
-                    _AssistantCard(data: cards[idx], palette: p),
+              final tileHeight = tileWidth < 165 ? 168.0 : 156.0;
+              return Column(
+                children: [
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: builtInCards.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      mainAxisExtent: tileHeight,
+                    ),
+                    itemBuilder: (context, idx) =>
+                        _AssistantCard(data: builtInCards[idx], palette: p),
+                  ),
+                  if (customCards.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    for (var i = 0; i < customCards.length; i += 2) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      if (i + 1 < customCards.length)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: SizedBox(
+                                height: tileHeight,
+                                child: _AssistantCard(
+                                  data: customCards[i],
+                                  palette: p,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SizedBox(
+                                height: tileHeight,
+                                child: _AssistantCard(
+                                  data: customCards[i + 1],
+                                  palette: p,
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        _HorizontalAssistantBar(
+                          data: customCards[i],
+                          palette: p,
+                        ),
+                    ],
+                  ],
+                  const SizedBox(height: 10),
+                  _CreateAssistantBar(
+                    palette: p,
+                    onTap: () => _createOrEditAssistant(),
+                  ),
+                ],
               );
             },
           ),
@@ -898,7 +969,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Có ${(group['items'] as List).length} dòng "${group['name']}" nghi trùng.',
+                        'Có ${(group['items'] as List).length} dòng "${group['name']}" trùng lặp.',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -1004,221 +1075,358 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     );
   }
 
-  String _displayAgentChipLabel(AiAgentConfig a) {
-    if (a.agentId == 'master_copilot') return 'Trợ lý chung';
+  String _displayAgentName(AiAgentConfig a) {
+    if (a.agentId == 'master_copilot' &&
+        (a.name.trim().isEmpty ||
+            a.name.trim() == 'Trợ lý chung' ||
+            a.name.trim() == 'Trợ lý Tài chính')) {
+      return 'Chung';
+    }
+    if (a.agentId == 'tx_auditor' && a.name.trim() == 'Soát sổ & Khớp số dư') {
+      return 'Dữ liệu & Khớp số dư';
+    }
     return a.name;
+  }
+
+  Future<void> _showAgentsMenuSheet(AiCopilotPalette p) async {
+    final agentsSnapshot = List<AiAgentConfig>.from(
+      _agents.isNotEmpty ? _agents : AiCopilotRuntime.fallbackDefaultAgents(),
+    );
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) {
+        return AiCopilotThemeScope(
+          child: _AgentsMenuSheetContent(
+            agents: agentsSnapshot,
+            activeAgentId: _activeAgentId,
+            activeSessionId: _activeSession?.sessionId,
+            displayNameOf: _displayAgentName,
+            onSelectAgent: (agentId) async {
+              Navigator.of(ctx).pop();
+              await _selectAgent(agentId);
+            },
+            onCreateAgent: () async {
+              Navigator.of(ctx).pop();
+              await _createOrEditAssistant();
+            },
+            onEditAgent: (agent) async {
+              Navigator.of(ctx).pop();
+              await _createOrEditAssistant(existing: agent);
+            },
+            onColorChanged: (agent, hex) async {
+              final repo = AiCopilotStorageRepository(database);
+              final saved = await repo.saveAgent(agent.copyWith(colorHex: hex));
+              if (!mounted) return;
+              setState(() {
+                final idx = _agents.indexWhere((a) => a.agentId == saved.agentId);
+                if (idx >= 0) {
+                  final next = List<AiAgentConfig>.from(_agents);
+                  next[idx] = saved;
+                  _agents = next;
+                } else {
+                  _agents = [..._agents, saved];
+                }
+              });
+            },
+            onStartNewChat: (agentId) async {
+              Navigator.of(ctx).pop();
+              await _startNewChat(agentId: agentId);
+            },
+            onSelectSession: (agentId, session) async {
+              Navigator.of(ctx).pop();
+              await _selectAgentSession(agentId, session);
+            },
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildChatTab(AiCopilotPalette p) {
     final agentsToShow = _agents.isNotEmpty
         ? _agents
         : AiCopilotRuntime.fallbackDefaultAgents();
+    final activeAgent = agentsToShow.firstWhere(
+      (a) => a.agentId == _activeAgentId,
+      orElse: () => agentsToShow.first,
+    );
+    final activeAccent = parseAiAgentColor(activeAgent.colorHex);
+    final chatBg = aiAgentChatBgTint(p, activeAgent.colorHex);
+    final pillBg = aiAgentPillBgTint(p, activeAgent.colorHex);
+    final pillBorder = aiAgentPillBorder(p, activeAgent.colorHex);
 
-    return Column(
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-          child: Row(
-            children: [
-              for (final a in agentsToShow) ...[
-                AiCopilotPillChip(
-                  label: _displayAgentChipLabel(a),
-                  icon: aiAgentIconData(a.iconKey),
-                  selected: a.agentId == _activeAgentId,
-                  onTap: () => _selectAgent(a.agentId),
-                ),
-                const SizedBox(width: 8),
-              ],
-              AiCopilotPillChip(
-                label: 'Cuộc trò chuyện mới',
-                icon: Icons.add_comment_outlined,
-                onTap: _startNewChat,
-              ),
-            ],
-          ),
-        ),
-        Divider(height: 1, thickness: 0.75, color: p.border),
-        Expanded(
-          child: _messages.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AiCopilotEmptyState(
-                          assetKey: 'empty_wallet',
-                          fallbackIcon: Icons.chat_bubble_outline_rounded,
-                          message:
-                              'Hỏi nhanh về chi tiêu, ví, ngân sách hoặc mục tiêu.',
-                          buttonLabel: 'Xem chi tiêu hôm nay',
-                          accentColor: p.info,
-                          padding: 4,
-                          onPressed: () =>
-                              _sendChat('Hôm nay còn tiêu được bao nhiêu?'),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            for (final q in const [
-                              'Chào bạn',
-                              'Tháng này tiêu nhiều nhất gì?',
-                              'Hóa đơn sắp đến hạn?',
-                            ])
-                              AiCopilotPillChip(
-                                label: q,
-                                onTap: () => _sendChat(q),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                  itemCount: _messages.length,
-                  itemBuilder: (context, idx) {
-                    final m = _messages[idx];
-                    final isUser = m.role == 'user';
-                    final isLatest = idx == _messages.length - 1;
-                    final fallbackReason = _lastFallbackReason ??
-                        AiCopilotOrchestrator.diagnoseClientIssue(
-                          sharedPreferences,
-                        );
-                    return Align(
-                      alignment: isUser
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(12),
-                        constraints: const BoxConstraints(maxWidth: 320),
-                        decoration: BoxDecoration(
-                          color: isUser ? p.accent : p.surfaceElevated,
-                          borderRadius: BorderRadius.circular(14),
-                          border: isUser
-                              ? null
-                              : Border.all(color: p.border, width: 0.75),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              m.content,
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                height: 1.4,
-                                color: isUser ? p.accentFg : p.textPrimary,
-                              ),
-                            ),
-                            for (final b in m.bullets)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  '• $b',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: p.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            if (m.citations.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: m.citations
-                                    .map(
-                                      (c) => AiCopilotPillChip(
-                                        label: c.label,
-                                        onTap: () => _openCitationTx(c.txId),
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
-                            ],
-                            if (!isUser &&
-                                isLatest &&
-                                m.suggestedFollowUps.isNotEmpty) ...[
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: m.suggestedFollowUps
-                                    .map(
-                                      (q) => AiCopilotPillChip(
-                                        label: q,
-                                        onTap: () => _sendChat(q),
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
-                            ],
-                            if (!isUser && !m.usedAi) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                AiCopilotOrchestrator.fallbackHeadlineForReason(
-                                  isLatest ? fallbackReason : null,
-                                ),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.warning,
-                                ),
-                              ),
-                              if (isLatest) ...[
-                                const SizedBox(height: 6),
-                                _buildAiIssueAction(fallbackReason),
-                              ],
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+    return AnimatedContainer(
+      key: const Key('chat_canvas_bg'),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      color: chatBg,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _chatCtrl,
-                    minLines: 1,
-                    maxLines: 3,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _sendChat(),
-                    decoration: const InputDecoration(
-                      hintText: 'Nhập câu hỏi...',
-                      border: OutlineInputBorder(),
-                      isDense: true,
+                  child: Material(
+                    color: pillBg,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      key: const Key('chat_agent_selector_pill'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => _showAgentsMenuSheet(p),
+                      child: Container(
+                        height: 42,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: pillBorder, width: 0.9),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              aiAgentIconData(activeAgent.iconKey),
+                              size: 18,
+                              color: activeAccent ?? p.textPrimary,
+                            ),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                _displayAgentName(activeAgent),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.textPrimary,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: p.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _sending ? null : () => _sendChat(),
-                  icon: _sending
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.send_rounded, size: 18),
+                Material(
+                  color: p.surfaceElevated,
+                  borderRadius: BorderRadius.circular(999),
+                  child: InkWell(
+                    key: const Key('chat_new_session_button'),
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => _startNewChat(),
+                    child: Tooltip(
+                      message: 'Cuộc trò chuyện mới',
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.border, width: 0.75),
+                        ),
+                        child: Icon(
+                          Icons.add_comment_outlined,
+                          size: 19,
+                          color: p.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-        ),
-      ],
+          Divider(height: 1, thickness: 0.75, color: p.border),
+          Expanded(
+            child: _messages.isEmpty
+                ? Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AiCopilotEmptyState(
+                            assetKey: 'empty_wallet',
+                            fallbackIcon: Icons.chat_bubble_outline_rounded,
+                            message:
+                                'Hỏi nhanh về chi tiêu, ví, ngân sách hoặc mục tiêu.',
+                            buttonLabel: 'Xem chi tiêu hôm nay',
+                            accentColor: activeAccent ?? p.info,
+                            padding: 4,
+                            onPressed: () =>
+                                _sendChat('Hôm nay còn tiêu được bao nhiêu?'),
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              for (final q in const [
+                                'Chào bạn',
+                                'Tháng này tiêu nhiều nhất gì?',
+                                'Hóa đơn sắp đến hạn?',
+                              ])
+                                AiCopilotPillChip(
+                                  label: q,
+                                  onTap: () => _sendChat(q),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, idx) {
+                      final m = _messages[idx];
+                      final isUser = m.role == 'user';
+                      final isLatest = idx == _messages.length - 1;
+                      final fallbackReason = _lastFallbackReason ??
+                          AiCopilotOrchestrator.diagnoseClientIssue(
+                            sharedPreferences,
+                          );
+                      return Align(
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          constraints: const BoxConstraints(maxWidth: 320),
+                          decoration: BoxDecoration(
+                            color: isUser ? p.accent : p.surfaceElevated,
+                            borderRadius: BorderRadius.circular(14),
+                            border: isUser
+                                ? null
+                                : Border.all(color: p.border, width: 0.75),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                m.content,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  height: 1.4,
+                                  color: isUser ? p.accentFg : p.textPrimary,
+                                ),
+                              ),
+                              for (final b in m.bullets)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '• $b',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: p.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              if (m.citations.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: m.citations
+                                      .map(
+                                        (c) => AiCopilotPillChip(
+                                          label: c.label,
+                                          onTap: () => _openCitationTx(c.txId),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              ],
+                              if (!isUser &&
+                                  isLatest &&
+                                  m.suggestedFollowUps.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: m.suggestedFollowUps
+                                      .map(
+                                        (q) => AiCopilotPillChip(
+                                          label: q,
+                                          onTap: () => _sendChat(q),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                              ],
+                              if (!isUser && !m.usedAi) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  AiCopilotOrchestrator.fallbackHeadlineForReason(
+                                    isLatest ? fallbackReason : null,
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.warning,
+                                  ),
+                                ),
+                                if (isLatest) ...[
+                                  const SizedBox(height: 6),
+                                  _buildAiIssueAction(fallbackReason),
+                                ],
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _chatCtrl,
+                      focusNode: _chatFocusNode,
+                      minLines: 1,
+                      maxLines: 3,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _sendChat(),
+                      decoration: const InputDecoration(
+                        hintText: 'Nhập câu hỏi...',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: _sending ? null : () => _sendChat(),
+                    icon: _sending
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.send_rounded, size: 18),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1274,7 +1482,6 @@ class _AssistantCardData {
   final Color tintBorder;
   final String? badgeText;
   final Color? badgeColor;
-  final bool isCreateCard;
   final VoidCallback onTap;
   final VoidCallback? onEdit;
 
@@ -1288,7 +1495,6 @@ class _AssistantCardData {
     required this.tintBorder,
     this.badgeText,
     this.badgeColor,
-    this.isCreateCard = false,
     required this.onTap,
     this.onEdit,
   });
@@ -1303,7 +1509,7 @@ class _AssistantCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: data.isCreateCard ? palette.surface : palette.surfaceElevated,
+      color: palette.surfaceElevated,
       borderRadius: BorderRadius.circular(palette.smallCardRadius),
       child: InkWell(
         borderRadius: BorderRadius.circular(palette.smallCardRadius),
@@ -1313,7 +1519,7 @@ class _AssistantCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(palette.smallCardRadius),
             border: Border.all(
-              color: data.isCreateCard ? palette.border : data.tintBorder,
+              color: data.tintBorder,
               width: 0.75,
             ),
           ),
@@ -1333,13 +1539,15 @@ class _AssistantCard extends StatelessWidget {
                   const Spacer(),
                   if (data.badgeText != null)
                     Container(
+                      constraints: const BoxConstraints(minWidth: 24),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
+                        horizontal: 8,
                         vertical: 3,
                       ),
+                      alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: (data.badgeColor ?? palette.warning)
-                            .withOpacity(palette.isDark ? 0.2 : 0.12),
+                            .withOpacity(palette.isDark ? 0.22 : 0.14),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -1347,9 +1555,10 @@ class _AssistantCard extends StatelessWidget {
                         maxLines: 1,
                         softWrap: false,
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w700,
                           color: data.badgeColor ?? palette.warning,
+                          fontFeatures: kAiTabularNums,
                         ),
                       ),
                     )
@@ -1392,6 +1601,602 @@ class _AssistantCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HorizontalAssistantBar extends StatelessWidget {
+  final _AssistantCardData data;
+  final AiCopilotPalette palette;
+
+  const _HorizontalAssistantBar({required this.data, required this.palette});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: palette.surfaceElevated,
+      borderRadius: BorderRadius.circular(palette.smallCardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(palette.smallCardRadius),
+        onTap: data.onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(palette.smallCardRadius),
+            border: Border.all(color: data.tintBorder, width: 0.75),
+          ),
+          child: Row(
+            children: [
+              AiCopilotIllustration(
+                assetKey: data.assetKey,
+                fallbackIcon: data.fallbackIcon,
+                accentColor: data.accentColor,
+                tileBg: data.tintBg,
+                size: 38,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      data.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      data.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (data.onEdit != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: data.onEdit,
+                  icon: Icon(
+                    Icons.edit_outlined,
+                    size: 17,
+                    color: palette.textSecondary,
+                  ),
+                ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: palette.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CreateAssistantBar extends StatelessWidget {
+  final AiCopilotPalette palette;
+  final VoidCallback onTap;
+
+  const _CreateAssistantBar({required this.palette, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: palette.surface,
+      borderRadius: BorderRadius.circular(palette.smallCardRadius),
+      child: InkWell(
+        key: const Key('today_create_assistant_bar'),
+        borderRadius: BorderRadius.circular(palette.smallCardRadius),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(palette.smallCardRadius),
+            border: Border.all(color: palette.border, width: 0.75),
+          ),
+          child: Row(
+            children: [
+              AiCopilotIllustration(
+                assetKey: 'create_assistant',
+                fallbackIcon: Icons.add_rounded,
+                accentColor: palette.textPrimary,
+                tileBg: palette.surfaceElevated,
+                size: 38,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tạo trợ lý',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Tạo trợ lý riêng theo nhu cầu.',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.add_rounded,
+                size: 22,
+                color: palette.textPrimary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AgentsMenuSheetContent extends StatefulWidget {
+  final List<AiAgentConfig> agents;
+  final String activeAgentId;
+  final String? activeSessionId;
+  final String Function(AiAgentConfig) displayNameOf;
+  final Future<void> Function(String agentId) onSelectAgent;
+  final Future<void> Function() onCreateAgent;
+  final Future<void> Function(AiAgentConfig agent) onEditAgent;
+  final Future<void> Function(AiAgentConfig agent, String hex) onColorChanged;
+  final Future<void> Function(String agentId) onStartNewChat;
+  final Future<void> Function(String agentId, AiChatSession session)
+      onSelectSession;
+
+  const _AgentsMenuSheetContent({
+    required this.agents,
+    required this.activeAgentId,
+    required this.activeSessionId,
+    required this.displayNameOf,
+    required this.onSelectAgent,
+    required this.onCreateAgent,
+    required this.onEditAgent,
+    required this.onColorChanged,
+    required this.onStartNewChat,
+    required this.onSelectSession,
+  });
+
+  @override
+  State<_AgentsMenuSheetContent> createState() =>
+      _AgentsMenuSheetContentState();
+}
+
+class _AgentsMenuSheetContentState extends State<_AgentsMenuSheetContent> {
+  late List<AiAgentConfig> _agents;
+  String? _colorPickerAgentId;
+  AiAgentConfig? _sessionsAgent;
+  List<AiChatSession> _sessions = const [];
+  bool _loadingSessions = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _agents = List<AiAgentConfig>.from(widget.agents);
+  }
+
+  Future<void> _openSessions(AiAgentConfig agent) async {
+    setState(() {
+      _sessionsAgent = agent;
+      _loadingSessions = true;
+      _sessions = const [];
+    });
+    final list = await AiCopilotStorageRepository(database).listSessions(
+      agentId: agent.agentId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _sessions = list;
+      _loadingSessions = false;
+    });
+  }
+
+  Future<void> _deleteSession(AiChatSession session) async {
+    await AiCopilotStorageRepository(database).deleteSession(session.sessionId);
+    if (!mounted || _sessionsAgent == null) return;
+    final list = await AiCopilotStorageRepository(database).listSessions(
+      agentId: _sessionsAgent!.agentId,
+    );
+    if (!mounted) return;
+    setState(() => _sessions = list);
+  }
+
+  String _fmtShortDate(DateTime d) {
+    final local = d.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AiCopilotPalette.of(context);
+    final maxH = MediaQuery.sizeOf(context).height * 0.72;
+
+    if (_sessionsAgent != null) {
+      final agent = _sessionsAgent!;
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() => _sessionsAgent = null),
+                    icon: Icon(Icons.chevron_left_rounded, color: p.textPrimary),
+                  ),
+                  Expanded(
+                    child: Text(
+                      widget.displayNameOf(agent),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              InkWell(
+                key: const Key('agent_sessions_new_chat'),
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => widget.onStartNewChat(agent.agentId),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: p.surfaceElevated,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.border, width: 0.75),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.add_comment_outlined,
+                        size: 18,
+                        color: p.textPrimary,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Cuộc trò chuyện mới',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: p.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Divider(height: 1, thickness: 0.75, color: p.border),
+              if (_loadingSessions)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else if (_sessions.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Text(
+                    'Chưa có lịch sử trò chuyện.',
+                    style: TextStyle(fontSize: 13, color: p.textSecondary),
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _sessions.length,
+                    separatorBuilder: (_, __) =>
+                        Divider(height: 1, thickness: 0.75, color: p.border),
+                    itemBuilder: (_, idx) {
+                      final s = _sessions[idx];
+                      final isActive = s.sessionId == widget.activeSessionId;
+                      return InkWell(
+                        onTap: () => widget.onSelectSession(agent.agentId, s),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 11,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  s.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: isActive
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: p.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _fmtShortDate(s.updatedAt),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: p.textSecondary,
+                                  fontFeatures: kAiTabularNums,
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => _deleteSession(s),
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  size: 17,
+                                  color: p.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxH),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 12, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Trợ lý',
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('agents_menu_create_button'),
+                  tooltip: 'Tạo trợ lý',
+                  onPressed: widget.onCreateAgent,
+                  icon: Icon(Icons.add_rounded, color: p.textPrimary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Divider(height: 1, thickness: 0.75, color: p.border),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: _agents.length,
+                separatorBuilder: (_, __) =>
+                    Divider(height: 1, thickness: 0.75, color: p.border),
+                itemBuilder: (_, idx) {
+                  final a = _agents[idx];
+                  final isActive = a.agentId == widget.activeAgentId;
+                  final color = parseAiAgentColor(a.colorHex);
+                  final showColors = _colorPickerAgentId == a.agentId;
+
+                  return Column(
+                    children: [
+                      InkWell(
+                        onTap: () => widget.onSelectAgent(a.agentId),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: aiAgentPillBgTint(p, a.colorHex),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: aiAgentPillBorder(p, a.colorHex),
+                                    width: 0.75,
+                                  ),
+                                ),
+                                child: Icon(
+                                  aiAgentIconData(a.iconKey),
+                                  size: 17,
+                                  color: color ?? p.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 11),
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        widget.displayNameOf(a),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: isActive
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: p.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    if (isActive) ...[
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        Icons.check_rounded,
+                                        size: 15,
+                                        color: color ?? p.accent,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              if (!a.isBuiltIn)
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Sửa',
+                                  onPressed: () => widget.onEditAgent(a),
+                                  icon: Icon(
+                                    Icons.edit_outlined,
+                                    size: 17,
+                                    color: p.textSecondary,
+                                  ),
+                                ),
+                              InkWell(
+                                key: Key('agent_color_toggle_${a.agentId}'),
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () {
+                                  setState(() {
+                                    _colorPickerAgentId =
+                                        showColors ? null : a.agentId;
+                                  });
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: Container(
+                                    width: 20,
+                                    height: 20,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: color ?? p.surface,
+                                      border: Border.all(
+                                        color: showColors
+                                            ? p.textPrimary
+                                            : p.border,
+                                        width: showColors ? 1.8 : 1.1,
+                                      ),
+                                    ),
+                                    child: color == null
+                                        ? Icon(
+                                            Icons.palette_outlined,
+                                            size: 11,
+                                            color: p.textSecondary,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: IconButton(
+                                  key: Key('agent_history_btn_${a.agentId}'),
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () => _openSessions(a),
+                                  icon: Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 20,
+                                    color: p.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (showColors)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(45, 0, 8, 12),
+                          child: Row(
+                            children: [
+                              for (final hex in kAiAgentColorPresets) ...[
+                                InkWell(
+                                  key: Key(
+                                    'agent_color_pick_${a.agentId}_${hex.isEmpty ? 'default' : hex.replaceAll('#', '')}',
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                  onTap: () async {
+                                    final updated = a.copyWith(colorHex: hex);
+                                    setState(() {
+                                      _agents[idx] = updated;
+                                      _colorPickerAgentId = null;
+                                    });
+                                    await widget.onColorChanged(a, hex);
+                                  },
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color:
+                                          parseAiAgentColor(hex) ?? p.surface,
+                                      border: Border.all(
+                                        color: a.colorHex.toUpperCase() ==
+                                                hex.toUpperCase()
+                                            ? p.textPrimary
+                                            : p.border,
+                                        width: a.colorHex.toUpperCase() ==
+                                                hex.toUpperCase()
+                                            ? 2
+                                            : 1,
+                                      ),
+                                    ),
+                                    child: hex.isEmpty
+                                        ? Icon(
+                                            Icons.block_rounded,
+                                            size: 12,
+                                            color: p.textSecondary,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );

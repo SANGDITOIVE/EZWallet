@@ -32,13 +32,15 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
   late final TextEditingController _descCtrl;
   late final TextEditingController _instCtrl;
   late String _iconKey;
+  late String _colorHex;
   late String _tone;
   late bool _tokenSaver;
   late Set<String> _modules;
   bool _saving = false;
+  String? _nameError;
 
   static const List<String> _iconKeys = [
-    'sparkles',
+    'assistant',
     'calendar',
     'shield',
     'chart',
@@ -55,7 +57,10 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
     _nameCtrl = TextEditingController(text: e?.name ?? '');
     _descCtrl = TextEditingController(text: e?.description ?? '');
     _instCtrl = TextEditingController(text: e?.instructions ?? '');
-    _iconKey = e?.iconKey ?? 'sparkles';
+    _iconKey = (e?.iconKey == 'sparkles' || (e?.iconKey ?? '').isEmpty)
+        ? 'assistant'
+        : e!.iconKey;
+    _colorHex = e?.colorHex ?? '';
     _tone = e?.tone ?? 'concise';
     _tokenSaver = e?.tokenSaver ?? true;
     _modules =
@@ -84,8 +89,14 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
       };
 
   Future<void> _save() async {
-    if (_nameCtrl.text.trim().isEmpty) return;
-    setState(() => _saving = true);
+    if (_nameCtrl.text.trim().isEmpty) {
+      setState(() => _nameError = 'Nhập tên trợ lý');
+      return;
+    }
+    setState(() {
+      _nameError = null;
+      _saving = true;
+    });
     try {
       final repo = AiCopilotStorageRepository(database);
       final saved = await repo.saveAgent(
@@ -94,7 +105,7 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
           name: _nameCtrl.text.trim(),
           description: _descCtrl.text.trim(),
           iconKey: _iconKey,
-          colorHex: widget.existing?.colorHex ?? '#0075DE',
+          colorHex: _colorHex,
           instructions: _instCtrl.text.trim(),
           allowedModules: _modules.isEmpty
               ? const ['summary', 'transactions']
@@ -107,6 +118,12 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
         ),
       );
       if (mounted) Navigator.of(context).pop(saved);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Chưa lưu được trợ lý. Thử lại.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -151,10 +168,14 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _nameCtrl,
-                    decoration: const InputDecoration(
+                    onChanged: (_) {
+                      if (_nameError != null) setState(() => _nameError = null);
+                    },
+                    decoration: InputDecoration(
                       labelText: 'Tên trợ lý',
                       hintText: 'Ví dụ: Theo dõi tiền ăn',
-                      border: OutlineInputBorder(),
+                      errorText: _nameError,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -216,6 +237,20 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                         ),
                       );
                     }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      for (final hex in kAiAgentColorPresets) ...[
+                        _AgentColorDot(
+                          colorHex: hex,
+                          selected: _colorHex.toUpperCase() == hex.toUpperCase(),
+                          palette: p,
+                          onTap: () => setState(() => _colorHex = hex),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -294,6 +329,46 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _AgentColorDot extends StatelessWidget {
+  final String colorHex;
+  final bool selected;
+  final AiCopilotPalette palette;
+  final VoidCallback onTap;
+
+  const _AgentColorDot({
+    required this.colorHex,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = parseAiAgentColor(colorHex);
+    return InkWell(
+      borderRadius: BorderRadius.circular(999),
+      onTap: onTap,
+      child: Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: c ?? palette.surface,
+          border: Border.all(
+            color: selected ? palette.textPrimary : palette.border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: c == null
+            ? Icon(Icons.block_rounded, size: 13, color: palette.textSecondary)
+            : (selected
+                ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                : null),
       ),
     );
   }

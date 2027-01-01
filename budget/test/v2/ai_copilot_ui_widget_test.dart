@@ -7,7 +7,9 @@ import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_fix_proposal_executor.dart';
+import 'package:budget/v2_features/ai_copilot/widgets/ai_agent_editor_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_bill_duplicate_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_fix_preview_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_purchase_simulator_sheet.dart';
@@ -75,7 +77,8 @@ void main() {
   });
 
   setUp(() async {
-    database = await _createSeededDb();
+    SharedPreferences.setMockInitialValues({});
+    sharedPreferences = await SharedPreferences.getInstance();
   });
 
   tearDown(() async {
@@ -86,15 +89,14 @@ void main() {
   });
 
   Future<void> pumpAsync(WidgetTester tester) async {
-    await tester.pump();
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 120)),
-    );
-    await tester.pump(const Duration(milliseconds: 350));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 80));
+    }
   }
 
   testWidgets('AiPurchaseSimulatorSheet calculates with "Tính thử" (no jargon)',
       (tester) async {
+    database = await _createSeededDb();
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: AiPurchaseSimulatorSheet())),
     );
@@ -104,19 +106,16 @@ void main() {
     expect(find.textContaining('0-token'), findsNothing);
     await tester.tap(find.text('Tính thử'));
     for (var i = 0; i < 20; i++) {
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       if (find.text('An toàn').evaluate().isNotEmpty) break;
     }
     expect(find.text('An toàn'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('HomeAiDailyBriefCard collapses when inactive and uses clean copy when active',
+  testWidgets('HomeAiDailyBriefCard collapses when inactive, shows 3 fixed shortcuts and customizes locally',
       (tester) async {
+    database = await _createSeededDb();
     AiCopilotRuntime.instance.setTestState(
       const AiCopilotRuntimeState(
         lifecycle: AiCopilotLifecycleState.notInstalled,
@@ -125,26 +124,43 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: HomeAiDailyBriefCard())),
     );
-    expect(find.text('Hôm nay'), findsNothing);
+    expect(find.text('Trợ lý'), findsNothing);
 
     AiCopilotRuntime.instance.setTestState(
       const AiCopilotRuntimeState(
         lifecycle: AiCopilotLifecycleState.enabledReady,
-        version: '1.1.0',
+        version: '1.2.0',
       ),
     );
     await pumpAsync(tester);
-    expect(find.text('Hôm nay'), findsOneWidget);
+    expect(find.text('Trợ lý'), findsOneWidget);
     expect(find.text('Trò chuyện'), findsOneWidget);
-    expect(find.text('Soát sổ'), findsOneWidget);
+    expect(find.text('Dữ liệu'), findsOneWidget);
     expect(find.text('Có nên mua?'), findsOneWidget);
+    expect(find.byIcon(Icons.auto_awesome_outlined), findsNothing);
     expect(find.textContaining('0-token'), findsNothing);
+
+    // Customize sheet toggles fields locally (no Drive mention)
+    await tester.tap(find.byTooltip('Tùy chỉnh thẻ'));
+    await pumpAsync(tester);
+    expect(find.text('Tùy chỉnh thẻ Trợ lý'), findsOneWidget);
+    expect(find.textContaining('Drive'), findsNothing);
+    await tester.tap(find.text('Đã chi hôm nay'));
+    await pumpAsync(tester);
+    await tester.tap(find.text('Áp dụng'));
+    await pumpAsync(tester);
+    expect(
+      AiCopilotSyncPolicy.homeWidgetFields,
+      isNot(contains('today_spent')),
+    );
+
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpAsync(tester);
   });
 
-  testWidgets('AiCopilotHubPage renders 3 tabs, assistant grid with custom agent, greeting, and grouped audit',
-      (tester) async {
+  testWidgets('AiCopilotHubPage v1.2: balanced Today grid, numeric badge, single pill + color + history, single Data filter block',
+      timeout: const Timeout(Duration(seconds: 30)), (tester) async {
+    database = await _createSeededDb();
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(() {
@@ -152,37 +168,55 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.runAsync(() async {
-      await AiCopilotStorageRepository(database).saveAgent(
-        AiAgentConfig(
-          agentId: 'custom_coffee',
-          name: 'Soi cà phê',
-          description: 'Theo dõi tiền cà phê mỗi tuần.',
-          iconKey: 'coffee',
-          colorHex: '#0075DE',
-          instructions: 'Tập trung vào chi tiêu cà phê.',
-          allowedModules: const ['transactions', 'summary'],
-          tone: 'concise',
-          tokenSaver: true,
-          isBuiltIn: false,
-          updatedAt: DateTime.now().toUtc(),
-        ),
-      );
-      await database.into(database.transactions).insert(
-            TransactionsCompanion.insert(
-              transactionPk: const Value('ws_grab'),
-              name: 'Grab bike',
-              amount: 85000,
-              note: '',
-              categoryFk: 'food',
-              walletFk: const Value('w1'),
-              dateCreated: Value(DateTime.now()),
-              dateTimeModified: const Value(null),
-              income: const Value(true),
-              paid: const Value(true),
-            ),
-          );
-    });
+    final repo = AiCopilotStorageRepository(database);
+    await repo.saveAgent(
+      AiAgentConfig(
+        agentId: 'custom_coffee',
+        name: 'Soi cà phê',
+        description: 'Theo dõi tiền cà phê mỗi tuần.',
+        iconKey: 'coffee',
+        colorHex: '#0D9488',
+        instructions: 'Tập trung vào chi tiêu cà phê.',
+        allowedModules: const ['transactions', 'summary'],
+        tone: 'concise',
+        tokenSaver: true,
+        isBuiltIn: false,
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+    final s = await repo.saveSession(
+      AiChatSession(
+        sessionId: 'sess_prev_1',
+        agentId: 'master_copilot',
+        title: 'Hỏi tháng 12/2026',
+        createdAt: DateTime.now().toUtc(),
+        updatedAt: DateTime.now().toUtc(),
+      ),
+    );
+    await repo.appendMessage(
+      AiChatMessage(
+        messageId: 'm_prev_1',
+        sessionId: s.sessionId,
+        role: 'assistant',
+        content: 'Tin nhắn cũ tháng 12.',
+        usedAi: true,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
+    await database.into(database.transactions).insert(
+          TransactionsCompanion.insert(
+            transactionPk: const Value('ws_grab'),
+            name: 'Grab bike',
+            amount: 85000,
+            note: '',
+            categoryFk: 'food',
+            walletFk: const Value('w1'),
+            dateCreated: Value(DateTime.now()),
+            dateTimeModified: const Value(null),
+            income: const Value(true),
+            paid: const Value(true),
+          ),
+        );
 
     AiCopilotRuntime.instance.setTestState(
       const AiCopilotRuntimeState(lifecycle: AiCopilotLifecycleState.disabled),
@@ -196,57 +230,137 @@ void main() {
     AiCopilotRuntime.instance.setTestState(
       const AiCopilotRuntimeState(
         lifecycle: AiCopilotLifecycleState.enabledReady,
-        version: '1.1.0',
+        version: '1.2.0',
       ),
     );
     await pumpAsync(tester);
 
-    // 3 tabs only
+    // 3 tabs: Hôm nay / Trò chuyện / Dữ liệu (no Soát sổ / Tối ưu / Kiểm toán)
     expect(find.text('Hôm nay'), findsOneWidget);
     expect(find.text('Trò chuyện'), findsOneWidget);
-    expect(find.text('Soát sổ'), findsWidgets);
+    expect(find.text('Dữ liệu'), findsWidgets);
+    expect(find.text('Soát sổ'), findsNothing);
     expect(find.text('Tối ưu'), findsNothing);
     expect(find.text('Kiểm toán'), findsNothing);
 
-    // No budget configured -> empty state inside hero card (no row of 0s)
-    expect(find.text('Cài đặt trợ lý'), findsOneWidget);
+    // Badge shows only the number (no "cần xem")
+    expect(find.textContaining('cần xem'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
 
-    // 2-column grid has 4 built-ins + custom user assistant + Tạo trợ lý
+    // 2x2 built-in + custom agent + full-width Tạo trợ lý bar
     expect(find.text('Khớp số dư'), findsOneWidget);
     expect(find.text('Có nên mua?'), findsOneWidget);
     expect(find.text('Phân tích chi tiêu'), findsOneWidget);
     expect(find.text('Soi cà phê'), findsOneWidget);
-    expect(find.text('Tạo trợ lý'), findsOneWidget);
+    expect(find.byKey(const Key('today_create_assistant_bar')), findsOneWidget);
 
-    // Tab Trò chuyện: greeting returns natural reply instantly
+    // Tab Trò chuyện: single long pill showing "Chung", new chat button, menu with "+", color dot & ">" history
     await tester.tap(find.text('Trò chuyện'));
     await pumpAsync(tester);
-    expect(find.text('Nhập câu hỏi...'), findsOneWidget);
-    expect(find.text('Trợ lý chung'), findsOneWidget);
-    await tester.tap(find.text('Chào bạn'));
-    await pumpAsync(tester);
-    expect(
-      find.text('Chào bạn. Muốn xem chi tiêu hôm nay không?'),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('chat_agent_selector_pill')), findsOneWidget);
+    expect(find.text('Chung'), findsOneWidget);
+    expect(find.text('Trợ lý chung'), findsNothing);
+    expect(find.text('Tin nhắn cũ tháng 12.'), findsOneWidget);
 
-    // Tab Soát sổ: grouped findings, "Xem gì trước?", "Đổi thành chi"
+    // New chat icon clears current messages immediately
+    await tester.tap(find.byKey(const Key('chat_new_session_button')));
+    await pumpAsync(tester);
+    expect(find.text('Tin nhắn cũ tháng 12.'), findsNothing);
+
+    // Capture initial chat canvas color BEFORE picking teal
+    final initialBgColor = (tester
+            .widget<AnimatedContainer>(find.byKey(const Key('chat_canvas_bg')))
+            .decoration as BoxDecoration?)
+        ?.color;
+
+    // Open Agents menu -> tap color dot -> pick teal -> verify chat tint & DB persistence
+    await tester.tap(find.byKey(const Key('chat_agent_selector_pill')));
+    await pumpAsync(tester);
+    expect(find.byKey(const Key('agents_menu_create_button')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('agent_color_toggle_master_copilot')));
+    await pumpAsync(tester);
+    await tester.tap(find.byKey(const Key('agent_color_pick_master_copilot_0D9488')));
+    Color? bgColor;
+    for (var attempt = 0; attempt < 5; attempt++) {
+      await pumpAsync(tester);
+      final chatBgWidget = tester.widget<AnimatedContainer>(
+        find.byKey(const Key('chat_canvas_bg')),
+      );
+      bgColor = (chatBgWidget.decoration as BoxDecoration?)?.color;
+      if (bgColor != null && bgColor != initialBgColor) {
+        break;
+      }
+    }
+    expect(bgColor, isNotNull);
+    expect(bgColor, isNot(equals(initialBgColor)));
+
+    final updatedMaster = await AiCopilotStorageRepository(database)
+        .getAgent('master_copilot');
+    expect(updatedMaster?.colorHex, '#0D9488');
+
+    // Open session history via ">"
+    await tester.tap(find.byKey(const Key('agent_history_btn_master_copilot')));
+    await pumpAsync(tester);
+    expect(find.byKey(const Key('agent_sessions_new_chat')), findsOneWidget);
+    expect(find.text('Hỏi tháng 12/2026'), findsOneWidget);
+    await tester.tap(find.text('Hỏi tháng 12/2026'));
+    await pumpAsync(tester);
+    expect(find.text('Tin nhắn cũ tháng 12.'), findsOneWidget);
+
+    // Open Agents menu -> tap "+" -> create new custom agent
+    await tester.tap(find.byKey(const Key('chat_agent_selector_pill')));
+    await pumpAsync(tester);
+    await tester.tap(find.byKey(const Key('agents_menu_create_button')));
+    await pumpAsync(tester);
+    expect(find.text('Tạo trợ lý mới'), findsOneWidget);
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AiAgentEditorSheet),
+        matching: find.byType(TextField),
+      ).first,
+      'Quản lý sách',
+    );
+    await tester.ensureVisible(find.text('Lưu trợ lý'));
+    await tester.tap(find.text('Lưu trợ lý'));
+    await tester.pumpAndSettle();
+    await pumpAsync(tester);
+    final allAgentsAfter = await AiCopilotStorageRepository(database).listAgents();
+    expect(
+      allAgentsAfter.map((a) => a.name).toList(),
+      contains('Quản lý sách'),
+      reason: 'Custom agent must be persisted; sheet still visible: ${find.text('Tạo trợ lý mới').evaluate().isNotEmpty}',
+    );
+    expect(find.text('Tạo trợ lý mới'), findsNothing);
+    expect(find.text('Quản lý sách'), findsOneWidget);
+    expect(AiCopilotSyncPolicy.lastActiveAgentId, startsWith('custom_'));
+
+    // Tab Dữ liệu: 1 single filter block opening bottom sheet with days, Trùng lặp, and "Gợi ý rà soát của trợ lý EZ"
     await tester.tap(find.descendant(
       of: find.byType(TabBar),
-      matching: find.text('Soát sổ'),
+      matching: find.text('Dữ liệu'),
     ));
+    await tester.pumpAndSettle();
     for (var i = 0; i < 20; i++) {
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-      if (find.text('Xem gì trước?').evaluate().isNotEmpty) break;
+      await tester.pump(const Duration(milliseconds: 80));
+      if (find.text('Đổi thành chi').evaluate().isNotEmpty) break;
     }
+    await tester.pumpAndSettle();
     expect(find.text('Khớp số dư'), findsOneWidget);
-    expect(find.text('Xem gì trước?'), findsOneWidget);
+    expect(find.byKey(const Key('data_single_filter_block')), findsOneWidget);
     expect(find.text('Đổi thành chi'), findsOneWidget);
-    expect(find.text('Đảo dấu thu/chi'), findsNothing);
+    expect(find.text('Nghi trùng'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('data_single_filter_block')));
+    await tester.pumpAndSettle();
+    expect(find.text('30 ngày'), findsOneWidget);
+    expect(find.textContaining('Trùng lặp'), findsOneWidget);
+    expect(find.text('Gợi ý rà soát của trợ lý EZ'), findsOneWidget);
+    expect(find.text('Xem gì trước?'), findsNothing);
+
+    // Dismiss sheet
+    await tester.tapAt(const Offset(20, 20));
+    await pumpAsync(tester);
 
     // Usage guide still works
     final guideBtn = find.byTooltip('Hướng dẫn sử dụng');
@@ -265,6 +379,7 @@ void main() {
 
   testWidgets('AiFixPreviewSheet shows Old -> New preview and confirms cleanly',
       (tester) async {
+    database = await _createSeededDb();
     const proposal = AiFixProposal(
       proposalId: 'p1',
       actionType: AiFixActionType.flipSign,
@@ -293,10 +408,6 @@ void main() {
     );
     await tester.tap(find.text('OpenPreview'));
     for (var i = 0; i < 30; i++) {
-      await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
       await tester.pump(const Duration(milliseconds: 50));
       if (find.text('Đổi thành chi').evaluate().isNotEmpty) break;
     }
@@ -308,26 +419,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, isTrue);
 
-    final execRes = await tester.runAsync(
-      () => AiFixProposalExecutor(database).execute(proposal),
-    );
-    expect(execRes?.ok, isTrue);
-    final flipped = await tester.runAsync(
-      () => database.getTransactionFromPk('tx1'),
-    );
-    expect(flipped?.amount, -10000000);
-    await tester.runAsync(() => execRes!.undo!());
-    final restored = await tester.runAsync(
-      () => database.getTransactionFromPk('tx1'),
-    );
-    expect(restored?.amount, 10000000);
+    final execRes = await AiFixProposalExecutor(database).execute(proposal);
+    expect(execRes.ok, isTrue);
+    final flipped = await database.getTransactionFromPk('tx1');
+    expect(flipped.amount, -10000000);
+    await execRes.undo!();
+    final restored = await database.getTransactionFromPk('tx1');
+    expect(restored.amount, 10000000);
 
     await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
     await pumpAsync(tester);
   });
 
-  testWidgets('AiBillDuplicateSheet lists both YouTube rows and keeps both on choice',
+  testWidgets('AiBillDuplicateSheet lists both YouTube rows with "Trùng lặp" copy',
       (tester) async {
+    database = await _createSeededDb();
     AiBillDuplicateSheetResult? choice;
     final group = <String, dynamic>{
       'groupKey': 'youtube|79000',
@@ -372,6 +479,7 @@ void main() {
     );
     await tester.tap(find.text('OpenDup'));
     await pumpAsync(tester);
+    expect(find.textContaining('Trùng lặp hóa đơn'), findsOneWidget);
     expect(find.text('YouTube'), findsNWidgets(2));
     expect(find.textContaining('15/12'), findsOneWidget);
     expect(find.textContaining('18/12'), findsOneWidget);
@@ -383,8 +491,15 @@ void main() {
     await pumpAsync(tester);
   });
 
-  test('no forbidden jargon remains in user-facing AI plugin files', () {
-    const forbidden = ['0-token', 'Delta Sync', 'System prompt', 'tác tử'];
+  test('no forbidden jargon or old labels remain in user-facing AI plugin files', () {
+    const forbidden = [
+      '0-token',
+      'Delta Sync',
+      'System prompt',
+      'tác tử',
+      'Nghi trùng',
+      'Xem gì trước?',
+    ];
     final uiFiles = [
       'lib/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart',
       'lib/v2_features/ai_copilot/widgets/ai_audit_view.dart',
@@ -392,13 +507,13 @@ void main() {
       'lib/v2_features/ai_copilot/widgets/ai_purchase_simulator_sheet.dart',
       'lib/v2_features/ai_copilot/widgets/ai_profile_and_schedule_sheet.dart',
       'lib/v2_features/ai_copilot/widgets/ai_agent_editor_sheet.dart',
+      'lib/v2_features/ai_copilot/widgets/ai_bill_duplicate_sheet.dart',
       'lib/v2_features/ai_copilot/widgets/home_ai_daily_brief_card.dart',
       'plugin_samples/ai_copilot/manifest.json',
       'plugin_samples/ai_copilot/default_agents.json',
     ];
     for (final rel in uiFiles) {
       final text = File(rel).readAsStringSync();
-      // Ignore single-line // comments when checking UI labels
       final codeOnly = text
           .split('\n')
           .where((l) => !l.trimLeft().startsWith('//'))
@@ -407,34 +522,45 @@ void main() {
         expect(
           codeOnly.contains(word),
           isFalse,
-          reason: 'Found forbidden jargon "$word" in $rel',
+          reason: 'Found forbidden term "$word" in $rel',
         );
       }
     }
   });
 
-  test('all 7 frosted glass WebP assets (dark + light variants) exist and stay < 60KB', () {
-    const keys = [
-      'audit',
-      'reconcile',
-      'purchase',
-      'spending',
-      'create_assistant',
-      'empty_wallet',
-      'ledger_clean',
+  test('all WebP assets (icons, home backgrounds, store art & preview) exist and stay < 60KB', () {
+    const assetPaths = [
+      'assets/plugins/ai_copilot/audit.webp',
+      'assets/plugins/ai_copilot/audit_light.webp',
+      'assets/plugins/ai_copilot/reconcile.webp',
+      'assets/plugins/ai_copilot/reconcile_light.webp',
+      'assets/plugins/ai_copilot/purchase.webp',
+      'assets/plugins/ai_copilot/purchase_light.webp',
+      'assets/plugins/ai_copilot/spending.webp',
+      'assets/plugins/ai_copilot/spending_light.webp',
+      'assets/plugins/ai_copilot/create_assistant.webp',
+      'assets/plugins/ai_copilot/create_assistant_light.webp',
+      'assets/plugins/ai_copilot/empty_wallet.webp',
+      'assets/plugins/ai_copilot/empty_wallet_light.webp',
+      'assets/plugins/ai_copilot/ledger_clean.webp',
+      'assets/plugins/ai_copilot/ledger_clean_light.webp',
+      'assets/plugins/ai_copilot/assistant_mark.webp',
+      'assets/plugins/ai_copilot/assistant_mark_light.webp',
+      'assets/plugins/ai_copilot/home_widget_bg_dark.webp',
+      'assets/plugins/ai_copilot/home_widget_bg_light.webp',
+      'assets/plugins/art/ai-copilot.webp',
+      '../plugins/previews/ai-copilot.webp',
     ];
-    for (final k in keys) {
-      for (final variant in ['$k.webp', '${k}_light.webp']) {
-        final f = File('assets/plugins/ai_copilot/$variant');
-        expect(f.existsSync(), isTrue, reason: 'Missing asset $variant');
-        final bytes = f.lengthSync();
-        expect(bytes, greaterThan(1024), reason: 'Asset $variant too small');
-        expect(
-          bytes,
-          lessThan(60 * 1024),
-          reason: 'Asset $variant exceeds 60KB ($bytes bytes)',
-        );
-      }
+    for (final p in assetPaths) {
+      final f = File(p);
+      expect(f.existsSync(), isTrue, reason: 'Missing asset $p');
+      final bytes = f.lengthSync();
+      expect(bytes, greaterThan(1024), reason: 'Asset $p too small');
+      expect(
+        bytes,
+        lessThan(60 * 1024),
+        reason: 'Asset $p exceeds 60KB ($bytes bytes)',
+      );
     }
   });
 }

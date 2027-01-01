@@ -373,7 +373,7 @@ class AiTransactionAuditorEngine {
               findingId: 'dup_${a.transactionPk}_${b.transactionPk}',
               type: AiAuditAnomalyType.duplicate,
               severity: AiAuditSeverity.high,
-              title: a.name.isNotEmpty ? a.name : 'Giao dịch nghi trùng lặp',
+              title: a.name.isNotEmpty ? a.name : 'Giao dịch trùng lặp',
               reason: minsDiff <= 15
                   ? 'Cùng ví, cùng số tiền, cách $minsDiff phút.'
                   : 'Cùng ví, cùng tên và số tiền trong ngày.',

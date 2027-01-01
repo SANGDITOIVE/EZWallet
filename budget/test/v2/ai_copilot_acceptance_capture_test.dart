@@ -295,7 +295,7 @@ void main() {
     } else if (initialTab == 0 && !withData) {
       await _waitForText(tester, 'Cài đặt trợ lý');
     } else if (initialTab == 2 && withData) {
-      await _waitForText(tester, 'Xem gì trước?');
+      await _waitForText(tester, 'Đổi thành chi');
     } else if (initialTab == 2 && !withData) {
       await _waitForText(tester, 'Khớp số dư ví');
     }
@@ -384,7 +384,7 @@ void main() {
         fileName: '09_chat_empty_pocket_light.png',
       ));
 
-  testWidgets('E2E Undo UI flow on Soát sổ: preview -> confirm -> verify -> undo -> restored',
+  testWidgets('E2E Undo UI flow on Dữ liệu: preview -> confirm -> verify -> undo -> restored',
       (tester) async {
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2.0;
