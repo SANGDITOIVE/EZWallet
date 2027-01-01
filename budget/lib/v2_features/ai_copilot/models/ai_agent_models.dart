@@ -1,3 +1,4 @@
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:flutter/foundation.dart';
 
 /// 5-state lifecycle mirroring `FinaMapLifecycleState`.
@@ -434,7 +435,9 @@ class AiChatSession {
     return AiChatSession(
       sessionId: (json['sessionId'] ?? '').toString(),
       agentId: (json['agentId'] ?? 'master_copilot').toString(),
-      title: (json['title'] ?? 'Cuộc trò chuyện mới').toString(),
+      title: (json['title'] ??
+              AiCopilotL10n.current.t('Cuộc trò chuyện mới', 'New chat'))
+          .toString(),
       createdAt:
           DateTime.tryParse((json['createdAt'] ?? '').toString())?.toUtc() ??
               now,

@@ -1,4 +1,5 @@
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
@@ -76,21 +77,12 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
     super.dispose();
   }
 
-  String _moduleLabel(String m) => switch (m) {
-        'summary' => 'Tổng quan',
-        'transactions' => 'Giao dịch',
-        'budgets' => 'Ngân sách',
-        'wallets' => 'Ví',
-        'upcoming' => 'Hóa đơn',
-        'goals' => 'Mục tiêu',
-        'loans' => 'Vay/Nợ',
-        'stocks' => 'Cổ phiếu',
-        _ => m,
-      };
+  String _moduleLabel(AiCopilotL10n l, String m) => l.moduleLabel(m);
 
   Future<void> _save() async {
+    final l = AiCopilotL10n.of(context);
     if (_nameCtrl.text.trim().isEmpty) {
-      setState(() => _nameError = 'Nhập tên trợ lý');
+      setState(() => _nameError = l.t('Nhập tên trợ lý', 'Enter assistant name'));
       return;
     }
     setState(() {
@@ -120,8 +112,16 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
       if (mounted) Navigator.of(context).pop(saved);
     } catch (_) {
       if (mounted) {
+        final l = AiCopilotL10n.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Chưa lưu được trợ lý. Thử lại.')),
+          SnackBar(
+            content: Text(
+              l.t(
+                'Chưa lưu được trợ lý. Thử lại.',
+                'Could not save assistant. Please try again.',
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -142,6 +142,7 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           final isEdit = widget.existing != null;
           final canDelete = isEdit && !widget.existing!.isBuiltIn;
 
@@ -158,7 +159,9 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    isEdit ? 'Sửa trợ lý' : 'Tạo trợ lý mới',
+                    isEdit
+                        ? l.t('Sửa trợ lý', 'Edit assistant')
+                        : l.t('Tạo trợ lý mới', 'New assistant'),
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -172,8 +175,11 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                       if (_nameError != null) setState(() => _nameError = null);
                     },
                     decoration: InputDecoration(
-                      labelText: 'Tên trợ lý',
-                      hintText: 'Ví dụ: Theo dõi tiền ăn',
+                      labelText: l.t('Tên trợ lý', 'Assistant name'),
+                      hintText: l.t(
+                        'Ví dụ: Theo dõi tiền ăn',
+                        'e.g. Dining tracker',
+                      ),
                       errorText: _nameError,
                       border: const OutlineInputBorder(),
                     ),
@@ -181,25 +187,28 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _descCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Việc trợ lý làm',
-                      hintText: 'Một câu ngắn gọn',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.t('Việc trợ lý làm', 'What it does'),
+                      hintText: l.t('Một câu ngắn gọn', 'One short sentence'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _instCtrl,
                     maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: 'Cách trợ lý trả lời',
-                      hintText: 'Tập trung vào điều gì, tránh điều gì...',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.t('Cách trợ lý trả lời', 'Instructions'),
+                      hintText: l.t(
+                        'Tập trung vào điều gì, tránh điều gì...',
+                        'What to focus on or avoid...',
+                      ),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Biểu tượng',
+                    l.t('Biểu tượng', 'Icon'),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -254,7 +263,7 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Dữ liệu được xem',
+                    l.t('Dữ liệu được xem', 'Data access'),
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -268,7 +277,7 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                     children: kAiCopilotAllModules.map((m) {
                       final selected = _modules.contains(m);
                       return AiCopilotPillChip(
-                        label: _moduleLabel(m),
+                        label: _moduleLabel(l, m),
                         selected: selected,
                         onTap: () {
                           setState(() {
@@ -285,14 +294,23 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: _tone,
-                    decoration: const InputDecoration(
-                      labelText: 'Giọng điệu trả lời',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.t('Giọng điệu trả lời', 'Reply tone'),
+                      border: const OutlineInputBorder(),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'concise', child: Text('Ngắn gọn')),
-                      DropdownMenuItem(value: 'detailed', child: Text('Chi tiết')),
-                      DropdownMenuItem(value: 'friendly', child: Text('Thân thiện')),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'concise',
+                        child: Text(l.t('Ngắn gọn', 'Concise')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'detailed',
+                        child: Text(l.t('Chi tiết', 'Detailed')),
+                      ),
+                      DropdownMenuItem(
+                        value: 'friendly',
+                        child: Text(l.t('Thân thiện', 'Friendly')),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) setState(() => _tone = v);
@@ -301,7 +319,7 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                   const SizedBox(height: 6),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Trả lời gọn'),
+                    title: Text(l.t('Trả lời gọn', 'Compact replies')),
                     value: _tokenSaver,
                     onChanged: (v) => setState(() => _tokenSaver = v),
                   ),
@@ -312,14 +330,18 @@ class _AiAgentEditorSheetState extends State<AiAgentEditorSheet> {
                         TextButton(
                           onPressed: _saving ? null : _delete,
                           style: TextButton.styleFrom(foregroundColor: p.expense),
-                          child: const Text('Xóa'),
+                          child: Text(l.t('Xóa', 'Delete')),
                         ),
                         const SizedBox(width: 8),
                       ],
                       Expanded(
                         child: FilledButton(
                           onPressed: _saving ? null : _save,
-                          child: Text(_saving ? 'Đang lưu...' : 'Lưu trợ lý'),
+                          child: Text(
+                            _saving
+                                ? l.t('Đang lưu...', 'Saving...')
+                                : l.t('Lưu trợ lý', 'Save assistant'),
+                          ),
                         ),
                       ),
                     ],

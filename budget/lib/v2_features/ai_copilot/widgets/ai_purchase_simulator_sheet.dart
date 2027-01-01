@@ -2,6 +2,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_purchase_simulator_engine.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
@@ -107,6 +108,7 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           final res = _result;
           final verdictColor = switch (res?.verdict) {
             PurchaseVerdict.safe => p.income,
@@ -115,9 +117,9 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
             null => p.textSecondary,
           };
           final verdictLabel = switch (res?.verdict) {
-            PurchaseVerdict.safe => 'An toàn',
-            PurchaseVerdict.caution => 'Cần cân nhắc',
-            PurchaseVerdict.risky => 'Rủi ro cao',
+            PurchaseVerdict.safe => l.t('An toàn', 'Safe'),
+            PurchaseVerdict.caution => l.t('Cần cân nhắc', 'Consider'),
+            PurchaseVerdict.risky => l.t('Rủi ro cao', 'Risky'),
             null => '',
           };
 
@@ -134,7 +136,7 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Có nên mua?',
+                    l.t('Có nên mua?', 'Should I buy?'),
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -144,27 +146,30 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Tên món đồ',
-                      hintText: 'Ví dụ: Laptop, tai nghe...',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.t('Tên món đồ', 'Item name'),
+                      hintText: l.t(
+                        'Ví dụ: Laptop, tai nghe...',
+                        'e.g. Laptop, headphones...',
+                      ),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: _priceCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Giá tiền',
-                      hintText: 'Ví dụ: 15000000',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.t('Giá tiền', 'Price'),
+                      hintText: l.t('Ví dụ: 15000000', 'e.g. 15000000'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(
-                      'Mua trả góp',
+                      l.t('Mua trả góp', 'Pay in installments'),
                       style: TextStyle(color: p.textPrimary, fontSize: 14),
                     ),
                     value: _isInstallment,
@@ -176,14 +181,14 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                         Expanded(
                           child: DropdownButtonFormField<int>(
                             value: _months,
-                            decoration: const InputDecoration(
-                              labelText: 'Kỳ hạn',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              labelText: l.t('Kỳ hạn', 'Term'),
+                              border: const OutlineInputBorder(),
                             ),
                             items: const [3, 6, 9, 12, 18, 24]
                                 .map((m) => DropdownMenuItem(
                                       value: m,
-                                      child: Text('$m tháng'),
+                                      child: Text(l.t('$m tháng', '$m months')),
                                     ))
                                 .toList(),
                             onChanged: (v) {
@@ -197,9 +202,9 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                             controller: _feeCtrl,
                             keyboardType:
                                 const TextInputType.numberWithOptions(decimal: true),
-                            decoration: const InputDecoration(
-                              labelText: 'Phí chuyển đổi (%)',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              labelText: l.t('Phí chuyển đổi (%)', 'Fee (%)'),
+                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -209,7 +214,11 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                   ],
                   FilledButton(
                     onPressed: _busy ? null : _simulate,
-                    child: Text(_busy ? 'Đang tính...' : 'Tính thử'),
+                    child: Text(
+                      _busy
+                          ? l.t('Đang tính...', 'Calculating...')
+                          : l.t('Tính thử', 'Estimate'),
+                    ),
                   ),
                   if (res != null) ...[
                     const SizedBox(height: 14),
@@ -247,7 +256,10 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                           ),
                           const SizedBox(height: 8),
                           _SimRow(
-                            label: 'Tiền mặt sau hóa đơn 30 ngày',
+                            label: l.t(
+                              'Tiền mặt sau hóa đơn 30 ngày',
+                              'Cash after 30-day bills',
+                            ),
                             value: formatAiMoney(res.cashAfterPurchaseAndBills),
                             color: res.cashAfterPurchaseAndBills < 0
                                 ? p.expense
@@ -256,14 +268,20 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                           ),
                           if (res.isInstallment)
                             _SimRow(
-                              label: 'Góp mỗi tháng (${res.installmentMonths} kỳ)',
+                              label: l.t(
+                                'Góp mỗi tháng (${res.installmentMonths} kỳ)',
+                                'Monthly payment (${res.installmentMonths}x)',
+                              ),
                               value: formatAiMoney(res.monthlyPayment),
                               color: p.textPrimary,
                               palette: p,
                             ),
                           if (res.monthlyBudgetLimit > 0)
                             _SimRow(
-                              label: 'Ngân sách tháng sau khi mua',
+                              label: l.t(
+                                'Ngân sách tháng sau khi mua',
+                                'Monthly budget after purchase',
+                              ),
                               value:
                                   '${res.budgetUsedPctBefore.toStringAsFixed(0)}% → ${res.budgetUsedPctAfter.toStringAsFixed(0)}%',
                               color: res.budgetUsedPctAfter > 100
@@ -273,8 +291,14 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                             ),
                           if (res.estimatedGoalDelayDays > 0)
                             _SimRow(
-                              label: 'Trễ mục tiêu ước tính',
-                              value: '+${res.estimatedGoalDelayDays} ngày',
+                              label: l.t(
+                                'Trễ mục tiêu ước tính',
+                                'Estimated goal delay',
+                              ),
+                              value: l.t(
+                                '+${res.estimatedGoalDelayDays} ngày',
+                                '+${res.estimatedGoalDelayDays} days',
+                              ),
                               color: p.warning,
                               palette: p,
                             ),
@@ -294,9 +318,11 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                           OutlinedButton.icon(
                             onPressed: _aiBusy ? null : _askAiVerdict,
                             icon:
-                                const Icon(Icons.auto_awesome_outlined, size: 16),
+                                const Icon(Icons.blur_circular_rounded, size: 16),
                             label: Text(
-                              _aiBusy ? 'Đang hỏi...' : 'Hỏi thêm trợ lý',
+                              _aiBusy
+                                  ? l.t('Đang hỏi...', 'Asking...')
+                                  : l.t('Hỏi thêm trợ lý', 'Ask assistant'),
                             ),
                           ),
                         ],
@@ -366,8 +392,8 @@ class _AiPurchaseSimulatorSheetState extends State<AiPurchaseSimulatorSheet> {
                               ),
                               label: Text(
                                 _aiVerdict!.fallbackReason == 'offline'
-                                    ? 'Thử lại'
-                                    : 'Mở Cài đặt AI',
+                                    ? l.t('Thử lại', 'Retry')
+                                    : l.t('Mở Cài đặt AI', 'Open AI Settings'),
                               ),
                             ),
                           ],

@@ -1078,7 +1078,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
     final String? previewUrl = PluginCatalogMeta.previewImageUrlOf(pluginId);
     if (previewUrl == null) return const SizedBox.shrink();
 
-    final meta = PluginCatalogMeta.forId(pluginId);
+    final meta = PluginCatalogMeta.forId(pluginId, isVi: isVietnameseLocale(context));
     final bool isInstalledActive =
         installed != null && AssetPackRuntime.isPluginActive(pluginId);
 
@@ -1333,7 +1333,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            entry.name,
+                            PluginCatalogMeta.displayNameOf(
+                              entry.id,
+                              entry.name,
+                              isVi: isVietnameseLocale(context),
+                            ),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -1344,7 +1348,13 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                           if (entry.description.isNotEmpty) ...[
                             const SizedBox(height: 3),
                             Text(
-                              entry.description,
+                              !isVietnameseLocale(context) &&
+                                      entry.id == 'ai-copilot'
+                                  ? PluginCatalogMeta.forId(
+                                      entry.id,
+                                      isVi: false,
+                                    ).shortTagline
+                                  : entry.description,
                               style: TextStyle(
                                 fontSize: 13.5,
                                 color: t.textSecondary,
@@ -1439,7 +1449,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  ...PluginCatalogMeta.forId(entry.id).whatChanges.map(
+                  ...PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).whatChanges.map(
                         (line) => Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Row(
@@ -1471,7 +1481,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                           ),
                         ),
                       ),
-                  if (PluginCatalogMeta.forId(entry.id).usageNote != null) ...[
+                  if (PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).usageNote != null) ...[
                     const SizedBox(height: 6),
                     Container(
                       width: double.infinity,
@@ -1482,7 +1492,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         border: Border.all(color: t.borderSubtle, width: 0.75),
                       ),
                       child: Text(
-                        PluginCatalogMeta.forId(entry.id).usageNote!,
+                        PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).usageNote!,
                         style: TextStyle(
                           fontSize: 12.5,
                           color: t.textSecondary,
@@ -1542,7 +1552,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       height: 1.4,
                     ),
                   ),
-                  if (PluginCatalogMeta.forId(entry.id).whatChanges.isNotEmpty) ...[
+                  if (PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).whatChanges.isNotEmpty) ...[
                     const SizedBox(height: 14),
                     Text(
                       'Tiện ích này thêm gì?',
@@ -1553,7 +1563,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    ...PluginCatalogMeta.forId(entry.id).whatChanges.map(
+                    ...PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).whatChanges.map(
                           (line) => Padding(
                             padding: const EdgeInsets.only(bottom: 7),
                             child: Row(
@@ -1586,7 +1596,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                           ),
                         ),
                   ],
-                  if (PluginCatalogMeta.forId(entry.id).guide != null) ...[
+                  if (PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).guide != null) ...[
                     const SizedBox(height: 14),
                     Text(
                       'Hướng dẫn sử dụng',
@@ -1598,12 +1608,12 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     ),
                     const SizedBox(height: 8),
                     for (int i = 0;
-                        i < PluginCatalogMeta.forId(entry.id).guide!.steps.length;
+                        i < PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).guide!.steps.length;
                         i++)
                       Padding(
                         padding: EdgeInsets.only(
                           bottom: i ==
-                                  PluginCatalogMeta.forId(entry.id)
+                                  PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context))
                                           .guide!
                                           .steps
                                           .length -
@@ -1641,7 +1651,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                             const SizedBox(width: 9),
                             Expanded(
                               child: Text(
-                                PluginCatalogMeta.forId(entry.id)
+                                PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context))
                                     .guide!
                                     .steps[i],
                                 style: TextStyle(
@@ -1655,7 +1665,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         ),
                       ),
                   ],
-                  if (PluginCatalogMeta.forId(entry.id).usageNote != null) ...[
+                  if (PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).usageNote != null) ...[
                     const SizedBox(height: 10),
                     Container(
                       width: double.infinity,
@@ -1666,7 +1676,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         border: Border.all(color: t.borderSubtle, width: 0.75),
                       ),
                       child: Text(
-                        PluginCatalogMeta.forId(entry.id).usageNote!,
+                        PluginCatalogMeta.forId(entry.id, isVi: isVietnameseLocale(context)).usageNote!,
                         style: TextStyle(
                           fontSize: 12.5,
                           color: t.textSecondary,
@@ -1789,7 +1799,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          plugin.name,
+                          PluginCatalogMeta.displayNameOf(
+                            plugin.pluginId,
+                            plugin.name,
+                            isVi: isVietnameseLocale(context),
+                          ),
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -1958,7 +1972,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            plugin.name,
+                            PluginCatalogMeta.displayNameOf(
+                              plugin.pluginId,
+                              plugin.name,
+                              isVi: isVietnameseLocale(context),
+                            ),
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
@@ -2043,7 +2061,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  ...PluginCatalogMeta.forId(plugin.pluginId).whatChanges.map(
+                  ...PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context)).whatChanges.map(
                         (line) => Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Text(
@@ -2052,10 +2070,10 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                           ),
                         ),
                       ),
-                  if (PluginCatalogMeta.forId(plugin.pluginId).usageNote != null) ...[
+                  if (PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context)).usageNote != null) ...[
                     const SizedBox(height: 6),
                     Text(
-                      PluginCatalogMeta.forId(plugin.pluginId).usageNote!,
+                      PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context)).usageNote!,
                       style: TextStyle(fontSize: 12.5, color: t.textTertiary, height: 1.4),
                     ),
                   ],
@@ -2082,7 +2100,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                 ],
                 if (manifest != null &&
                     manifest.permissions.isNotEmpty &&
-                    PluginCatalogMeta.forId(plugin.pluginId)
+                    PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context))
                         .whatChanges
                         .isNotEmpty) ...[
                   const SizedBox(height: 14),
@@ -2095,7 +2113,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  ...PluginCatalogMeta.forId(plugin.pluginId).whatChanges.map(
+                  ...PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context)).whatChanges.map(
                         (line) => Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: Text(
@@ -2109,7 +2127,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         ),
                       ),
                 ],
-                if (PluginCatalogMeta.forId(plugin.pluginId).guide != null) ...[
+                if (PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context)).guide != null) ...[
                   const SizedBox(height: 14),
                   Text(
                     'Hướng dẫn sử dụng',
@@ -2122,7 +2140,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   const SizedBox(height: 8),
                   for (int i = 0;
                       i <
-                          PluginCatalogMeta.forId(plugin.pluginId)
+                          PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context))
                               .guide!
                               .steps
                               .length;
@@ -2130,7 +2148,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                     Padding(
                       padding: EdgeInsets.only(
                         bottom: i ==
-                                PluginCatalogMeta.forId(plugin.pluginId)
+                                PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context))
                                         .guide!
                                         .steps
                                         .length -
@@ -2168,7 +2186,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                           const SizedBox(width: 9),
                           Expanded(
                             child: Text(
-                              PluginCatalogMeta.forId(plugin.pluginId)
+                              PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context))
                                   .guide!
                                   .steps[i],
                               style: TextStyle(
@@ -2184,7 +2202,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                 ],
                 if (manifest != null &&
                     manifest.permissions.isNotEmpty &&
-                    PluginCatalogMeta.forId(plugin.pluginId).usageNote !=
+                    PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context)).usageNote !=
                         null) ...[
                   const SizedBox(height: 10),
                   Container(
@@ -2196,7 +2214,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       border: Border.all(color: t.borderSubtle, width: 0.75),
                     ),
                     child: Text(
-                      PluginCatalogMeta.forId(plugin.pluginId).usageNote!,
+                      PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context)).usageNote!,
                       style: TextStyle(
                         fontSize: 12.5,
                         color: t.textSecondary,
@@ -3203,7 +3221,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
       description = manifest.description;
     } catch (_) {}
     if (description.isEmpty) {
-      description = PluginCatalogMeta.forId(plugin.pluginId).shortTagline;
+      description = PluginCatalogMeta.forId(plugin.pluginId, isVi: isVietnameseLocale(context)).shortTagline;
     }
 
     final bool isActivePack = AssetPackRuntime.isPluginActive(plugin.pluginId);
@@ -3264,7 +3282,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       children: [
                         Flexible(
                           child: Text(
-                            plugin.name,
+                            PluginCatalogMeta.displayNameOf(
+                              plugin.pluginId,
+                              plugin.name,
+                              isVi: isVietnameseLocale(context),
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -3828,7 +3850,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       Divider(height: 0.75, thickness: 0.75, indent: 66, color: t.borderSubtle),
                       radioRow(
                         title: pack.name,
-                        subtitle: PluginCatalogMeta.forId(pack.pluginId).shortTagline,
+                        subtitle: PluginCatalogMeta.forId(pack.pluginId, isVi: isVietnameseLocale(context)).shortTagline,
                         selected: activeIcon.pluginId == pack.pluginId,
                         leading: _pluginArtwork(t, pack.pluginId, size: 40, radius: 11),
                         onTap: () async {
@@ -3901,7 +3923,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       Divider(height: 0.75, thickness: 0.75, indent: 66, color: t.borderSubtle),
                       radioRow(
                         title: pack.name,
-                        subtitle: PluginCatalogMeta.forId(pack.pluginId).shortTagline,
+                        subtitle: PluginCatalogMeta.forId(pack.pluginId, isVi: isVietnameseLocale(context)).shortTagline,
                         selected: activeFont.pluginId == pack.pluginId,
                         leading: _pluginArtwork(t, pack.pluginId, size: 40, radius: 11),
                         onTap: () async {
@@ -3986,7 +4008,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                                             ),
                                             const SizedBox(height: 2),
                                             Text(
-                                              PluginCatalogMeta.forId(pack.pluginId).shortTagline,
+                                              PluginCatalogMeta.forId(pack.pluginId, isVi: isVietnameseLocale(context)).shortTagline,
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(fontSize: 12, color: t.textTertiary),
@@ -4192,9 +4214,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                         : 'plugins.open_short'.tr())
                     : 'plugins.install'.tr();
 
-    final String subtitle = entry.description.isNotEmpty
-        ? entry.description
-        : PluginCatalogMeta.forId(entry.id).shortTagline;
+    final bool isVi = isVietnameseLocale(context);
+    final String subtitle = (!isVi && entry.id == 'ai-copilot') ||
+            entry.description.isEmpty
+        ? PluginCatalogMeta.forId(entry.id, isVi: isVi).shortTagline
+        : entry.description;
     final bool isEligible = showInstallAction;
     final bool isSelected = _selectedCatalogIds.contains(entry.id);
 
@@ -4233,7 +4257,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      entry.name,
+                      PluginCatalogMeta.displayNameOf(
+                        entry.id,
+                        entry.name,
+                        isVi: isVi,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -4418,7 +4446,11 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
                       _pluginArtwork(t, entry.id, size: 54, radius: 15),
                       const SizedBox(height: 10),
                       Text(
-                        entry.name,
+                        PluginCatalogMeta.displayNameOf(
+                          entry.id,
+                          entry.name,
+                          isVi: isVietnameseLocale(context),
+                        ),
                         maxLines: 2,
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,

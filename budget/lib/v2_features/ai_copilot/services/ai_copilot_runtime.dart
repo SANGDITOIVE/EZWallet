@@ -5,6 +5,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/main.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
@@ -120,10 +121,13 @@ class AiCopilotRuntime {
     }
 
     if (!row.isOfficialSigned) {
-      return const AiCopilotRuntimeState(
+      return AiCopilotRuntimeState(
         lifecycle: AiCopilotLifecycleState.invalidOrIncompatible,
         version: null,
-        errorReason: 'Chữ ký chính thức không hợp lệ.',
+        errorReason: AiCopilotL10n.current.t(
+          'Chữ ký chính thức không hợp lệ.',
+          'Invalid official signature.',
+        ),
       );
     }
 
@@ -134,7 +138,10 @@ class AiCopilotRuntime {
       return AiCopilotRuntimeState(
         lifecycle: AiCopilotLifecycleState.invalidOrIncompatible,
         version: row.activeVersion,
-        errorReason: 'manifest.json không hợp lệ: $e',
+        errorReason: AiCopilotL10n.current.t(
+          'manifest.json không hợp lệ: $e',
+          'Invalid manifest.json: $e',
+        ),
       );
     }
 
@@ -142,7 +149,10 @@ class AiCopilotRuntime {
       return AiCopilotRuntimeState(
         lifecycle: AiCopilotLifecycleState.invalidOrIncompatible,
         version: row.activeVersion,
-        errorReason: 'Loại plugin không phải feature_module.',
+        errorReason: AiCopilotL10n.current.t(
+          'Loại plugin không phải feature_module.',
+          'Plugin kind is not feature_module.',
+        ),
       );
     }
 
@@ -164,7 +174,10 @@ class AiCopilotRuntime {
       return AiCopilotRuntimeState(
         lifecycle: AiCopilotLifecycleState.invalidOrIncompatible,
         version: row.activeVersion,
-        errorReason: 'Trạng thái cài đặt không hợp lệ: ${row.installState}.',
+        errorReason: AiCopilotL10n.current.t(
+          'Trạng thái cài đặt không hợp lệ: ${row.installState}.',
+          'Invalid install state: ${row.installState}.',
+        ),
       );
     }
 
@@ -250,16 +263,16 @@ class AiCopilotRuntime {
   }
 
   static List<AiAgentConfig> fallbackDefaultAgents() {
+    final l = AiCopilotL10n.current;
     final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
     return <AiAgentConfig>[
       AiAgentConfig(
         agentId: 'master_copilot',
-        name: 'Chung',
-        description: 'Hỏi đáp thu chi, ví, ngân sách, cổ phiếu, mục tiêu.',
+        name: l.agentName('master_copilot', ''),
+        description: l.agentDescription('master_copilot', ''),
         iconKey: 'assistant',
         colorHex: '',
-        instructions:
-            'Bạn là Trợ lý Tài chính của EZWallet. Trả lời bằng tiếng Việt súc tích, chính xác, dựa trên số liệu thực tế được cung cấp. Tuyệt đối không bịa số tiền hoặc mã giao dịch. Nếu thiếu dữ liệu, hãy nói rõ là không đủ dữ liệu.',
+        instructions: l.agentInstructions('master_copilot', ''),
         allowedModules: kAiCopilotAllModules,
         tone: 'concise',
         tokenSaver: true,
@@ -269,12 +282,11 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'daily_brief_coach',
-        name: 'Nhịp chi hôm nay',
-        description: 'Theo dõi mức tiêu an toàn mỗi ngày và tháng.',
+        name: l.agentName('daily_brief_coach', ''),
+        description: l.agentDescription('daily_brief_coach', ''),
         iconKey: 'calendar',
         colorHex: '#16A34A',
-        instructions:
-            'Bạn là cố vấn chi tiêu hằng ngày. Chỉ dựa vào số liệu ngân sách, hóa đơn sắp tới và số chi hôm nay được cung cấp. Đưa ra 1 câu kết luận rõ ràng và 1 gợi ý hành động thực tế cho phần còn lại của ngày/tháng.',
+        instructions: l.agentInstructions('daily_brief_coach', ''),
         allowedModules: const ['summary', 'budgets', 'upcoming', 'goals'],
         tone: 'concise',
         tokenSaver: true,
@@ -283,12 +295,11 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'tx_auditor',
-        name: 'Dữ liệu & Khớp số dư',
-        description: 'Giải thích lỗi sổ sách và chênh lệch ví.',
+        name: l.agentName('tx_auditor', ''),
+        description: l.agentDescription('tx_auditor', ''),
         iconKey: 'shield',
         colorHex: '#D97706',
-        instructions:
-            'Bạn là trợ lý rà soát dữ liệu tài chính cá nhân. Chỉ giải thích các bất thường và giả thuyết khớp số dư đã được tính sẵn từ sổ. Nêu rõ mã giao dịch liên quan và gợi ý bước kiểm tra an toàn.',
+        instructions: l.agentInstructions('tx_auditor', ''),
         allowedModules: const ['transactions', 'wallets', 'summary'],
         tone: 'concise',
         tokenSaver: true,
@@ -297,12 +308,11 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'summary_optimizer',
-        name: 'Phân tích chi tiêu',
-        description: 'Xem nhóm chi nổi bật và gợi ý tiết kiệm.',
+        name: l.agentName('summary_optimizer', ''),
+        description: l.agentDescription('summary_optimizer', ''),
         iconKey: 'chart',
         colorHex: '#2563EB',
-        instructions:
-            'Bạn là chuyên gia phân tích dòng tiền cá nhân. So sánh kỳ hiện tại với kỳ trước theo đúng số liệu được cung cấp, chỉ ra nhóm chi tăng cao hoặc chiếm tỷ trọng lớn, rồi đề xuất 2-3 cách tiết kiệm khả thi.',
+        instructions: l.agentInstructions('summary_optimizer', ''),
         allowedModules: const ['summary', 'transactions', 'budgets', 'wallets'],
         tone: 'detailed',
         tokenSaver: true,
@@ -311,12 +321,11 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'purchase_advisor',
-        name: 'Có nên mua?',
-        description: 'Ước tính dòng tiền trước khi mua trả thẳng hoặc góp.',
+        name: l.agentName('purchase_advisor', ''),
+        description: l.agentDescription('purchase_advisor', ''),
         iconKey: 'bag',
         colorHex: '#9333EA',
-        instructions:
-            'Bạn là cố vấn quyết định mua sắm thực tế. Dựa trên số dư tiền mặt sau hóa đơn 30 ngày, ảnh hưởng ngân sách tháng, áp lực trả góp và số ngày trễ mục tiêu để đưa ra nhận định trung lập: An toàn / Cân nhắc / Rủi ro.',
+        instructions: l.agentInstructions('purchase_advisor', ''),
         allowedModules: const [
           'summary',
           'budgets',
@@ -331,12 +340,11 @@ class AiCopilotRuntime {
       ),
       AiAgentConfig(
         agentId: 'portfolio_goals_analyst',
-        name: 'Danh mục & Mục tiêu',
-        description: 'Theo dõi cổ phiếu, mục tiêu tiết kiệm và vay nợ.',
+        name: l.agentName('portfolio_goals_analyst', ''),
+        description: l.agentDescription('portfolio_goals_analyst', ''),
         iconKey: 'trending',
         colorHex: '#0D9488',
-        instructions:
-            'Bạn là nhà phân tích danh mục đầu tư cá nhân và mục tiêu tài chính. Chỉ dựa trên tỷ trọng cổ phiếu, lãi/lỗ chưa thực hiện, tiến độ mục tiêu và dư nợ được cung cấp. Không đưa lời khuyên mua/bán cổ phiếu cụ thể.',
+        instructions: l.agentInstructions('portfolio_goals_analyst', ''),
         allowedModules: const [
           'stocks',
           'goals',

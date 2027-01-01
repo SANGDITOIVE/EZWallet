@@ -234,8 +234,8 @@ class _EditHomePageState extends State<EditHomePage> {
           ),
           if (AiCopilotRuntime.instance.isTabVisible)
             "aiDailyBrief": EditHomePageItem(
-              icon: Icons.auto_awesome_outlined,
-              name: "Bản tin AI hôm nay",
+              icon: Icons.blur_circular_rounded,
+              name: "v2.ai_copilot.home_widget_name".tr(),
               isEnabled: isHomeScreenSectionEnabled(context, "showAiDailyBrief"),
               onSwitched: (value) {
                 switchHomeScreenSection(context, "showAiDailyBrief", value);

@@ -1,3 +1,4 @@
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:flutter/material.dart';
@@ -10,12 +11,19 @@ Future<void> showPluginUsageGuideSheet(
   required String pluginName,
   String description = '',
 }) {
+  final bool isVi = isVietnameseLocale(context);
   final t = PluginThemeBridge.fromContext(context);
-  final meta = PluginCatalogMeta.forId(pluginId);
+  final meta = PluginCatalogMeta.forId(pluginId, isVi: isVi);
+  final displayName = PluginCatalogMeta.displayNameOf(
+    pluginId,
+    pluginName,
+    isVi: isVi,
+  );
   final guide = PluginCatalogMeta.guideFor(
     pluginId,
-    pluginName: pluginName,
+    pluginName: displayName,
     description: description,
+    isVi: isVi,
   );
   final String? artPath = PluginCatalogMeta.artAssetPathOf(pluginId);
   final bool isFullColor = PluginCatalogMeta.isFullColorArt(pluginId);
@@ -67,7 +75,7 @@ Future<void> showPluginUsageGuideSheet(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Xem trước khi có mạng',
+                    isVi ? 'Xem trước khi có mạng' : 'Preview available online',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -276,7 +284,7 @@ Future<void> showPluginUsageGuideSheet(
                   Divider(height: 0.75, thickness: 0.75, color: t.borderSubtle),
                   const SizedBox(height: 14),
                   Text(
-                    'Thay đổi trong ứng dụng',
+                    isVi ? 'Thay đổi trong ứng dụng' : 'Changes in app',
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -348,9 +356,9 @@ Future<void> showPluginUsageGuideSheet(
                       shape: const StadiumBorder(),
                     ),
                     onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text(
-                      'Đã hiểu',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                    child: Text(
+                      isVi ? 'Đã hiểu' : 'Got it',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),

@@ -1,4 +1,5 @@
 import 'package:budget/core/theme/pro_tokens.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:flutter/material.dart';
 
 /// Shared theme & number formatting tokens adhering strictly to
@@ -355,11 +356,14 @@ String formatAiCompactMoney(double value, {String symbol = '₫'}) {
   final neg = value < 0;
   final absVal = value.abs();
   final prefix = neg ? '-' : '';
+  final isVi = aiCopilotIsVi();
   if (absVal >= 1e9) {
-    return '$prefix${(absVal / 1e9).toStringAsFixed(1)}tỷ $symbol';
+    final unit = isVi ? 'tỷ' : 'B';
+    return '$prefix${(absVal / 1e9).toStringAsFixed(1)}$unit $symbol';
   }
   if (absVal >= 1e6) {
-    return '$prefix${(absVal / 1e6).toStringAsFixed(absVal >= 1e7 ? 1 : 2)}tr $symbol';
+    final unit = isVi ? 'tr' : 'M';
+    return '$prefix${(absVal / 1e6).toStringAsFixed(absVal >= 1e7 ? 1 : 2)}$unit $symbol';
   }
   if (absVal >= 1e3) {
     return '$prefix${(absVal / 1e3).toStringAsFixed(0)}k $symbol';

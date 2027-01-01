@@ -1942,5 +1942,11 @@
   "plugins.batch_confirm_install": "Confirm ({})",
   "plugins.batch_confirm_delete": "Remove ({})",
   "plugins.batch_ginger_skipped": "Mèo GINGER cannot be removed.",
-  "plugins.close": "Close"
+  "plugins.close": "Close",
+  "v2.ai_copilot.nav_label": "Assistant",
+  "v2.ai_copilot.nav_label_long": "Financial Assistant",
+  "v2.ai_copilot.home_widget_name": "Assistant Today",
+  "v2.ai_copilot.goals_tooltip": "AI goal review",
+  "v2.ai_copilot.goals_prompt": "Review my current savings goals progress",
+  "v2.ai_copilot.data_check_tooltip": "Data check"
 }

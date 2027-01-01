@@ -1000,5 +1000,76 @@ void main() {
         await db.close();
       }
     });
+
+    test('English locale parses English period phrases and localizes engine outputs',
+        () async {
+      appStateSettings['locale'] = 'en';
+      addTearDown(() => appStateSettings.remove('locale'));
+
+      final now = DateTime(2027, 1, 15, 10, 0);
+      final dec = AiLedgerFactEngine.extractPeriodFromQuestion(
+        'How much did I spend in December 2026?',
+        now,
+      );
+      expect(dec, isNotNull);
+      expect(dec!.label, '12/2026');
+
+      final lastMonth = AiLedgerFactEngine.extractPeriodFromQuestion(
+        'Compare last month spending',
+        now,
+      );
+      expect(lastMonth, isNotNull);
+      expect(lastMonth!.label, '12/2026');
+
+      final thisYear = AiLedgerFactEngine.extractPeriodFromQuestion(
+        'Show this year summary',
+        now,
+      );
+      expect(thisYear, isNotNull);
+      expect(thisYear!.label, 'Year 2027');
+
+      final db = FinanceDatabase(NativeDatabase.memory());
+      try {
+        await _seedWallet(db, pk: 'w1', name: 'Cash');
+        await _seedCat(db, pk: 'food', name: 'Food');
+        await _seedTx(
+          db,
+          pk: 'ws_en',
+          walletFk: 'w1',
+          categoryFk: 'food',
+          amount: 50000,
+          date: now.subtract(const Duration(days: 1)),
+          name: 'Coffee',
+        );
+        final aw = await _allWallets(db);
+        final report = await AiTransactionAuditorEngine.auditTransactions(
+          db,
+          aw,
+          lookbackDays: 30,
+          now: now,
+        );
+        final ws = report.findings.firstWhere(
+          (f) => f.type == AiAuditAnomalyType.wrongSign,
+        );
+        expect(ws.reason, 'Looks like an expense recorded as income.');
+        expect(ws.proposal?.title, 'Change to expense');
+
+        final sim = await AiPurchaseSimulatorEngine.simulatePurchase(
+          db,
+          aw,
+          itemName: 'Headphones',
+          price: 5000000,
+          profile: AiFinancialProfile.empty(),
+          settings: const {'customCurrencies': []},
+          now: now,
+        );
+        expect(
+          sim.reasons.any((r) => r.contains('Cash after 30-day bills')),
+          isTrue,
+        );
+      } finally {
+        await db.close();
+      }
+    });
   });
 }

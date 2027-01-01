@@ -11,6 +11,7 @@ import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart
 import 'package:budget/v2_features/ai_copilot/engines/ai_purchase_simulator_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_reconciliation_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:flutter/foundation.dart';
@@ -143,25 +144,53 @@ class AiCopilotOrchestrator {
     return greetings.contains(cleaned);
   }
 
-  static String fallbackHeadlineForReason(String? reason) => switch (reason) {
-        'no_api_key' => 'Chưa có khóa AI',
-        'ai_disabled' => 'AI đang tắt',
-        'all_slots_disabled' => 'Chưa bật khóa AI nào',
-        'offline' => 'Không có kết nối mạng',
-        'auth_error' => 'Khóa AI không hợp lệ',
-        'demo_mode' => 'AI tạm tắt ở chế độ dùng thử',
-        _ => 'Chưa kết nối được AI',
-      };
+  static String fallbackHeadlineForReason(String? reason) {
+    final l = AiCopilotL10n.current;
+    return switch (reason) {
+      'no_api_key' => l.t('Chưa có khóa AI', 'No AI key configured'),
+      'ai_disabled' => l.t('AI đang tắt', 'AI is turned off'),
+      'all_slots_disabled' => l.t('Chưa bật khóa AI nào', 'No AI key enabled'),
+      'offline' => l.t('Không có kết nối mạng', 'No internet connection'),
+      'auth_error' => l.t('Khóa AI không hợp lệ', 'Invalid AI key'),
+      'demo_mode' =>
+        l.t('AI tạm tắt ở chế độ dùng thử', 'AI paused in demo mode'),
+      _ => l.t('Chưa kết nối được AI', 'Could not reach AI'),
+    };
+  }
 
-  static String fallbackTipForReason(String? reason) => switch (reason) {
-        'no_api_key' => 'Thêm khóa AI trong Cài đặt để trò chuyện tự do.',
-        'ai_disabled' => 'Bật lại AI trong Cài đặt để tiếp tục.',
-        'all_slots_disabled' => 'Bật ít nhất một khóa AI trong Cài đặt.',
-        'offline' => 'Kiểm tra mạng rồi bấm thử lại.',
-        'auth_error' => 'Kiểm tra hoặc đổi khóa AI trong Cài đặt.',
-        'demo_mode' => 'Thoát chế độ dùng thử để dùng AI.',
-        _ => 'Thử lại sau hoặc kiểm tra Cài đặt AI.',
-      };
+  static String fallbackTipForReason(String? reason) {
+    final l = AiCopilotL10n.current;
+    return switch (reason) {
+      'no_api_key' => l.t(
+          'Thêm khóa AI trong Cài đặt để trò chuyện tự do.',
+          'Add an AI key in Settings to chat freely.',
+        ),
+      'ai_disabled' => l.t(
+          'Bật lại AI trong Cài đặt để tiếp tục.',
+          'Turn AI back on in Settings to continue.',
+        ),
+      'all_slots_disabled' => l.t(
+          'Bật ít nhất một khóa AI trong Cài đặt.',
+          'Enable at least one AI key in Settings.',
+        ),
+      'offline' => l.t(
+          'Kiểm tra mạng rồi bấm thử lại.',
+          'Check your connection and retry.',
+        ),
+      'auth_error' => l.t(
+          'Kiểm tra hoặc đổi khóa AI trong Cài đặt.',
+          'Check or replace your AI key in Settings.',
+        ),
+      'demo_mode' => l.t(
+          'Thoát chế độ dùng thử để dùng AI.',
+          'Exit demo mode to use AI.',
+        ),
+      _ => l.t(
+          'Thử lại sau hoặc kiểm tra Cài đặt AI.',
+          'Try again later or check AI Settings.',
+        ),
+    };
+  }
 
   (MultiAiClient?, String?) _resolveClientWithReason() {
     if (DemoModeManager.isActive) return (null, 'demo_mode');
@@ -181,21 +210,41 @@ class AiCopilotOrchestrator {
   bool _effectiveTokenSaver(AiAgentConfig? agent) =>
       agent?.tokenSaver ?? AiCopilotSyncPolicy.tokenSaverEnabled;
 
-  String _profileContextLine(AiFinancialProfile profile) {
+  String _profileContextLine(AiFinancialProfile profile, AiCopilotL10n l) {
     final parts = <String>[];
     if (profile.monthlyIncomeTarget > 0) {
-      parts.add('thu nhập mục tiêu: ${profile.monthlyIncomeTarget.round()}');
+      parts.add(
+        l.t(
+          'thu nhập mục tiêu: ${profile.monthlyIncomeTarget.round()}',
+          'target income: ${profile.monthlyIncomeTarget.round()}',
+        ),
+      );
     }
     if (profile.savingsRateTargetPct > 0) {
-      parts.add('tỷ lệ tiết kiệm mục tiêu: ${profile.savingsRateTargetPct.round()}%');
+      parts.add(
+        l.t(
+          'tỷ lệ tiết kiệm mục tiêu: ${profile.savingsRateTargetPct.round()}%',
+          'target savings rate: ${profile.savingsRateTargetPct.round()}%',
+        ),
+      );
     }
     if (profile.monthlySpendingCap > 0) {
-      parts.add('chi tối đa mỗi tháng: ${profile.monthlySpendingCap.round()}');
+      parts.add(
+        l.t(
+          'chi tối đa mỗi tháng: ${profile.monthlySpendingCap.round()}',
+          'monthly spending limit: ${profile.monthlySpendingCap.round()}',
+        ),
+      );
     }
     if (profile.personalRules.trim().isNotEmpty) {
-      parts.add('quy tắc cá nhân: ${profile.personalRules.trim()}');
+      parts.add(
+        l.t(
+          'quy tắc cá nhân: ${profile.personalRules.trim()}',
+          'personal rules: ${profile.personalRules.trim()}',
+        ),
+      );
     }
-    return parts.isEmpty ? 'chưa đặt hồ sơ' : parts.join('; ');
+    return parts.isEmpty ? l.t('chưa đặt hồ sơ', 'no profile set') : parts.join('; ');
   }
 
   List<AiCitationRef> _filterCitations(
@@ -222,7 +271,9 @@ class AiCopilotOrchestrator {
       out.add(
         AiCitationRef(
           txId: txId,
-          label: label.isEmpty ? 'GD ${txId.substring(0, txId.length > 6 ? 6 : txId.length)}' : label,
+          label: label.isEmpty
+              ? '${AiCopilotL10n.current.t('GD', 'Tx')} ${txId.substring(0, txId.length > 6 ? 6 : txId.length)}'
+              : label,
           amountFormatted: amount,
         ),
       );
@@ -263,16 +314,27 @@ class AiCopilotOrchestrator {
       );
     }
 
+    final l = AiCopilotL10n.current;
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
       facts.toCompactJson(),
       hideSensitiveNotes: _hideNotes,
     );
-    final sys =
-        '${agent?.instructions ?? "Bạn là cố vấn chi tiêu hằng ngày của EZWallet."}\n'
-        'Hồ sơ: ${_profileContextLine(profile)}.\n'
-        'QUY TẮC: Chỉ dùng số liệu có trong JSON. Không bịa số hay mã giao dịch. Trả về JSON thuần: '
-        '{"headline":"...<=12 từ","summary":"...1-2 câu","bullets":["..."],"actionTip":"...1 câu hành động","citations":[{"txId":"...","label":"..."}]}';
+    final inst = agent != null
+        ? l.agentInstructions(agent.agentId, agent.instructions)
+        : l.t(
+            'Bạn là cố vấn chi tiêu hằng ngày của EZWallet.',
+            'You are EZWallet\'s daily spending coach.',
+          );
+    final sys = l.isVi
+        ? '$inst\n'
+            'Hồ sơ: ${_profileContextLine(profile, l)}.\n'
+            'QUY TẮC: Chỉ dùng số liệu có trong JSON. Không bịa số hay mã giao dịch. Trả về JSON thuần: '
+            '{"headline":"...<=12 từ","summary":"...1-2 câu","bullets":["..."],"actionTip":"...1 câu hành động","citations":[{"txId":"...","label":"..."}]}'
+        : '$inst\n'
+            'Profile: ${_profileContextLine(profile, l)}.\n'
+            'RULES: Use only numbers present in the JSON. Never invent amounts or transaction IDs. Return plain JSON in English: '
+            '{"headline":"...<=12 words","summary":"...1-2 sentences","bullets":["..."],"actionTip":"...1 action sentence","citations":[{"txId":"...","label":"..."}]}';
 
     try {
       final res = await client.postJsonCompletion(
@@ -320,15 +382,19 @@ class AiCopilotOrchestrator {
       );
     }
 
+    final l = AiCopilotL10n.current;
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
       report.toCompactJson(),
       hideSensitiveNotes: _hideNotes,
     );
-    const sys =
-        'Bạn là kiểm toán viên tài chính cá nhân EZWallet. Tóm tắt ưu tiên kiểm tra các bất thường đã phát hiện. '
-        'Chỉ trích dẫn txId có trong dữ liệu. Trả JSON: '
-        '{"headline":"...","summary":"...","bullets":["..."],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}';
+    final sys = l.isVi
+        ? 'Bạn là kiểm toán viên tài chính cá nhân EZWallet. Tóm tắt ưu tiên kiểm tra các bất thường đã phát hiện. '
+            'Chỉ trích dẫn txId có trong dữ liệu. Trả JSON: '
+            '{"headline":"...","summary":"...","bullets":["..."],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}'
+        : 'You are EZWallet\'s personal finance data reviewer. Prioritize the detected anomalies concisely in English. '
+            'Cite only txIds present in the data. Return JSON: '
+            '{"headline":"...","summary":"...","bullets":["..."],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}';
 
     try {
       final res = await client.postJsonCompletion(
@@ -376,14 +442,17 @@ class AiCopilotOrchestrator {
       );
     }
 
+    final l = AiCopilotL10n.current;
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
       result.toCompactJson(),
       hideSensitiveNotes: _hideNotes,
     );
-    const sys =
-        'Bạn hỗ trợ đối soát số dư ví EZWallet. Giải thích ngắn gọn nguyên nhân có khả năng cao nhất và bước kiểm tra đầu tiên. '
-        'Không bịa txId. Trả JSON: {"headline":"...","summary":"...","bullets":["..."],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}';
+    final sys = l.isVi
+        ? 'Bạn hỗ trợ đối soát số dư ví EZWallet. Giải thích ngắn gọn nguyên nhân có khả năng cao nhất và bước kiểm tra đầu tiên. '
+            'Không bịa txId. Trả JSON: {"headline":"...","summary":"...","bullets":["..."],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}'
+        : 'You help reconcile EZWallet wallet balances. Briefly explain the most likely cause and the first step to check in English. '
+            'Never invent txIds. Return JSON: {"headline":"...","summary":"...","bullets":["..."],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}';
 
     try {
       final res = await client.postJsonCompletion(
@@ -432,16 +501,27 @@ class AiCopilotOrchestrator {
       );
     }
 
+    final l = AiCopilotL10n.current;
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
       facts.toCompactJson(),
       hideSensitiveNotes: _hideNotes,
     );
-    final sys =
-        '${agent?.instructions ?? "Bạn là chuyên gia tối ưu dòng tiền cá nhân."}\n'
-        'Hồ sơ: ${_profileContextLine(profile)}.\n'
-        'Chỉ dựa trên số liệu JSON. Trả JSON: '
-        '{"headline":"...","summary":"...","bullets":["2-4 nhận xét & tối ưu cụ thể"],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}';
+    final inst = agent != null
+        ? l.agentInstructions(agent.agentId, agent.instructions)
+        : l.t(
+            'Bạn là chuyên gia tối ưu dòng tiền cá nhân.',
+            'You are a personal cash flow analyst.',
+          );
+    final sys = l.isVi
+        ? '$inst\n'
+            'Hồ sơ: ${_profileContextLine(profile, l)}.\n'
+            'Chỉ dựa trên số liệu JSON. Trả JSON: '
+            '{"headline":"...","summary":"...","bullets":["2-4 nhận xét & tối ưu cụ thể"],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}'
+        : '$inst\n'
+            'Profile: ${_profileContextLine(profile, l)}.\n'
+            'Rely only on the JSON data. Return JSON in English: '
+            '{"headline":"...","summary":"...","bullets":["2-4 specific insights & savings tips"],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}';
 
     try {
       final res = await client.postJsonCompletion(
@@ -490,15 +570,25 @@ class AiCopilotOrchestrator {
       );
     }
 
+    final l = AiCopilotL10n.current;
     final tokenSaver = _effectiveTokenSaver(agent);
     final payload = AiPrivacyRedactor.redactPayload(
       sim.toCompactJson(),
       hideSensitiveNotes: _hideNotes,
     );
-    final sys =
-        '${agent?.instructions ?? "Bạn là cố vấn quyết định mua sắm thực tế."}\n'
-        'Hồ sơ: ${_profileContextLine(profile)}.\n'
-        'Trả JSON: {"headline":"...","summary":"...","bullets":["..."],"actionTip":"..."}';
+    final inst = agent != null
+        ? l.agentInstructions(agent.agentId, agent.instructions)
+        : l.t(
+            'Bạn là cố vấn quyết định mua sắm thực tế.',
+            'You are a practical purchase advisor.',
+          );
+    final sys = l.isVi
+        ? '$inst\n'
+            'Hồ sơ: ${_profileContextLine(profile, l)}.\n'
+            'Trả JSON: {"headline":"...","summary":"...","bullets":["..."],"actionTip":"..."}'
+        : '$inst\n'
+            'Profile: ${_profileContextLine(profile, l)}.\n'
+            'Return JSON in English: {"headline":"...","summary":"...","bullets":["..."],"actionTip":"..."}';
 
     try {
       final res = await client.postJsonCompletion(
@@ -540,15 +630,25 @@ class AiCopilotOrchestrator {
     required List<AiChatMessage> history,
     Map<String, dynamic>? settings,
   }) async {
+    final l = AiCopilotL10n.current;
     if (isGreetingOnly(question)) {
-      return const AiNarrativeResponse(
-        headline: 'Trợ lý',
-        summary: 'Chào bạn. Muốn xem chi tiêu hôm nay không?',
-        suggestedFollowUps: [
-          'Hôm nay còn tiêu được bao nhiêu?',
-          'Tháng này tiêu nhiều nhất vào gì?',
-          'Còn hóa đơn nào sắp đến hạn?',
-        ],
+      return AiNarrativeResponse(
+        headline: l.t('Trợ lý', 'Assistant'),
+        summary: l.t(
+          'Chào bạn. Muốn xem chi tiêu hôm nay không?',
+          'Hi! Want to check today\'s spending?',
+        ),
+        suggestedFollowUps: l.isVi
+            ? const [
+                'Hôm nay còn tiêu được bao nhiêu?',
+                'Tháng này tiêu nhiều nhất vào gì?',
+                'Còn hóa đơn nào sắp đến hạn?',
+              ]
+            : const [
+                'How much can I spend today?',
+                'Top spending this month?',
+                'Any upcoming bills?',
+              ],
         usedAi: true,
         tokensUsed: 0,
       );
@@ -570,10 +670,10 @@ class AiCopilotOrchestrator {
         headline: fallbackHeadlineForReason(reason),
         summary: _localQaFallback(baselineBrief, question, reason: reason),
         bullets: [
-          'Hạn mức an toàn hôm nay: ${_fmt(baselineBrief.safeDailyAllowance)} ${baselineBrief.currencySymbol}',
-          'Đã chi tháng này: ${_fmt(baselineBrief.monthSpent)} ${baselineBrief.currencySymbol}',
+          '${l.t('Hạn mức an toàn hôm nay', 'Safe daily spend')}: ${_fmt(baselineBrief.safeDailyAllowance)} ${baselineBrief.currencySymbol}',
+          '${l.t('Đã chi tháng này', 'Spent this month')}: ${_fmt(baselineBrief.monthSpent)} ${baselineBrief.currencySymbol}',
           if (baselineBrief.hasBudget)
-            'Còn lại tháng: ${_fmt(baselineBrief.budgetRemaining)} ${baselineBrief.currencySymbol}',
+            '${l.t('Còn lại tháng', 'Left this month')}: ${_fmt(baselineBrief.budgetRemaining)} ${baselineBrief.currencySymbol}',
         ],
         actionTip: fallbackTipForReason(reason),
         usedAi: false,
@@ -646,25 +746,46 @@ class AiCopilotOrchestrator {
       if (requestedPeriodJson != null) 'requestedPeriod': requestedPeriodJson,
     };
 
-    final sysPrompt =
-        '${agent.instructions}\n'
-        'Giọng điệu: ${agent.tone}. Hồ sơ: ${_profileContextLine(profile)}.\n'
-        'Module được phép: ${allowedMods.join(", ")}.\n'
-        'Snapshot cơ bản (kèm ledgerCoverage các tháng có dữ liệu và requestedPeriod nếu câu hỏi nêu kỳ cụ thể):\n${jsonEncode(snapshotPayload)}\n'
-        'Khi người dùng hỏi về tháng trước / tháng cụ thể hoặc hỏi xem được tháng nào, ưu tiên đọc ledgerCoverage và requestedPeriod trước khi gọi tool.\n'
-        'Nếu vẫn cần dữ liệu chi tiết hơn, trả JSON duy nhất {"needTool":{"name":"...","args":{...}}} với schema:\n'
-        '- get_period_summary: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD"} hoặc {"month":"YYYY-MM"}\n'
-        '- get_category_breakdown: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD","month":"YYYY-MM","isIncome":false}\n'
-        '- search_transactions: {"query":"...","start":"YYYY-MM-DD","end":"YYYY-MM-DD","limit":15}\n'
-        '- get_available_months: {}\n'
-        '- get_budget_status: {}\n'
-        '- get_wallet_balances: {}\n'
-        '- get_upcoming_bills: {"days":30}\n'
-        '- get_goals_and_loans: {}\n'
-        '- get_stock_portfolio: {}\n'
-        'Nếu đã đủ dữ liệu, trả JSON:\n'
-        '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}\n'
-        'TUYỆT ĐỐI không bịa số tiền hoặc txId. Nếu thiếu dữ liệu hãy nói rõ không đủ dữ liệu.';
+    final localizedInstructions =
+        l.agentInstructions(agent.agentId, agent.instructions);
+    final localizedAgentName = l.agentName(agent.agentId, agent.name);
+    final sysPrompt = l.isVi
+        ? '$localizedInstructions\n'
+            'Giọng điệu: ${agent.tone}. Hồ sơ: ${_profileContextLine(profile, l)}.\n'
+            'Module được phép: ${allowedMods.join(", ")}.\n'
+            'Snapshot cơ bản (kèm ledgerCoverage các tháng có dữ liệu và requestedPeriod nếu câu hỏi nêu kỳ cụ thể):\n${jsonEncode(snapshotPayload)}\n'
+            'Khi người dùng hỏi về tháng trước / tháng cụ thể hoặc hỏi xem được tháng nào, ưu tiên đọc ledgerCoverage và requestedPeriod trước khi gọi tool.\n'
+            'Nếu vẫn cần dữ liệu chi tiết hơn, trả JSON duy nhất {"needTool":{"name":"...","args":{...}}} với schema:\n'
+            '- get_period_summary: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD"} hoặc {"month":"YYYY-MM"}\n'
+            '- get_category_breakdown: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD","month":"YYYY-MM","isIncome":false}\n'
+            '- search_transactions: {"query":"...","start":"YYYY-MM-DD","end":"YYYY-MM-DD","limit":15}\n'
+            '- get_available_months: {}\n'
+            '- get_budget_status: {}\n'
+            '- get_wallet_balances: {}\n'
+            '- get_upcoming_bills: {"days":30}\n'
+            '- get_goals_and_loans: {}\n'
+            '- get_stock_portfolio: {}\n'
+            'Nếu đã đủ dữ liệu, trả JSON:\n'
+            '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}\n'
+            'TUYỆT ĐỐI không bịa số tiền hoặc txId. Nếu thiếu dữ liệu hãy nói rõ không đủ dữ liệu.'
+        : '$localizedInstructions\n'
+            'Tone: ${agent.tone}. Profile: ${_profileContextLine(profile, l)}.\n'
+            'Allowed modules: ${allowedMods.join(", ")}.\n'
+            'Baseline snapshot (includes ledgerCoverage for active months and requestedPeriod when the question mentions a specific period):\n${jsonEncode(snapshotPayload)}\n'
+            'When the user asks about last month, a specific month, or which months have data, check ledgerCoverage and requestedPeriod first before calling a tool.\n'
+            'If you still need more detail, return only JSON {"needTool":{"name":"...","args":{...}}} with schema:\n'
+            '- get_period_summary: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD"} or {"month":"YYYY-MM"}\n'
+            '- get_category_breakdown: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD","month":"YYYY-MM","isIncome":false}\n'
+            '- search_transactions: {"query":"...","start":"YYYY-MM-DD","end":"YYYY-MM-DD","limit":15}\n'
+            '- get_available_months: {}\n'
+            '- get_budget_status: {}\n'
+            '- get_wallet_balances: {}\n'
+            '- get_upcoming_bills: {"days":30}\n'
+            '- get_goals_and_loans: {}\n'
+            '- get_stock_portfolio: {}\n'
+            'If you have enough data, return JSON in English:\n'
+            '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}\n'
+            'NEVER invent amounts or txIds. If data is missing, state clearly there is not enough data.';
 
     final redactedQ = AiPrivacyRedactor.redactText(
       question,
@@ -708,16 +829,20 @@ class AiCopilotOrchestrator {
         );
 
         // Call #2 (FINAL — never triggers a 3rd call)
-        final secondSys =
-            '${agent.instructions}\n'
-            'Đây là lượt trả lời CUỐI CÙNG. Không được gọi thêm tool. '
-            'Chỉ dùng dữ liệu đã truy vấn sau đây để trả JSON: '
-            '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}';
+        final secondSys = l.isVi
+            ? '$localizedInstructions\n'
+                'Đây là lượt trả lời CUỐI CÙNG. Không được gọi thêm tool. '
+                'Chỉ dùng dữ liệu đã truy vấn sau đây để trả JSON: '
+                '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}'
+            : '$localizedInstructions\n'
+                'This is the FINAL reply. Do not call another tool. '
+                'Use only the retrieved data below and return JSON in English: '
+                '{"answer":"...","bullets":["..."],"citations":[{"txId":"...","label":"..."}],"suggestedFollowUps":["..."]}';
         final second = await client.postChatJsonCompletion(
           systemPrompt: secondSys,
           history: aiTurns,
           userPrompt:
-              'Câu hỏi: $redactedQ\nKết quả tool ($toolName):\n${jsonEncode(redactedToolData)}',
+              '${l.t('Câu hỏi', 'Question')}: $redactedQ\n${l.t('Kết quả tool', 'Tool result')} ($toolName):\n${jsonEncode(redactedToolData)}',
           temperature: 0.2,
           maxTokens: tokenSaver ? 900 : 1400,
         );
@@ -728,16 +853,21 @@ class AiCopilotOrchestrator {
         if (ans2.isEmpty) {
           // Model stubbornly returned needTool again -> synthesize locally safely.
           return AiNarrativeResponse(
-            headline: 'Kết quả truy vấn cục bộ ($toolName)',
-            summary:
-                'Đã truy xuất dữ liệu thực tế cho "$redactedQ". Không đủ câu trả lời AI ở lượt cuối, hiển thị tóm tắt an toàn từ dữ liệu gốc.',
+            headline: l.t(
+              'Kết quả truy vấn cục bộ ($toolName)',
+              'Local query result ($toolName)',
+            ),
+            summary: l.t(
+              'Đã truy xuất dữ liệu thực tế cho "$redactedQ". Không đủ câu trả lời AI ở lượt cuối, hiển thị tóm tắt an toàn từ dữ liệu gốc.',
+              'Retrieved real data for "$redactedQ". Showing a direct summary from your ledger.',
+            ),
             bullets: _summarizeToolDataBriefly(redactedToolData),
             usedAi: true,
             tokensUsed: totalTokens,
           );
         }
         return AiNarrativeResponse(
-          headline: agent.name,
+          headline: localizedAgentName,
           summary: ans2,
           bullets: _stringList(j2['bullets'], max: 5),
           citations: _filterCitations(j2['citations'], validTxIds),
@@ -751,7 +881,7 @@ class AiCopilotOrchestrator {
       final j1 = first.json;
       final ans1 = (j1['answer'] ?? j1['summary'] ?? '').toString().trim();
       return AiNarrativeResponse(
-        headline: agent.name,
+        headline: localizedAgentName,
         summary: ans1.isEmpty ? _localQaFallback(baselineBrief, question) : ans1,
         bullets: _stringList(j1['bullets'], max: 5),
         citations: _filterCitations(j1['citations'], validTxIds),
@@ -765,8 +895,8 @@ class AiCopilotOrchestrator {
         headline: fallbackHeadlineForReason(errReason),
         summary: _localQaFallback(baselineBrief, question, reason: errReason),
         bullets: [
-          'Chi tháng này: ${_fmt(baselineBrief.monthSpent)} ${baselineBrief.currencySymbol}',
-          'Chi hôm nay: ${_fmt(baselineBrief.todaySpent)} ${baselineBrief.currencySymbol}',
+          '${l.t('Chi tháng này', 'Spent this month')}: ${_fmt(baselineBrief.monthSpent)} ${baselineBrief.currencySymbol}',
+          '${l.t('Chi hôm nay', 'Spent today')}: ${_fmt(baselineBrief.todaySpent)} ${baselineBrief.currencySymbol}',
         ],
         actionTip: fallbackTipForReason(errReason),
         usedAi: false,
@@ -780,134 +910,232 @@ class AiCopilotOrchestrator {
   // ---------------------------------------------------------------------------
 
   AiNarrativeResponse _localDailyBrief(DailyBriefFacts f) {
+    final l = AiCopilotL10n.current;
     final cur = f.currencySymbol;
     if (!f.hasBudget) {
       return AiNarrativeResponse(
-        headline: 'Chưa đặt hạn mức tháng',
-        summary:
-            'Tháng này bạn đã chi ${_fmt(f.monthSpent)} $cur (hôm nay ${_fmt(f.todaySpent)} $cur).',
+        headline: l.t('Chưa đặt hạn mức tháng', 'No monthly limit set'),
+        summary: l.t(
+          'Tháng này bạn đã chi ${_fmt(f.monthSpent)} $cur (hôm nay ${_fmt(f.todaySpent)} $cur).',
+          'You have spent ${_fmt(f.monthSpent)} $cur this month (${_fmt(f.todaySpent)} $cur today).',
+        ),
         bullets: [
           if (f.upcomingBills7Days.isNotEmpty)
-            'Có ${f.upcomingBills7Days.length} hóa đơn sắp đến trong 7 ngày tới.',
+            l.t(
+              'Có ${f.upcomingBills7Days.length} hóa đơn sắp đến trong 7 ngày tới.',
+              '${f.upcomingBills7Days.length} upcoming bills in the next 7 days.',
+            ),
         ],
-        actionTip:
-            'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
+        actionTip: l.t(
+          'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
+          'Set a monthly limit to see today\'s safe spend.',
+        ),
       );
     }
     final statusMsg = f.statusLevel == 'over'
-        ? 'Vượt hạn mức dự kiến'
+        ? l.t('Vượt hạn mức dự kiến', 'Projected over limit')
         : f.statusLevel == 'warn'
-            ? 'Cần kiểm soát nhịp chi'
-            : 'Nhịp chi tiêu an toàn';
+            ? l.t('Cần kiểm soát nhịp chi', 'Watch your spending pace')
+            : l.t('Nhịp chi tiêu an toàn', 'Spending pace on track');
     final leftToday = f.todayRemaining >= 0
-        ? 'còn có thể tiêu ${_fmt(f.todayRemaining)} $cur hôm nay'
-        : 'đã vượt ${_fmt(f.todayRemaining.abs())} $cur so với mức ngày';
+        ? l.t(
+            'còn có thể tiêu ${_fmt(f.todayRemaining)} $cur hôm nay',
+            '${_fmt(f.todayRemaining)} $cur left to spend today',
+          )
+        : l.t(
+            'đã vượt ${_fmt(f.todayRemaining.abs())} $cur so với mức ngày',
+            '${_fmt(f.todayRemaining.abs())} $cur over today\'s pace',
+          );
     return AiNarrativeResponse(
       headline: statusMsg,
-      summary:
-          'Ngân sách ${f.budgetSourceLabel} còn ${_fmt(f.budgetRemaining)} $cur cho ${f.daysLeftInPeriod} ngày tới; bạn $leftToday.',
+      summary: l.t(
+        'Ngân sách ${f.budgetSourceLabel} còn ${_fmt(f.budgetRemaining)} $cur cho ${f.daysLeftInPeriod} ngày tới; bạn $leftToday.',
+        '${f.budgetSourceLabel} has ${_fmt(f.budgetRemaining)} $cur left for ${f.daysLeftInPeriod} days; $leftToday.',
+      ),
       bullets: [
-        'Mức an toàn/ngày: ${_fmt(f.safeDailyAllowance)} $cur',
-        'Đã chi tháng này: ${_fmt(f.monthSpent)} / ${_fmt(f.budgetLimit)} $cur (${f.budgetPercentUsed.toStringAsFixed(0)}%)',
+        l.t(
+          'Mức an toàn/ngày: ${_fmt(f.safeDailyAllowance)} $cur',
+          'Safe daily spend: ${_fmt(f.safeDailyAllowance)} $cur',
+        ),
+        l.t(
+          'Đã chi tháng này: ${_fmt(f.monthSpent)} / ${_fmt(f.budgetLimit)} $cur (${f.budgetPercentUsed.toStringAsFixed(0)}%)',
+          'Spent this month: ${_fmt(f.monthSpent)} / ${_fmt(f.budgetLimit)} $cur (${f.budgetPercentUsed.toStringAsFixed(0)}%)',
+        ),
         if (f.upcomingBills7Days.isNotEmpty)
-          'Sắp tới 7 ngày: ${f.upcomingBills7Days.length} khoản chờ thanh toán',
+          l.t(
+            'Sắp tới 7 ngày: ${f.upcomingBills7Days.length} khoản chờ thanh toán',
+            'Next 7 days: ${f.upcomingBills7Days.length} unpaid bills',
+          ),
       ],
       actionTip: f.statusLevel == 'ok'
-          ? 'Tiếp tục giữ nhịp dưới ${_fmt(f.safeDailyAllowance)} $cur/ngày.'
-          : 'Ưu tiên chi thiết yếu và hoãn khoản không gấp trong vài ngày tới.',
+          ? l.t(
+              'Tiếp tục giữ nhịp dưới ${_fmt(f.safeDailyAllowance)} $cur/ngày.',
+              'Keep spending under ${_fmt(f.safeDailyAllowance)} $cur/day.',
+            )
+          : l.t(
+              'Ưu tiên chi thiết yếu và hoãn khoản không gấp trong vài ngày tới.',
+              'Focus on essentials and defer non-urgent spending for a few days.',
+            ),
     );
   }
 
   AiNarrativeResponse _localAuditSummary(AuditReport r) {
+    final l = AiCopilotL10n.current;
     if (r.findings.isEmpty) {
       return AiNarrativeResponse(
-        headline: 'Sổ sách sạch sẽ',
-        summary:
-            'Đã quét ${r.scannedCount} giao dịch trong ${r.lookbackDays} ngày qua, chưa thấy lỗi nào.',
-        actionTip: 'Bạn có thể thử Khớp số dư ví để kiểm tra lại.',
+        headline: l.t('Sổ sách sạch sẽ', 'Ledger looks clean'),
+        summary: l.t(
+          'Đã quét ${r.scannedCount} giao dịch trong ${r.lookbackDays} ngày qua, chưa thấy lỗi nào.',
+          'Scanned ${r.scannedCount} transactions over the last ${r.lookbackDays} days with no issues.',
+        ),
+        actionTip: l.t(
+          'Bạn có thể thử Khớp số dư ví để kiểm tra lại.',
+          'You can run Check balance to double-check a wallet.',
+        ),
       );
     }
     return AiNarrativeResponse(
-      headline: 'Có ${r.findings.length} mục cần xem',
-      summary:
-          'Đã quét ${r.scannedCount} giao dịch trong ${r.lookbackDays} ngày qua.',
+      headline: l.t(
+        'Có ${r.findings.length} mục cần xem',
+        '${r.findings.length} items to review',
+      ),
+      summary: l.t(
+        'Đã quét ${r.scannedCount} giao dịch trong ${r.lookbackDays} ngày qua.',
+        'Scanned ${r.scannedCount} transactions over the last ${r.lookbackDays} days.',
+      ),
       bullets: r.findings
           .take(4)
           .map((f) => '${f.title}: ${f.reason}')
           .toList(growable: false),
-      actionTip: 'Xem trước từng mục rồi xác nhận để sửa an toàn.',
+      actionTip: l.t(
+        'Xem trước từng mục rồi xác nhận để sửa an toàn.',
+        'Preview each item and confirm to fix safely.',
+      ),
     );
   }
 
   AiNarrativeResponse _localReconciliationSummary(ReconciliationResult r) {
+    final l = AiCopilotL10n.current;
     if (r.isBalanced) {
       return AiNarrativeResponse(
-        headline: 'Ví đã khớp số dư',
-        summary: 'Số dư trên sổ và thực tế của "${r.walletName}" khớp hoàn toàn.',
+        headline: l.t('Ví đã khớp số dư', 'Wallet balance matches'),
+        summary: l.t(
+          'Số dư trên sổ và thực tế của "${r.walletName}" khớp hoàn toàn.',
+          'Ledger and actual balance for "${r.walletName}" match.',
+        ),
       );
     }
     final sign = r.delta > 0 ? '+' : '-';
     return AiNarrativeResponse(
-      headline: 'Lệch $sign${_fmt(r.delta.abs())} trên "${r.walletName}"',
+      headline: l.t(
+        'Lệch $sign${_fmt(r.delta.abs())} trên "${r.walletName}"',
+        'Gap of $sign${_fmt(r.delta.abs())} on "${r.walletName}"',
+      ),
       summary: r.hypotheses.length > 1
-          ? 'Tìm thấy ${r.hypotheses.length - 1} giả thuyết khớp giao dịch gần đây.'
-          : 'Chưa tìm thấy tổ hợp giao dịch khớp tự động. Bạn có thể tạo bút toán điều chỉnh.',
+          ? l.t(
+              'Tìm thấy ${r.hypotheses.length - 1} giả thuyết khớp giao dịch gần đây.',
+              'Found ${r.hypotheses.length - 1} matching hypotheses from recent transactions.',
+            )
+          : l.t(
+              'Chưa tìm thấy tổ hợp giao dịch khớp tự động. Bạn có thể tạo bút toán điều chỉnh.',
+              'No automatic match found. You can create a balance adjustment.',
+            ),
       bullets: r.hypotheses
           .take(3)
           .map((h) => h.title)
           .toList(growable: false),
-      actionTip: 'Kiểm tra giả thuyết có độ tin cậy cao nhất trước khi điều chỉnh.',
+      actionTip: l.t(
+        'Kiểm tra giả thuyết có độ tin cậy cao nhất trước khi điều chỉnh.',
+        'Check the highest-confidence hypothesis before adjusting.',
+      ),
     );
   }
 
   AiNarrativeResponse _localSelectiveSummary(SelectiveSummaryFacts f) {
+    final l = AiCopilotL10n.current;
     final cur = f.currencySymbol;
     final expDelta = f.expenseDeltaPct != null
-        ? ' (${f.expenseDeltaPct! >= 0 ? '+' : ''}${f.expenseDeltaPct!.toStringAsFixed(0)}% so kỳ trước)'
+        ? ' (${f.expenseDeltaPct! >= 0 ? '+' : ''}${f.expenseDeltaPct!.toStringAsFixed(0)}% ${l.t('so kỳ trước', 'vs prior period')})'
         : '';
     return AiNarrativeResponse(
-      headline: 'Tóm tắt ${f.periodLabel}',
-      summary:
-          'Thu ${_fmt(f.income)} $cur · Chi ${_fmt(f.expense)} $cur$expDelta · Chênh lệch ${_fmt(f.netCashflow)} $cur.',
+      headline: l.t('Tóm tắt ${f.periodLabel}', 'Summary: ${f.periodLabel}'),
+      summary: l.t(
+        'Thu ${_fmt(f.income)} $cur · Chi ${_fmt(f.expense)} $cur$expDelta · Chênh lệch ${_fmt(f.netCashflow)} $cur.',
+        'Income ${_fmt(f.income)} $cur · Expense ${_fmt(f.expense)} $cur$expDelta · Net ${_fmt(f.netCashflow)} $cur.',
+      ),
       bullets: [
-        'Tỷ lệ tiết kiệm: ${f.savingsRatePct.toStringAsFixed(1)}%',
-        'Trung bình chi/ngày: ${_fmt(f.dailyAverageExpense)} $cur',
+        '${l.t('Tỷ lệ tiết kiệm', 'Savings rate')}: ${f.savingsRatePct.toStringAsFixed(1)}%',
+        '${l.t('Trung bình chi/ngày', 'Average spend/day')}: ${_fmt(f.dailyAverageExpense)} $cur',
         if (f.categoryBreakdown.isNotEmpty)
-          'Nhóm lớn nhất: ${f.categoryBreakdown.first['name']} (${f.categoryBreakdown.first['pct']}%)',
+          '${l.t('Nhóm lớn nhất', 'Top category')}: ${f.categoryBreakdown.first['name']} (${f.categoryBreakdown.first['pct']}%)',
       ],
-      actionTip: 'Rà soát top danh mục chiếm tỷ trọng cao để đặt mục tiêu tối ưu kỳ tới.',
+      actionTip: l.t(
+        'Rà soát top danh mục chiếm tỷ trọng cao để đặt mục tiêu tối ưu kỳ tới.',
+        'Review your largest categories to set a tighter goal next period.',
+      ),
     );
   }
 
   AiNarrativeResponse _localPurchaseVerdict(PurchaseSimulationResult s) {
+    final l = AiCopilotL10n.current;
     final title = switch (s.verdict) {
-      PurchaseVerdict.safe => 'Trong ngưỡng an toàn',
-      PurchaseVerdict.caution => 'Cần cân nhắc thêm',
-      PurchaseVerdict.risky => 'Rủi ro dòng tiền cao',
+      PurchaseVerdict.safe => l.t('Trong ngưỡng an toàn', 'Safe to consider'),
+      PurchaseVerdict.caution => l.t('Cần cân nhắc thêm', 'Proceed with caution'),
+      PurchaseVerdict.risky => l.t('Rủi ro dòng tiền cao', 'High cash flow risk'),
     };
     return AiNarrativeResponse(
       headline: title,
-      summary:
-          'Sau khi trừ hóa đơn 30 ngày và khoản "${s.itemName}", tiền mặt còn lại ước tính ${_fmt(s.cashAfterPurchaseAndBills)}.',
+      summary: l.t(
+        'Sau khi trừ hóa đơn 30 ngày và khoản "${s.itemName}", tiền mặt còn lại ước tính ${_fmt(s.cashAfterPurchaseAndBills)}.',
+        'After 30-day bills and "${s.itemName}", estimated cash left is ${_fmt(s.cashAfterPurchaseAndBills)}.',
+      ),
       bullets: s.reasons,
       actionTip: s.verdict == PurchaseVerdict.safe
-          ? 'Bạn có thể cân nhắc mua nếu món đồ thực sự cần thiết.'
-          : 'Nên trì hoãn, chọn phương án rẻ hơn hoặc tích lũy thêm trước khi mua.',
+          ? l.t(
+              'Bạn có thể cân nhắc mua nếu món đồ thực sự cần thiết.',
+              'This looks affordable if you really need it.',
+            )
+          : l.t(
+              'Nên trì hoãn, chọn phương án rẻ hơn hoặc tích lũy thêm trước khi mua.',
+              'Consider delaying, choosing a cheaper option, or saving up first.',
+            ),
     );
   }
 
   String _localQaFallback(DailyBriefFacts f, String q, {String? reason}) {
+    final l = AiCopilotL10n.current;
     final cur = f.currencySymbol;
     final prefix = switch (reason) {
-      'no_api_key' => 'Chưa có khóa AI nên chưa thể trả lời tự do.',
-      'ai_disabled' => 'AI đang tắt trong cài đặt.',
-      'all_slots_disabled' => 'Chưa bật khóa AI nào.',
-      'offline' => 'Không có kết nối mạng để hỏi AI.',
-      'auth_error' => 'Khóa AI không hợp lệ hoặc đã hết hạn.',
-      'demo_mode' => 'Tạm tắt AI khi dùng chế độ dùng thử.',
-      _ => 'Hiện chưa kết nối được AI.',
+      'no_api_key' => l.t(
+          'Chưa có khóa AI nên chưa thể trả lời tự do.',
+          'No AI key is set yet for free-form chat.',
+        ),
+      'ai_disabled' => l.t(
+          'AI đang tắt trong cài đặt.',
+          'AI is turned off in Settings.',
+        ),
+      'all_slots_disabled' => l.t(
+          'Chưa bật khóa AI nào.',
+          'No AI key is enabled.',
+        ),
+      'offline' => l.t(
+          'Không có kết nối mạng để hỏi AI.',
+          'You are offline and cannot reach AI right now.',
+        ),
+      'auth_error' => l.t(
+          'Khóa AI không hợp lệ hoặc đã hết hạn.',
+          'Your AI key is invalid or expired.',
+        ),
+      'demo_mode' => l.t(
+          'Tạm tắt AI khi dùng chế độ dùng thử.',
+          'AI is paused while demo mode is active.',
+        ),
+      _ => l.t('Hiện chưa kết nối được AI.', 'Cannot reach AI right now.'),
     };
-    return '$prefix Số liệu nhanh trên máy: tháng này thu ${_fmt(f.monthIncome)} $cur, chi ${_fmt(f.monthSpent)} $cur, hôm nay chi ${_fmt(f.todaySpent)} $cur.';
+    return l.t(
+      '$prefix Số liệu nhanh trên máy: tháng này thu ${_fmt(f.monthIncome)} $cur, chi ${_fmt(f.monthSpent)} $cur, hôm nay chi ${_fmt(f.todaySpent)} $cur.',
+      '$prefix On-device snapshot: this month income ${_fmt(f.monthIncome)} $cur, expense ${_fmt(f.monthSpent)} $cur, today ${_fmt(f.todaySpent)} $cur.',
+    );
   }
 
   List<String> _summarizeToolDataBriefly(dynamic data) {

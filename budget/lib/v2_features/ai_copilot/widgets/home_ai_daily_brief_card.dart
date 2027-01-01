@@ -2,6 +2,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
@@ -34,14 +35,17 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
   bool _loading = false;
   late List<String> _selectedFields;
 
-  static const Map<String, String> _fieldLabels = <String, String>{
-    'today_remaining': 'Còn tiêu hôm nay',
-    'month_remaining': 'Còn lại tháng',
-    'today_spent': 'Đã chi hôm nay',
-    'upcoming_bills': 'Hóa đơn sắp tới',
-    'data_issues': 'Mục dữ liệu cần xem',
-    'short_tip': 'Gợi ý ngắn',
-  };
+  static String _fieldLabel(AiCopilotL10n l, String key) {
+    return switch (key) {
+      'today_remaining' => l.t('Còn tiêu hôm nay', 'Left today'),
+      'month_remaining' => l.t('Còn lại tháng', 'Left this month'),
+      'today_spent' => l.t('Đã chi hôm nay', 'Spent today'),
+      'upcoming_bills' => l.t('Hóa đơn sắp tới', 'Upcoming bills'),
+      'data_issues' => l.t('Mục dữ liệu cần xem', 'Data items to check'),
+      'short_tip' => l.t('Gợi ý ngắn', 'Short tip'),
+      _ => key,
+    };
+  }
 
   @override
   void initState() {
@@ -145,6 +149,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
           child: StatefulBuilder(
             builder: (ctx, setSheetState) {
               final p = AiCopilotPalette.of(ctx);
+              final l = AiCopilotL10n.of(ctx);
               return Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                 child: Column(
@@ -155,7 +160,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Tùy chỉnh thẻ Trợ lý',
+                            l.t('Tùy chỉnh thẻ Trợ lý', 'Customize card'),
                             style: TextStyle(
                               fontSize: 16.5,
                               fontWeight: FontWeight.w700,
@@ -181,7 +186,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                       children: [
                         for (final key in kAiCopilotAllHomeWidgetFields)
                           AiCopilotPillChip(
-                            label: _fieldLabels[key] ?? key,
+                            label: _fieldLabel(l, key),
                             selected: current.contains(key),
                             onTap: () {
                               setSheetState(() {
@@ -198,7 +203,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: () => Navigator.of(ctx).pop(current),
-                      child: const Text('Áp dụng'),
+                      child: Text(l.t('Áp dụng', 'Apply')),
                     ),
                   ],
                 ),
@@ -223,6 +228,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
         builder: (context, runtime, _) {
           if (!runtime.isTabVisible) return const SizedBox.shrink();
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           final brief = _brief;
           final statusColor = switch (brief?.statusLevel) {
             'over' => p.expense,
@@ -235,9 +241,9 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
               : (brief.usedAi
                   ? 'AI'
                   : (brief.slot == 'morning'
-                      ? 'Sáng'
+                      ? l.t('Sáng', 'Morning')
                       : brief.slot == 'evening'
-                          ? 'Tối'
+                          ? l.t('Tối', 'Evening')
                           : null));
 
           final bgAsset = p.isDark
@@ -256,7 +262,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
             if (showTodayRem) {
               kpiWidgets.add(
                 _KpiColumn(
-                  label: 'Còn tiêu hôm nay',
+                  label: l.t('Còn tiêu hôm nay', 'Left today'),
                   value: formatAiCompactMoney(brief!.todayRemaining),
                   valueColor:
                       brief.todayRemaining < 0 ? p.expense : statusColor,
@@ -268,7 +274,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
             if (showMonthRem) {
               kpiWidgets.add(
                 _KpiColumn(
-                  label: 'Còn lại tháng',
+                  label: l.t('Còn lại tháng', 'Left this month'),
                   value: formatAiCompactMoney(brief!.budgetRemaining),
                   valueColor: brief.budgetRemaining < 0 ? p.expense : p.income,
                   palette: p,
@@ -279,7 +285,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
             if (showTodaySpent) {
               kpiWidgets.add(
                 _KpiColumn(
-                  label: 'Đã chi hôm nay',
+                  label: l.t('Đã chi hôm nay', 'Spent today'),
                   value: formatAiCompactMoney(brief!.todaySpent),
                   valueColor: p.expense,
                   palette: p,
@@ -290,7 +296,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
           } else if (showTodaySpent && brief != null) {
             kpiWidgets.add(
               _KpiColumn(
-                label: 'Đã chi hôm nay',
+                label: l.t('Đã chi hôm nay', 'Spent today'),
                 value: formatAiCompactMoney(brief.todaySpent),
                 valueColor: p.expense,
                 palette: p,
@@ -305,8 +311,14 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
           final infoChips = <Widget>[];
           if (showBills) {
             final label = _overdueBillsCount > 0
-                ? 'Hóa đơn: $_overdueBillsCount quá hạn'
-                : 'Hóa đơn sắp tới: $_upcomingBillsCount';
+                ? l.t(
+                    'Hóa đơn: $_overdueBillsCount quá hạn',
+                    'Bills: $_overdueBillsCount overdue',
+                  )
+                : l.t(
+                    'Hóa đơn sắp tới: $_upcomingBillsCount',
+                    'Upcoming bills: $_upcomingBillsCount',
+                  );
             final dotColor = _overdueBillsCount > 0 ? p.expense : p.info;
             infoChips.add(
               _InlineStatusTag(
@@ -319,7 +331,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
           if (showIssues) {
             infoChips.add(
               _InlineStatusTag(
-                label: 'Dữ liệu: $_dataIssuesCount',
+                label: l.t('Dữ liệu: $_dataIssuesCount', 'Data: $_dataIssuesCount'),
                 dotColor: _dataIssuesCount > 0 ? p.warning : p.income,
                 palette: p,
               ),
@@ -373,7 +385,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      'Trợ lý',
+                                      l.t('Trợ lý', 'Assistant'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -414,7 +426,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                                     borderRadius: BorderRadius.circular(999),
                                     onTap: _openCustomizeSheet,
                                     child: Tooltip(
-                                      message: 'Tùy chỉnh thẻ',
+                                      message: l.t('Tùy chỉnh thẻ', 'Customize card'),
                                       child: Padding(
                                         padding: const EdgeInsets.all(5),
                                         child: Icon(
@@ -479,7 +491,10 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                               if (hasBudgetPrompt) ...[
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
+                                  l.t(
+                                    'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
+                                    'Set a monthly limit to see today\'s safe spend.',
+                                  ),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -527,7 +542,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                                     Expanded(
                                       child: _ShortcutSegment(
                                         icon: Icons.chat_bubble_outline_rounded,
-                                        label: 'Trò chuyện',
+                                        label: l.t('Trò chuyện', 'Chat'),
                                         palette: p,
                                         onTap: () =>
                                             _openHub(context, initialTab: 1),
@@ -541,7 +556,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                                     Expanded(
                                       child: _ShortcutSegment(
                                         icon: Icons.fact_check_outlined,
-                                        label: 'Dữ liệu',
+                                        label: l.t('Dữ liệu', 'Data'),
                                         palette: p,
                                         onTap: () =>
                                             _openHub(context, initialTab: 2),
@@ -555,7 +570,7 @@ class _HomeAiDailyBriefCardState extends State<HomeAiDailyBriefCard> {
                                     Expanded(
                                       child: _ShortcutSegment(
                                         icon: Icons.shopping_bag_outlined,
-                                        label: 'Có nên mua?',
+                                        label: l.t('Có nên mua?', 'Should I buy?'),
                                         palette: p,
                                         onTap: () =>
                                             AiPurchaseSimulatorSheet.show(

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/charts/v2_accounting_engine.dart';
 import 'package:flutter/foundation.dart';
@@ -291,6 +292,7 @@ class AiTransactionAuditorEngine {
     DateTime? now,
     Map<String, dynamic>? settings,
   }) async {
+    final l = AiCopilotL10n.current;
     final currentNow = now ?? DateTime.now();
     final cutoff = currentNow.subtract(Duration(days: lookbackDays));
     final wallets = await db.getAllWallets();
@@ -373,10 +375,18 @@ class AiTransactionAuditorEngine {
               findingId: 'dup_${a.transactionPk}_${b.transactionPk}',
               type: AiAuditAnomalyType.duplicate,
               severity: AiAuditSeverity.high,
-              title: a.name.isNotEmpty ? a.name : 'Giao dịch trùng lặp',
+              title: a.name.isNotEmpty
+                  ? a.name
+                  : l.t('Giao dịch trùng lặp', 'Duplicate transaction'),
               reason: minsDiff <= 15
-                  ? 'Cùng ví, cùng số tiền, cách $minsDiff phút.'
-                  : 'Cùng ví, cùng tên và số tiền trong ngày.',
+                  ? l.t(
+                      'Cùng ví, cùng số tiền, cách $minsDiff phút.',
+                      'Same wallet and amount, $minsDiff min apart.',
+                    )
+                  : l.t(
+                      'Cùng ví, cùng tên và số tiền trong ngày.',
+                      'Same wallet, name, and amount on the same day.',
+                    ),
               primaryTxPk: a.transactionPk,
               secondaryTxPk: b.transactionPk,
               amount: a.amount,
@@ -385,8 +395,11 @@ class AiTransactionAuditorEngine {
               proposal: AiFixProposal(
                 proposalId: 'fix_dup_${a.transactionPk}',
                 actionType: AiFixActionType.deleteDuplicate,
-                title: 'Xóa bản ghi trùng',
-                description: 'Xóa giao dịch lặp lại lúc ${_hhmm(a.dateCreated)}',
+                title: l.t('Xóa bản ghi trùng', 'Delete duplicate'),
+                description: l.t(
+                  'Xóa giao dịch lặp lại lúc ${_hhmm(a.dateCreated)}',
+                  'Delete repeated entry at ${_hhmm(a.dateCreated)}',
+                ),
                 primaryTxPk: a.transactionPk,
                 walletPk: a.walletFk,
                 confidence: minsDiff <= 15 ? 0.92 : 0.85,
@@ -428,9 +441,11 @@ class AiTransactionAuditorEngine {
             findingId: 'tr_${a.transactionPk}_${b.transactionPk}',
             type: AiAuditAnomalyType.unlinkedTransfer,
             severity: AiAuditSeverity.medium,
-            title: 'Chuyển ví chưa ghép',
-            reason:
-                'Cùng số tiền trái dấu giữa hai ví trong $hoursDiff giờ.',
+            title: l.t('Chuyển ví chưa ghép', 'Unlinked wallet transfer'),
+            reason: l.t(
+              'Cùng số tiền trái dấu giữa hai ví trong $hoursDiff giờ.',
+              'Opposite amounts across two wallets within $hoursDiff h.',
+            ),
             primaryTxPk: a.transactionPk,
             secondaryTxPk: b.transactionPk,
             amount: a.amount.abs(),
@@ -439,8 +454,11 @@ class AiTransactionAuditorEngine {
             proposal: AiFixProposal(
               proposalId: 'fix_tr_${a.transactionPk}',
               actionType: AiFixActionType.linkTransfer,
-              title: 'Ghép chuyển ví',
-              description: 'Ghép hai dòng thành một lần chuyển ví.',
+              title: l.t('Ghép chuyển ví', 'Link transfer'),
+              description: l.t(
+                'Ghép hai dòng thành một lần chuyển ví.',
+                'Link both entries as one wallet transfer.',
+              ),
               primaryTxPk: a.transactionPk,
               secondaryTxPk: b.transactionPk,
               confidence: 0.90,
@@ -492,10 +510,18 @@ class AiTransactionAuditorEngine {
             findingId: 'sign_${tx.transactionPk}',
             type: AiAuditAnomalyType.wrongSign,
             severity: AiAuditSeverity.high,
-            title: tx.name.isNotEmpty ? tx.name : (cat?.name ?? 'Sai dấu'),
+            title: tx.name.isNotEmpty
+                ? tx.name
+                : (cat?.name ?? l.t('Sai dấu', 'Wrong sign')),
             reason: wrongPositiveExpense
-                ? 'Giống khoản chi nhưng đang ghi là thu.'
-                : 'Thuộc nhóm thu nhưng đang ghi là chi.',
+                ? l.t(
+                    'Giống khoản chi nhưng đang ghi là thu.',
+                    'Looks like an expense recorded as income.',
+                  )
+                : l.t(
+                    'Thuộc nhóm thu nhưng đang ghi là chi.',
+                    'Income category recorded as an expense.',
+                  ),
             primaryTxPk: tx.transactionPk,
             amount: tx.amount,
             walletName: walletNameMap[tx.walletFk] ?? tx.walletFk,
@@ -503,10 +529,18 @@ class AiTransactionAuditorEngine {
             proposal: AiFixProposal(
               proposalId: 'fix_sign_${tx.transactionPk}',
               actionType: AiFixActionType.flipSign,
-              title: wrongPositiveExpense ? 'Đổi thành chi' : 'Đổi thành thu',
+              title: wrongPositiveExpense
+                  ? l.t('Đổi thành chi', 'Change to expense')
+                  : l.t('Đổi thành thu', 'Change to income'),
               description: wrongPositiveExpense
-                  ? 'Đổi từ khoản thu sang khoản chi.'
-                  : 'Đổi từ khoản chi sang khoản thu.',
+                  ? l.t(
+                      'Đổi từ khoản thu sang khoản chi.',
+                      'Switch from income to expense.',
+                    )
+                  : l.t(
+                      'Đổi từ khoản chi sang khoản thu.',
+                      'Switch from expense to income.',
+                    ),
               primaryTxPk: tx.transactionPk,
               walletPk: tx.walletFk,
               confidence: 0.88,
@@ -540,8 +574,10 @@ class AiTransactionAuditorEngine {
                   type: AiAuditAnomalyType.categoryMismatch,
                   severity: AiAuditSeverity.low,
                   title: tx.name,
-                  reason:
-                      'Thường gắn "$newName" ($dominantCount/$total lần trước).',
+                  reason: l.t(
+                    'Thường gắn "$newName" ($dominantCount/$total lần trước).',
+                    'Usually "$newName" ($dominantCount/$total times).',
+                  ),
                   primaryTxPk: tx.transactionPk,
                   amount: tx.amount,
                   walletName: walletNameMap[tx.walletFk] ?? tx.walletFk,
@@ -549,8 +585,11 @@ class AiTransactionAuditorEngine {
                   proposal: AiFixProposal(
                     proposalId: 'fix_cat_${tx.transactionPk}',
                     actionType: AiFixActionType.updateCategory,
-                    title: 'Đổi sang "$newName"',
-                    description: 'Đồng bộ danh mục theo thói quen cũ.',
+                    title: l.t('Đổi sang "$newName"', 'Change to "$newName"'),
+                    description: l.t(
+                      'Đồng bộ danh mục theo thói quen cũ.',
+                      'Match your usual category.',
+                    ),
                     primaryTxPk: tx.transactionPk,
                     targetCategoryPk: dominantCat,
                     confidence: dominantCount / total,
@@ -580,10 +619,16 @@ class AiTransactionAuditorEngine {
                 severity: AiAuditSeverity.medium,
                 title: tx.name.isNotEmpty
                     ? tx.name
-                    : (cat?.name ?? 'Số tiền bất thường'),
+                    : (cat?.name ?? l.t('Số tiền bất thường', 'Unusual amount')),
                 reason: extraZero
-                    ? 'Cao gấp ${ratio.toStringAsFixed(1)} lần bình thường, coi chừng thừa số 0.'
-                    : 'Cao gấp ${ratio.toStringAsFixed(1)} lần mức bình thường.',
+                    ? l.t(
+                        'Cao gấp ${ratio.toStringAsFixed(1)} lần bình thường, coi chừng thừa số 0.',
+                        '${ratio.toStringAsFixed(1)}x higher than usual; check for an extra zero.',
+                      )
+                    : l.t(
+                        'Cao gấp ${ratio.toStringAsFixed(1)} lần mức bình thường.',
+                        '${ratio.toStringAsFixed(1)}x higher than your usual amount.',
+                      ),
                 primaryTxPk: tx.transactionPk,
                 amount: tx.amount,
                 walletName: walletNameMap[tx.walletFk] ?? tx.walletFk,
@@ -626,9 +671,14 @@ class AiTransactionAuditorEngine {
               findingId: 'rec_hike_${latest.transactionPk}',
               type: AiAuditAnomalyType.abnormalRecurring,
               severity: AiAuditSeverity.medium,
-              title: '${latest.name} (tăng giá định kỳ)',
-              reason:
-                  'Tăng ${pct.toStringAsFixed(0)}% so với mức trung bình trước đó.',
+              title: l.t(
+                '${latest.name} (tăng giá định kỳ)',
+                '${latest.name} (recurring price hike)',
+              ),
+              reason: l.t(
+                'Tăng ${pct.toStringAsFixed(0)}% so với mức trung bình trước đó.',
+                'Up ${pct.toStringAsFixed(0)}% compared to prior average.',
+              ),
               primaryTxPk: latest.transactionPk,
               amount: latest.amount,
               walletName: walletNameMap[latest.walletFk] ?? latest.walletFk,
@@ -654,9 +704,14 @@ class AiTransactionAuditorEngine {
               findingId: 'rec_dbl_${sortedCurrent[0].transactionPk}',
               type: AiAuditAnomalyType.abnormalRecurring,
               severity: AiAuditSeverity.high,
-              title: '${sortedCurrent[0].name} (trừ lặp định kỳ)',
-              reason:
-                  'Xuất hiện 2 lần chỉ cách nhau ${math.max(1, daysGap)} ngày.',
+              title: l.t(
+                '${sortedCurrent[0].name} (trừ lặp định kỳ)',
+                '${sortedCurrent[0].name} (repeated charge)',
+              ),
+              reason: l.t(
+                'Xuất hiện 2 lần chỉ cách nhau ${math.max(1, daysGap)} ngày.',
+                'Charged twice within ${math.max(1, daysGap)} days.',
+              ),
               primaryTxPk: sortedCurrent[0].transactionPk,
               secondaryTxPk: sortedCurrent[1].transactionPk,
               amount: sortedCurrent[0].amount,

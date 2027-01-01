@@ -2,6 +2,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
@@ -18,6 +19,7 @@ class AiSpendingAnalysisPage extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           return Scaffold(
             backgroundColor: p.bg,
             appBar: AppBar(
@@ -26,7 +28,7 @@ class AiSpendingAnalysisPage extends StatelessWidget {
               scrolledUnderElevation: 0,
               surfaceTintColor: Colors.transparent,
               title: Text(
-                'Phân tích chi tiêu',
+                l.t('Phân tích chi tiêu', 'Spending insights'),
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
@@ -64,20 +66,29 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
   }
 
   (DateTime start, DateTime end, String label) _resolveRange() {
+    final l = AiCopilotL10n.current;
     final now = DateTime.now();
     return switch (_preset) {
       'last_month' => (
           DateTime(now.year, now.month - 1, 1),
           DateTime(now.year, now.month, 0),
-          'Tháng trước',
+          l.t('Tháng trước', 'Last month'),
         ),
       'quarter' => (
           DateTime(now.year, now.month - 2, 1),
           now,
-          '3 tháng gần nhất',
+          l.t('3 tháng gần nhất', 'Last 3 months'),
         ),
-      'year' => (DateTime(now.year, 1, 1), now, 'Năm ${now.year}'),
-      _ => (DateTime(now.year, now.month, 1), now, 'Tháng này'),
+      'year' => (
+          DateTime(now.year, 1, 1),
+          now,
+          l.t('Năm ${now.year}', 'Year ${now.year}'),
+        ),
+      _ => (
+          DateTime(now.year, now.month, 1),
+          now,
+          l.t('Tháng này', 'This month'),
+        ),
     };
   }
 
@@ -133,15 +144,20 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
     final f = _facts;
     final ai = _aiSummary;
     if (f == null) return;
+    final l = AiCopilotL10n.of(context);
     await AiCopilotStorageRepository(database).saveReport(
       AiSavedReport(
         reportId: '',
         type: 'summary',
-        title: 'Phân tích ${f.periodLabel}',
+        title: l.t('Phân tích ${f.periodLabel}', 'Insights ${f.periodLabel}'),
         periodLabel: f.periodLabel,
-        headline: ai?.headline ?? 'Phân tích ${f.periodLabel}',
+        headline: ai?.headline ??
+            l.t('Phân tích ${f.periodLabel}', 'Insights ${f.periodLabel}'),
         summary: ai?.summary ??
-            'Thu ${formatAiMoney(f.income)} · Chi ${formatAiMoney(f.expense)}',
+            l.t(
+              'Thu ${formatAiMoney(f.income)} · Chi ${formatAiMoney(f.expense)}',
+              'Income ${formatAiMoney(f.income)} · Expense ${formatAiMoney(f.expense)}',
+            ),
         bullets: ai?.bullets ?? const [],
         actionTip: ai?.actionTip ?? '',
         kpiFacts: {
@@ -158,7 +174,14 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã lưu báo cáo vào mục Hôm nay.')),
+      SnackBar(
+        content: Text(
+          l.t(
+            'Đã lưu báo cáo vào mục Hôm nay.',
+            'Report saved to Today.',
+          ),
+        ),
+      ),
     );
   }
 
@@ -168,6 +191,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           final f = _facts;
           final isEmpty = f != null &&
               f.income == 0 &&
@@ -181,11 +205,11 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final item in const [
-                      ('this_month', 'Tháng này'),
-                      ('last_month', 'Tháng trước'),
-                      ('quarter', '3 tháng'),
-                      ('year', 'Năm nay'),
+                    for (final item in [
+                      ('this_month', l.t('Tháng này', 'This month')),
+                      ('last_month', l.t('Tháng trước', 'Last month')),
+                      ('quarter', l.t('3 tháng', '3 months')),
+                      ('year', l.t('Năm nay', 'This year')),
                     ]) ...[
                       AiCopilotPillChip(
                         label: item.$2,
@@ -206,7 +230,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                 child: Row(
                   children: [
                     AiCopilotPillChip(
-                      label: 'Cả thu & chi',
+                      label: l.t('Cả thu & chi', 'Income & expense'),
                       selected: _isIncomeFilter == null,
                       onTap: () {
                         setState(() => _isIncomeFilter = null);
@@ -215,7 +239,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                     ),
                     const SizedBox(width: 6),
                     AiCopilotPillChip(
-                      label: 'Chỉ chi',
+                      label: l.t('Chỉ chi', 'Expense only'),
                       selected: _isIncomeFilter == false,
                       onTap: () {
                         setState(() => _isIncomeFilter = false);
@@ -224,7 +248,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                     ),
                     const SizedBox(width: 6),
                     AiCopilotPillChip(
-                      label: 'Chỉ thu',
+                      label: l.t('Chỉ thu', 'Income only'),
                       selected: _isIncomeFilter == true,
                       onTap: () {
                         setState(() => _isIncomeFilter = true);
@@ -250,9 +274,11 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                   child: AiCopilotEmptyState(
                     assetKey: 'empty_wallet',
                     fallbackIcon: Icons.pie_chart_outline_rounded,
-                    message:
-                        'Chưa có giao dịch nào trong khoảng thời gian này.',
-                    buttonLabel: 'Xem năm nay',
+                    message: l.t(
+                      'Chưa có giao dịch nào trong khoảng thời gian này.',
+                      'No transactions in this period.',
+                    ),
+                    buttonLabel: l.t('Xem năm nay', 'View this year'),
                     accentColor: p.info,
                     useFilledButton: false,
                     onPressed: () {
@@ -275,7 +301,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                         children: [
                           Expanded(
                             child: _Metric(
-                              label: 'Tổng thu',
+                              label: l.t('Tổng thu', 'Total income'),
                               value: formatAiCompactMoney(
                                 f.income,
                                 symbol: f.currencySymbol,
@@ -286,7 +312,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                           ),
                           Expanded(
                             child: _Metric(
-                              label: 'Tổng chi',
+                              label: l.t('Tổng chi', 'Total expense'),
                               value: formatAiCompactMoney(
                                 f.expense,
                                 symbol: f.currencySymbol,
@@ -297,7 +323,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                           ),
                           Expanded(
                             child: _Metric(
-                              label: 'Chênh lệch',
+                              label: l.t('Chênh lệch', 'Net'),
                               value: formatAiCompactMoney(
                                 f.netCashflow,
                                 symbol: f.currencySymbol,
@@ -315,7 +341,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Tiết kiệm: ${f.savingsRatePct.toStringAsFixed(1)}%',
+                            '${l.t('Tiết kiệm', 'Savings')}: ${f.savingsRatePct.toStringAsFixed(1)}%',
                             style: TextStyle(
                               fontSize: 12,
                               color: p.textSecondary,
@@ -323,7 +349,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                             ),
                           ),
                           Text(
-                            'TB chi/ngày: ${formatAiCompactMoney(f.dailyAverageExpense, symbol: f.currencySymbol)}',
+                            '${l.t('TB chi/ngày', 'Avg/day')}: ${formatAiCompactMoney(f.dailyAverageExpense, symbol: f.currencySymbol)}',
                             style: TextStyle(
                               fontSize: 12,
                               color: p.textSecondary,
@@ -341,15 +367,17 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: _aiBusy ? null : _analyzeAi,
-                        icon: const Icon(Icons.auto_awesome_outlined, size: 16),
+                        icon: const Icon(Icons.blur_circular_rounded, size: 16),
                         label: Text(
-                          _aiBusy ? 'Đang phân tích...' : 'Phân tích chi tiêu',
+                          _aiBusy
+                              ? l.t('Đang phân tích...', 'Analyzing...')
+                              : l.t('Phân tích chi tiêu', 'Analyze spending'),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     IconButton.outlined(
-                      tooltip: 'Lưu báo cáo',
+                      tooltip: l.t('Lưu báo cáo', 'Save report'),
                       onPressed: _saveReport,
                       icon: const Icon(Icons.bookmark_add_outlined, size: 20),
                     ),
@@ -428,8 +456,8 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                             ),
                             label: Text(
                               _aiSummary!.fallbackReason == 'offline'
-                                  ? 'Thử lại'
-                                  : 'Mở Cài đặt AI',
+                                  ? l.t('Thử lại', 'Retry')
+                                  : l.t('Mở Cài đặt AI', 'Open AI Settings'),
                             ),
                           ),
                         ],
@@ -439,7 +467,7 @@ class _AiSelectiveSummaryViewState extends State<AiSelectiveSummaryView> {
                 ],
                 const SizedBox(height: 14),
                 Text(
-                  'Nhóm chi nổi bật',
+                  l.t('Nhóm chi nổi bật', 'Top categories'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,

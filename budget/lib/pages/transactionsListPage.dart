@@ -142,7 +142,7 @@ class TransactionsListPageState extends State<TransactionsListPage>
           builder: (context, copilot, _) {
             if (!copilot.isTabVisible) return const SizedBox.shrink();
             return IconButton(
-              tooltip: 'Kiểm toán AI',
+              tooltip: 'v2.ai_copilot.data_check_tooltip'.tr(),
               padding: const EdgeInsetsDirectional.all(15 - 8),
               onPressed: () {
                 pushRoute(

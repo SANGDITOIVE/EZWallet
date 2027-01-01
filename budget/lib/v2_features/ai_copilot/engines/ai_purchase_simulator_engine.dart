@@ -5,6 +5,7 @@ import 'package:budget/functions.dart';
 import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:flutter/foundation.dart';
 
@@ -206,43 +207,84 @@ class AiPurchaseSimulatorEngine {
         ? (totalCost / dailySurplus).round()
         : 0;
 
+    final l = AiCopilotL10n.current;
     // Deterministic verdict rules
     final reasons = <String>[];
     var score = 0;
 
     if (cashAfter < 0) {
       score += 3;
-      reasons.add('Tiền mặt sau hóa đơn 30 ngày sẽ bị âm.');
+      reasons.add(
+        l.t(
+          'Tiền mặt sau hóa đơn 30 ngày sẽ bị âm.',
+          'Cash after 30-day bills would go negative.',
+        ),
+      );
     } else if (cashAfter < bills30d * 0.5) {
       score += 1;
-      reasons.add('Dự phòng tiền mặt sau khi mua khá mỏng.');
+      reasons.add(
+        l.t(
+          'Dự phòng tiền mặt sau khi mua khá mỏng.',
+          'Cash cushion after purchase would be thin.',
+        ),
+      );
     }
 
     if (budgetLimit > 0 && budgetPctAfter > 100) {
       score += 2;
-      reasons.add('Sẽ làm vượt ngân sách tháng (${budgetPctAfter.toStringAsFixed(0)}%).');
+      reasons.add(
+        l.t(
+          'Sẽ làm vượt ngân sách tháng (${budgetPctAfter.toStringAsFixed(0)}%).',
+          'Would exceed monthly budget (${budgetPctAfter.toStringAsFixed(0)}%).',
+        ),
+      );
     } else if (budgetLimit > 0 && budgetPctAfter >= 85) {
       score += 1;
-      reasons.add('Sát trần ngân sách tháng (${budgetPctAfter.toStringAsFixed(0)}%).');
+      reasons.add(
+        l.t(
+          'Sát trần ngân sách tháng (${budgetPctAfter.toStringAsFixed(0)}%).',
+          'Close to monthly budget limit (${budgetPctAfter.toStringAsFixed(0)}%).',
+        ),
+      );
     }
 
     if (isInstallment && avgMonthlySurplus > 0) {
       final ratio = monthlyPay / avgMonthlySurplus;
       if (ratio > 0.5) {
         score += 2;
-        reasons.add('Khoản trả góp chiếm ${(ratio * 100).toStringAsFixed(0)}% thặng dư tháng.');
+        reasons.add(
+          l.t(
+            'Khoản trả góp chiếm ${(ratio * 100).toStringAsFixed(0)}% thặng dư tháng.',
+            'Installment takes ${(ratio * 100).toStringAsFixed(0)}% of monthly surplus.',
+          ),
+        );
       } else if (ratio > 0.3) {
         score += 1;
-        reasons.add('Khoản trả góp chiếm ${(ratio * 100).toStringAsFixed(0)}% thặng dư tháng.');
+        reasons.add(
+          l.t(
+            'Khoản trả góp chiếm ${(ratio * 100).toStringAsFixed(0)}% thặng dư tháng.',
+            'Installment takes ${(ratio * 100).toStringAsFixed(0)}% of monthly surplus.',
+          ),
+        );
       }
     } else if (isInstallment && avgMonthlySurplus <= 0) {
       score += 2;
-      reasons.add('Dòng tiền 3 tháng gần đây chưa có thặng dư để gánh trả góp.');
+      reasons.add(
+        l.t(
+          'Dòng tiền 3 tháng gần đây chưa có thặng dư để gánh trả góp.',
+          'No positive surplus in the past 3 months to cover installments.',
+        ),
+      );
     }
 
     if (isInstallment && installmentFeePercent >= 6) {
       score += 1;
-      reasons.add('Phí chuyển đổi trả góp cao (${installmentFeePercent.toStringAsFixed(1)}%).');
+      reasons.add(
+        l.t(
+          'Phí chuyển đổi trả góp cao (${installmentFeePercent.toStringAsFixed(1)}%).',
+          'High installment conversion fee (${installmentFeePercent.toStringAsFixed(1)}%).',
+        ),
+      );
     }
 
     final PurchaseVerdict verdict;
@@ -252,11 +294,18 @@ class AiPurchaseSimulatorEngine {
       verdict = PurchaseVerdict.caution;
     } else {
       verdict = PurchaseVerdict.safe;
-      reasons.add('Nằm trong ngưỡng an toàn của tiền mặt và ngân sách hiện tại.');
+      reasons.add(
+        l.t(
+          'Nằm trong ngưỡng an toàn của tiền mặt và ngân sách hiện tại.',
+          'Within safe limits of your cash and monthly budget.',
+        ),
+      );
     }
 
     return PurchaseSimulationResult(
-      itemName: itemName.trim().isEmpty ? 'Món đồ dự kiến' : itemName.trim(),
+      itemName: itemName.trim().isEmpty
+          ? l.t('Món đồ dự kiến', 'Planned item')
+          : itemName.trim(),
       listPrice: price,
       totalCost: totalCost,
       isInstallment: isInstallment,

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:budget/database/demoModeManager.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/multi_ai_client.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
@@ -641,6 +642,54 @@ void main() {
       expect((await db.getTransactionFromPk('bill_1')).paid, isTrue);
       await billPaid.undo!();
       expect((await db.getTransactionFromPk('bill_1')).paid, isFalse);
+    });
+
+    test('English locale returns English greeting and fallback headlines',
+        () async {
+      appStateSettings['locale'] = 'en';
+      addTearDown(() => appStateSettings.remove('locale'));
+
+      final localDb = FinanceDatabase(NativeDatabase.memory());
+      addTearDown(() async => localDb.close());
+      final localWallets = await _seedBasics(localDb);
+
+      final orch = AiCopilotOrchestrator(
+        db: localDb,
+        nowProvider: () => DateTime(2027, 1, 10),
+      );
+      final greet = await orch.answerQuestion(
+        question: 'Hello!',
+        allWallets: localWallets,
+        agent: AiCopilotRuntime.fallbackDefaultAgents().first,
+        profile: AiFinancialProfile.empty(),
+        history: const [],
+        settings: const {'customCurrencies': []},
+      );
+      expect(greet.headline, 'Assistant');
+      expect(greet.summary, "Hi! Want to check today's spending?");
+      expect(greet.usedAi, isTrue);
+      expect(greet.tokensUsed, 0);
+
+      expect(
+        AiCopilotOrchestrator.fallbackHeadlineForReason('no_api_key'),
+        'No AI key configured',
+      );
+      expect(
+        AiCopilotOrchestrator.fallbackHeadlineForReason('offline'),
+        'No internet connection',
+      );
+
+      final noKeyReply = await orch.answerQuestion(
+        question: 'How much did I spend this month?',
+        allWallets: localWallets,
+        agent: AiCopilotRuntime.fallbackDefaultAgents().first,
+        profile: AiFinancialProfile.empty(),
+        history: const [],
+        settings: const {'customCurrencies': []},
+      );
+      expect(noKeyReply.usedAi, isFalse);
+      expect(noKeyReply.headline, 'No AI key configured');
+      expect(noKeyReply.summary, contains('On-device snapshot'));
     });
   });
 }

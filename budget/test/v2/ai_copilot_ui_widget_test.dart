@@ -563,4 +563,90 @@ void main() {
       );
     }
   });
+
+  testWidgets('English locale renders full English UI across Hub & Home card',
+      (tester) async {
+    appStateSettings['locale'] = 'en';
+    addTearDown(() => appStateSettings.remove('locale'));
+
+    database = await _createSeededDb();
+    AiCopilotRuntime.instance.setTestState(
+      const AiCopilotRuntimeState(
+        lifecycle: AiCopilotLifecycleState.enabledReady,
+        version: '1.2.0',
+      ),
+    );
+    final repo = AiCopilotStorageRepository(database);
+    for (final a in AiCopilotRuntime.fallbackDefaultAgents()) {
+      await repo.saveAgent(a);
+    }
+
+    tester.view.physicalSize = const Size(1080, 2200);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: HomeAiDailyBriefCard()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Assistant'), findsOneWidget);
+    expect(find.text('Chat'), findsOneWidget);
+    expect(find.text('Data'), findsOneWidget);
+    expect(find.text('Should I buy?'), findsOneWidget);
+    expect(find.text('Trợ lý'), findsNothing);
+    expect(find.text('Trò chuyện'), findsNothing);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: AiCopilotHubPage()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('Today')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('Chat')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('Data')),
+      findsOneWidget,
+    );
+    expect(find.text('Create assistant'), findsOneWidget);
+    expect(find.text('Hôm nay'), findsNothing);
+    expect(find.text('Tạo trợ lý'), findsNothing);
+
+    await tester.tap(
+      find.descendant(of: find.byType(TabBar), matching: find.text('Chat')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('General'), findsOneWidget);
+    expect(find.text('Chung'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('chat_agent_selector_pill')));
+    await tester.pumpAndSettle();
+    expect(find.text('Assistants'), findsOneWidget);
+    expect(find.text('Daily pace'), findsOneWidget);
+    expect(find.text('Data & Balance'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.descendant(of: find.byType(TabBar), matching: find.text('Data')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('data_single_filter_block')));
+    await tester.pumpAndSettle();
+    expect(find.text('Time range'), findsOneWidget);
+    expect(find.text('Issue type'), findsOneWidget);
+    expect(find.text('EZ Assistant review tips'), findsOneWidget);
+    expect(find.text('Khoảng thời gian'), findsNothing);
+  });
 }

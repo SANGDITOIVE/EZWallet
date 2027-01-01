@@ -3,6 +3,7 @@ import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_reconciliation_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
@@ -155,7 +156,7 @@ class _AiAuditViewState extends State<AiAuditView> {
         content: Text(res.message),
         action: res.undo != null
             ? SnackBarAction(
-                label: 'Hoàn tác',
+                label: AiCopilotL10n.of(context).t('Hoàn tác', 'Undo'),
                 onPressed: () async {
                   await res.undo!();
                   if (!mounted) return;
@@ -219,13 +220,14 @@ class _AiAuditViewState extends State<AiAuditView> {
     }
   }
 
-  String _typeLabel(AiAuditAnomalyType t) => switch (t) {
-        AiAuditAnomalyType.duplicate => 'Trùng lặp',
-        AiAuditAnomalyType.unlinkedTransfer => 'Chuyển ví',
-        AiAuditAnomalyType.wrongSign => 'Sai thu/chi',
-        AiAuditAnomalyType.categoryMismatch => 'Lệch danh mục',
-        AiAuditAnomalyType.amountOutlier => 'Số tiền lạ',
-        AiAuditAnomalyType.abnormalRecurring => 'Định kỳ',
+  String _typeLabel(AiCopilotL10n l, AiAuditAnomalyType t) => switch (t) {
+        AiAuditAnomalyType.duplicate => l.t('Trùng lặp', 'Duplicates'),
+        AiAuditAnomalyType.unlinkedTransfer => l.t('Chuyển ví', 'Transfers'),
+        AiAuditAnomalyType.wrongSign => l.t('Sai thu/chi', 'Wrong sign'),
+        AiAuditAnomalyType.categoryMismatch =>
+          l.t('Lệch danh mục', 'Category mismatch'),
+        AiAuditAnomalyType.amountOutlier => l.t('Số tiền lạ', 'Unusual amount'),
+        AiAuditAnomalyType.abnormalRecurring => l.t('Định kỳ', 'Recurring'),
       };
 
   @override
@@ -234,6 +236,7 @@ class _AiAuditViewState extends State<AiAuditView> {
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
@@ -245,9 +248,15 @@ class _AiAuditViewState extends State<AiAuditView> {
                   selectedForegroundColor: p.pillSelectedFg,
                   side: BorderSide(color: p.border, width: 0.75),
                 ),
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Dữ liệu')),
-                  ButtonSegment(value: true, label: Text('Khớp số dư')),
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(l.t('Dữ liệu', 'Data')),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(l.t('Khớp số dư', 'Check balance')),
+                  ),
                 ],
                 selected: {_reconcileMode},
                 onSelectionChanged: (s) {
@@ -285,7 +294,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                             await _runAudit();
                           }
                         },
-                        child: const Text('Hoàn tác'),
+                        child: Text(l.t('Hoàn tác', 'Undo')),
                       ),
                     ],
                   ),
@@ -293,9 +302,9 @@ class _AiAuditViewState extends State<AiAuditView> {
               ],
               const SizedBox(height: 12),
               if (!_reconcileMode)
-                ..._buildAuditMode(p)
+                ..._buildAuditMode(p, l)
               else
-                ..._buildReconcileMode(p),
+                ..._buildReconcileMode(p, l),
             ],
           );
         },
@@ -371,6 +380,7 @@ class _AiAuditViewState extends State<AiAuditView> {
           child: StatefulBuilder(
             builder: (ctx, setSheetState) {
               final sp = AiCopilotPalette.of(ctx);
+              final sl = AiCopilotL10n.of(ctx);
               return SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                 child: Column(
@@ -378,7 +388,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Khoảng thời gian',
+                      sl.t('Khoảng thời gian', 'Time range'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -392,7 +402,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                       children: [
                         for (final d in const [30, 90, 180])
                           AiCopilotPillChip(
-                            label: '$d ngày',
+                            label: sl.t('$d ngày', '$d days'),
                             selected: _lookbackDays == d,
                             onTap: () {
                               setSheetState(() {});
@@ -404,7 +414,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'Loại mục',
+                      sl.t('Loại mục', 'Issue type'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -417,7 +427,10 @@ class _AiAuditViewState extends State<AiAuditView> {
                       runSpacing: 8,
                       children: [
                         AiCopilotPillChip(
-                          label: 'Tất cả (${report?.findings.length ?? 0})',
+                          label: sl.t(
+                            'Tất cả (${report?.findings.length ?? 0})',
+                            'All (${report?.findings.length ?? 0})',
+                          ),
                           selected: _filterType == null,
                           onTap: () {
                             setSheetState(() {});
@@ -427,7 +440,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                         for (final t in _groupOrder)
                           AiCopilotPillChip(
                             label:
-                                '${_typeLabel(t)} (${report?.countByType(t) ?? 0})',
+                                '${_typeLabel(sl, t)} (${report?.countByType(t) ?? 0})',
                             selected: _filterType == t,
                             onTap: () {
                               setSheetState(() {});
@@ -452,8 +465,11 @@ class _AiAuditViewState extends State<AiAuditView> {
                       icon: const Icon(Icons.lightbulb_outline_rounded, size: 17),
                       label: Text(
                         _aiReviewing
-                            ? 'Đang xem...'
-                            : 'Gợi ý rà soát của trợ lý EZ',
+                            ? sl.t('Đang xem...', 'Reviewing...')
+                            : sl.t(
+                                'Gợi ý rà soát của trợ lý EZ',
+                                'EZ Assistant review tips',
+                              ),
                       ),
                     ),
                   ],
@@ -466,7 +482,7 @@ class _AiAuditViewState extends State<AiAuditView> {
     );
   }
 
-  List<Widget> _buildAuditMode(AiCopilotPalette p) {
+  List<Widget> _buildAuditMode(AiCopilotPalette p, AiCopilotL10n l) {
     final report = _report;
     final items = (report?.findings ?? const <AuditFinding>[])
         .where((f) => _filterType == null || f.type == _filterType)
@@ -478,7 +494,7 @@ class _AiAuditViewState extends State<AiAuditView> {
     }
 
     final filterLabel =
-        _filterType == null ? 'Tất cả' : _typeLabel(_filterType!);
+        _filterType == null ? l.t('Tất cả', 'All') : _typeLabel(l, _filterType!);
 
     return [
       Container(
@@ -509,7 +525,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          '$_lookbackDays ngày · $filterLabel (${items.length})',
+                          '${l.t('$_lookbackDays ngày', '$_lookbackDays days')} · $filterLabel (${items.length})',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -535,7 +551,7 @@ class _AiAuditViewState extends State<AiAuditView> {
               width: 44,
               height: 44,
               child: IconButton(
-                tooltip: 'Làm mới',
+                tooltip: l.t('Làm mới', 'Refresh'),
                 onPressed: _scanning ? null : _runAudit,
                 icon: _scanning
                     ? SizedBox(
@@ -580,8 +596,11 @@ class _AiAuditViewState extends State<AiAuditView> {
           child: AiCopilotEmptyState(
             assetKey: 'ledger_clean',
             fallbackIcon: Icons.verified_user_outlined,
-            message: 'Sổ giao dịch hiện chưa có lỗi cần xử lý.',
-            buttonLabel: 'Khớp số dư ví',
+            message: l.t(
+              'Sổ giao dịch hiện chưa có lỗi cần xử lý.',
+              'No data issues found in your ledger.',
+            ),
+            buttonLabel: l.t('Khớp số dư ví', 'Check wallet balance'),
             accentColor: p.income,
             useFilledButton: false,
             onPressed: () {
@@ -597,7 +616,7 @@ class _AiAuditViewState extends State<AiAuditView> {
             Row(
               children: [
                 Text(
-                  _typeLabel(type),
+                  _typeLabel(l, type),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -632,14 +651,14 @@ class _AiAuditViewState extends State<AiAuditView> {
     ];
   }
 
-  List<Widget> _buildReconcileMode(AiCopilotPalette p) {
+  List<Widget> _buildReconcileMode(AiCopilotPalette p, AiCopilotL10n l) {
     final rec = _recResult;
     return [
       DropdownButtonFormField<String>(
         value: _selectedWalletPk,
-        decoration: const InputDecoration(
-          labelText: 'Chọn ví cần khớp',
-          border: OutlineInputBorder(),
+        decoration: InputDecoration(
+          labelText: l.t('Chọn ví cần khớp', 'Select wallet'),
+          border: const OutlineInputBorder(),
         ),
         items: _wallets
             .map((w) => DropdownMenuItem(value: w.walletPk, child: Text(w.name)))
@@ -651,15 +670,22 @@ class _AiAuditViewState extends State<AiAuditView> {
         controller: _actualBalanceCtrl,
         keyboardType:
             const TextInputType.numberWithOptions(decimal: true, signed: true),
-        decoration: const InputDecoration(
-          labelText: 'Số dư thực tế trên ngân hàng / tiền mặt',
-          border: OutlineInputBorder(),
+        decoration: InputDecoration(
+          labelText: l.t(
+            'Số dư thực tế trên ngân hàng / tiền mặt',
+            'Actual bank or cash balance',
+          ),
+          border: const OutlineInputBorder(),
         ),
       ),
       const SizedBox(height: 10),
       FilledButton(
         onPressed: _scanning ? null : _runReconcile,
-        child: Text(_scanning ? 'Đang kiểm tra...' : 'Khớp số dư'),
+        child: Text(
+          _scanning
+              ? l.t('Đang kiểm tra...', 'Checking...')
+              : l.t('Khớp số dư', 'Check balance'),
+        ),
       ),
       if (rec != null) ...[
         const SizedBox(height: 14),
@@ -675,8 +701,11 @@ class _AiAuditViewState extends State<AiAuditView> {
             children: [
               Text(
                 rec.isBalanced
-                    ? 'Số dư khớp hoàn toàn'
-                    : 'Chênh lệch: ${formatAiMoney(rec.delta)}',
+                    ? l.t('Số dư khớp hoàn toàn', 'Balance matches exactly')
+                    : l.t(
+                        'Chênh lệch: ${formatAiMoney(rec.delta)}',
+                        'Difference: ${formatAiMoney(rec.delta)}',
+                      ),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -686,7 +715,10 @@ class _AiAuditViewState extends State<AiAuditView> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Sổ: ${formatAiMoney(rec.ledgerBalance)} · Thực tế: ${formatAiMoney(rec.actualBalance)}',
+                l.t(
+                  'Sổ: ${formatAiMoney(rec.ledgerBalance)} · Thực tế: ${formatAiMoney(rec.actualBalance)}',
+                  'Ledger: ${formatAiMoney(rec.ledgerBalance)} · Actual: ${formatAiMoney(rec.actualBalance)}',
+                ),
                 style: TextStyle(
                   fontSize: 12,
                   color: p.textSecondary,
@@ -699,7 +731,9 @@ class _AiAuditViewState extends State<AiAuditView> {
                   onPressed: _aiReviewing ? null : _askAiRecReview,
                   icon: const Icon(Icons.lightbulb_outline_rounded, size: 16),
                   label: Text(
-                    _aiReviewing ? 'Đang xem...' : 'Xem nguyên nhân?',
+                    _aiReviewing
+                        ? l.t('Đang xem...', 'Reviewing...')
+                        : l.t('Xem nguyên nhân?', 'Why does it differ?'),
                   ),
                 ),
               ],
@@ -818,7 +852,7 @@ class _NarrativeBox extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh_rounded, size: 15),
-                label: const Text('Thử lại'),
+                label: Text(AiCopilotL10n.of(context).t('Thử lại', 'Retry')),
               )
             else if (needsSettings)
               OutlinedButton.icon(
@@ -830,7 +864,10 @@ class _NarrativeBox extends StatelessWidget {
                   );
                 },
                 icon: const Icon(Icons.key_outlined, size: 15),
-                label: const Text('Mở Cài đặt AI'),
+                label: Text(
+                  AiCopilotL10n.of(context)
+                      .t('Mở Cài đặt AI', 'Open AI Settings'),
+                ),
               ),
           ],
         ],

@@ -1942,5 +1942,11 @@
   "plugins.batch_confirm_install": "Xác nhận ({})",
   "plugins.batch_confirm_delete": "Gỡ ({})",
   "plugins.batch_ginger_skipped": "Không thể gỡ Mèo GINGER.",
-  "plugins.close": "Đóng"
+  "plugins.close": "Đóng",
+  "v2.ai_copilot.nav_label": "Trợ lý",
+  "v2.ai_copilot.nav_label_long": "Trợ lý tài chính",
+  "v2.ai_copilot.home_widget_name": "Trợ lý hôm nay",
+  "v2.ai_copilot.goals_tooltip": "Đánh giá mục tiêu AI",
+  "v2.ai_copilot.goals_prompt": "Đánh giá tiến độ các mục tiêu tiết kiệm hiện tại",
+  "v2.ai_copilot.data_check_tooltip": "Kiểm tra dữ liệu"
 }

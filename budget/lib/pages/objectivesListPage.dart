@@ -260,20 +260,20 @@ class ObjectivesListPageState extends State<ObjectivesListPage> {
             if (!copilot.isTabVisible) return const SizedBox.shrink();
             return IconButton(
               padding: const EdgeInsetsDirectional.all(15),
-              tooltip: 'Đánh giá mục tiêu AI',
+              tooltip: 'v2.ai_copilot.goals_tooltip'.tr(),
               onPressed: () {
                 pushRoute(
                   context,
-                  const AiCopilotHubPage(
+                  AiCopilotHubPage(
                     showBackButton: true,
                     initialTab: 1,
                     initialAgentId: 'portfolio_goals_analyst',
-                    initialPrompt: 'Đánh giá tiến độ các mục tiêu tiết kiệm hiện tại',
+                    initialPrompt: 'v2.ai_copilot.goals_prompt'.tr(),
                   ),
                 );
               },
               icon: Icon(
-                Icons.auto_awesome_outlined,
+                Icons.blur_circular_rounded,
                 color: Theme.of(context).colorScheme.onSecondaryContainer,
               ),
             );

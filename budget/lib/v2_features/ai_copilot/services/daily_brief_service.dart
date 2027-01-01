@@ -7,6 +7,7 @@ import 'package:budget/struct/defaultPreferences.dart';
 import 'package:budget/struct/notificationsGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
@@ -297,19 +298,25 @@ class DailyBriefService {
 
   static Future<void> _showBriefNotification(DailyBriefSnapshot brief) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final l = AiCopilotL10n.current;
     try {
-      const androidDetails = AndroidNotificationDetails(
+      final androidDetails = AndroidNotificationDetails(
         'ezwallet_ai_daily_brief',
-        'Trợ lý hôm nay',
-        channelDescription: 'Bản tin chi tiêu hằng ngày từ Trợ lý',
+        l.t('Trợ lý hôm nay', 'Assistant Today'),
+        channelDescription: l.t(
+          'Bản tin chi tiêu hằng ngày từ Trợ lý',
+          'Daily spending brief from Assistant',
+        ),
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       );
       await flutterLocalNotificationsPlugin.show(
         _notificationId,
-        brief.headline.isNotEmpty ? brief.headline : 'Bản tin chi tiêu hôm nay',
+        brief.headline.isNotEmpty
+            ? brief.headline
+            : l.t('Bản tin chi tiêu hôm nay', 'Today\'s spending brief'),
         brief.advice,
-        const NotificationDetails(android: androidDetails),
+        NotificationDetails(android: androidDetails),
         payload: 'ai_daily_brief',
       );
     } catch (_) {}
@@ -345,29 +352,36 @@ class DailyBriefService {
     final hasSameDayCache =
         cached != null && cached.dateKey == todayKey && cached.advice.isNotEmpty;
 
+    final l = AiCopilotL10n.current;
     final String slotLabel = hasSameDayCache
         ? (cached.slot == 'morning'
-            ? 'Sáng'
+            ? l.t('Sáng', 'Morning')
             : cached.slot == 'evening'
-                ? 'Tối'
-                : (cached.usedAi ? 'AI' : 'Hôm nay'))
-        : 'Hôm nay';
+                ? l.t('Tối', 'Evening')
+                : (cached.usedAi ? 'AI' : l.t('Hôm nay', 'Today')))
+        : l.t('Hôm nay', 'Today');
 
     final String headline = hasSameDayCache
         ? cached.headline
         : (facts.hasBudget
             ? (facts.statusLevel == 'over'
-                ? 'Vượt hạn mức dự kiến'
+                ? l.t('Vượt hạn mức dự kiến', 'Projected over limit')
                 : facts.statusLevel == 'warn'
-                    ? 'Cần kiểm soát nhịp chi'
-                    : 'Nhịp chi tiêu an toàn')
-            : 'Chưa đặt hạn mức tháng');
+                    ? l.t('Cần kiểm soát nhịp chi', 'Watch your spending pace')
+                    : l.t('Nhịp chi tiêu an toàn', 'Spending pace on track'))
+            : l.t('Chưa đặt hạn mức tháng', 'No monthly limit set'));
 
     final String advice = hasSameDayCache
         ? cached.advice
         : (facts.hasBudget
-            ? 'Còn ${facts.daysLeftInPeriod} ngày · Mức an toàn ${fmt(allWallets, facts.safeDailyAllowance, compact: true)}/ngày'
-            : 'Chạm để đặt hạn mức và nhận gợi ý chi tiêu.');
+            ? l.t(
+                'Còn ${facts.daysLeftInPeriod} ngày · Mức an toàn ${fmt(allWallets, facts.safeDailyAllowance, compact: true)}/ngày',
+                '${facts.daysLeftInPeriod} days left · Safe ${fmt(allWallets, facts.safeDailyAllowance, compact: true)}/day',
+              )
+            : l.t(
+                'Chạm để đặt hạn mức và nhận gợi ý chi tiêu.',
+                'Tap to set a limit and get daily spending tips.',
+              ));
 
     return WidgetAiBriefData(
       pluginActive: true,

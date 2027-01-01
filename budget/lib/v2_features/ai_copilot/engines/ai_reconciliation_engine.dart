@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:flutter/foundation.dart';
 
@@ -79,6 +80,7 @@ class AiReconciliationEngine {
     int lookbackDays = 45,
     DateTime? now,
   }) async {
+    final l = AiCopilotL10n.current;
     final currentNow = now ?? DateTime.now();
     final cutoff = currentNow.subtract(Duration(days: lookbackDays));
     final wallets = await db.getAllWallets();
@@ -134,16 +136,21 @@ class AiReconciliationEngine {
         hypotheses.add(
           ReconciliationHypothesis(
             kind: 'exact_match',
-            title: 'Nghi ghi trùng / thừa: ${_label(tx)}',
-            explanation:
-                'Xóa giao dịch này sẽ đưa số dư sổ khớp với số dư thực tế.',
+            title: l.t(
+              'Nghi ghi trùng / thừa: ${_label(tx, l)}',
+              'Possible extra entry: ${_label(tx, l)}',
+            ),
+            explanation: l.t(
+              'Xóa giao dịch này sẽ đưa số dư sổ khớp với số dư thực tế.',
+              'Removing this entry matches your actual balance.',
+            ),
             involvedTxPks: [tx.transactionPk],
             confidence: 0.90,
             proposal: AiFixProposal(
               proposalId: 'rec_del_${tx.transactionPk}',
               actionType: AiFixActionType.deleteDuplicate,
-              title: 'Xóa giao dịch thừa',
-              description: _label(tx),
+              title: l.t('Xóa giao dịch thừa', 'Delete extra entry'),
+              description: _label(tx, l),
               primaryTxPk: tx.transactionPk,
               walletPk: walletPk,
               confidence: 0.90,
@@ -161,17 +168,28 @@ class AiReconciliationEngine {
         hypotheses.add(
           ReconciliationHypothesis(
             kind: 'wrong_sign',
-            title: 'Nghi ghi sai thu/chi: ${_label(tx)}',
+            title: l.t(
+              'Nghi ghi sai thu/chi: ${_label(tx, l)}',
+              'Possible wrong sign: ${_label(tx, l)}',
+            ),
             explanation: tx.amount > 0
-                ? 'Độ lệch bằng 2 lần khoản này. Đổi thành chi sẽ khớp.'
-                : 'Độ lệch bằng 2 lần khoản này. Đổi thành thu sẽ khớp.',
+                ? l.t(
+                    'Độ lệch bằng 2 lần khoản này. Đổi thành chi sẽ khớp.',
+                    'Gap equals 2x this entry. Changing to expense matches.',
+                  )
+                : l.t(
+                    'Độ lệch bằng 2 lần khoản này. Đổi thành thu sẽ khớp.',
+                    'Gap equals 2x this entry. Changing to income matches.',
+                  ),
             involvedTxPks: [tx.transactionPk],
             confidence: 0.94,
             proposal: AiFixProposal(
               proposalId: 'rec_flip_${tx.transactionPk}',
               actionType: AiFixActionType.flipSign,
-              title: tx.amount > 0 ? 'Đổi thành chi' : 'Đổi thành thu',
-              description: _label(tx),
+              title: tx.amount > 0
+                  ? l.t('Đổi thành chi', 'Change to expense')
+                  : l.t('Đổi thành thu', 'Change to income'),
+              description: _label(tx, l),
               primaryTxPk: tx.transactionPk,
               walletPk: walletPk,
               confidence: 0.94,
@@ -189,9 +207,14 @@ class AiReconciliationEngine {
         hypotheses.add(
           ReconciliationHypothesis(
             kind: 'unlinked_transfer',
-            title: 'Khớp giao dịch bên ví "${walletNameMap[other.walletFk] ?? other.walletFk}"',
-            explanation:
-                'Ví kia có giao dịch "${_label(other)}" cùng độ lớn với phần chênh lệch.',
+            title: l.t(
+              'Khớp giao dịch bên ví "${walletNameMap[other.walletFk] ?? other.walletFk}"',
+              'Matches entry in "${walletNameMap[other.walletFk] ?? other.walletFk}"',
+            ),
+            explanation: l.t(
+              'Ví kia có giao dịch "${_label(other, l)}" cùng độ lớn với phần chênh lệch.',
+              'The other wallet has "${_label(other, l)}" matching the gap.',
+            ),
             involvedTxPks: [other.transactionPk],
             confidence: 0.72,
           ),
@@ -212,9 +235,14 @@ class AiReconciliationEngine {
           hypotheses.add(
             ReconciliationHypothesis(
               kind: 'subset_2',
-              title: 'Tổ hợp 2 giao dịch khớp đúng độ lệch',
-              explanation:
-                  '"${_label(pool[i])}" và "${_label(pool[j])}" cộng lại khớp chính xác phần chênh lệch.',
+              title: l.t(
+                'Tổ hợp 2 giao dịch khớp đúng độ lệch',
+                '2 entries match the gap',
+              ),
+              explanation: l.t(
+                '"${_label(pool[i], l)}" và "${_label(pool[j], l)}" cộng lại khớp chính xác phần chênh lệch.',
+                '"${_label(pool[i], l)}" and "${_label(pool[j], l)}" sum to the gap.',
+              ),
               involvedTxPks: [pool[i].transactionPk, pool[j].transactionPk],
               confidence: 0.78,
             ),
@@ -247,9 +275,14 @@ class AiReconciliationEngine {
               hypotheses.add(
                 ReconciliationHypothesis(
                   kind: 'subset_3',
-                  title: 'Tổ hợp 3 giao dịch khớp độ lệch',
-                  explanation:
-                      '"${_label(pool[k])}", "${_label(pool[i])}" và "${_label(pool[j])}" cộng lại khớp phần chênh.',
+                  title: l.t(
+                    'Tổ hợp 3 giao dịch khớp độ lệch',
+                    '3 entries match the gap',
+                  ),
+                  explanation: l.t(
+                    '"${_label(pool[k], l)}", "${_label(pool[i], l)}" và "${_label(pool[j], l)}" cộng lại khớp phần chênh.',
+                    '"${_label(pool[k], l)}", "${_label(pool[i], l)}", and "${_label(pool[j], l)}" sum to the gap.',
+                  ),
                   involvedTxPks: [
                     pool[k].transactionPk,
                     pool[i].transactionPk,
@@ -271,15 +304,23 @@ class AiReconciliationEngine {
     hypotheses.add(
       ReconciliationHypothesis(
         kind: 'adjustment',
-        title: 'Tạo bút toán điều chỉnh số dư',
-        explanation:
-            'Ghi nhận khoản điều chỉnh (không tính vào chi tiêu/thu nhập) để đưa ví "$walletName" về đúng số dư thực tế.',
+        title: l.t(
+          'Tạo bút toán điều chỉnh số dư',
+          'Create balance adjustment',
+        ),
+        explanation: l.t(
+          'Ghi nhận khoản điều chỉnh (không tính vào chi tiêu/thu nhập) để đưa ví "$walletName" về đúng số dư thực tế.',
+          'Add an adjustment (excluded from income/expense) to align "$walletName" with its actual balance.',
+        ),
         confidence: 1.0,
         proposal: AiFixProposal(
           proposalId: 'rec_adj_${walletPk}_${currentNow.millisecondsSinceEpoch}',
           actionType: AiFixActionType.createAdjustment,
-          title: 'Điều chỉnh số dư ví',
-          description: 'Cân bằng ví "$walletName" về số dư thực tế.',
+          title: l.t('Điều chỉnh số dư ví', 'Adjust wallet balance'),
+          description: l.t(
+            'Cân bằng ví "$walletName" về số dư thực tế.',
+            'Align "$walletName" with actual balance.',
+          ),
           walletPk: walletPk,
           adjustmentAmount: delta,
           confidence: 1.0,
@@ -305,6 +346,8 @@ class AiReconciliationEngine {
     );
   }
 
-  static String _label(Transaction tx) =>
-      tx.name.trim().isNotEmpty ? tx.name.trim() : 'Giao dịch';
+  static String _label(Transaction tx, AiCopilotL10n l) =>
+      tx.name.trim().isNotEmpty
+          ? tx.name.trim()
+          : l.t('Giao dịch', 'Transaction');
 }

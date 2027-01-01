@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_fix_proposal_executor.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
@@ -68,6 +69,7 @@ class AiBillDuplicateSheet extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           final rawItems = group['items'];
     final items = rawItems is List
         ? rawItems
@@ -75,7 +77,7 @@ class AiBillDuplicateSheet extends StatelessWidget {
             .map((m) => Map<String, dynamic>.from(m))
             .toList(growable: false)
         : const <Map<String, dynamic>>[];
-    final groupName = (group['name'] ?? 'Hóa đơn').toString();
+    final groupName = (group['name'] ?? l.t('Hóa đơn', 'Bill')).toString();
 
     return SafeArea(
       top: false,
@@ -86,7 +88,10 @@ class AiBillDuplicateSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Trùng lặp hóa đơn "$groupName"',
+              l.t(
+                'Trùng lặp hóa đơn "$groupName"',
+                'Duplicate bill "$groupName"',
+              ),
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
@@ -95,7 +100,10 @@ class AiBillDuplicateSheet extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Chọn cách xử lý. Không tự xóa mục nào.',
+              l.t(
+                'Chọn cách xử lý. Không tự xóa mục nào.',
+                'Choose how to handle this. Nothing is deleted automatically.',
+              ),
               style: TextStyle(fontSize: 12.5, color: p.textSecondary),
             ),
             const SizedBox(height: 12),
@@ -115,7 +123,7 @@ class AiBillDuplicateSheet extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            (item['name'] ?? 'Hóa đơn').toString(),
+                            (item['name'] ?? l.t('Hóa đơn', 'Bill')).toString(),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -138,7 +146,7 @@ class AiBillDuplicateSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${(item['walletName'] ?? '').toString()} · ${(item['displayDate'] ?? item['date'] ?? '').toString()} · ${item['overdue'] == true ? 'Quá hạn' : 'Sắp tới'}',
+                      '${(item['walletName'] ?? '').toString()} · ${(item['displayDate'] ?? item['date'] ?? '').toString()} · ${item['overdue'] == true ? l.t('Quá hạn', 'Overdue') : l.t('Sắp tới', 'Upcoming')}',
                       style: TextStyle(
                         fontSize: 12,
                         color: item['overdue'] == true
@@ -156,13 +164,13 @@ class AiBillDuplicateSheet extends StatelessWidget {
                               AiFixProposal(
                                 proposalId: 'bill_paid_${item['txId']}',
                                 actionType: AiFixActionType.markBillPaid,
-                                title: 'Đánh dấu đã trả',
+                                title: l.t('Đánh dấu đã trả', 'Mark as paid'),
                                 description:
                                     '${item['name']} · ${item['displayDate'] ?? item['date']}',
                                 primaryTxPk: (item['txId'] ?? '').toString(),
                               ),
                             ),
-                            child: const Text('Đã trả'),
+                            child: Text(l.t('Đã trả', 'Paid')),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -176,13 +184,13 @@ class AiBillDuplicateSheet extends StatelessWidget {
                               AiFixProposal(
                                 proposalId: 'bill_del_${item['txId']}',
                                 actionType: AiFixActionType.deleteDuplicate,
-                                title: 'Xóa bản trùng',
+                                title: l.t('Xóa bản trùng', 'Delete duplicate'),
                                 description:
                                     '${item['name']} · ${item['displayDate'] ?? item['date']}',
                                 primaryTxPk: (item['txId'] ?? '').toString(),
                               ),
                             ),
-                            child: const Text('Xóa bản này'),
+                            child: Text(l.t('Xóa bản này', 'Delete this')),
                           ),
                         ),
                       ],
@@ -198,7 +206,7 @@ class AiBillDuplicateSheet extends StatelessWidget {
                   choice: BillDuplicateChoice.keepBoth,
                 ),
               ),
-              child: const Text('Giữ cả hai'),
+              child: Text(l.t('Giữ cả hai', 'Keep both')),
             ),
           ],
         ),

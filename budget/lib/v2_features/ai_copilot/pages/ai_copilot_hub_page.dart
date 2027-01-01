@@ -4,6 +4,7 @@ import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
@@ -326,16 +327,18 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
 
   Widget _buildAiIssueAction(String? reason) {
     if (reason == 'offline' && _lastUserQuestion != null) {
+      final l = AiCopilotL10n.of(context);
       return OutlinedButton.icon(
         onPressed: _sending ? null : () => _sendChat(_lastUserQuestion),
         icon: const Icon(Icons.refresh_rounded, size: 15),
-        label: const Text('Thử lại'),
+        label: Text(l.t('Thử lại', 'Retry')),
       );
     }
     if (reason == 'no_api_key' ||
         reason == 'ai_disabled' ||
         reason == 'all_slots_disabled' ||
         reason == 'auth_error') {
+      final l = AiCopilotL10n.of(context);
       return OutlinedButton.icon(
         onPressed: () {
           Navigator.of(context).push(
@@ -343,7 +346,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           );
         },
         icon: const Icon(Icons.key_outlined, size: 15),
-        label: const Text('Mở Cài đặt AI'),
+        label: Text(l.t('Mở Cài đặt AI', 'Open AI Settings')),
       );
     }
     return const SizedBox.shrink();
@@ -406,6 +409,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           return ValueListenableBuilder<AiCopilotRuntimeState>(
             valueListenable: AiCopilotRuntime.instance.state,
             builder: (context, runtime, _) {
@@ -418,7 +422,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     scrolledUnderElevation: 0,
                     automaticallyImplyLeading: widget.showBackButton,
                     title: Text(
-                      'Trợ lý',
+                      l.t('Trợ lý', 'Assistant'),
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
@@ -430,8 +434,11 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     child: AiCopilotEmptyState(
                       assetKey: 'empty_wallet',
                       fallbackIcon: Icons.blur_circular_rounded,
-                      message: 'Plugin Trợ lý chưa được bật.',
-                      buttonLabel: 'Mở Kho Plugin',
+                      message: l.t(
+                        'Plugin Trợ lý chưa được bật.',
+                        'Assistant plugin is not enabled.',
+                      ),
+                      buttonLabel: l.t('Mở Kho Plugin', 'Open Plugin Store'),
                       accentColor: p.accent,
                       onPressed: () {
                         Navigator.of(context).push(
@@ -454,7 +461,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                   surfaceTintColor: Colors.transparent,
                   automaticallyImplyLeading: widget.showBackButton,
                   title: Text(
-                    'Trợ lý',
+                    l.t('Trợ lý', 'Assistant'),
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -463,16 +470,16 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                   ),
                   actions: [
                     IconButton(
-                      tooltip: 'Hướng dẫn sử dụng',
+                      tooltip: l.t('Hướng dẫn sử dụng', 'Usage guide'),
                       onPressed: () => showPluginUsageGuideSheet(
                         context,
                         pluginId: kAiCopilotPluginId,
-                        pluginName: 'Trợ lý',
+                        pluginName: l.t('Trợ lý', 'Assistant'),
                       ),
                       icon: Icon(Icons.menu_book_outlined, color: p.textPrimary),
                     ),
                     IconButton(
-                      tooltip: 'Cài đặt trợ lý',
+                      tooltip: l.t('Cài đặt trợ lý', 'Assistant settings'),
                       onPressed: _openProfileSettings,
                       icon: Icon(Icons.tune_rounded, color: p.textPrimary),
                     ),
@@ -493,10 +500,10 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     ),
                     indicatorColor: p.accent,
                     dividerColor: p.border,
-                    tabs: const [
-                      Tab(text: 'Hôm nay'),
-                      Tab(text: 'Trò chuyện'),
-                      Tab(text: 'Dữ liệu'),
+                    tabs: [
+                      Tab(text: l.t('Hôm nay', 'Today')),
+                      Tab(text: l.t('Trò chuyện', 'Chat')),
+                      Tab(text: l.t('Dữ liệu', 'Data')),
                     ],
                   ),
                 ),
@@ -544,7 +551,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         content: Text(exec.message),
         action: exec.undo != null
             ? SnackBarAction(
-                label: 'Hoàn tác',
+                label: AiCopilotL10n.of(context).t('Hoàn tác', 'Undo'),
                 onPressed: () async {
                   await exec.undo!();
                   if (!mounted) return;
@@ -595,6 +602,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   }
 
   Widget _buildHeroCard(AiCopilotPalette p) {
+    final l = AiCopilotL10n.of(context);
     final facts = _briefFacts;
     final brief = _brief;
 
@@ -625,8 +633,11 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         child: AiCopilotEmptyState(
           assetKey: 'empty_wallet',
           fallbackIcon: Icons.account_balance_wallet_outlined,
-          message: 'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
-          buttonLabel: 'Cài đặt trợ lý',
+          message: l.t(
+            'Đặt chi tối đa mỗi tháng để xem mức tiêu hôm nay.',
+            'Set a monthly limit to see today\'s safe spend.',
+          ),
+          buttonLabel: l.t('Cài đặt trợ lý', 'Assistant settings'),
           accentColor: p.info,
           onPressed: _openProfileSettings,
         ),
@@ -642,10 +653,16 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     };
     final heroAmount = facts.todayRemaining;
     final shortNote = isOverToday
-        ? 'Đã vượt mức chi an toàn hôm nay.'
+        ? l.t(
+            'Đã vượt mức chi an toàn hôm nay.',
+            'Over today\'s safe spending pace.',
+          )
         : (_shortSingleSentence(brief?.advice ?? '').isNotEmpty
             ? _shortSingleSentence(brief!.advice)
-            : 'Mức mỗi ngày: ${formatAiCompactMoney(facts.safeDailyAllowance)}.');
+            : l.t(
+                'Mức mỗi ngày: ${formatAiCompactMoney(facts.safeDailyAllowance)}.',
+                'Daily allowance: ${formatAiCompactMoney(facts.safeDailyAllowance)}.',
+              ));
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 16),
@@ -661,7 +678,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
             children: [
               Expanded(
                 child: Text(
-                  'Còn tiêu được hôm nay',
+                  l.t('Còn tiêu được hôm nay', 'Left to spend today'),
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -670,7 +687,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                 ),
               ),
               IconButton(
-                tooltip: 'Làm mới',
+                tooltip: l.t('Làm mới', 'Refresh'),
                 visualDensity: VisualDensity.compact,
                 onPressed: _refreshingBrief ? null : _refreshBriefAi,
                 icon: _refreshingBrief
@@ -727,7 +744,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
             children: [
               Expanded(
                 child: _HeroStat(
-                  label: 'Đã chi hôm nay',
+                  label: l.t('Đã chi hôm nay', 'Spent today'),
                   value: formatAiCompactMoney(facts.todaySpent),
                   color: p.expense,
                   palette: p,
@@ -738,7 +755,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                 child: Padding(
                   padding: const EdgeInsets.only(left: 12),
                   child: _HeroStat(
-                    label: 'Còn lại tháng',
+                    label: l.t('Còn lại tháng', 'Left this month'),
                     value: formatAiCompactMoney(facts.budgetRemaining),
                     color: facts.budgetRemaining < 0 ? p.expense : p.income,
                     palette: p,
@@ -753,10 +770,14 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   }
 
   List<_AssistantCardData> _buildBuiltInCards(AiCopilotPalette p) {
+    final l = AiCopilotL10n.of(context);
     return <_AssistantCardData>[
       _AssistantCardData(
-        title: 'Dữ liệu',
-        subtitle: 'Tìm trùng lặp hoặc sai thu chi.',
+        title: l.t('Dữ liệu', 'Data'),
+        subtitle: l.t(
+          'Tìm trùng lặp hoặc sai thu chi.',
+          'Spot duplicates or wrong signs.',
+        ),
         assetKey: 'audit',
         fallbackIcon: Icons.search_rounded,
         accentColor: p.assistantAccent(0),
@@ -767,8 +788,11 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         onTap: () => _openAuditTab(reconcileMode: false),
       ),
       _AssistantCardData(
-        title: 'Khớp số dư',
-        subtitle: 'So sánh sổ với số dư thực tế ví.',
+        title: l.t('Khớp số dư', 'Check balance'),
+        subtitle: l.t(
+          'So sánh sổ với số dư thực tế ví.',
+          'Compare ledger with real wallet balance.',
+        ),
         assetKey: 'reconcile',
         fallbackIcon: Icons.balance_rounded,
         accentColor: p.assistantAccent(1),
@@ -777,8 +801,11 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         onTap: () => _openAuditTab(reconcileMode: true),
       ),
       _AssistantCardData(
-        title: 'Có nên mua?',
-        subtitle: 'Ước tính dòng tiền trước khi chốt mua.',
+        title: l.t('Có nên mua?', 'Should I buy?'),
+        subtitle: l.t(
+          'Ước tính dòng tiền trước khi chốt mua.',
+          'Preview cash flow before buying.',
+        ),
         assetKey: 'purchase',
         fallbackIcon: Icons.shopping_bag_outlined,
         accentColor: p.assistantAccent(2),
@@ -787,8 +814,11 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         onTap: () => AiPurchaseSimulatorSheet.show(context),
       ),
       _AssistantCardData(
-        title: 'Phân tích chi tiêu',
-        subtitle: 'Xem nhóm chi nổi bật và lưu báo cáo.',
+        title: l.t('Phân tích chi tiêu', 'Spending insights'),
+        subtitle: l.t(
+          'Xem nhóm chi nổi bật và lưu báo cáo.',
+          'See top categories and save reports.',
+        ),
         assetKey: 'spending',
         fallbackIcon: Icons.pie_chart_outline_rounded,
         accentColor: p.assistantAccent(3),
@@ -800,6 +830,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   }
 
   List<_AssistantCardData> _buildCustomCards(AiCopilotPalette p) {
+    final l = AiCopilotL10n.of(context);
     final cards = <_AssistantCardData>[];
     final customAgents = _agents.where((a) => !a.isBuiltIn).toList();
     for (var i = 0; i < customAgents.length; i++) {
@@ -811,7 +842,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           title: a.name,
           subtitle: a.description.trim().isNotEmpty
               ? a.description.trim()
-              : 'Trợ lý riêng do bạn tạo.',
+              : l.t('Trợ lý riêng do bạn tạo.', 'Your custom assistant.'),
           assetKey: 'custom_${a.agentId}',
           fallbackIcon: aiAgentIconData(a.iconKey),
           accentColor: customColor ?? p.assistantAccent(colorIdx),
@@ -833,6 +864,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   }
 
   Widget _buildTodayTab(AiCopilotPalette p) {
+    final l = AiCopilotL10n.of(context);
     final facts = _briefFacts;
     final visibleDupGroups = (facts?.duplicateBillGroups ?? const [])
         .where((g) => !_dismissedBillDupKeys.contains((g['groupKey'] ?? '').toString()))
@@ -848,7 +880,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           _buildHeroCard(p),
           const SizedBox(height: 16),
           Text(
-            'Trợ lý của bạn',
+            l.t('Trợ lý của bạn', 'Your assistants'),
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
@@ -943,7 +975,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                       await undo();
                       if (mounted) await _reloadData();
                     },
-                    child: const Text('Hoàn tác'),
+                    child: Text(l.t('Hoàn tác', 'Undo')),
                   ),
                 ],
               ),
@@ -969,7 +1001,10 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Có ${(group['items'] as List).length} dòng "${group['name']}" trùng lặp.',
+                        l.t(
+                          'Có ${(group['items'] as List).length} dòng "${group['name']}" trùng lặp.',
+                          'Found ${(group['items'] as List).length} duplicate "${group['name']}" entries.',
+                        ),
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -979,7 +1014,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     ),
                     TextButton(
                       onPressed: () => _openDuplicateBillGroup(group),
-                      child: const Text('Xem & xử lý'),
+                      child: Text(l.t('Xem & xử lý', 'Review')),
                     ),
                   ],
                 ),
@@ -988,7 +1023,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           if (facts != null && facts.overdueBills.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
-              'Hóa đơn quá hạn',
+              l.t('Hóa đơn quá hạn', 'Overdue bills'),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
@@ -1002,7 +1037,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           if (facts != null && facts.upcomingBills7Days.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
-              'Hóa đơn sắp tới',
+              l.t('Hóa đơn sắp tới', 'Upcoming bills'),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
@@ -1016,7 +1051,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           if (_reports.isNotEmpty) ...[
             const SizedBox(height: 16),
             Text(
-              'Báo cáo đã lưu',
+              l.t('Báo cáo đã lưu', 'Saved reports'),
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
@@ -1076,16 +1111,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   }
 
   String _displayAgentName(AiAgentConfig a) {
-    if (a.agentId == 'master_copilot' &&
-        (a.name.trim().isEmpty ||
-            a.name.trim() == 'Trợ lý chung' ||
-            a.name.trim() == 'Trợ lý Tài chính')) {
-      return 'Chung';
-    }
-    if (a.agentId == 'tx_auditor' && a.name.trim() == 'Soát sổ & Khớp số dư') {
-      return 'Dữ liệu & Khớp số dư';
-    }
-    return a.name;
+    return AiCopilotL10n.of(context).agentName(a.agentId, a.name);
   }
 
   Future<void> _showAgentsMenuSheet(AiCopilotPalette p) async {
@@ -1146,6 +1172,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   }
 
   Widget _buildChatTab(AiCopilotPalette p) {
+    final l = AiCopilotL10n.of(context);
     final agentsToShow = _agents.isNotEmpty
         ? _agents
         : AiCopilotRuntime.fallbackDefaultAgents();
@@ -1224,7 +1251,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                     borderRadius: BorderRadius.circular(999),
                     onTap: () => _startNewChat(),
                     child: Tooltip(
-                      message: 'Cuộc trò chuyện mới',
+                      message: l.t('Cuộc trò chuyện mới', 'New chat'),
                       child: Container(
                         width: 42,
                         height: 42,
@@ -1256,13 +1283,22 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                           AiCopilotEmptyState(
                             assetKey: 'empty_wallet',
                             fallbackIcon: Icons.chat_bubble_outline_rounded,
-                            message:
-                                'Hỏi nhanh về chi tiêu, ví, ngân sách hoặc mục tiêu.',
-                            buttonLabel: 'Xem chi tiêu hôm nay',
+                            message: l.t(
+                              'Hỏi nhanh về chi tiêu, ví, ngân sách hoặc mục tiêu.',
+                              'Ask about spending, wallets, budgets, or goals.',
+                            ),
+                            buttonLabel: l.t(
+                              'Xem chi tiêu hôm nay',
+                              'Check today\'s spending',
+                            ),
                             accentColor: activeAccent ?? p.info,
                             padding: 4,
-                            onPressed: () =>
-                                _sendChat('Hôm nay còn tiêu được bao nhiêu?'),
+                            onPressed: () => _sendChat(
+                              l.t(
+                                'Hôm nay còn tiêu được bao nhiêu?',
+                                'How much can I still spend today?',
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 14),
                           Wrap(
@@ -1270,11 +1306,17 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                             runSpacing: 8,
                             alignment: WrapAlignment.center,
                             children: [
-                              for (final q in const [
-                                'Chào bạn',
-                                'Tháng này tiêu nhiều nhất gì?',
-                                'Hóa đơn sắp đến hạn?',
-                              ])
+                              for (final q in l.isVi
+                                  ? const [
+                                      'Chào bạn',
+                                      'Tháng này tiêu nhiều nhất gì?',
+                                      'Hóa đơn sắp đến hạn?',
+                                    ]
+                                  : const [
+                                      'Hello',
+                                      'Top spending this month?',
+                                      'Upcoming bills?',
+                                    ])
                                 AiCopilotPillChip(
                                   label: q,
                                   onTap: () => _sendChat(q),
@@ -1403,9 +1445,9 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                       maxLines: 3,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _sendChat(),
-                      decoration: const InputDecoration(
-                        hintText: 'Nhập câu hỏi...',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        hintText: l.t('Nhập câu hỏi...', 'Ask a question...'),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1695,6 +1737,7 @@ class _CreateAssistantBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AiCopilotL10n.of(context);
     return Material(
       color: palette.surface,
       borderRadius: BorderRadius.circular(palette.smallCardRadius),
@@ -1723,7 +1766,7 @@ class _CreateAssistantBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tạo trợ lý',
+                      l.t('Tạo trợ lý', 'Create assistant'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1734,7 +1777,10 @@ class _CreateAssistantBar extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Tạo trợ lý riêng theo nhu cầu.',
+                      l.t(
+                        'Tạo trợ lý riêng theo nhu cầu.',
+                        'Build a custom assistant for your needs.',
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -1836,6 +1882,7 @@ class _AgentsMenuSheetContentState extends State<_AgentsMenuSheetContent> {
   @override
   Widget build(BuildContext context) {
     final p = AiCopilotPalette.of(context);
+    final l = AiCopilotL10n.of(context);
     final maxH = MediaQuery.sizeOf(context).height * 0.72;
 
     if (_sessionsAgent != null) {
@@ -1892,7 +1939,7 @@ class _AgentsMenuSheetContentState extends State<_AgentsMenuSheetContent> {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        'Cuộc trò chuyện mới',
+                        l.t('Cuộc trò chuyện mới', 'New chat'),
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -1914,7 +1961,7 @@ class _AgentsMenuSheetContentState extends State<_AgentsMenuSheetContent> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24),
                   child: Text(
-                    'Chưa có lịch sử trò chuyện.',
+                    l.t('Chưa có lịch sử trò chuyện.', 'No chat history yet.'),
                     style: TextStyle(fontSize: 13, color: p.textSecondary),
                   ),
                 )
@@ -1993,7 +2040,7 @@ class _AgentsMenuSheetContentState extends State<_AgentsMenuSheetContent> {
               children: [
                 Expanded(
                   child: Text(
-                    'Trợ lý',
+                    l.t('Trợ lý', 'Assistants'),
                     style: TextStyle(
                       fontSize: 16.5,
                       fontWeight: FontWeight.w700,
@@ -2003,7 +2050,7 @@ class _AgentsMenuSheetContentState extends State<_AgentsMenuSheetContent> {
                 ),
                 IconButton(
                   key: const Key('agents_menu_create_button'),
-                  tooltip: 'Tạo trợ lý',
+                  tooltip: l.t('Tạo trợ lý', 'Create assistant'),
                   onPressed: widget.onCreateAgent,
                   icon: Icon(Icons.add_rounded, color: p.textPrimary),
                 ),
@@ -2080,7 +2127,7 @@ class _AgentsMenuSheetContentState extends State<_AgentsMenuSheetContent> {
                               if (!a.isBuiltIn)
                                 IconButton(
                                   visualDensity: VisualDensity.compact,
-                                  tooltip: 'Sửa',
+                                  tooltip: l.t('Sửa', 'Edit'),
                                   onPressed: () => widget.onEditAgent(a),
                                   icon: Icon(
                                     Icons.edit_outlined,

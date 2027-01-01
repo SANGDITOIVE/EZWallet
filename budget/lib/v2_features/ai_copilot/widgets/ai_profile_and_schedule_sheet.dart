@@ -1,4 +1,5 @@
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
@@ -134,6 +135,7 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           if (!_loaded) {
             return const Padding(
               padding: EdgeInsets.all(32),
@@ -153,7 +155,7 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Cài đặt trợ lý',
+                    l.t('Cài đặt trợ lý', 'Assistant settings'),
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -164,9 +166,9 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                   TextField(
                     controller: _incomeCtrl,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Thu nhập mỗi tháng',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.t('Thu nhập mỗi tháng', 'Monthly income'),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -176,9 +178,9 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                         child: TextField(
                           controller: _savingsCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Tiết kiệm (%)',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l.t('Tiết kiệm (%)', 'Savings (%)'),
+                            border: const OutlineInputBorder(),
                           ),
                         ),
                       ),
@@ -187,9 +189,12 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                         child: TextField(
                           controller: _capCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Chi tối đa mỗi tháng',
-                            border: OutlineInputBorder(),
+                          decoration: InputDecoration(
+                            labelText: l.t(
+                              'Chi tối đa mỗi tháng',
+                              'Monthly spending limit',
+                            ),
+                            border: const OutlineInputBorder(),
                           ),
                         ),
                       ),
@@ -199,17 +204,25 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                   TextField(
                     controller: _rulesCtrl,
                     maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Nguyên tắc chi tiêu',
-                      hintText: 'Ví dụ: Hạn chế trà sữa, ưu tiên tiết kiệm...',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l.t('Nguyên tắc chi tiêu', 'Spending rules'),
+                      hintText: l.t(
+                        'Ví dụ: Hạn chế trà sữa, ưu tiên tiết kiệm...',
+                        'e.g. Limit dining out, prioritize savings...',
+                      ),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   Divider(height: 1, thickness: 0.75, color: p.border),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Tự cập nhật sáng và tối'),
+                    title: Text(
+                      l.t(
+                        'Tự cập nhật sáng và tối',
+                        'Auto-refresh morning and evening',
+                      ),
+                    ),
                     value: _schedule.enabled,
                     onChanged: (v) => setState(
                       () => _schedule = _schedule.copyWith(enabled: v),
@@ -222,7 +235,7 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                           child: OutlinedButton(
                             onPressed: () => _pickTime(isMorning: true),
                             child: Text(
-                              'Sáng: ${_hhmm(_schedule.morningHour, _schedule.morningMinute)}',
+                              '${l.t('Sáng', 'Morning')}: ${_hhmm(_schedule.morningHour, _schedule.morningMinute)}',
                             ),
                           ),
                         ),
@@ -231,7 +244,7 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                           child: OutlinedButton(
                             onPressed: () => _pickTime(isMorning: false),
                             child: Text(
-                              'Tối: ${_hhmm(_schedule.eveningHour, _schedule.eveningMinute)}',
+                              '${l.t('Tối', 'Evening')}: ${_hhmm(_schedule.eveningHour, _schedule.eveningMinute)}',
                             ),
                           ),
                         ),
@@ -239,7 +252,12 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Báo nhẹ khi có bản tin mới'),
+                      title: Text(
+                        l.t(
+                          'Báo nhẹ khi có bản tin mới',
+                          'Notify when a new brief is ready',
+                        ),
+                      ),
                       value: _schedule.notificationsEnabled,
                       onChanged: (v) => setState(
                         () => _schedule =
@@ -250,27 +268,41 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                   Divider(height: 1, thickness: 0.75, color: p.border),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Ẩn ghi chú khi gửi AI'),
-                    subtitle: const Text(
-                      'Không gửi ghi chú giao dịch ra ngoài máy.',
+                    title: Text(
+                      l.t(
+                        'Ẩn ghi chú khi gửi AI',
+                        'Hide notes when sending to AI',
+                      ),
+                    ),
+                    subtitle: Text(
+                      l.t(
+                        'Không gửi ghi chú giao dịch ra ngoài máy.',
+                        'Never sends transaction notes off your device.',
+                      ),
                     ),
                     value: _hideNotes,
                     onChanged: (v) => setState(() => _hideNotes = v),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Trả lời gọn'),
-                    subtitle: const Text(
-                      'Trả lời ngắn gọn, tập trung vào ý chính.',
+                    title: Text(l.t('Trả lời gọn', 'Compact replies')),
+                    subtitle: Text(
+                      l.t(
+                        'Trả lời ngắn gọn, tập trung vào ý chính.',
+                        'Short answers focused on key points.',
+                      ),
                     ),
                     value: _tokenSaver,
                     onChanged: (v) => setState(() => _tokenSaver = v),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Đồng bộ với Drive'),
-                    subtitle: const Text(
-                      'Đồng bộ cài đặt, trợ lý, báo cáo và lịch sử.',
+                    title: Text(l.t('Đồng bộ với Drive', 'Sync with Drive')),
+                    subtitle: Text(
+                      l.t(
+                        'Đồng bộ cài đặt, trợ lý, báo cáo và lịch sử.',
+                        'Sync settings, assistants, reports, and history.',
+                      ),
                     ),
                     value: _deltaSync,
                     onChanged: (v) => setState(() => _deltaSync = v),
@@ -278,7 +310,11 @@ class _AiProfileAndScheduleSheetState extends State<AiProfileAndScheduleSheet> {
                   const SizedBox(height: 12),
                   FilledButton(
                     onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'Đang lưu...' : 'Lưu cài đặt'),
+                    child: Text(
+                      _saving
+                          ? l.t('Đang lưu...', 'Saving...')
+                          : l.t('Lưu cài đặt', 'Save settings'),
+                    ),
                   ),
                 ],
               ),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
@@ -281,7 +282,7 @@ class AiCopilotStorageRepository {
       sessionId: id,
       agentId: session.agentId,
       title: session.title.trim().isEmpty
-          ? 'Cuộc trò chuyện mới'
+          ? AiCopilotL10n.current.t('Cuộc trò chuyện mới', 'New chat')
           : session.title.trim(),
       createdAt: session.createdAt.toUtc(),
       updatedAt: DateTime.now().toUtc(),

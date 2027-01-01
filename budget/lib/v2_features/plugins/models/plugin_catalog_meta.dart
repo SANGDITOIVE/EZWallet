@@ -398,13 +398,68 @@ class PluginCatalogMeta {
     'decor-ginger-cat',
   };
 
-  static PluginCatalogMetaEntry forId(String pluginId) {
+  static const Map<String, PluginCatalogMetaEntry> _englishEntries = {
+    'ai-copilot': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.daily,
+      fallbackIcon: Icons.blur_circular_rounded,
+      shortTagline: 'Track daily spending, review data, check balances, and chat.',
+      whatChanges: [
+        'Adds the Assistant card on Home and a 4×2 Android widget (light/dark).',
+        'Adds the Assistant tab in Extensions (can be dragged to the bottom bar).',
+        'Adds Data and Insights shortcuts in Transactions, Charts, and Goals.',
+      ],
+      usageNote:
+          'Shares the AI key from Settings. Works on-device offline and syncs with Drive.',
+      guide: PluginUsageGuide(
+        intro:
+            'Assistant computes numbers on-device and only sends a summary with notes hidden when you ask AI.',
+        steps: [
+          'Add an AI key in Settings > AI Assistant to chat freely.',
+          'Open Today to see what you can still spend, bills, and assistants.',
+          'Go to Chat to ask about spending, wallets, stocks, or goals.',
+          'Open Data to spot duplicates and check wallet balances with preview and Undo.',
+          'Tap the settings icon at the top to set your monthly limit or Drive sync.',
+        ],
+      ),
+    ),
+  };
+
+  static const Map<String, String> _englishNames = {
+    'ai-copilot': 'Assistant',
+  };
+
+  static String displayNameOf(
+    String pluginId,
+    String fallbackName, {
+    bool isVi = true,
+  }) {
+    if (!isVi) {
+      final enName = _englishNames[pluginId];
+      if (enName != null) return enName;
+    }
+    return fallbackName;
+  }
+
+  static PluginCatalogMetaEntry forId(String pluginId, {bool isVi = true}) {
+    if (!isVi) {
+      final enEntry = _englishEntries[pluginId];
+      if (enEntry != null) return enEntry;
+    }
     return _entries[pluginId] ??
         const PluginCatalogMetaEntry(
           category: PluginStoreCategory.daily,
           fallbackIcon: Icons.extension_rounded,
         );
   }
+
+  static String shortTaglineOf(String pluginId, {bool isVi = true}) =>
+      forId(pluginId, isVi: isVi).shortTagline;
+
+  static List<String> whatChangesOf(String pluginId, {bool isVi = true}) =>
+      forId(pluginId, isVi: isVi).whatChanges;
+
+  static String? usageNoteOf(String pluginId, {bool isVi = true}) =>
+      forId(pluginId, isVi: isVi).usageNote;
 
   static PluginStoreCategory categoryOf(String pluginId) =>
       forId(pluginId).category;
@@ -438,10 +493,23 @@ class PluginCatalogMeta {
     String pluginId, {
     required String pluginName,
     String description = '',
+    bool isVi = true,
   }) {
-    final registered = forId(pluginId).guide;
+    final registered = forId(pluginId, isVi: isVi).guide;
     if (registered != null) return registered;
     final cleanDesc = description.trim();
+    if (!isVi) {
+      return PluginUsageGuide(
+        intro: cleanDesc.isNotEmpty
+            ? '$pluginName helps you $cleanDesc'
+            : '$pluginName is an extension running directly inside EZWallet.',
+        steps: const [
+          'Enter the required values directly on the main screen.',
+          'Use the three-dot menu at the top to reload or check permissions.',
+          'Every action that writes to your ledger asks for confirmation first.',
+        ],
+      );
+    }
     return PluginUsageGuide(
       intro: cleanDesc.isNotEmpty
           ? '$pluginName giúp bạn $cleanDesc'

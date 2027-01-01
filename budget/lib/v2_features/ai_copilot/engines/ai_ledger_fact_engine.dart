@@ -6,6 +6,7 @@ import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:flutter/material.dart' show DateTimeRange;
 
@@ -273,7 +274,8 @@ class AiLedgerFactEngine {
       } else if (converted < 0) {
         final absVal = converted.abs();
         monthSpent += absVal;
-        final catName = catMap[tx.categoryFk]?.name ?? 'Khác';
+        final catName =
+            catMap[tx.categoryFk]?.name ?? AiCopilotL10n.current.t('Khác', 'Other');
         catTotals[catName] = (catTotals[catName] ?? 0) + absVal;
         final txDay = DateTime(
           tx.dateCreated.year,
@@ -308,7 +310,7 @@ class AiLedgerFactEngine {
     }
 
     bool hasBudget = false;
-    String budgetSourceLabel = 'Chưa đặt hạn mức';
+    String budgetSourceLabel = AiCopilotL10n.current.t('Chưa đặt hạn mức', 'No limit set');
     double budgetLimit = 0;
     double trackedSpent = monthSpent;
     int daysLeftInPeriod = math.max(1, monthEnd.day - currentNow.day + 1);
@@ -358,7 +360,8 @@ class AiLedgerFactEngine {
       trackedSpent = scopedSpent;
     } else if (profile.monthlySpendingCap > 0) {
       hasBudget = true;
-      budgetSourceLabel = 'Hạn mức cá nhân';
+      budgetSourceLabel =
+          AiCopilotL10n.current.t('Hạn mức cá nhân', 'Personal limit');
       budgetLimit = profile.monthlySpendingCap;
       trackedSpent = monthSpent;
     }
@@ -410,7 +413,7 @@ class AiLedgerFactEngine {
         'txId': tx.transactionPk,
         'name': tx.name.isNotEmpty
             ? tx.name
-            : (catMap[tx.categoryFk]?.name ?? 'Hóa đơn'),
+            : (catMap[tx.categoryFk]?.name ?? AiCopilotL10n.current.t('Hóa đơn', 'Bill')),
         'date': _isoDate(tx.dateCreated),
         'displayDate': _ddMmDate(tx.dateCreated),
         'walletName': walletsByPk[tx.walletFk] ?? tx.walletFk,
@@ -572,7 +575,8 @@ class AiLedgerFactEngine {
           _safeRatio(allWallets, tx.walletFk, resolvedSettings);
       txCount++;
       validTxIds.add(tx.transactionPk);
-      final catName = catMap[tx.categoryFk]?.name ?? 'Khác';
+      final catName =
+          catMap[tx.categoryFk]?.name ?? AiCopilotL10n.current.t('Khác', 'Other');
 
       if (converted > 0) {
         income += converted;
@@ -609,7 +613,8 @@ class AiLedgerFactEngine {
         if (converted < 0) {
           final absVal = converted.abs();
           sumPrev += absVal;
-          final catName = catMap[tx.categoryFk]?.name ?? 'Khác';
+          final catName =
+              catMap[tx.categoryFk]?.name ?? AiCopilotL10n.current.t('Khác', 'Other');
           prevCatExp[catName] = (prevCatExp[catName] ?? 0) + absVal;
         }
       }
@@ -660,7 +665,8 @@ class AiLedgerFactEngine {
         'txId': e.tx.transactionPk,
         'name': e.tx.name.isNotEmpty
             ? e.tx.name
-            : (catMap[e.tx.categoryFk]?.name ?? 'Giao dịch'),
+            : (catMap[e.tx.categoryFk]?.name ??
+                AiCopilotL10n.current.t('Giao dịch', 'Transaction')),
         'date': _isoDate(e.tx.dateCreated),
         'amount': _round2(e.absConverted),
         'isIncome': e.tx.amount > 0,
@@ -753,7 +759,12 @@ class AiLedgerFactEngine {
     final holdingsOut = sortedHoldings.take(8).map((e) {
       final weight = marketVal > 0 ? (e.value.mv / marketVal) * 100.0 : 0.0;
       if (weight >= 40) {
-        warnings.add('${e.key} chiếm ${_round2(weight)}% danh mục');
+        warnings.add(
+          AiCopilotL10n.current.t(
+            '${e.key} chiếm ${_round2(weight)}% danh mục',
+            '${e.key} is ${_round2(weight)}% of portfolio',
+          ),
+        );
       }
       return {
         'symbol': e.key,
@@ -896,7 +907,8 @@ class AiLedgerFactEngine {
       } else if (converted < 0) {
         final absVal = converted.abs();
         nextExp += absVal;
-        final catName = catMap[tx.categoryFk]?.name ?? 'Khác';
+        final catName =
+            catMap[tx.categoryFk]?.name ?? AiCopilotL10n.current.t('Khác', 'Other');
         prev.cats[catName] = (prev.cats[catName] ?? 0) + absVal;
       }
       monthBuckets[ym] = (
@@ -1066,34 +1078,41 @@ class AiLedgerFactEngine {
 
     final periodRaw = (args['period'] ?? '').toString().toLowerCase().trim();
     if (periodRaw.isNotEmpty) {
+      final l = AiCopilotL10n.current;
       if (periodRaw == 'last_month' ||
+          periodRaw == 'previous_month' ||
+          periodRaw == 'last month' ||
+          periodRaw == 'previous month' ||
           periodRaw == 'tháng trước' ||
           periodRaw == 'thang truoc') {
         final prev = DateTime(currentNow.year, currentNow.month - 1, 1);
         return _monthRange(prev.year, prev.month);
       }
       if (periodRaw == 'this_month' ||
+          periodRaw == 'this month' ||
           periodRaw == 'tháng này' ||
           periodRaw == 'thang nay') {
         return _monthRange(currentNow.year, currentNow.month);
       }
       if (periodRaw == 'this_year' ||
+          periodRaw == 'this year' ||
           periodRaw == 'năm nay' ||
           periodRaw == 'nam nay') {
         return (
           start: DateTime(currentNow.year, 1, 1),
           end: DateTime(currentNow.year, 12, 31, 23, 59, 59, 999),
-          label: 'Năm ${currentNow.year}',
+          label: l.t('Năm ${currentNow.year}', 'Year ${currentNow.year}'),
         );
       }
       if (periodRaw == 'last_year' ||
+          periodRaw == 'last year' ||
           periodRaw == 'năm ngoái' ||
           periodRaw == 'nam ngoai') {
         final y = currentNow.year - 1;
         return (
           start: DateTime(y, 1, 1),
           end: DateTime(y, 12, 31, 23, 59, 59, 999),
-          label: 'Năm $y',
+          label: l.t('Năm $y', 'Year $y'),
         );
       }
       final parsedPeriodMonth = _parseMonthSpec(
@@ -1107,7 +1126,7 @@ class AiLedgerFactEngine {
       return (
         start: DateTime(yearHint, 1, 1),
         end: DateTime(yearHint, 12, 31, 23, 59, 59, 999),
-        label: 'Năm $yearHint',
+        label: AiCopilotL10n.current.t('Năm $yearHint', 'Year $yearHint'),
       );
     }
 
@@ -1131,23 +1150,63 @@ class AiLedgerFactEngine {
       return (
         start: start,
         end: end,
-        label: '$safeDays ngày gần nhất',
+        label: AiCopilotL10n.current.t(
+          '$safeDays ngày gần nhất',
+          'Last $safeDays days',
+        ),
       );
     }
 
     return null;
   }
 
+  static const Map<String, int> _englishMonthNames = {
+    'january': 1,
+    'jan': 1,
+    'february': 2,
+    'feb': 2,
+    'march': 3,
+    'mar': 3,
+    'april': 4,
+    'apr': 4,
+    'may': 5,
+    'june': 6,
+    'jun': 6,
+    'july': 7,
+    'jul': 7,
+    'august': 8,
+    'aug': 8,
+    'september': 9,
+    'sep': 9,
+    'sept': 9,
+    'october': 10,
+    'oct': 10,
+    'november': 11,
+    'nov': 11,
+    'december': 12,
+    'dec': 12,
+  };
+
   static ({DateTime start, DateTime end, String label})? extractPeriodFromQuestion(
     String question,
     DateTime currentNow,
   ) {
+    final l = AiCopilotL10n.current;
     final lower = question.toLowerCase().trim();
     if (lower.isEmpty) return null;
 
-    if (lower.contains('tháng trước') || lower.contains('thang truoc')) {
+    if (lower.contains('tháng trước') ||
+        lower.contains('thang truoc') ||
+        lower.contains('last month') ||
+        lower.contains('previous month')) {
       final prev = DateTime(currentNow.year, currentNow.month - 1, 1);
       return _monthRange(prev.year, prev.month);
+    }
+
+    if (lower.contains('tháng này') ||
+        lower.contains('thang nay') ||
+        lower.contains('this month')) {
+      return _monthRange(currentNow.year, currentNow.month);
     }
 
     final myMatch = RegExp(
@@ -1170,6 +1229,20 @@ class AiLedgerFactEngine {
       }
     }
 
+    final enMonthMatch = RegExp(
+      r'\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\b(?:\s+(20\d{2}))?',
+    ).firstMatch(lower);
+    if (enMonthMatch != null) {
+      final m = _englishMonthNames[enMonthMatch.group(1)!];
+      if (m != null) {
+        final yStr = enMonthMatch.group(2);
+        final y = yStr != null
+            ? (int.tryParse(yStr) ?? currentNow.year)
+            : (m > currentNow.month ? currentNow.year - 1 : currentNow.year);
+        return _monthRange(y, m);
+      }
+    }
+
     final mOnly = RegExp(r'(?:tháng|thang)\s+(\d{1,2})\b').firstMatch(lower);
     if (mOnly != null) {
       final m = int.tryParse(mOnly.group(1)!);
@@ -1179,23 +1252,36 @@ class AiLedgerFactEngine {
       }
     }
 
-    if (lower.contains('năm ngoái') || lower.contains('nam ngoai')) {
+    if (lower.contains('this year') ||
+        lower.contains('năm nay') ||
+        lower.contains('nam nay')) {
+      final y = currentNow.year;
+      return (
+        start: DateTime(y, 1, 1),
+        end: DateTime(y, 12, 31, 23, 59, 59, 999),
+        label: l.t('Năm $y', 'Year $y'),
+      );
+    }
+
+    if (lower.contains('năm ngoái') ||
+        lower.contains('nam ngoai') ||
+        lower.contains('last year')) {
       final y = currentNow.year - 1;
       return (
         start: DateTime(y, 1, 1),
         end: DateTime(y, 12, 31, 23, 59, 59, 999),
-        label: 'Năm $y',
+        label: l.t('Năm $y', 'Year $y'),
       );
     }
 
-    final yOnly = RegExp(r'(?:năm|nam)\s+(20\d{2})\b').firstMatch(lower);
+    final yOnly = RegExp(r'(?:năm|nam|year)\s+(20\d{2})\b').firstMatch(lower);
     if (yOnly != null) {
       final y = int.tryParse(yOnly.group(1)!);
       if (y != null) {
         return (
           start: DateTime(y, 1, 1),
           end: DateTime(y, 12, 31, 23, 59, 59, 999),
-          label: 'Năm $y',
+          label: l.t('Năm $y', 'Year $y'),
         );
       }
     }
@@ -1245,7 +1331,15 @@ class AiLedgerFactEngine {
 
       case 'get_period_summary':
         if (!hasModule('summary')) {
-          return (data: {'error': 'Module summary bị giới hạn'}, validTxIds: emptyIds);
+          return (
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module summary bị giới hạn',
+                'Summary module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
+          );
         }
         final resolved = resolvePeriodFromArgs(args, currentNow);
         final start =
@@ -1266,8 +1360,13 @@ class AiLedgerFactEngine {
       case 'search_transactions':
         if (!hasModule('transactions')) {
           return (
-            data: {'error': 'Module transactions bị giới hạn'},
-            validTxIds: emptyIds
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module transactions bị giới hạn',
+                'Transactions module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
           );
         }
         final query = (args['query'] ?? '').toString().trim().toLowerCase();
@@ -1329,8 +1428,13 @@ class AiLedgerFactEngine {
       case 'get_category_breakdown':
         if (!hasModule('summary') && !hasModule('transactions')) {
           return (
-            data: {'error': 'Module bị giới hạn'},
-            validTxIds: emptyIds
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module bị giới hạn',
+                'Module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
           );
         }
         final resolved = resolvePeriodFromArgs(args, currentNow);
@@ -1361,8 +1465,13 @@ class AiLedgerFactEngine {
       case 'get_budget_status':
         if (!hasModule('budgets')) {
           return (
-            data: {'error': 'Module budgets bị giới hạn'},
-            validTxIds: emptyIds
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module budgets bị giới hạn',
+                'Budgets module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
           );
         }
         final brief = await buildDailyBriefFacts(
@@ -1377,8 +1486,13 @@ class AiLedgerFactEngine {
       case 'get_wallet_balances':
         if (!hasModule('wallets')) {
           return (
-            data: {'error': 'Module wallets bị giới hạn'},
-            validTxIds: emptyIds
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module wallets bị giới hạn',
+                'Wallets module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
           );
         }
         final walletSet = (scopedWalletPks != null && scopedWalletPks.isNotEmpty)
@@ -1406,8 +1520,13 @@ class AiLedgerFactEngine {
       case 'get_upcoming_bills':
         if (!hasModule('upcoming')) {
           return (
-            data: {'error': 'Module upcoming bị giới hạn'},
-            validTxIds: emptyIds
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module upcoming bị giới hạn',
+                'Upcoming bills module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
           );
         }
         final daysAhead = ((args['days'] as num?)?.toInt() ?? 30).clamp(1, 90);
@@ -1427,7 +1546,8 @@ class AiLedgerFactEngine {
             'txId': t.transactionPk,
             'name': t.name.isNotEmpty
                 ? t.name
-                : (catMap[t.categoryFk]?.name ?? 'Lịch hẹn'),
+                : (catMap[t.categoryFk]?.name ??
+                    AiCopilotL10n.current.t('Lịch hẹn', 'Scheduled bill')),
             'date': _isoDate(t.dateCreated),
             'amount': _round2(
               t.amount * _safeRatio(allWallets, t.walletFk, resolvedSettings),
@@ -1442,8 +1562,13 @@ class AiLedgerFactEngine {
       case 'get_goals_and_loans':
         if (!hasModule('goals') && !hasModule('loans')) {
           return (
-            data: {'error': 'Module goals/loans bị giới hạn'},
-            validTxIds: emptyIds
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module goals/loans bị giới hạn',
+                'Goals/loans module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
           );
         }
         final pf = await buildPortfolioAndGoalsFacts(
@@ -1467,8 +1592,13 @@ class AiLedgerFactEngine {
       case 'get_stock_portfolio':
         if (!hasModule('stocks')) {
           return (
-            data: {'error': 'Module stocks bị giới hạn'},
-            validTxIds: emptyIds
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module stocks bị giới hạn',
+                'Stocks module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
           );
         }
         final pf = await buildPortfolioAndGoalsFacts(
@@ -1484,8 +1614,13 @@ class AiLedgerFactEngine {
 
       default:
         return (
-          data: {'error': 'Tool không được hỗ trợ: $toolName'},
-          validTxIds: emptyIds
+          data: {
+            'error': AiCopilotL10n.current.t(
+              'Tool không được hỗ trợ: $toolName',
+              'Unsupported tool: $toolName',
+            ),
+          },
+          validTxIds: emptyIds,
         );
     }
   }

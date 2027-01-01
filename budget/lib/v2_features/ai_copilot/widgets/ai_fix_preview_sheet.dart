@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_fix_proposal_executor.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
@@ -21,6 +22,7 @@ class AiFixPreviewSheet extends StatelessWidget {
     required FinanceDatabase db,
     required AiFixProposal proposal,
   }) async {
+    final l = AiCopilotL10n.of(context);
     AiFixPreviewData preview;
     try {
       preview = await AiFixProposalExecutor(db).buildPreview(proposal);
@@ -28,9 +30,9 @@ class AiFixPreviewSheet extends StatelessWidget {
       preview = AiFixPreviewData(
         title: proposal.title,
         subtitle: proposal.description,
-        beforeLabel: 'Cũ',
-        beforeValue: 'Trạng thái hiện tại',
-        afterLabel: 'Mới',
+        beforeLabel: l.t('Cũ', 'Before'),
+        beforeValue: l.t('Trạng thái hiện tại', 'Current state'),
+        afterLabel: l.t('Mới', 'After'),
         afterValue: proposal.title,
       );
     }
@@ -54,6 +56,7 @@ class AiFixPreviewSheet extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final p = AiCopilotPalette.of(context);
+          final l = AiCopilotL10n.of(context);
           return SafeArea(
             top: false,
             child: Padding(
@@ -153,7 +156,7 @@ class AiFixPreviewSheet extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text('Hủy'),
+                    child: Text(l.t('Hủy', 'Cancel')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -166,7 +169,7 @@ class AiFixPreviewSheet extends StatelessWidget {
                           )
                         : null,
                     onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('Xác nhận'),
+                    child: Text(l.t('Xác nhận', 'Confirm')),
                   ),
                 ),
               ],
