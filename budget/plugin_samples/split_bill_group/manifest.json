@@ -1,16 +1,20 @@
 {
   "id": "split-bill-group",
   "name": "Chia tiền & Quỹ nhóm",
-  "version": "1.0.1",
-  "description": "Chia hóa đơn đi ăn và quyết toán chuyến đi nhiều người chi.",
+  "version": "1.1.0",
+  "description": "Quét bill, chia hóa đơn, tạo VietQR và quyết toán chuyến đi.",
   "entry": "index.html",
   "permissions": [
     "storage.own",
     "theme.read",
+    "network.public",
+    "ocr.receipt.read",
     "ledger.summary.read",
     "ledger.draft.create",
     "ai.invoke"
   ],
-  "networkDomains": [],
+  "networkDomains": [
+    "img.vietqr.io"
+  ],
   "author": "EZWallet"
 }

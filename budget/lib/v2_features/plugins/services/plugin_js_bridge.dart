@@ -33,6 +33,7 @@ class PluginJsBridge {
     int duplicateCount,
   )? batchProposalConfirmer;
   final void Function(int insertedCount)? onBatchQueued;
+  final Future<Map<String, dynamic>?> Function()? receiptOcrScanner;
 
   PluginJsBridge({
     required this.pluginId,
@@ -50,6 +51,7 @@ class PluginJsBridge {
     this.singleProposalConfirmer,
     this.batchProposalConfirmer,
     this.onBatchQueued,
+    this.receiptOcrScanner,
   }) : permissions = Set.unmodifiable(permissions);
 
   bool get _hasLedgerReadPerm =>
@@ -205,6 +207,55 @@ class PluginJsBridge {
           }
           final response = await networkProxy!.get(url);
           return _okReply(id, response);
+
+        case 'http.getImageDataUrl':
+          if (_violatesAntiExfiltration) {
+            return _errorReply(
+              id,
+              'ANTI_EXFILTRATION_BLOCKED',
+              'Plugin chưa ký chính thức không được kết hợp truy cập mạng và đọc sổ tài chính.',
+            );
+          }
+          if (!isOfficialSigned) {
+            return _errorReply(
+              id,
+              'PERMISSION_DENIED',
+              'Chỉ plugin chính thức đã ký mới dùng được http.getImageDataUrl.',
+            );
+          }
+          if (!permissions.contains('network.public') || networkProxy == null) {
+            return _errorReply(
+              id,
+              'PERMISSION_DENIED',
+              'Plugin không có quyền truy cập mạng công khai (network.public).',
+            );
+          }
+          final imgUrl = params['url'];
+          if (imgUrl is! String) {
+            return _errorReply(
+              id,
+              'INVALID_PARAMS',
+              'http.getImageDataUrl requires string url.',
+            );
+          }
+          final imgRes = await networkProxy!.getImageDataUrl(imgUrl);
+          return _okReply(id, imgRes);
+
+        case 'ocr.scanReceiptItems':
+          if (!isOfficialSigned ||
+              !permissions.contains('ocr.receipt.read') ||
+              receiptOcrScanner == null) {
+            return _errorReply(
+              id,
+              'PERMISSION_DENIED',
+              'Missing official permission: ocr.receipt.read',
+            );
+          }
+          final scanned = await receiptOcrScanner!();
+          if (scanned == null) {
+            return _okReply(id, {'cancelled': true, 'items': const []});
+          }
+          return _okReply(id, {'cancelled': false, ...scanned});
 
         case 'ledger.summary.get':
           final guard = _guardLedgerRead(id, 'ledger.summary.read');

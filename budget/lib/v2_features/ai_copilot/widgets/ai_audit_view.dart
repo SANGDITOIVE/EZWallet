@@ -6,9 +6,11 @@ import 'package:budget/pages/transactionsSearchPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_reconciliation_engine.dart';
+import 'package:budget/v2_features/ai_copilot/engines/ai_subscription_audit_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_context_export_service.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
@@ -39,6 +41,7 @@ class _AiAuditViewState extends State<AiAuditView> {
   bool _scanning = false;
   bool _aiReviewing = false;
   AuditReport? _report;
+  SubscriptionAuditReport? _subReport;
   AiNarrativeResponse? _aiReview;
 
   List<TransactionWallet> _wallets = const [];
@@ -137,7 +140,17 @@ class _AiAuditViewState extends State<AiAuditView> {
         aw,
         lookbackDays: _lookbackDays,
       );
-      if (mounted) setState(() => _report = report);
+      final subReport = await AiSubscriptionAuditEngine.audit(
+        database,
+        aw,
+        lookbackDays: 180,
+      );
+      if (mounted) {
+        setState(() {
+          _report = report;
+          _subReport = subReport;
+        });
+      }
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -170,7 +183,17 @@ class _AiAuditViewState extends State<AiAuditView> {
         aw,
         lookbackDays: _lookbackDays,
       );
-      if (mounted) setState(() => _report = report);
+      final subReport = await AiSubscriptionAuditEngine.audit(
+        database,
+        aw,
+        lookbackDays: 180,
+      );
+      if (mounted) {
+        setState(() {
+          _report = report;
+          _subReport = subReport;
+        });
+      }
       final agent =
           await AiCopilotStorageRepository(database).getAgent('tx_auditor');
       final res = await AiCopilotOrchestrator(
@@ -1084,6 +1107,10 @@ class _AiAuditViewState extends State<AiAuditView> {
       FilledButton.tonalIcon(
         key: const Key('data_scan_find_issues_button'),
         style: FilledButton.styleFrom(
+          backgroundColor: p.pillSelectedBg,
+          foregroundColor: p.pillSelectedFg,
+          disabledBackgroundColor: p.pillSelectedBg.withOpacity(0.5),
+          disabledForegroundColor: p.pillSelectedFg.withOpacity(0.7),
           minimumSize: const Size.fromHeight(42),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -1097,18 +1124,17 @@ class _AiAuditViewState extends State<AiAuditView> {
                 height: 15,
                 child: CircularProgressIndicator(
                   strokeWidth: 1.8,
-                  color: p.textPrimary,
+                  color: p.pillSelectedFg,
                 ),
               )
-            : Icon(Icons.manage_search_rounded, size: 18, color: p.textPrimary),
+            : const Icon(Icons.manage_search_rounded, size: 18),
         label: Text(
           _aiReviewing
               ? l.t('Đang quét bằng AI...', 'Scanning with AI...')
               : l.t('Quét & Tìm các vấn đề', 'Scan & Find issues'),
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: p.textPrimary,
           ),
         ),
       ),
@@ -1120,6 +1146,34 @@ class _AiAuditViewState extends State<AiAuditView> {
           onRetry: _askAiAuditReview,
         ),
       ],
+      if (_subReport != null) ...[
+        const SizedBox(height: 10),
+        _buildSubscriptionAuditCard(p, l, _subReport!),
+      ],
+      const SizedBox(height: 8),
+      OutlinedButton.icon(
+        key: const Key('export_ai_context_button'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(40),
+          side: BorderSide(color: p.border, width: 0.75),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        onPressed: () => AiContextExportService.showExportSheet(
+          context,
+          db: database,
+        ),
+        icon: Icon(Icons.file_upload_outlined, size: 17, color: p.textPrimary),
+        label: Text(
+          l.t('Xuất dữ liệu cho AI', 'Export AI context'),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: p.textPrimary,
+          ),
+        ),
+      ),
       const SizedBox(height: 10),
       if (_scanning)
         const Padding(
@@ -1189,6 +1243,350 @@ class _AiAuditViewState extends State<AiAuditView> {
             for (final f in grouped[type]!) _buildFindingRow(p, l, f),
           ],
     ];
+  }
+
+  Widget _buildSubscriptionAuditCard(
+    AiCopilotPalette p,
+    AiCopilotL10n l,
+    SubscriptionAuditReport sub,
+  ) {
+    final issueCount = sub.findings.length;
+    return InkWell(
+      key: const Key('subscription_audit_card'),
+      borderRadius: BorderRadius.circular(p.cardRadius),
+      onTap: () => _openSubscriptionAuditSheet(sub),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: p.surfaceElevated,
+          borderRadius: BorderRadius.circular(p.cardRadius),
+          border: Border.all(color: p.border, width: 0.75),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.autorenew_rounded,
+              size: 18,
+              color: issueCount > 0 ? p.warning : p.income,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l.t('Rà soát gói định kỳ', 'Subscription Audit'),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    l.t(
+                      '${formatAiMoney(sub.monthlyBurn)}/tháng · ${formatAiMoney(sub.annualizedBurn)}/năm',
+                      '${formatAiMoney(sub.monthlyBurn)}/mo · ${formatAiMoney(sub.annualizedBurn)}/yr',
+                    ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: p.textSecondary,
+                      fontFeatures: kAiTabularNums,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (issueCount > 0) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: p.warningSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$issueCount',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.warning,
+                    fontFeatures: kAiTabularNums,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Icon(Icons.chevron_right_rounded, size: 18, color: p.textSecondary),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSubscriptionAuditSheet(SubscriptionAuditReport sub) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => AiCopilotThemeScope(
+        child: Builder(
+          builder: (ctx) {
+            final sp = AiCopilotPalette.of(ctx);
+            final sl = AiCopilotL10n.of(ctx);
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.72,
+              maxChildSize: 0.92,
+              minChildSize: 0.4,
+              builder: (_, scrollCtrl) => ListView(
+                controller: scrollCtrl,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                children: [
+                  Text(
+                    sl.t('Rà soát gói định kỳ', 'Subscription Audit'),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: sp.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    sl.t(
+                      'Ước tính ${formatAiMoney(sub.monthlyBurn)}/tháng (${formatAiMoney(sub.annualizedBurn)}/năm) trong ${sub.lookbackDays} ngày qua.',
+                      'Est. ${formatAiMoney(sub.monthlyBurn)}/mo (${formatAiMoney(sub.annualizedBurn)}/yr) across the last ${sub.lookbackDays} days.',
+                    ),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: sp.textSecondary,
+                      fontFeatures: kAiTabularNums,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (sub.findings.isEmpty && sub.tracked.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Center(
+                        child: Text(
+                          sl.t(
+                            'Chưa phát hiện gói đăng ký định kỳ nào.',
+                            'No recurring subscriptions detected.',
+                          ),
+                          style: TextStyle(fontSize: 13, color: sp.textSecondary),
+                        ),
+                      ),
+                    ),
+                  if (sub.findings.isNotEmpty) ...[
+                    Text(
+                      sl.t('Cần chú ý (${sub.findings.length})', 'Flagged (${sub.findings.length})'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: sp.warning,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final f in sub.findings) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: sp.border, width: 0.75),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    f.serviceName,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: sp.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${formatAiMoney(f.monthlyEquivalent)}/${sl.t('th', 'mo')}',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: sp.expense,
+                                    fontFeatures: kAiTabularNums,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              f.reason(sl),
+                              style: TextStyle(fontSize: 12, color: sp.textSecondary),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () => _showCancelGuideSheet(
+                                    f.serviceName,
+                                    f.cancelGuideKey,
+                                  ),
+                                  icon: const Icon(Icons.menu_book_outlined, size: 15),
+                                  label: Text(sl.t('Cách hủy', 'How to cancel')),
+                                ),
+                                const SizedBox(width: 8),
+                                OutlinedButton.icon(
+                                  onPressed: () async {
+                                    final ok = await AiSubscriptionAuditEngine
+                                        .scheduleCancelReminder(
+                                      serviceName: f.serviceName,
+                                      isVi: sl.isVi,
+                                    );
+                                    if (!ctx.mounted) return;
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          ok
+                                              ? sl.t(
+                                                  'Đã đặt nhắc hủy sau 3 ngày.',
+                                                  'Reminder set for 3 days from now.',
+                                                )
+                                              : sl.t(
+                                                  'Chưa hỗ trợ đặt nhắc trên thiết bị này.',
+                                                  'Reminders are unavailable on this device.',
+                                                ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(Icons.notifications_none_rounded, size: 15),
+                                  label: Text(sl.t('Nhắc sau 3 ngày', 'Remind in 3d')),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                  if (sub.tracked.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      sl.t('Đang theo dõi (${sub.tracked.length})', 'Tracked (${sub.tracked.length})'),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: sp.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    for (final t in sub.tracked)
+                      Container(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: sp.border, width: 0.75),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    t.name,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: sp.textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${formatAiMoney(t.annualizedCost)}/${sl.t('năm', 'yr')}',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: sp.textSecondary,
+                                      fontFeatures: kAiTabularNums,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  _showCancelGuideSheet(t.name, t.cancelGuideKey),
+                              child: Text(sl.t('Cách hủy', 'Cancel')),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showCancelGuideSheet(String name, String guideKey) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => AiCopilotThemeScope(
+        child: Builder(
+          builder: (ctx) {
+            final sp = AiCopilotPalette.of(ctx);
+            final sl = AiCopilotL10n.of(ctx);
+            final guide = AiSubscriptionAuditEngine.getCancelGuide(
+              guideKey,
+              isVi: sl.isVi,
+            );
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    guide.title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: sp.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    name,
+                    style: TextStyle(fontSize: 12.5, color: sp.textSecondary),
+                  ),
+                  const SizedBox(height: 12),
+                  for (var i = 0; i < guide.steps.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        '${i + 1}. ${guide.steps[i]}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: sp.textPrimary,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   List<Widget> _buildReconcileMode(AiCopilotPalette p, AiCopilotL10n l) {

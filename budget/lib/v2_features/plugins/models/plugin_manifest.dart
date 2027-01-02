@@ -65,6 +65,7 @@ class PluginManifest {
     'ledger.transactions.read',
     'ledger.draft.create',
     'ai.invoke',
+    'ocr.receipt.read',
     'location.foreground',
     'location.session',
     'location.background',
@@ -113,7 +114,10 @@ class PluginManifest {
       permissions.contains('location.session') ||
       permissions.contains('location.background');
 
-  bool get requiresOfficialSignature => isFeatureModule || hasLocationAccess;
+  bool get hasOcrReceiptAccess => permissions.contains('ocr.receipt.read');
+
+  bool get requiresOfficialSignature =>
+      isFeatureModule || hasLocationAccess || hasOcrReceiptAccess;
 
   bool get hasNetworkAccess =>
       permissions.contains('network.public') && networkDomains.isNotEmpty;

@@ -208,6 +208,29 @@
       stroke-width: 2;
       fill: none;
     }
+    .qr-box {
+      display: grid;
+      place-items: center;
+      min-height: 220px;
+      border-radius: 14px;
+      border: 0.75px solid var(--ez-border);
+      background: var(--ez-bg-elevated);
+      padding: 12px;
+      overflow: hidden;
+    }
+    .qr-img {
+      width: 220px;
+      max-width: 100%;
+      height: auto;
+      border-radius: 10px;
+      display: block;
+    }
+    .qr-fallback {
+      text-align: center;
+      color: var(--ez-text-2);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         transition: none !important;
@@ -276,10 +299,13 @@
       <section class="ez-card stack-sm">
         <div class="row-between">
           <span style="font-size:14px;font-weight:700">Món trong hóa đơn</span>
-          <button type="button" class="ez-btn ez-btn-primary" id="btnOpenAddItem" style="min-height:34px;padding:0 12px;font-size:12.5px">Thêm món</button>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="ez-btn" id="btnScanReceipt" style="min-height:34px;padding:0 10px;font-size:12.5px">Quét bill</button>
+            <button type="button" class="ez-btn ez-btn-primary" id="btnOpenAddItem" style="min-height:34px;padding:0 12px;font-size:12.5px">Thêm món</button>
+          </div>
         </div>
         <div id="billItemsWrap" class="ez-list"></div>
-        <div class="grid-3" style="margin-top:4px">
+        <div class="grid-2" style="margin-top:4px">
           <div>
             <label class="label-sm" for="billTaxInput">VAT (%)</label>
             <input type="number" inputmode="decimal" min="0" max="50" step="0.5" class="ez-input ez-num" id="billTaxInput" />
@@ -287,6 +313,12 @@
           <div>
             <label class="label-sm" for="billTipInput">Tip (%)</label>
             <input type="number" inputmode="decimal" min="0" max="50" step="0.5" class="ez-input ez-num" id="billTipInput" />
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:4px">
+          <div>
+            <label class="label-sm" for="billShipInput">Phí ship (đ)</label>
+            <input type="number" inputmode="numeric" min="0" step="1000" class="ez-input ez-num" id="billShipInput" placeholder="0" />
           </div>
           <div>
             <label class="label-sm" for="billRoundSelect">Làm tròn</label>
@@ -301,7 +333,10 @@
       </section>
 
       <section class="stack-sm">
-        <div class="ez-section-title">Phần cần trả</div>
+        <div class="row-between">
+          <div class="ez-section-title" style="margin:0">Phần cần trả</div>
+          <button type="button" class="ez-btn ez-btn-ghost" id="btnOpenBankSettings" style="min-height:28px;font-size:12px">TK nhận tiền</button>
+        </div>
         <div class="ez-list" id="billSummaryWrap"></div>
         <div class="tx-btn-row" id="billLedgerActions">
           <button type="button" class="ez-btn ez-btn-primary" id="btnRecordMyShare">Ghi phần của tôi</button>
@@ -445,6 +480,76 @@
     </div>
   </div>
 
+  <!-- Modal cấu hình tài khoản VietQR -->
+  <div class="ez-modal-backdrop" id="bankModal" role="dialog" aria-modal="true" aria-labelledby="bankModalTitle">
+    <div class="ez-modal stack-md">
+      <div class="row-between">
+        <h2 id="bankModalTitle" style="margin:0;font-size:16.5px;font-weight:700">Tài khoản nhận VietQR</h2>
+        <button type="button" class="ez-btn ez-btn-ghost" data-close="bankModal">Đóng</button>
+      </div>
+      <div class="stack-sm">
+        <div>
+          <label class="label-sm" for="bankCodeInput">Ngân hàng</label>
+          <select class="ez-input" id="bankCodeInput">
+            <option value="VCB">Vietcombank (VCB)</option>
+            <option value="TCB">Techcombank (TCB)</option>
+            <option value="MB">MB Bank (MB)</option>
+            <option value="ACB">ACB</option>
+            <option value="BIDV">BIDV</option>
+            <option value="ICB">VietinBank (ICB)</option>
+            <option value="TPB">TPBank (TPB)</option>
+            <option value="VPB">VPBank (VPB)</option>
+            <option value="STB">Sacombank (STB)</option>
+            <option value="VIB">VIB</option>
+          </select>
+        </div>
+        <div>
+          <label class="label-sm" for="bankAccountInput">Số tài khoản</label>
+          <input type="text" inputmode="numeric" class="ez-input ez-num" id="bankAccountInput" maxlength="24" placeholder="0123456789" />
+        </div>
+        <div>
+          <label class="label-sm" for="bankHolderInput">Tên chủ tài khoản</label>
+          <input type="text" class="ez-input" id="bankHolderInput" maxlength="60" placeholder="NGUYEN VAN A" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <button type="button" class="ez-btn" data-close="bankModal">Hủy</button>
+        <button type="button" class="ez-btn ez-btn-primary" id="btnSaveBank">Lưu TK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal hiển thị mã VietQR -->
+  <div class="ez-modal-backdrop" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="ez-modal stack-md">
+      <div class="row-between">
+        <h2 id="qrModalTitle" style="margin:0;font-size:16.5px;font-weight:700">Chuyển khoản VietQR</h2>
+        <button type="button" class="ez-btn ez-btn-ghost" data-close="qrModal">Đóng</button>
+      </div>
+      <div class="qr-box" id="qrBox">
+        <div class="qr-fallback" id="qrStatus">Đang tạo mã QR...</div>
+      </div>
+      <div class="ez-list" style="margin:0">
+        <div class="result-row">
+          <span class="ez-subtle" style="font-size:12.5px">Số tiền</span>
+          <strong class="ez-num" id="qrAmountText">0 đ</strong>
+        </div>
+        <div class="result-row">
+          <span class="ez-subtle" style="font-size:12.5px">Ngân hàng / STK</span>
+          <strong class="ez-num" id="qrAccountText">—</strong>
+        </div>
+        <div class="result-row">
+          <span class="ez-subtle" style="font-size:12.5px">Nội dung CK</span>
+          <strong id="qrMemoText" style="text-align:right;font-size:12.5px">—</strong>
+        </div>
+      </div>
+      <div class="grid-2">
+        <button type="button" class="ez-btn" id="btnCopyQrAccount">Chép STK</button>
+        <button type="button" class="ez-btn ez-btn-primary" id="btnCopyQrMemo">Chép nội dung</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -469,7 +574,13 @@
             items: [],
             taxPct: 0,
             tipPct: 0,
+            shipping: 0,
             roundTo: 1000
+          },
+          bank: {
+            code: 'VCB',
+            account: '',
+            holder: ''
           },
           trips: [
             {
@@ -572,10 +683,16 @@
           validIds.forEach(function (mid) { rawShare[mid] += part; });
         });
 
-        var mult = 1 + ((Number(b.taxPct) || 0) + (Number(b.tipPct) || 0)) / 100;
-        var grandTotal = subtotal * mult;
+        var taxTipMult = 1 + ((Number(b.taxPct) || 0) + (Number(b.tipPct) || 0)) / 100;
+        var shipping = Math.max(0, Number(b.shipping) || 0);
+        var grandTotal = subtotal * taxTipMult + shipping;
+        var memberCount = b.members.length || 1;
         var shares = b.members.map(function (m) {
-          var exact = (rawShare[m.id] || 0) * mult;
+          var itemPart = rawShare[m.id] || 0;
+          var shipPart = subtotal > 0
+            ? shipping * (itemPart / subtotal)
+            : (shipping / memberCount);
+          var exact = itemPart * taxTipMult + shipPart;
           return {
             member: m,
             exact: exact,
@@ -668,6 +785,7 @@
         document.getElementById('billMemberCount').textContent = state.bill.members.length + ' người';
         document.getElementById('billTaxInput').value = state.bill.taxPct || '';
         document.getElementById('billTipInput').value = state.bill.tipPct || '';
+        document.getElementById('billShipInput').value = state.bill.shipping || '';
         document.getElementById('billRoundSelect').value = String(state.bill.roundTo || 1000);
 
         var mw = document.getElementById('billMembersWrap');
@@ -715,11 +833,16 @@
         } else {
           sw.innerHTML = calc.shares.map(function (s) {
             return '<div class="result-row">' +
-              '<div style="display:flex;align-items:center;gap:8px">' +
+              '<div style="display:flex;align-items:center;gap:8px;min-width:0">' +
               '<span style="font-weight:600;color:var(--ez-text)">' + escapeHtml(s.member.name) + '</span>' +
               (s.member.isMe ? '<span class="ez-badge ez-badge-muted">Tôi</span>' : '') +
               '</div>' +
+              '<div style="display:flex;align-items:center;gap:8px">' +
               '<div class="ez-num" style="font-size:15px;font-weight:700;color:var(--ez-text)">' + fmtVnd(s.rounded) + '</div>' +
+              ((!s.member.isMe && s.rounded > 0)
+                ? '<button type="button" class="ez-btn" data-qr-member="' + escapeHtml(s.member.id) + '" style="min-height:30px;padding:0 10px;font-size:12px">QR</button>'
+                : '') +
+              '</div>' +
               '</div>';
           }).join('');
         }
@@ -872,11 +995,12 @@
         }
       });
 
-      // Tax/tip/round
-      ['billTaxInput', 'billTipInput'].forEach(function (id) {
+      // Tax/tip/ship/round
+      ['billTaxInput', 'billTipInput', 'billShipInput'].forEach(function (id) {
         document.getElementById(id).addEventListener('input', function () {
           state.bill.taxPct = Math.max(0, Math.min(50, Number(document.getElementById('billTaxInput').value) || 0));
           state.bill.tipPct = Math.max(0, Math.min(50, Number(document.getElementById('billTipInput').value) || 0));
+          state.bill.shipping = Math.max(0, Number(document.getElementById('billShipInput').value) || 0);
           renderBill();
           saveState();
         });
@@ -973,9 +1097,130 @@
         state.bill.items = [];
         state.bill.taxPct = 0;
         state.bill.tipPct = 0;
+        state.bill.shipping = 0;
         renderBill();
         saveState();
         showToast('Đã làm mới danh sách món');
+      });
+
+      // Receipt OCR scan via host bridge
+      document.getElementById('btnScanReceipt').addEventListener('click', async function () {
+        var btn = document.getElementById('btnScanReceipt');
+        btn.disabled = true;
+        btn.textContent = 'Đang quét...';
+        try {
+          var res = await invoke('ocr.scanReceiptItems', {});
+          if (res && res.cancelled) return;
+          var items = (res && Array.isArray(res.items)) ? res.items : [];
+          var allIds = state.bill.members.map(function (m) { return m.id; });
+          var added = 0;
+          items.forEach(function (it) {
+            var price = Math.max(0, Math.round(Number(it && (it.price || it.amount)) || 0));
+            var qty = Math.max(1, Number(it && it.qty) || 1);
+            var nm = String((it && it.name) || '').trim();
+            if (nm && price > 0) {
+              var label = qty > 1 ? (qty + 'x ' + nm) : nm;
+              state.bill.items.push({ id: uid(), name: label.slice(0, 60), amount: price, memberIds: allIds.slice() });
+              added++;
+            }
+          });
+          var subtotal = state.bill.items.reduce(function (s, x) { return s + (Number(x.amount) || 0); }, 0);
+          if (Number(res && res.shipping) > 0) {
+            state.bill.shipping = Math.round(Number(res.shipping));
+          }
+          if (subtotal > 0 && Number(res && res.tax) > 0) {
+            state.bill.taxPct = Math.min(50, Math.round((Number(res.tax) / subtotal) * 1000) / 10);
+          }
+          if (subtotal > 0 && Number(res && res.tip) > 0) {
+            state.bill.tipPct = Math.min(50, Math.round((Number(res.tip) / subtotal) * 1000) / 10);
+          }
+          renderBill();
+          saveState();
+          showToast(added > 0 ? ('Đã quét ' + added + ' món') : 'Chưa nhận được món, hãy thêm tay');
+        } catch (err) {
+          showToast((err && err.message) || 'Không mở được máy quét');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Quét bill';
+        }
+      });
+
+      // VietQR bank config + modal
+      var lastQrAccount = '';
+      var lastQrMemo = '';
+
+      document.getElementById('btnOpenBankSettings').addEventListener('click', function () {
+        var bk = state.bank || { code: 'VCB', account: '', holder: '' };
+        document.getElementById('bankCodeInput').value = bk.code || 'VCB';
+        document.getElementById('bankAccountInput').value = bk.account || '';
+        document.getElementById('bankHolderInput').value = bk.holder || '';
+        openModal('bankModal');
+      });
+
+      document.getElementById('btnSaveBank').addEventListener('click', function () {
+        var code = document.getElementById('bankCodeInput').value.trim().toUpperCase();
+        var acc = document.getElementById('bankAccountInput').value.replace(/\s+/g, '');
+        var holder = document.getElementById('bankHolderInput').value.trim().toUpperCase();
+        state.bank = { code: code || 'VCB', account: acc, holder: holder };
+        saveState();
+        closeModal('bankModal');
+        showToast('Đã lưu tài khoản VietQR');
+      });
+
+      document.getElementById('billSummaryWrap').addEventListener('click', async function (e) {
+        var btn = e.target.closest('[data-qr-member]');
+        if (!btn) return;
+        var mid = btn.getAttribute('data-qr-member');
+        var calc = computeBillTotals();
+        var share = calc.shares.find(function (s) { return s.member.id === mid; });
+        if (!share || share.rounded <= 0) return;
+
+        var bk = state.bank || {};
+        if (!bk.account) {
+          document.getElementById('bankCodeInput').value = bk.code || 'VCB';
+          document.getElementById('bankAccountInput').value = '';
+          document.getElementById('bankHolderInput').value = bk.holder || '';
+          openModal('bankModal');
+          showToast('Nhập số tài khoản nhận trước khi tạo QR');
+          return;
+        }
+
+        var amt = Math.round(share.rounded);
+        var memo = ('EZWallet ' + share.member.name + ' chia bill').slice(0, 50);
+        lastQrAccount = bk.account;
+        lastQrMemo = memo;
+        document.getElementById('qrModalTitle').textContent = 'VietQR · ' + share.member.name;
+        document.getElementById('qrAmountText').textContent = fmtVnd(amt);
+        document.getElementById('qrAccountText').textContent = (bk.code || 'VCB') + ' · ' + bk.account;
+        document.getElementById('qrMemoText').textContent = memo;
+        var box = document.getElementById('qrBox');
+        box.innerHTML = '<div class="qr-fallback">Đang tải mã VietQR...</div>';
+        openModal('qrModal');
+
+        var qrUrl = 'https://img.vietqr.io/image/' +
+          encodeURIComponent(bk.code || 'VCB') + '-' +
+          encodeURIComponent(bk.account) + '-compact2.png?amount=' +
+          encodeURIComponent(String(amt)) + '&addInfo=' +
+          encodeURIComponent(memo) +
+          (bk.holder ? '&accountName=' + encodeURIComponent(bk.holder) : '');
+
+        try {
+          var imgRes = await invoke('http.getImageDataUrl', { url: qrUrl });
+          if (imgRes && imgRes.dataUrl) {
+            box.innerHTML = '<img class="qr-img" src="' + escapeHtml(imgRes.dataUrl) + '" alt="VietQR" />';
+          } else {
+            throw new Error('NO_DATA_URL');
+          }
+        } catch (_) {
+          box.innerHTML = '<div class="qr-fallback"><strong>Không tải được mã QR (ngoại tuyến)</strong><br/>Chuyển khoản thủ công theo số tài khoản và nội dung bên dưới.</div>';
+        }
+      });
+
+      document.getElementById('btnCopyQrAccount').addEventListener('click', function () {
+        if (lastQrAccount) copyText(lastQrAccount);
+      });
+      document.getElementById('btnCopyQrMemo').addEventListener('click', function () {
+        if (lastQrMemo) copyText(lastQrMemo);
       });
 
       document.getElementById('btnRecordMyShare').addEventListener('click', async function () {
@@ -1234,6 +1479,8 @@
           var saved = await invoke('storage.get', { key: STORAGE_KEY });
           if (saved && saved.value && typeof saved.value === 'object' && saved.value.bill && Array.isArray(saved.value.trips)) {
             state = saved.value;
+            if (typeof state.bill.shipping !== 'number') state.bill.shipping = 0;
+            if (!state.bank || typeof state.bank !== 'object') state.bank = { code: 'VCB', account: '', holder: '' };
           }
         } catch (_) {}
         renderAll();

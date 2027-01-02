@@ -2,7 +2,9 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 
 import {
+  auditSubscriptions,
   computeIdempotencyKey,
+  exportAiContextMarkdown,
   findRecentDuplicate,
   getStockPortfolio,
   getWalletsAndCategories,
@@ -65,6 +67,15 @@ export const GetStockPortfolioShape = {
 
 export const ListPluginsStateShape = {};
 
+export const GetSubscriptionsAuditShape = {
+  lookback_days: z.number().int().min(30).max(365).optional().default(180),
+};
+
+export const ExportAiContextMarkdownShape = {
+  days: z.number().int().min(7).max(365).optional().default(30),
+  hide_notes: z.boolean().optional().default(false),
+};
+
 export const AddExpenseSchema = z.object(AddExpenseShape);
 export const QueryTransactionsSchema = z.object(QueryTransactionsShape);
 export const GetSpendingSummarySchema = z.object(GetSpendingSummaryShape);
@@ -73,6 +84,8 @@ export const GetWalletsAndCategoriesSchema = z.object(GetWalletsAndCategoriesSha
 export const SearchBudgetsSchema = z.object(SearchBudgetsShape);
 export const GetStockPortfolioSchema = z.object(GetStockPortfolioShape);
 export const ListPluginsStateSchema = z.object(ListPluginsStateShape);
+export const GetSubscriptionsAuditSchema = z.object(GetSubscriptionsAuditShape);
+export const ExportAiContextMarkdownSchema = z.object(ExportAiContextMarkdownShape);
 
 export interface FinanceToolHandlers {
   add_expense(rawArgs: unknown): Promise<Record<string, unknown>>;
@@ -83,6 +96,8 @@ export interface FinanceToolHandlers {
   search_budgets(rawArgs: unknown): Promise<Record<string, unknown>>;
   get_stock_portfolio(rawArgs?: unknown): Promise<Record<string, unknown>>;
   list_plugins_state(rawArgs?: unknown): Promise<Record<string, unknown>>;
+  get_subscriptions_audit(rawArgs?: unknown): Promise<Record<string, unknown>>;
+  export_ai_context_markdown(rawArgs?: unknown): Promise<Record<string, unknown>>;
 }
 
 export function createFinanceTools(
@@ -243,6 +258,22 @@ export function createFinanceTools(
       const state = await reader.loadState();
       return listPluginsState(state);
     },
+
+    async get_subscriptions_audit(rawArgs: unknown = {}) {
+      const input = GetSubscriptionsAuditSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return auditSubscriptions(state, { lookbackDays: input.lookback_days }, nowFn());
+    },
+
+    async export_ai_context_markdown(rawArgs: unknown = {}) {
+      const input = ExportAiContextMarkdownSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return exportAiContextMarkdown(
+        state,
+        { days: input.days, hideNotes: input.hide_notes },
+        nowFn()
+      );
+    },
   };
 }
 
@@ -342,5 +373,27 @@ export function registerFinanceTools(
     },
     async (args) =>
       asCompactTextResult(await handlers.list_plugins_state(args))
+  );
+
+  server.registerTool(
+    'get_subscriptions_audit',
+    {
+      description:
+        'Audit recurring subscriptions (cadence, monthly/annualized burn, >=10% price creep) in compact <1.5KB JSON.',
+      inputSchema: GetSubscriptionsAuditSchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.get_subscriptions_audit(args))
+  );
+
+  server.registerTool(
+    'export_ai_context_markdown',
+    {
+      description:
+        'Export a compact (<1.5KB) Markdown AI context pack with summary, wallets, categories, subscriptions, and recent transactions.',
+      inputSchema: ExportAiContextMarkdownSchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.export_ai_context_markdown(args))
   );
 }

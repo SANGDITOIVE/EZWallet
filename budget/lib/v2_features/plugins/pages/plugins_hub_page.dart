@@ -2269,6 +2269,8 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         return 'Gợi ý tạo giao dịch (chỉ lưu khi bạn đồng ý)';
       case 'ai.invoke':
         return 'Dùng AI từ khóa bạn đã cài (không xem được khóa)';
+      case 'ocr.receipt.read':
+        return 'Mở máy quét hóa đơn để tách món chia tiền';
       case 'location.foreground':
         return 'Lấy vị trí khi đang mở FinaMap (gợi ý địa điểm gần bạn)';
       case 'location.session':

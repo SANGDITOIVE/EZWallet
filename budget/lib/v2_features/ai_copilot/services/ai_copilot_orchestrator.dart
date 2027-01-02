@@ -14,6 +14,7 @@ import 'package:budget/v2_features/ai_copilot/engines/ai_reconciliation_engine.d
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -1067,6 +1068,7 @@ class AiCopilotOrchestrator {
         '- get_category_breakdown: {"start":"YYYY-MM-DD","end":"YYYY-MM-DD","month":"YYYY-MM","isIncome":false}\n'
         '- search_transactions: {"query":"...","start":"YYYY-MM-DD","end":"YYYY-MM-DD","limit":15}\n'
         '- get_audit_findings: {"lookbackDays":30}\n'
+        '- get_subscription_audit: {"lookbackDays":180}\n'
         '- get_categories: {}\n'
         '- get_budgets: {}\n'
         '- get_available_months: {}\n'
@@ -1368,10 +1370,11 @@ class AiCopilotOrchestrator {
   }) async {
     final l = AiCopilotL10n.current;
     final currentNow = _nowProvider();
+    final profile = await AiCopilotStorageRepository(db).getProfile();
     final facts = await AiLedgerFactEngine.buildDailyBriefFacts(
       db,
       allWallets,
-      profile: AiFinancialProfile.empty(),
+      profile: profile,
       settings: settings,
       now: currentNow,
     );
@@ -1421,6 +1424,10 @@ class AiCopilotOrchestrator {
 
     final rawSnapshot = <String, dynamic>{
       'brief': facts.toCompactJson(),
+      'hasBudget': facts.hasBudget,
+      'budgetSource': facts.hasBudget ? facts.budgetSourceLabel : 'none',
+      'budgetLimit': facts.budgetLimit,
+      'monthlySpendingCap': profile.monthlySpendingCap,
       'localAuditCount': localReport.findings.length,
       'localAuditTop': localReport.findings
           .take(8)
@@ -1436,9 +1443,11 @@ class AiCopilotOrchestrator {
 
     final tokenSaver = _effectiveTokenSaver(agent);
     final sys = l.isVi
-        ? 'Bạn là trợ lý rà soát tổng thể ứng dụng EZWallet. Hãy quét TOÀN BỘ dữ liệu (hóa đơn quá hạn/sắp tới, đăng ký trùng lặp, nhịp chi tiêu/ngân sách, danh mục chi bất thường, ví, giao dịch gần đây) để tìm ra các vấn đề đáng chú ý ngay cả khi localAuditCount = 0. Chỉ trích dẫn txId có thật. Trả JSON thuần: '
+        ? 'Bạn là trợ lý rà soát tổng thể ứng dụng EZWallet. Hãy quét TOÀN BỘ dữ liệu (hóa đơn quá hạn/sắp tới, đăng ký trùng lặp, nhịp chi tiêu/ngân sách, danh mục chi bất thường, ví, giao dịch gần đây) để tìm ra các vấn đề đáng chú ý ngay cả khi localAuditCount = 0. Chỉ trích dẫn txId có thật. '
+            'QUY TẮC NGÂN SÁCH: Nếu hasBudget = true (kể cả khi budgetSource là chi tối đa mỗi tháng / monthlySpendingCap hoặc ngân sách), TUYỆT ĐỐI KHÔNG được nói "chưa thiết lập ngân sách" hay yêu cầu người dùng tạo ngân sách. Chỉ dựa vào budgetLimit, budgetRemaining và status. Trả JSON thuần: '
             '{"headline":"...","summary":"...","bullets":["...tối đa 6 vấn đề cụ thể"],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}'
-        : 'You are EZWallet\'s app-wide issue scanner. Inspect ALL provided data (overdue/upcoming bills, duplicate subscriptions, spending pace & budgets, unusual categories, wallets, recent transactions) to surface any issues worth attention even when localAuditCount = 0. Cite only real txIds. Return plain JSON in English: '
+        : 'You are EZWallet\'s app-wide issue scanner. Inspect ALL provided data (overdue/upcoming bills, duplicate subscriptions, spending pace & budgets, unusual categories, wallets, recent transactions) to surface any issues worth attention even when localAuditCount = 0. Cite only real txIds. '
+            'BUDGET RULE: When hasBudget = true (including monthlySpendingCap or any active budget), NEVER say "no budget set" or tell the user to create a budget. Base your analysis on budgetLimit, budgetRemaining, and status. Return plain JSON in English: '
             '{"headline":"...","summary":"...","bullets":["...up to 6 concrete issues"],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}';
 
     try {

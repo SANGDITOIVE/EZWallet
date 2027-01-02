@@ -9,10 +9,12 @@ import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
 import 'package:budget/v2_features/finamap/services/finamap_financial_service.dart';
 import 'package:budget/v2_features/finamap/services/finamap_fog_geometry.dart';
+import 'package:budget/v2_features/finamap/services/finamap_geofence_nudge_service.dart';
 import 'package:budget/v2_features/finamap/services/finamap_native_bridge.dart';
 import 'package:budget/v2_features/finamap/services/finamap_pin_icon_renderer.dart';
 import 'package:budget/v2_features/finamap/services/finamap_regions_service.dart';
 import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
+import 'package:budget/v2_features/finamap/services/finamap_stay_detector.dart';
 import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
 import 'package:budget/v2_features/finamap/services/finamap_sync_policy.dart';
 import 'package:budget/v2_features/finamap/services/finamap_vector_map_service.dart';
@@ -21,6 +23,7 @@ import 'package:budget/v2_features/finamap/services/pixel_grid_engine.dart';
 import 'package:budget/v2_features/finamap/services/place_icon_resolver.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_batch_create_sheet.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_batch_link_sheet.dart';
+import 'package:budget/v2_features/finamap/widgets/finamap_bump_review_card.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_drag_pin_sheet.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_explore_tab.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_place_detail_sheet.dart';
@@ -62,6 +65,12 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   static const String _placesSourceId = 'finamap-places-source';
   static const String _placesIconLayerId = 'finamap-places-icon-layer';
   static const String _placesLabelLayerId = 'finamap-places-label-layer';
+  static const String _replayTrailSourceId = 'finamap-replay-trail-source';
+  static const String _replayTrailLayerId = 'finamap-replay-trail-layer';
+  static const String _replayHeadSourceId = 'finamap-replay-head-source';
+  static const String _replayHeadLayerId = 'finamap-replay-head-layer';
+  static const String _reviewPinSourceId = 'finamap-review-pin-source';
+  static const String _reviewPinLayerId = 'finamap-review-pin-layer';
 
   MapLibreMapController? _mapController;
   bool _styleLoaded = false;
@@ -71,7 +80,7 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   PluginThemeSnapshot? _lastTheme;
   late final FinaMapStorageRepository _repo;
 
-  int _tabIndex = 0; // 0: Bản đồ, 1: Địa điểm, 2: Cần duyệt, 3: Khám phá
+  int _tabIndex = 0; // 0: Bản đồ, 1: Địa điểm, 2: Khám phá
   final double _currentZoom = 14.5;
   bool _loading = true;
   bool _reinstalling = false;
@@ -79,16 +88,22 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   bool _autoCenteredOnce = false;
   bool _showReplay = false;
   bool _isReplayPlaying = false;
-  int _replaySpeed = 1;
+  double _replaySpeed = 1.0;
+  int _replayStep = 0;
   int _replayDay = 0;
   int _minDay = 0;
   int _maxDay = 0;
+  bool _isFollowingReplayCamera = true;
+  DateTime? _programmaticCameraUntil;
+  List<FinaMapTrackPoint> _replayWaypoints = const [];
   Timer? _replayTimer;
   Timer? _refreshDebounce;
   bool _handlingSharedLink = false;
   String _placeSearchQuery = '';
   bool _syncDisclosed = true;
   bool _hideAmountsOnMap = false;
+  bool _bumpReviewExpanded = true;
+  int _bumpReviewIndex = 0;
 
   // Live "My Location" state (used for camera recenter & foreground auto-scratch).
   LatLng? _livePosition;
@@ -102,6 +117,8 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   Map<String, PlaceSpendingSummary> _spendingByPlace = const {};
   Map<String, FinaMapPixelCell> _pixels = const {};
   List<FinaMapPendingSuggestion> _pendingHints = const [];
+  List<FinaMapPendingStay> _pendingStays = const [];
+  List<FinaMapTrackPoint> _trackPoints = const [];
   List<FinaMapRegionInfo> _provinces = const [];
   List<FinaMapRegionInfo> _countries = const [];
   Map<String, FinaMapManualRegion> _markedRegions = const {};
@@ -347,6 +364,8 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
   void _animateCameraTo(LatLng target, double zoom) {
     final controller = _mapController;
     if (controller == null) return;
+    _programmaticCameraUntil =
+        DateTime.now().add(const Duration(milliseconds: 1400));
     unawaited(
       controller
           .animateCamera(CameraUpdate.newLatLngZoom(target, zoom))
@@ -406,9 +425,18 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         final buffered = await FinaMapNativeBridge.drainBufferedLocations();
         if (buffered.isNotEmpty) {
           final cells = <FinaMapPixelCell>[];
+          final trackPts = <FinaMapTrackPoint>[];
           final ids = <String>[];
           for (final fix in buffered) {
             if (fix.id.isNotEmpty) ids.add(fix.id);
+            trackPts.add(
+              FinaMapTrackPoint(
+                timestamp: fix.capturedAt.toUtc(),
+                lat: fix.lat,
+                lng: fix.lng,
+                accuracy: fix.accuracyMeters,
+              ),
+            );
             final accepted = PixelGridEngine.acceptFix(
               lat: fix.lat,
               lng: fix.lng,
@@ -419,6 +447,15 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
           }
           if (cells.isNotEmpty) {
             await _repo.appendPixelCells(cells);
+          }
+          if (trackPts.isNotEmpty) {
+            await _repo.appendTrackPoints(trackPts);
+            await FinaMapStayDetector.processFixes(
+              repo: _repo,
+              fixes: trackPts,
+            );
+            final last = trackPts.last;
+            await _checkGeofenceNudge(last.lat, last.lng);
           }
           if (ids.isNotEmpty) {
             await FinaMapNativeBridge.ackBufferedLocations(ids);
@@ -431,16 +468,45 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     await _loadData();
   }
 
+  Future<void> _checkGeofenceNudge(double lat, double lng) async {
+    try {
+      final places = _places.isNotEmpty ? _places : await _repo.listPlaces();
+      final links = _links.isNotEmpty ? _links : await _repo.listAllLinks();
+      final txs = _transactions.isNotEmpty
+          ? _transactions
+          : await database.select(database.transactions).get();
+      await FinaMapGeofenceNudgeService.evaluateAndNotify(
+        lat: lat,
+        lng: lng,
+        places: places,
+        allTransactions: txs,
+        links: links,
+        weeklyRemainingBudget: null,
+        currencySymbol: _primaryCurrency,
+        prefs: sharedPreferences,
+      );
+    } catch (_) {}
+  }
+
   Future<void> _onLiveLocationFix(FinaMapRawFix fix) async {
     if (!FinaMapRuntime.instance.isLocationCaptureAllowed) return;
+    final pt = FinaMapTrackPoint(
+      timestamp: fix.capturedAt.toUtc(),
+      lat: fix.lat,
+      lng: fix.lng,
+      accuracy: fix.accuracyMeters,
+    );
     final accepted = PixelGridEngine.acceptFix(
       lat: fix.lat,
       lng: fix.lng,
       accuracyMeters: fix.accuracyMeters,
       capturedAt: fix.capturedAt.toLocal(),
     );
-    if (accepted == null) return;
-    await _repo.appendPixelCells([accepted]);
+    if (accepted != null) {
+      await _repo.appendPixelCells([accepted]);
+    }
+    await _repo.appendTrackPoints([pt]);
+    unawaited(_checkGeofenceNudge(fix.lat, fix.lng));
     if (fix.id.isNotEmpty) {
       await FinaMapNativeBridge.ackBufferedLocations([fix.id]);
     }
@@ -458,6 +524,8 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
       final catRows = await database.select(database.categories).get();
       final pixels = await _repo.loadAllActivePixels();
       final hints = await _repo.listPendingHints();
+      final pendingStays = await _repo.listPendingStays(pendingOnly: true);
+      final trackPoints = await _repo.loadAllTrackPoints();
       final provinces = await FinaMapRegionsService.loadVnProvinces();
       final countries = await FinaMapRegionsService.loadWorldCountries();
       final manualRegions = await _repo.listManualRegions();
@@ -493,11 +561,17 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         _spendingByPlace = spending;
         _pixels = pixels;
         _pendingHints = hints;
+        _pendingStays = pendingStays;
+        _trackPoints = trackPoints;
         _provinces = provinces;
         _countries = countries;
         _markedRegions = {for (final r in manualRegions) r.regionCode: r};
         _minDay = minDay;
         _maxDay = maxDay;
+        final builtItems = _buildBumpReviewItems(places, hints, pendingStays);
+        if (_bumpReviewIndex >= builtItems.length) {
+          _bumpReviewIndex = builtItems.isEmpty ? 0 : builtItems.length - 1;
+        }
         if (!_showReplay || _replayDay < minDay || _replayDay > maxDay) {
           _replayDay = maxDay;
         }
@@ -571,11 +645,93 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     }
   }
 
+  List<BumpReviewItem> _buildBumpReviewItems(
+    List<FinaMapPlace> places,
+    List<FinaMapPendingSuggestion> hints,
+    List<FinaMapPendingStay> stays,
+  ) {
+    final items = <BumpReviewItem>[];
+    for (final s in stays) {
+      if (!s.isPending) continue;
+      items.add(
+        BumpReviewItem(
+          id: 'stay_${s.stayId}',
+          kind: BumpReviewItemKind.stay,
+          title: '',
+          subtitle: '${s.durationMinutes} phút',
+          lat: s.lat,
+          lng: s.lng,
+          stay: s,
+        ),
+      );
+    }
+    for (final h in hints) {
+      items.add(
+        BumpReviewItem(
+          id: 'hint_${h.pendingId ?? h.suggestionId}',
+          kind: BumpReviewItemKind.hint,
+          title: h.suggestedName,
+          subtitle: h.source == 'notification'
+              ? 'Từ thông báo chi tiêu'
+              : 'Từ ${h.source}',
+          lat: h.lat,
+          lng: h.lng,
+          hint: h,
+        ),
+      );
+    }
+    for (final p in places) {
+      if (!p.hasCoordinates && !p.deleted) {
+        items.add(
+          BumpReviewItem(
+            id: 'unmapped_${p.placeId}',
+            kind: BumpReviewItemKind.unmappedPlace,
+            title: p.name,
+            subtitle: kReviewUnmappedLabel,
+            unmappedPlace: p,
+          ),
+        );
+      }
+    }
+    return items;
+  }
+
+  List<FinaMapTrackPoint> _buildReplayWaypoints() {
+    if (_trackPoints.length >= 2) {
+      return _trackPoints;
+    }
+    // Fallback for legacy pixel-only days: spatial centroids grouped by day.
+    final byDay = <int, List<FinaMapPixelCell>>{};
+    for (final c in _pixels.values) {
+      byDay.putIfAbsent(c.firstVisitedDay, () => []).add(c);
+    }
+    final sortedDays = byDay.keys.toList()..sort();
+    final out = <FinaMapTrackPoint>[];
+    for (final d in sortedDays) {
+      final list = byDay[d]!;
+      double sLat = 0;
+      double sLng = 0;
+      for (final c in list) {
+        final ll = PixelGridEngine.cellCenterToLatLng(c.x, c.y);
+        sLat += ll.lat;
+        sLng += ll.lng;
+      }
+      out.add(
+        FinaMapTrackPoint(
+          timestamp: PixelGridEngine.dayIndexToLocalDate(d).toUtc(),
+          lat: sLat / list.length,
+          lng: sLng / list.length,
+        ),
+      );
+    }
+    return out;
+  }
+
   void _toggleReplay() {
-    if (_pixels.isEmpty) {
+    if (_pixels.isEmpty && _trackPoints.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Chưa có vùng cào nào để phát lại theo ngày.'),
+          content: Text('Chưa có hành trình nào để phát lại.'),
         ),
       );
       return;
@@ -583,14 +739,26 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     setState(() {
       _showReplay = !_showReplay;
       if (_showReplay) {
-        _replayDay = _minDay;
+        _replayWaypoints = _buildReplayWaypoints();
+        _replayStep = 0;
+        _replayDay = _replayWaypoints.isNotEmpty
+            ? PixelGridEngine.localDayIndex(
+                _replayWaypoints.first.timestamp.toLocal(),
+              )
+            : _minDay;
+        _isFollowingReplayCamera = true;
         _isReplayPlaying = false;
+        if (_replayWaypoints.isNotEmpty) {
+          final first = _replayWaypoints.first;
+          _animateCameraTo(LatLng(first.lat, first.lng), 15.6);
+        }
       } else {
         _isReplayPlaying = false;
         _replayTimer?.cancel();
       }
     });
     unawaited(_syncFogSources());
+    unawaited(_syncReplayOverlaySources());
   }
 
   void _toggleReplayPlay() {
@@ -599,36 +767,80 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
       setState(() => _isReplayPlaying = false);
       return;
     }
-    if (_replayDay >= _maxDay) {
-      _replayDay = _minDay;
+    if (_replayWaypoints.isEmpty) {
+      _replayWaypoints = _buildReplayWaypoints();
     }
+    final maxStep =
+        _replayWaypoints.length <= 1 ? 0 : _replayWaypoints.length - 1;
+    if (_replayStep >= maxStep) {
+      _replayStep = 0;
+    }
+    _isFollowingReplayCamera = true;
     setState(() => _isReplayPlaying = true);
+    _focusReplayStep(_replayStep);
     _scheduleReplayTick();
+  }
+
+  void _focusReplayStep(int step) {
+    if (_replayWaypoints.isEmpty) return;
+    final idx = step.clamp(0, _replayWaypoints.length - 1);
+    final pt = _replayWaypoints[idx];
+    _replayDay = PixelGridEngine.localDayIndex(pt.timestamp.toLocal());
+    if (_isFollowingReplayCamera) {
+      _animateCameraTo(LatLng(pt.lat, pt.lng), 15.8);
+    }
+    unawaited(_syncFogSources());
+    unawaited(_syncReplayOverlaySources());
   }
 
   void _scheduleReplayTick() {
     _replayTimer?.cancel();
-    final intervalMs = (700 / _replaySpeed).round().clamp(80, 700);
+    // ~2s per leg at 1.0x
+    final intervalMs = (2000 / _replaySpeed).round().clamp(300, 4000);
     _replayTimer = Timer.periodic(Duration(milliseconds: intervalMs), (timer) {
       if (!mounted || !_isReplayPlaying) {
         timer.cancel();
         return;
       }
-      if (_replayDay >= _maxDay) {
+      final maxStep =
+          _replayWaypoints.length <= 1 ? 0 : _replayWaypoints.length - 1;
+      if (_replayStep >= maxStep) {
         timer.cancel();
         setState(() => _isReplayPlaying = false);
         return;
       }
-      setState(() => _replayDay++);
-      unawaited(_syncFogSources());
+      setState(() => _replayStep++);
+      _focusReplayStep(_replayStep);
     });
   }
 
   void _cycleReplaySpeed() {
     setState(() {
-      _replaySpeed = _replaySpeed == 1 ? 3 : (_replaySpeed == 3 ? 10 : 1);
+      if (_replaySpeed == 0.5) {
+        _replaySpeed = 1.0;
+      } else if (_replaySpeed == 1.0) {
+        _replaySpeed = 2.0;
+      } else if (_replaySpeed == 2.0) {
+        _replaySpeed = 4.0;
+      } else {
+        _replaySpeed = 0.5;
+      }
     });
     if (_isReplayPlaying) _scheduleReplayTick();
+  }
+
+  String? _nearestPlaceName(double lat, double lng) {
+    FinaMapPlace? best;
+    var bestDist = 140.0;
+    for (final p in _places) {
+      if (!p.hasCoordinates || p.deleted) continue;
+      final d = FinaMapStayDetector.haversineMeters(lat, lng, p.lat!, p.lng!);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = p;
+      }
+    }
+    return best?.name;
   }
 
   Future<void> _openAddPinSheet({
@@ -832,8 +1044,9 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     final runtime = FinaMapRuntime.instance.state.value;
     final topInset = MediaQuery.paddingOf(context).top;
 
-    final unmappedCount = _places.where((p) => !p.hasCoordinates).length;
-    final reviewBadge = unmappedCount + _pendingHints.length;
+    final reviewItems =
+        _buildBumpReviewItems(_places, _pendingHints, _pendingStays);
+    final reviewBadge = reviewItems.length;
 
     return Scaffold(
       backgroundColor: t.bgBase,
@@ -843,11 +1056,10 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
             const Center(child: CircularProgressIndicator())
           else
             IndexedStack(
-              index: _tabIndex,
+              index: _tabIndex.clamp(0, 2),
               children: [
                 _buildMapTab(t, runtime),
                 _buildNonMapWrapper(t, topInset, _buildPlacesTab(t)),
-                _buildNonMapWrapper(t, topInset, _buildReviewTab(t)),
                 _buildNonMapWrapper(
                   t,
                   topInset,
@@ -1253,7 +1465,60 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
         enableInteraction: true,
       );
 
+      // Cinematic Replay glowing polyline trail + current head marker.
+      await controller.addGeoJsonSource(
+        _replayTrailSourceId,
+        _emptyFeatureCollection(),
+      );
+      await controller.addLineLayer(
+        _replayTrailSourceId,
+        _replayTrailLayerId,
+        LineLayerProperties(
+          lineColor: FinaMapVectorMapService.cssHex(t.accent),
+          lineWidth: 4.0,
+          lineOpacity: 0.85,
+          lineCap: 'round',
+          lineJoin: 'round',
+        ),
+        enableInteraction: false,
+      );
+      await controller.addGeoJsonSource(
+        _replayHeadSourceId,
+        _emptyFeatureCollection(),
+      );
+      await controller.addCircleLayer(
+        _replayHeadSourceId,
+        _replayHeadLayerId,
+        CircleLayerProperties(
+          circleRadius: 7.5,
+          circleColor: FinaMapVectorMapService.cssHex(t.accent),
+          circleStrokeColor: FinaMapVectorMapService.cssHex(t.surface),
+          circleStrokeWidth: 2.5,
+        ),
+        enableInteraction: false,
+      );
+
+      // Active Bump review stop highlight pin.
+      await controller.addGeoJsonSource(
+        _reviewPinSourceId,
+        _emptyFeatureCollection(),
+      );
+      await controller.addCircleLayer(
+        _reviewPinSourceId,
+        _reviewPinLayerId,
+        CircleLayerProperties(
+          circleRadius: 10.0,
+          circleColor: FinaMapVectorMapService.cssHex(t.warning),
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 3.0,
+          circleOpacity: 0.92,
+        ),
+        enableInteraction: false,
+      );
+
       if (mounted) _styleLoaded = true;
+      unawaited(_syncReplayOverlaySources());
+      unawaited(_syncReviewPinSource());
     } catch (_) {
       // Ignore transient errors if the map view was disposed mid-setup.
     }
@@ -1307,6 +1572,176 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
     }
   }
 
+  Map<String, dynamic> _emptyFeatureCollection() => const <String, dynamic>{
+        'type': 'FeatureCollection',
+        'features': <Map<String, dynamic>>[],
+      };
+
+  Future<void> _syncReplayOverlaySources() async {
+    final controller = _mapController;
+    if (controller == null || !_styleLoaded) return;
+    try {
+      if (!_showReplay || _replayWaypoints.isEmpty) {
+        await controller.setGeoJsonSource(
+          _replayTrailSourceId,
+          _emptyFeatureCollection(),
+        );
+        await controller.setGeoJsonSource(
+          _replayHeadSourceId,
+          _emptyFeatureCollection(),
+        );
+        return;
+      }
+      final endIdx = _replayStep.clamp(0, _replayWaypoints.length - 1);
+      final slice = _replayWaypoints.sublist(0, endIdx + 1);
+      final head = slice.last;
+      final trailFc = slice.length >= 2
+          ? <String, dynamic>{
+              'type': 'FeatureCollection',
+              'features': [
+                {
+                  'type': 'Feature',
+                  'properties': <String, dynamic>{},
+                  'geometry': {
+                    'type': 'LineString',
+                    'coordinates': [
+                      for (final p in slice) [p.lng, p.lat],
+                    ],
+                  },
+                },
+              ],
+            }
+          : _emptyFeatureCollection();
+      final headFc = <String, dynamic>{
+        'type': 'FeatureCollection',
+        'features': [
+          {
+            'type': 'Feature',
+            'properties': <String, dynamic>{},
+            'geometry': {
+              'type': 'Point',
+              'coordinates': [head.lng, head.lat],
+            },
+          },
+        ],
+      };
+      await controller.setGeoJsonSource(_replayTrailSourceId, trailFc);
+      await controller.setGeoJsonSource(_replayHeadSourceId, headFc);
+    } catch (_) {}
+  }
+
+  Future<void> _syncReviewPinSource() async {
+    final controller = _mapController;
+    if (controller == null || !_styleLoaded) return;
+    try {
+      final items =
+          _buildBumpReviewItems(_places, _pendingHints, _pendingStays);
+      if (_showReplay || !_bumpReviewExpanded || items.isEmpty) {
+        await controller.setGeoJsonSource(
+          _reviewPinSourceId,
+          _emptyFeatureCollection(),
+        );
+        return;
+      }
+      final active = items[_bumpReviewIndex.clamp(0, items.length - 1)];
+      if (!active.hasCoordinates) {
+        await controller.setGeoJsonSource(
+          _reviewPinSourceId,
+          _emptyFeatureCollection(),
+        );
+        return;
+      }
+      await controller.setGeoJsonSource(
+        _reviewPinSourceId,
+        <String, dynamic>{
+          'type': 'FeatureCollection',
+          'features': [
+            {
+              'type': 'Feature',
+              'properties': <String, dynamic>{},
+              'geometry': {
+                'type': 'Point',
+                'coordinates': [active.lng!, active.lat!],
+              },
+            },
+          ],
+        },
+      );
+    } catch (_) {}
+  }
+
+  void _flyToActiveReviewItem() {
+    final items = _buildBumpReviewItems(_places, _pendingHints, _pendingStays);
+    if (items.isEmpty) return;
+    final active = items[_bumpReviewIndex.clamp(0, items.length - 1)];
+    if (active.hasCoordinates) {
+      _animateCameraTo(LatLng(active.lat!, active.lng!), 16.4);
+    }
+    unawaited(_syncReviewPinSource());
+  }
+
+  Future<void> _handleBumpSave(
+    BumpReviewItem item, {
+    required String name,
+    required String address,
+    required String categoryTag,
+    double? lat,
+    double? lng,
+  }) async {
+    final now = DateTime.now().toUtc();
+    if (item.unmappedPlace != null) {
+      await _repo.savePlace(
+        item.unmappedPlace!.copyWith(
+          name: name,
+          address: address.isNotEmpty ? address : item.unmappedPlace!.address,
+          categoryTag: categoryTag,
+          lat: lat,
+          lng: lng,
+        ),
+      );
+    } else {
+      await _repo.savePlace(
+        FinaMapPlace(
+          placeId: '',
+          name: name,
+          address: address,
+          lat: lat,
+          lng: lng,
+          categoryTag: categoryTag,
+          createdAt: item.stay?.arrivedAt ?? item.hint?.createdAt ?? now,
+          updatedAt: now,
+          visitCount: item.stay != null ? 1 : 0,
+          lastVisitedAt: item.stay?.departedAt,
+        ),
+      );
+      if (item.stay != null) {
+        await _repo.updatePendingStayStatus(item.stay!.stayId, 'saved');
+      } else if (item.hint != null) {
+        await _repo.removePendingHint(
+          item.hint!.pendingId ?? item.hint!.suggestionId,
+        );
+      }
+    }
+    await _loadData();
+    if (mounted) _flyToActiveReviewItem();
+  }
+
+  Future<void> _handleBumpSkip(BumpReviewItem item) async {
+    if (item.stay != null) {
+      await _repo.updatePendingStayStatus(item.stay!.stayId, 'skipped');
+    } else if (item.hint != null) {
+      await _repo.removePendingHint(
+        item.hint!.pendingId ?? item.hint!.suggestionId,
+      );
+    } else {
+      setState(() => _bumpReviewIndex++);
+      _flyToActiveReviewItem();
+      return;
+    }
+    await _loadData();
+    if (mounted) _flyToActiveReviewItem();
+  }
+
   Future<void> _syncFogSources() async {
     final controller = _mapController;
     if (controller == null || !_styleLoaded) return;
@@ -1346,6 +1781,8 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
 
   Widget _buildMapTab(PluginThemeSnapshot t, FinaMapRuntimeState runtime) {
     final mappedPlaces = _places.where((p) => p.hasCoordinates).toList();
+    final reviewItems =
+        _buildBumpReviewItems(_places, _pendingHints, _pendingStays);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final controlBottom = bottomInset > 56 ? bottomInset - 2 : bottomInset + 14;
     final styleKey = FinaMapVectorMapService.themeStyleFingerprint(t);
@@ -1373,12 +1810,23 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
           compassEnabled: false,
           rotateGesturesEnabled: true,
           tiltGesturesEnabled: false,
+          trackCameraPosition: true,
           myLocationEnabled: _hasLocationPermission,
           myLocationRenderMode: _hasLocationPermission
               ? MyLocationRenderMode.compass
               : MyLocationRenderMode.normal,
           myLocationTrackingMode: MyLocationTrackingMode.none,
           onUserLocationUpdated: _onMapLibreUserLocationUpdated,
+          onCameraIdle: () {
+            if (_showReplay && _isFollowingReplayCamera) {
+              final guard = _programmaticCameraUntil;
+              if (guard == null || DateTime.now().isAfter(guard)) {
+                if (mounted) {
+                  setState(() => _isFollowingReplayCamera = false);
+                }
+              }
+            }
+          },
           onMapCreated: _onMapCreated,
           onStyleLoadedCallback: () => unawaited(_onStyleLoaded(t)),
         ),
@@ -1457,28 +1905,83 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
           ),
         ),
 
+        if (!_showReplay && reviewItems.isNotEmpty)
+          Positioned(
+            left: 12,
+            right: _bumpReviewExpanded ? 12 : 76,
+            bottom: controlBottom + 24,
+            child: FinaMapBumpReviewCard(
+              items: reviewItems,
+              savedPlaces: _places,
+              activeIndex: _bumpReviewIndex,
+              expanded: _bumpReviewExpanded,
+              onExpandedChanged: (exp) {
+                setState(() => _bumpReviewExpanded = exp);
+                if (exp) {
+                  _flyToActiveReviewItem();
+                } else {
+                  unawaited(_syncReviewPinSource());
+                }
+              },
+              onSave: _handleBumpSave,
+              onSkip: _handleBumpSkip,
+              onOpenFullEditor: (item) {
+                if (item.hint != null) {
+                  unawaited(_openPendingHintReview(item.hint!));
+                } else if (item.unmappedPlace != null) {
+                  unawaited(_openAddPinSheet(existing: item.unmappedPlace));
+                } else if (item.stay != null) {
+                  unawaited(
+                    _openAddPinSheet(
+                      initialLat: item.stay!.lat,
+                      initialLng: item.stay!.lng,
+                      subtitleHint:
+                          'Dừng ${item.stay!.durationMinutes} phút',
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
+
         if (_showReplay)
           Positioned(
             left: 12,
             right: 12,
             bottom: bottomInset + 8,
-            child: FinaMapReplayBar(
-              minDay: _minDay,
-              maxDay: _maxDay,
-              currentDay: _replayDay,
-              unlockedCount: FinaMapFogGeometry.filterByReplayDay(
-                _pixels.values,
-                _replayDay,
-              ).length,
-              isPlaying: _isReplayPlaying,
-              speed: _replaySpeed,
-              onDayChanged: (day) {
-                setState(() => _replayDay = day.clamp(_minDay, _maxDay));
-                unawaited(_syncFogSources());
+            child: Builder(
+              builder: (_) {
+                final curPt = _replayWaypoints.isNotEmpty
+                    ? _replayWaypoints[
+                        _replayStep.clamp(0, _replayWaypoints.length - 1)]
+                    : null;
+                return FinaMapReplayBar(
+                  totalSteps: _replayWaypoints.length,
+                  currentStep: _replayStep,
+                  currentTimestamp: curPt?.timestamp,
+                  currentPlaceName: curPt != null
+                      ? _nearestPlaceName(curPt.lat, curPt.lng)
+                      : null,
+                  unlockedCount: FinaMapFogGeometry.filterByReplayDay(
+                    _pixels.values,
+                    _replayDay,
+                  ).length,
+                  isPlaying: _isReplayPlaying,
+                  isFollowingCamera: _isFollowingReplayCamera,
+                  speed: _replaySpeed,
+                  onStepChanged: (step) {
+                    setState(() => _replayStep = step);
+                    _focusReplayStep(step);
+                  },
+                  onTogglePlay: _toggleReplayPlay,
+                  onCycleSpeed: _cycleReplaySpeed,
+                  onRecenterFollow: () {
+                    setState(() => _isFollowingReplayCamera = true);
+                    _focusReplayStep(_replayStep);
+                  },
+                  onClose: _toggleReplay,
+                );
               },
-              onTogglePlay: _toggleReplayPlay,
-              onCycleSpeed: _cycleReplaySpeed,
-              onClose: _toggleReplay,
             ),
           ),
       ],
@@ -1621,6 +2124,32 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
                                 ),
                               ],
                             ),
+                            if (place.hasCoordinates) ...[
+                              const SizedBox(width: 4),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                tooltip: place.nudgeMuted
+                                    ? 'Bật nhắc chi tiêu'
+                                    : 'Tắt nhắc chi tiêu',
+                                icon: Icon(
+                                  place.nudgeMuted
+                                      ? Icons.notifications_off_outlined
+                                      : Icons.notifications_active_outlined,
+                                  size: 18,
+                                  color: place.nudgeMuted
+                                      ? t.textTertiary
+                                      : t.accent,
+                                ),
+                                onPressed: () async {
+                                  await _repo.savePlace(
+                                    place.copyWith(
+                                      nudgeMuted: !place.nudgeMuted,
+                                    ),
+                                  );
+                                  await _loadData();
+                                },
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -1629,178 +2158,6 @@ class _FinaMapPageState extends State<FinaMapPage> with WidgetsBindingObserver {
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _buildReviewTab(PluginThemeSnapshot t) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final unmappedPlaces = _places.where((p) => !p.hasCoordinates).toList();
-    if (unmappedPlaces.isEmpty && _pendingHints.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'Không có địa điểm hoặc gợi ý nào cần duyệt.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13.5, color: t.textSecondary),
-          ),
-        ),
-      );
-    }
-
-    return ListView(
-      padding: EdgeInsets.fromLTRB(14, 14, 14, bottomInset + 16),
-      children: [
-        if (unmappedPlaces.isNotEmpty) ...[
-          Text(
-            kReviewUnmappedLabel,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: t.warning,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: FinaMapThemeHelper.cardDecoration(t),
-            child: Column(
-              children: [
-                for (int i = 0; i < unmappedPlaces.length; i++) ...[
-                  if (i > 0) FinaMapThemeHelper.divider(t),
-                  _unmappedRow(t, unmappedPlaces[i]),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-        ],
-        if (_pendingHints.isNotEmpty) ...[
-          Text(
-            'Gợi ý vị trí từ thông báo / giọng nói',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: t.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: FinaMapThemeHelper.cardDecoration(t),
-            child: Column(
-              children: [
-                for (int i = 0; i < _pendingHints.length; i++) ...[
-                  if (i > 0) FinaMapThemeHelper.divider(t),
-                  _pendingHintRow(t, _pendingHints[i]),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _unmappedRow(PluginThemeSnapshot t, FinaMapPlace place) {
-    final linkedCount = _validLinkedCountForPlace(place.placeId);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: Row(
-        children: [
-          Icon(Icons.location_off_outlined, size: 18, color: t.warning),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  place.name,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: t.textPrimary,
-                  ),
-                ),
-                Text(
-                  '$kReviewUnmappedLabel · $linkedCount giao dịch',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: t.textSecondary,
-                    fontFeatures: FinaMapThemeHelper.tabularNums,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TextButton(
-            onPressed: () => _openAddPinSheet(existing: place),
-            child: Text(
-              'Ghim ngay',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: t.accent,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _pendingHintRow(PluginThemeSnapshot t, FinaMapPendingSuggestion hint) {
-    return InkWell(
-      onTap: () => _openPendingHintReview(hint),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Icon(EzLucide.mapPin, size: 18, color: t.accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    hint.suggestedName,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: t.textPrimary,
-                    ),
-                  ),
-                  Text(
-                    hint.source == 'notification'
-                        ? 'Ghi nhận từ thông báo chi tiêu · Chạm để duyệt'
-                        : 'Ghi nhận từ ${hint.source} · Chạm để duyệt',
-                    style: TextStyle(fontSize: 11.5, color: t.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              tooltip: 'Bỏ qua gợi ý',
-              onPressed: () async {
-                await _repo
-                    .removePendingHint(hint.pendingId ?? hint.suggestionId);
-                await _loadData();
-              },
-              icon: Icon(EzLucide.x, size: 16, color: t.textTertiary),
-            ),
-            TextButton(
-              onPressed: () => _openPendingHintReview(hint),
-              child: Text(
-                'Duyệt',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: t.accent,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

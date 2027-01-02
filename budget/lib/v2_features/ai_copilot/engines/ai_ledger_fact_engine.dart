@@ -6,6 +6,7 @@ import 'package:budget/struct/currencyFunctions.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
+import 'package:budget/v2_features/ai_copilot/engines/ai_subscription_audit_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
@@ -1577,14 +1578,41 @@ class AiLedgerFactEngine {
             validTxIds: emptyIds,
           );
         }
+        final profile = await AiCopilotStorageRepository(db).getProfile();
         final brief = await buildDailyBriefFacts(
           db,
           allWallets,
-          profile: AiFinancialProfile.empty(),
+          profile: profile,
           settings: resolvedSettings,
           now: currentNow,
         );
         return (data: brief.toCompactJson(), validTxIds: brief.validTxIds);
+
+      case 'get_subscription_audit':
+        if (!hasModule('transactions') && !hasModule('upcoming')) {
+          return (
+            data: {
+              'error': AiCopilotL10n.current.t(
+                'Module subscription audit bị giới hạn',
+                'Subscription audit module is restricted',
+              ),
+            },
+            validTxIds: emptyIds,
+          );
+        }
+        final subDays =
+            ((args['lookbackDays'] as num?)?.toInt() ?? 180).clamp(30, 365);
+        final subReport = await AiSubscriptionAuditEngine.audit(
+          db,
+          allWallets,
+          lookbackDays: subDays,
+          now: currentNow,
+          settings: resolvedSettings,
+        );
+        return (
+          data: subReport.toCompactJson(),
+          validTxIds: subReport.validTxIds,
+        );
 
       case 'get_wallet_balances':
         if (!hasModule('wallets')) {

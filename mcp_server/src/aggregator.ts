@@ -508,3 +508,133 @@ export function listPluginsState(
       })),
   };
 }
+
+export function auditSubscriptions(
+  state: ReadThroughState,
+  opts: { lookbackDays?: number } = {},
+  now = new Date()
+): Record<string, unknown> {
+  const lookbackDays = Math.min(365, Math.max(30, opts.lookbackDays ?? 180));
+  const cutoffMs = now.getTime() - lookbackDays * 86_400_000;
+
+  const groups = new Map<string, { title: string; items: { ms: number; amt: number }[] }>();
+  for (const tx of state.transactions) {
+    if (tx.isTransfer || tx.isIncome || tx.isRefund) continue;
+    const ms = Date.parse(tx.occurredAt);
+    if (!Number.isFinite(ms) || ms < cutoffMs) continue;
+    const key = normalizeTitle(tx.title).replace(/\b\d+\b/g, '').replace(/\s+/g, ' ').trim();
+    if (key.length < 2) continue;
+    const g = groups.get(key) ?? { title: tx.title, items: [] };
+    g.items.push({ ms, amt: tx.amountMinor });
+    groups.set(key, g);
+  }
+
+  const detected: Array<{
+    name: string;
+    cadence: 'weekly' | 'monthly';
+    latest_vnd: number;
+    monthly_vnd: number;
+    annual_vnd: number;
+    price_creep_pct?: number;
+    count: number;
+  }> = [];
+
+  for (const g of groups.values()) {
+    if (g.items.length < 2) continue;
+    g.items.sort((a, b) => a.ms - b.ms);
+    let weekly = 0;
+    let monthly = 0;
+    for (let i = 1; i < g.items.length; i++) {
+      const days = (g.items[i].ms - g.items[i - 1].ms) / 86_400_000;
+      if (days >= 6 && days <= 8) weekly++;
+      else if (days >= 27 && days <= 33) monthly++;
+    }
+    if (weekly === 0 && monthly === 0) continue;
+    const cadence = monthly >= weekly ? 'monthly' : 'weekly';
+    const latest = g.items[g.items.length - 1].amt;
+    const prev = g.items[g.items.length - 2].amt;
+    const monthlyVnd = Math.round(cadence === 'weekly' ? latest * (52 / 12) : latest);
+    const creepPct = prev > 0 ? Math.round(((latest - prev) / prev) * 1000) / 10 : 0;
+    detected.push({
+      name: g.title.slice(0, 28),
+      cadence,
+      latest_vnd: latest,
+      monthly_vnd: monthlyVnd,
+      annual_vnd: monthlyVnd * 12,
+      ...(creepPct >= 10 ? { price_creep_pct: creepPct } : {}),
+      count: g.items.length,
+    });
+  }
+
+  detected.sort((a, b) => b.monthly_vnd - a.monthly_vnd);
+  const totalMonthly = detected.reduce((s, d) => s + d.monthly_vnd, 0);
+  let trimmed = detected.slice(0, 10);
+  const payload: Record<string, unknown> = {
+    lookback_days: lookbackDays,
+    monthly_burn_vnd: totalMonthly,
+    annual_burn_vnd: totalMonthly * 12,
+    detected_count: detected.length,
+    price_creep_count: detected.filter((d) => (d.price_creep_pct ?? 0) >= 10).length,
+    subscriptions: trimmed,
+  };
+  while (
+    Buffer.byteLength(JSON.stringify(payload), 'utf8') >= 1500 &&
+    trimmed.length > 0
+  ) {
+    trimmed = trimmed.slice(0, trimmed.length - 1);
+    payload.subscriptions = trimmed;
+  }
+  return payload;
+}
+
+export function exportAiContextMarkdown(
+  state: ReadThroughState,
+  opts: { days?: number; hideNotes?: boolean } = {},
+  now = new Date()
+): Record<string, unknown> {
+  const days = Math.min(365, Math.max(7, opts.days ?? 30));
+  const hideNotes = opts.hideNotes === true;
+  const fromIso = new Date(now.getTime() - days * 86_400_000).toISOString();
+  const summary = summarizeSpending(
+    state,
+    { period: 'all', from: fromIso, to: now.toISOString() },
+    now
+  );
+  const subs = auditSubscriptions(state, { lookbackDays: Math.max(180, days) }, now);
+  const lines = [
+    `# EZWallet (${days}d)`,
+    `In:${summary.income} Out:${summary.expense} Net:${summary.net} VND`,
+    `Subs:${subs.detected_count} (${subs.monthly_burn_vnd}/mo)`,
+    `Notes:${hideNotes ? 'hidden' : 'included'}`,
+    '',
+    '## Top Cats',
+  ];
+  const topCats = (summary.top_categories as Array<{ name: string; amt: number }>) ?? [];
+  for (const c of topCats.slice(0, 6)) {
+    lines.push(`- ${c.name}: ${c.amt}`);
+  }
+  lines.push('', '## Wallets');
+  for (const w of state.wallets.slice(0, 6)) {
+    lines.push(`- ${w.name.slice(0, 20)}`);
+  }
+  lines.push('', '## Recent');
+  const cutoffMs = now.getTime() - days * 86_400_000;
+  const recent = state.transactions
+    .filter((t) => !t.isTransfer && Date.parse(t.occurredAt) >= cutoffMs)
+    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt))
+    .slice(0, 12);
+  for (const t of recent) {
+    const sign = t.isIncome ? '+' : '-';
+    const notePart = !hideNotes && t.note ? ` (${t.note.slice(0, 24)})` : '';
+    const line = `- ${t.occurredAt.slice(5, 10)} ${t.title.slice(0, 20)} ${sign}${t.amountMinor}${notePart}`;
+    if (Buffer.byteLength(lines.join('\n') + '\n' + line, 'utf8') > 1300) break;
+    lines.push(line);
+  }
+  const markdown = lines.join('\n');
+  return {
+    days,
+    notes_hidden: hideNotes,
+    bytes: Buffer.byteLength(markdown, 'utf8'),
+    markdown,
+  };
+}

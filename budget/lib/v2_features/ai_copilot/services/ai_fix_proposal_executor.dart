@@ -4,6 +4,7 @@ import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
+import 'package:budget/v2_features/ai_copilot/services/daily_brief_service.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
 import 'package:budget/v2_features/widgets/widget_snapshot_service.dart';
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
@@ -444,6 +445,7 @@ class AiFixProposalExecutor {
         AiFixActionType.createOrUpdateAgent => await _createOrUpdateAgent(proposal),
       };
       if (result.ok) {
+        await DailyBriefService.invalidateCachedNarrative();
         WidgetSyncCoordinator.scheduleRefresh();
         AiCopilotRuntime.instance.notifyDataChanged();
       }

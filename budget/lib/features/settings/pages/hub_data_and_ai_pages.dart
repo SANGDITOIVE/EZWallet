@@ -12,6 +12,7 @@ import 'package:budget/v2_core/config/feature_flags.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_features/ai_copilot/pages/ai_copilot_hub_page.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_context_export_service.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_sync_policy.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_profile_and_schedule_sheet.dart';
@@ -899,6 +900,19 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
                       : (isVi ? 'Delta Sync: Tắt' : 'Delta Sync: Off'),
                   icon: Icons.tune_rounded,
                   onTap: () => AiProfileAndScheduleSheet.show(context),
+                ),
+                SettingRow.nav(
+                  title: isVi
+                      ? 'Xuất dữ liệu cho AI'
+                      : 'Export AI Context Pack',
+                  description: isVi
+                      ? 'Markdown / JSON gọn để dán vào AI cá nhân'
+                      : 'Clean Markdown / JSON bundle for personal AI tools',
+                  icon: Icons.file_upload_outlined,
+                  onTap: () => AiContextExportService.showExportSheet(
+                    context,
+                    db: database,
+                  ),
                 ),
               ],
             );

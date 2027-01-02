@@ -59,8 +59,73 @@ class PluginNetworkProxy {
     return InternetAddress.lookup(host);
   }
 
+  /// Validates and executes a host-proxied HTTPS GET request returning an image
+  /// encoded as a base64 `data:` URI (capped at [maxBytes], default 512 KB).
+  /// Used by official signed plugins (e.g. VietQR images) without loosening
+  /// WebView CSP (`img-src`/`connect-src`).
+  Future<Map<String, dynamic>> getImageDataUrl(
+    String rawUrl, {
+    int maxBytes = 512 * 1024,
+  }) async {
+    final uri = _validateAndParseUri(rawUrl);
+    _enforceRateLimit();
+    await _ensurePublicDns(uri.host.toLowerCase());
+
+    final client = _httpClientFactory();
+    client.connectionTimeout = connectTimeout;
+    client.autoUncompress = true;
+
+    try {
+      return await _performGetImage(client, uri, maxBytes: maxBytes)
+          .timeout(requestTimeout);
+    } on PluginNetworkException {
+      rethrow;
+    } on TimeoutException {
+      throw const PluginNetworkException(
+        'TIMEOUT',
+        'Yêu cầu ảnh vượt quá thời gian chờ.',
+      );
+    } catch (e) {
+      throw PluginNetworkException(
+        'NETWORK_ERROR',
+        'Lỗi tải ảnh: $e',
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   /// Validates and executes a host-proxied HTTPS GET request.
   Future<Map<String, dynamic>> get(String rawUrl) async {
+    final uri = _validateAndParseUri(rawUrl);
+    _enforceRateLimit();
+    await _ensurePublicDns(uri.host.toLowerCase());
+
+    final client = _httpClientFactory();
+    client.connectionTimeout = connectTimeout;
+    client.autoUncompress = true;
+
+    try {
+      final result = await _performGet(client, uri).timeout(requestTimeout);
+      return result;
+    } on PluginNetworkException {
+      rethrow;
+    } on TimeoutException {
+      throw const PluginNetworkException(
+        'TIMEOUT',
+        'Yêu cầu mạng vượt quá thời gian chờ.',
+      );
+    } catch (e) {
+      throw PluginNetworkException(
+        'NETWORK_ERROR',
+        'Lỗi kết nối mạng: $e',
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Uri _validateAndParseUri(String rawUrl) {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty || trimmed.length > maxUrlLength) {
       throw const PluginNetworkException(
@@ -102,9 +167,10 @@ class PluginNetworkProxy {
         'Tên miền "$host" không nằm trong danh sách được phép của plugin.',
       );
     }
+    return uri;
+  }
 
-    _enforceRateLimit();
-
+  Future<void> _ensurePublicDns(String host) async {
     final List<InternetAddress> addresses;
     try {
       addresses = await _dnsLookup(host).timeout(connectTimeout);
@@ -133,29 +199,86 @@ class PluginNetworkProxy {
         );
       }
     }
+  }
 
-    final client = _httpClientFactory();
-    client.connectionTimeout = connectTimeout;
-    client.autoUncompress = true;
+  Future<Map<String, dynamic>> _performGetImage(
+    HttpClient client,
+    Uri uri, {
+    required int maxBytes,
+  }) async {
+    final request = await client.getUrl(uri);
+    request.followRedirects = false;
+    request.headers.set(
+      HttpHeaders.acceptHeader,
+      'image/png, image/jpeg, image/webp',
+    );
+    request.headers.set(HttpHeaders.userAgentHeader, 'EZWallet-PluginProxy/1.0');
 
-    try {
-      final result = await _performGet(client, uri).timeout(requestTimeout);
-      return result;
-    } on PluginNetworkException {
-      rethrow;
-    } on TimeoutException {
-      throw const PluginNetworkException(
-        'TIMEOUT',
-        'Yêu cầu mạng vượt quá thời gian chờ.',
-      );
-    } catch (e) {
+    final response = await request.close();
+    final status = response.statusCode;
+
+    if (status >= 300 && status < 400) {
+      try {
+        await response.drain<void>();
+      } catch (_) {}
       throw PluginNetworkException(
-        'NETWORK_ERROR',
-        'Lỗi kết nối mạng: $e',
+        'REDIRECT_BLOCKED',
+        'Đã chặn chuyển hướng HTTP ($status).',
       );
-    } finally {
-      client.close(force: true);
     }
+    if (status < 200 || status >= 300) {
+      try {
+        await response.drain<void>();
+      } catch (_) {}
+      throw PluginNetworkException(
+        'HTTP_ERROR',
+        'Không tải được ảnh (HTTP $status).',
+      );
+    }
+
+    final mime = (response.headers.contentType?.mimeType ?? '').toLowerCase();
+    const allowedMimes = {'image/png', 'image/jpeg', 'image/jpg', 'image/webp'};
+    if (!allowedMimes.contains(mime)) {
+      try {
+        await response.drain<void>();
+      } catch (_) {}
+      throw PluginNetworkException(
+        'INVALID_CONTENT_TYPE',
+        'Định dạng ảnh không hợp lệ ($mime).',
+      );
+    }
+
+    final contentLen = response.contentLength;
+    if (contentLen > maxBytes) {
+      try {
+        await response.drain<void>();
+      } catch (_) {}
+      throw PluginNetworkException(
+        'RESPONSE_TOO_LARGE',
+        'Ảnh vượt quá giới hạn ${maxBytes ~/ 1024} KB.',
+      );
+    }
+
+    final builder = BytesBuilder(copy: false);
+    int totalBytes = 0;
+    await for (final chunk in response) {
+      totalBytes += chunk.length;
+      if (totalBytes > maxBytes) {
+        throw PluginNetworkException(
+          'RESPONSE_TOO_LARGE',
+          'Ảnh vượt quá giới hạn ${maxBytes ~/ 1024} KB.',
+        );
+      }
+      builder.add(chunk);
+    }
+    final bytes = builder.takeBytes();
+    final safeMime = mime == 'image/jpg' ? 'image/jpeg' : mime;
+    return {
+      'status': status,
+      'dataUrl': 'data:$safeMime;base64,${base64Encode(bytes)}',
+      'contentType': safeMime,
+      'bytes': bytes.length,
+    };
   }
 
   Future<Map<String, dynamic>> _performGet(HttpClient client, Uri uri) async {

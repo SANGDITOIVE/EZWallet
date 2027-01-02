@@ -178,12 +178,13 @@ void main() {
         'gold-savings-vault',
       ];
       for (final id in expected) {
-        final zipFile = File('../plugins/packages/$id-1.0.1.ezplugin');
+        final expectedVersion = id == 'split-bill-group' ? '1.1.0' : '1.0.1';
+        final zipFile = File('../plugins/packages/$id-$expectedVersion.ezplugin');
         expect(zipFile.existsSync(), isTrue, reason: 'Missing package for $id');
         final pkg =
             PluginPackageValidator.validateZipBytes(zipFile.readAsBytesSync());
         expect(pkg.manifest.id, id);
-        expect(pkg.manifest.version, '1.0.1');
+        expect(pkg.manifest.version, expectedVersion);
         expect(pkg.files.containsKey('art.webp'), isTrue,
             reason: 'Missing embedded art.webp in $id');
         expect(File('assets/plugins/art/$id.webp').existsSync(), isTrue,

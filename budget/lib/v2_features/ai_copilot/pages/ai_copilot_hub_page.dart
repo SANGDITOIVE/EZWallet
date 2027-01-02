@@ -5,6 +5,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_core/voice/voice_intent_router.dart';
 import 'package:budget/v2_core/voice/voice_model_manager.dart';
 import 'package:budget/v2_core/voice/voice_stt_isolate.dart';
 import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
@@ -13,6 +14,7 @@ import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_eng
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
+import 'package:budget/v2_features/ai_copilot/services/ai_context_export_service.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
@@ -27,6 +29,7 @@ import 'package:budget/v2_features/ai_copilot/widgets/ai_fix_preview_sheet.dart'
 import 'package:budget/v2_features/ai_copilot/widgets/ai_profile_and_schedule_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_purchase_simulator_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_selective_summary_view.dart';
+import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
 import 'package:budget/v2_features/home/glyph_mound_voice_surface.dart';
 import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/v2_features/plugins/pages/plugins_hub_page.dart';
@@ -656,6 +659,13 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
         setState(() => _voicePhase = _ChatVoicePhase.idle);
         return;
       }
+      // Offline-first 0-token intent router (avoids LLM calls for known commands).
+      final localIntent = VoiceIntentRouter.route(cleaned);
+      if (localIntent.isSpecialCommand) {
+        setState(() => _voicePhase = _ChatVoicePhase.idle);
+        await _handleLocalVoiceIntent(localIntent);
+        return;
+      }
       final polished = await AiCopilotOrchestrator(
         db: database,
         prefs: sharedPreferences,
@@ -677,6 +687,79 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
       if (mounted) {
         setState(() => _voicePhase = _ChatVoicePhase.idle);
       }
+    }
+  }
+
+  Future<void> _handleLocalVoiceIntent(VoiceIntentResult intent) async {
+    if (!mounted) return;
+    final l = AiCopilotL10n.of(context);
+    switch (intent.kind) {
+      case VoiceIntentKind.subscriptionAudit:
+        _auditReconcileTrigger.value = false;
+        _tabController.animateTo(2);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              l.t(
+                'Đã mở tab Dữ liệu → Rà soát gói định kỳ.',
+                'Opened Data → Subscription Audit.',
+              ),
+            ),
+          ),
+        );
+        return;
+      case VoiceIntentKind.exportAiContext:
+        await AiContextExportService.showExportSheet(context, db: database);
+        return;
+      case VoiceIntentKind.splitBill:
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const PluginsHubPage()),
+        );
+        return;
+      case VoiceIntentKind.finamapMutePlace:
+      case VoiceIntentKind.finamapUnmutePlace:
+        final mute = intent.kind == VoiceIntentKind.finamapMutePlace;
+        final target = (intent.targetPlace ?? '').trim().toLowerCase();
+        final repo = FinaMapStorageRepository(database);
+        final places = await repo.listPlaces();
+        final matched = places.where((p) {
+          final name = p.name.toLowerCase();
+          return target.isNotEmpty && (name.contains(target) || target.contains(name));
+        }).toList();
+        if (!mounted) return;
+        if (matched.isNotEmpty) {
+          await repo.savePlace(matched.first.copyWith(nudgeMuted: mute));
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                mute
+                    ? l.t(
+                        'Đã tắt nhắc chi tiêu tại "${matched.first.name}".',
+                        'Muted spending nudges at "${matched.first.name}".',
+                      )
+                    : l.t(
+                        'Đã bật lại nhắc chi tiêu tại "${matched.first.name}".',
+                        'Unmuted spending nudges at "${matched.first.name}".',
+                      ),
+              ),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                l.t(
+                  'Không tìm thấy địa điểm "$target" trong FinaMap.',
+                  'Place "$target" not found in FinaMap.',
+                ),
+              ),
+            ),
+          );
+        }
+        return;
+      default:
+        return;
     }
   }
 
@@ -1011,6 +1094,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           onPressed: () async {
             setState(() => _lastBillUndo = null);
             await undoFn();
+            await DailyBriefService.invalidateCachedNarrative();
           },
         ),
       ),
@@ -1041,6 +1125,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                 label: l.t('Hoàn tác', 'Undo'),
                 onPressed: () async {
                   await res.undo!();
+                  await DailyBriefService.invalidateCachedNarrative();
                   if (!mounted) return;
                   setState(() => _lastBillUndo = null);
                   await _reloadData();
@@ -1259,6 +1344,7 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
                 label: AiCopilotL10n.of(context).t('Hoàn tác', 'Undo'),
                 onPressed: () async {
                   await exec.undo!();
+                  await DailyBriefService.invalidateCachedNarrative();
                   if (!mounted) return;
                   setState(() => _lastBillUndo = null);
                   await _reloadData();

@@ -115,6 +115,28 @@ class DailyBriefService {
     } catch (_) {}
   }
 
+  /// Clears today's cached AI narrative so the next Today/Widget refresh
+  /// recomputes a fresh summary consistent with current bills and budgets.
+  static Future<void> invalidateCachedNarrative([
+    SharedPreferences? prefs,
+  ]) async {
+    try {
+      final p = prefs ?? _safeGlobalPrefs() ?? await SharedPreferences.getInstance();
+      await p.remove(kAiCopilotPrefDailyBriefCache);
+    } catch (_) {}
+    try {
+      await sharedPreferences.remove(kAiCopilotPrefDailyBriefCache);
+    } catch (_) {}
+  }
+
+  static bool _narrativeMentionsOverdue(DailyBriefSnapshot cached) {
+    final text = '${cached.headline} ${cached.advice}'.toLowerCase();
+    return text.contains('quá hạn') ||
+        text.contains('qua han') ||
+        text.contains('overdue') ||
+        text.contains('past due');
+  }
+
   static String _dateKey(DateTime now) =>
       '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
@@ -173,9 +195,14 @@ class DailyBriefService {
     );
 
     final cached = loadCachedBrief(prefs);
+    final overdueCleared = cached != null &&
+        facts.overdueBills.isEmpty &&
+        _narrativeMentionsOverdue(cached);
     final keepCachedNarrative = cached != null &&
         cached.dateKey == todayKey &&
-        cached.headline.isNotEmpty;
+        cached.headline.isNotEmpty &&
+        !overdueCleared &&
+        cached.hasBudget == facts.hasBudget;
 
     final localNarrative = await AiCopilotOrchestrator(
       db: db,

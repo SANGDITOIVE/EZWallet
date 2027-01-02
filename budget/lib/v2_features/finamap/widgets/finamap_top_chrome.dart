@@ -104,14 +104,7 @@ class FinaMapTopChrome extends StatelessWidget {
                     ],
                     _pillSegment(t, 0, 'Bản đồ'),
                     _pillSegment(t, 1, 'Địa điểm'),
-                    _pillSegment(
-                      t,
-                      2,
-                      reviewBadgeCount > 0
-                          ? 'Cần duyệt ($reviewBadgeCount)'
-                          : 'Cần duyệt',
-                    ),
-                    _pillSegment(t, 3, 'Khám phá'),
+                    _pillSegment(t, 2, 'Khám phá'),
                   ],
                 ),
               ),

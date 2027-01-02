@@ -6,6 +6,7 @@ import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/finamap/models/finamap_constants.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
 import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
+import 'package:budget/v2_features/finamap/services/finamap_stay_detector.dart';
 import 'package:budget/v2_features/finamap/services/finamap_sync_policy.dart';
 import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
 import 'package:budget/v2_features/finamap/services/pixel_grid_engine.dart';
@@ -103,6 +104,9 @@ class FinaMapStorageRepository {
       createdAt: place.createdAt.toUtc(),
       updatedAt: DateTime.now().toUtc(),
       hadLinkedTransactions: place.hadLinkedTransactions,
+      nudgeMuted: place.nudgeMuted,
+      visitCount: place.visitCount,
+      lastVisitedAt: place.lastVisitedAt,
       schemaV: place.schemaV,
       deleted: place.deleted,
     );
@@ -368,7 +372,7 @@ class FinaMapStorageRepository {
     return nextEpoch;
   }
 
-  /// Removes all local pixel buckets belonging to `epoch < minEpochInclusive`.
+  /// Removes all local pixel & track buckets belonging to `epoch < minEpochInclusive`.
   Future<int> pruneOldEpochBuckets({required int minEpochInclusive}) async {
     final rows = await db.listPluginStorageEntriesByPrefix(
       kFinaMapPluginId,
@@ -379,6 +383,22 @@ class FinaMapStorageRepository {
       final decoded = _tryDecodeMap(row.valueJson);
       if (decoded == null) continue;
       final bucket = FinaMapPixelBucket.fromJson(decoded);
+      if (bucket.epoch < minEpochInclusive) {
+        await db.removePluginStorageKeyAtomic(
+          kFinaMapPluginId,
+          row.storageKey,
+        );
+        removed++;
+      }
+    }
+    final trackRows = await db.listPluginStorageEntriesByPrefix(
+      kFinaMapPluginId,
+      kFinaMapPrefixTrackBucket,
+    );
+    for (final row in trackRows) {
+      final decoded = _tryDecodeMap(row.valueJson);
+      if (decoded == null) continue;
+      final bucket = FinaMapTrackBucket.fromJson(decoded);
       if (bucket.epoch < minEpochInclusive) {
         await db.removePluginStorageKeyAtomic(
           kFinaMapPluginId,
@@ -580,6 +600,223 @@ class FinaMapStorageRepository {
   }
 
   // ---------------------------------------------------------------------------
+  // Bump-style Pending Stays (`st:<stayId>`)
+  // ---------------------------------------------------------------------------
+
+  static String pendingStayKey(String stayId) =>
+      '$kFinaMapPrefixPendingStay$stayId';
+
+  Future<void> savePendingStay(FinaMapPendingStay stay) async {
+    final safeId = stay.stayId.trim().isEmpty ? _uuid.v4() : stay.stayId;
+    final normalized = FinaMapPendingStay(
+      stayId: safeId,
+      lat: stay.lat,
+      lng: stay.lng,
+      arrivedAt: stay.arrivedAt.toUtc(),
+      departedAt: stay.departedAt.toUtc(),
+      durationMinutes: stay.durationMinutes,
+      suggestedPois: stay.suggestedPois,
+      status: stay.status,
+    );
+    await db.setPluginStorageValueAtomic(
+      kFinaMapPluginId,
+      pendingStayKey(safeId),
+      jsonEncode(normalized.toJson()),
+    );
+    FinaMapRuntime.instance.notifyDataChanged();
+  }
+
+  Future<List<FinaMapPendingStay>> listPendingStays({
+    bool pendingOnly = true,
+  }) async {
+    final rows = await db.listPluginStorageEntriesByPrefix(
+      kFinaMapPluginId,
+      kFinaMapPrefixPendingStay,
+    );
+    final out = <FinaMapPendingStay>[];
+    for (final row in rows) {
+      final decoded = _tryDecodeMap(row.valueJson);
+      if (decoded == null) continue;
+      final stay = FinaMapPendingStay.fromJson(decoded);
+      if (stay.stayId.isEmpty) continue;
+      if (pendingOnly && !stay.isPending) continue;
+      out.add(stay);
+    }
+    out.sort((a, b) => b.arrivedAt.compareTo(a.arrivedAt));
+    return out;
+  }
+
+  Future<void> updatePendingStayStatus(String stayId, String status) async {
+    final raw = await db.getPluginStorageValue(
+      kFinaMapPluginId,
+      pendingStayKey(stayId),
+    );
+    if (raw == null) return;
+    final decoded = _tryDecodeMap(raw);
+    if (decoded == null) return;
+    final stay = FinaMapPendingStay.fromJson(decoded);
+    await savePendingStay(stay.copyWith(status: status));
+  }
+
+  Future<void> removePendingStay(String stayId) async {
+    await db.removePluginStorageKeyAtomic(
+      kFinaMapPluginId,
+      pendingStayKey(stayId),
+    );
+    FinaMapRuntime.instance.notifyDataChanged();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Chronological Track Points (`tr:<deviceId>:e<epoch>:y<YYYY>:<part>`)
+  // ---------------------------------------------------------------------------
+
+  Future<int> appendTrackPoints(
+    List<FinaMapTrackPoint> incoming, {
+    int? yearOverride,
+    int maxBucketBytes = kFinaMapPixelBucketTargetBytes,
+  }) async {
+    if (incoming.isEmpty) return 0;
+    final deviceId = await resolveDeviceId();
+    final epoch = await getClearEpoch();
+    final sorted = [...incoming]..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    final year = yearOverride ?? sorted.last.timestamp.toLocal().year;
+    final prefix = '$kFinaMapPrefixTrackBucket$deviceId:e$epoch:y$year:';
+
+    final existingRows = await db.listPluginStorageEntriesByPrefix(
+      kFinaMapPluginId,
+      prefix,
+    );
+    FinaMapTrackBucket? activeBucket;
+    int highestPart = -1;
+    for (final row in existingRows) {
+      final decoded = _tryDecodeMap(row.valueJson);
+      if (decoded == null) continue;
+      final b = FinaMapTrackBucket.fromJson(decoded);
+      if (b.part > highestPart) highestPart = b.part;
+      if (!b.frozen && (activeBucket == null || b.part > activeBucket.part)) {
+        activeBucket = b;
+      }
+    }
+
+    int part = activeBucket?.part ?? (highestPart + 1);
+    final currentPoints = activeBucket != null
+        ? List<FinaMapTrackPoint>.from(activeBucket.points)
+        : <FinaMapTrackPoint>[];
+    FinaMapTrackPoint? lastPt = currentPoints.isNotEmpty ? currentPoints.last : null;
+
+    final filtered = <FinaMapTrackPoint>[];
+    for (final pt in sorted) {
+      if (!pt.lat.isFinite || !pt.lng.isFinite) continue;
+      if (pt.accuracy > 80.0) continue;
+      if (lastPt != null) {
+        final dist = FinaMapStayDetector.haversineMeters(
+          lastPt.lat,
+          lastPt.lng,
+          pt.lat,
+          pt.lng,
+        );
+        final dtSec = pt.timestamp.difference(lastPt.timestamp).inSeconds.abs();
+        if (dist < 35.0 && dtSec < 120) continue;
+      }
+      filtered.add(pt);
+      lastPt = pt;
+    }
+    if (filtered.isEmpty) return 0;
+
+    int added = 0;
+    int cursor = 0;
+    while (cursor < filtered.length) {
+      final takeBatch = <FinaMapTrackPoint>[...currentPoints];
+      int taken = 0;
+      while (cursor + taken < filtered.length) {
+        takeBatch.add(filtered[cursor + taken]);
+        if (takeBatch.length % 10 == 0 || cursor + taken == filtered.length - 1) {
+          final probe = FinaMapTrackBucket(
+            deviceId: deviceId,
+            epoch: epoch,
+            year: year,
+            part: part,
+            frozen: false,
+            points: takeBatch,
+            updatedAt: DateTime.now().toUtc(),
+          );
+          if (utf8.encode(jsonEncode(probe.toJson())).length > maxBucketBytes) {
+            takeBatch.removeLast();
+            break;
+          }
+        }
+        taken++;
+      }
+
+      if (taken == 0 && currentPoints.isNotEmpty) {
+        final frozenBucket = FinaMapTrackBucket(
+          deviceId: deviceId,
+          epoch: epoch,
+          year: year,
+          part: part,
+          frozen: true,
+          points: currentPoints,
+          updatedAt: DateTime.now().toUtc(),
+        );
+        await db.setPluginStorageValueAtomic(
+          kFinaMapPluginId,
+          frozenBucket.storageKey,
+          jsonEncode(frozenBucket.toJson()),
+        );
+        part++;
+        currentPoints.clear();
+        continue;
+      }
+      if (taken == 0) taken = 1;
+
+      cursor += taken;
+      final hasMore = cursor < filtered.length;
+      final toSave = FinaMapTrackBucket(
+        deviceId: deviceId,
+        epoch: epoch,
+        year: year,
+        part: part,
+        frozen: hasMore,
+        points: takeBatch,
+        updatedAt: DateTime.now().toUtc(),
+      );
+      await db.setPluginStorageValueAtomic(
+        kFinaMapPluginId,
+        toSave.storageKey,
+        jsonEncode(toSave.toJson()),
+      );
+      added += taken;
+      if (hasMore) {
+        part++;
+        currentPoints.clear();
+      } else {
+        currentPoints
+          ..clear()
+          ..addAll(takeBatch);
+      }
+    }
+    return added;
+  }
+
+  Future<List<FinaMapTrackPoint>> loadAllTrackPoints() async {
+    final epoch = await getClearEpoch();
+    final rows = await db.listPluginStorageEntriesByPrefix(
+      kFinaMapPluginId,
+      kFinaMapPrefixTrackBucket,
+    );
+    final all = <FinaMapTrackPoint>[];
+    for (final row in rows) {
+      final decoded = _tryDecodeMap(row.valueJson);
+      if (decoded == null) continue;
+      final bucket = FinaMapTrackBucket.fromJson(decoded);
+      if (bucket.epoch < epoch) continue;
+      all.addAll(bucket.points);
+    }
+    all.sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    return all;
+  }
+
+  // ---------------------------------------------------------------------------
   // Durable Pending Notification / Voice Hints (`np:<pendingId>`)
   // ---------------------------------------------------------------------------
 
@@ -690,6 +927,9 @@ class FinaMapStorageRepository {
             createdAt: place.createdAt,
             updatedAt: DateTime.now().toUtc(),
             hadLinkedTransactions: place.hadLinkedTransactions,
+            nudgeMuted: place.nudgeMuted,
+            visitCount: place.visitCount,
+            lastVisitedAt: place.lastVisitedAt,
             schemaV: place.schemaV,
             deleted: place.deleted,
           ),

@@ -6,6 +6,7 @@ import 'package:budget/core/motion/motion_navigation.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
+import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/services/plugin_ai_bridge_service.dart';
@@ -18,6 +19,7 @@ import 'package:budget/v2_features/plugins/services/plugin_proposal_service.dart
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
 import 'package:budget/v2_features/plugins/widgets/plugin_guide_sheet.dart';
 import 'package:budget/v2_features/plugins/widgets/plugin_proposal_sheets.dart';
+import 'package:budget/v2_features/receipt_ocr/ocr_scanner_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -136,6 +138,9 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
       ledgerReadService: ledgerReadService,
       proposalService: proposalService,
       aiBridgeService: aiBridgeService,
+      receiptOcrScanner: _manifest.hasOcrReceiptAccess
+          ? _scanReceiptItemsForPlugin
+          : null,
       singleProposalConfirmer: (proposal) async {
         final wallets = await database.getAllWallets();
         final categories = await database.getAllCategories();
@@ -286,9 +291,107 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
         return 'Gợi ý tạo giao dịch (chỉ lưu khi bạn đồng ý)';
       case 'ai.invoke':
         return 'Dùng AI từ khóa bạn đã cài (không xem được khóa)';
+      case 'ocr.receipt.read':
+        return 'Mở máy quét hóa đơn để tách món chia tiền';
       default:
         return perm;
     }
+  }
+
+  Future<Map<String, dynamic>?> _scanReceiptItemsForPlugin() async {
+    if (!mounted) return null;
+    final outcome = await OcrScannerPage.open(
+      context,
+      returnParsedOnly: true,
+      autoReturnOnResult: true,
+      initialHint: ReceiptScanHint.shoppingReceipt,
+      prefs: sharedPreferences,
+    );
+    if (outcome == null) return null;
+    final scan = outcome.scanResult;
+    final rawText = (scan.rawOcrText ?? '').trim();
+    final extracted = _extractReceiptLineItems(rawText);
+    final items = extracted.items.isNotEmpty
+        ? extracted.items
+        : <Map<String, dynamic>>[
+            if ((scan.parsed.amountMinor ?? 0) > 0)
+              {
+                'name': scan.parsed.merchantOrTitle.trim().isNotEmpty
+                    ? scan.parsed.merchantOrTitle.trim()
+                    : 'Hóa đơn',
+                'qty': 1,
+                'price': scan.parsed.amountMinor!,
+              },
+          ];
+    return {
+      'merchant': scan.parsed.merchantOrTitle,
+      'total': scan.parsed.amountMinor ?? 0,
+      'tax': extracted.tax,
+      'tip': extracted.tip,
+      'shipping': extracted.shipping,
+      'items': items,
+    };
+  }
+
+  static ({
+    List<Map<String, dynamic>> items,
+    int tax,
+    int tip,
+    int shipping,
+  }) _extractReceiptLineItems(String rawText) {
+    final items = <Map<String, dynamic>>[];
+    int tax = 0;
+    int tip = 0;
+    int shipping = 0;
+    if (rawText.isEmpty) {
+      return (items: items, tax: tax, tip: tip, shipping: shipping);
+    }
+
+    final lines = rawText.split(RegExp(r'\r?\n'));
+    final trailingAmount = RegExp(r'^(.*?)\s+(\d{1,3}(?:[.,]\d{3})+|\d{4,7})\s*(?:đ|d|vnd)?$', caseSensitive: false);
+    final qtyPrefix = RegExp(r'^(\d+)\s*[xX*]\s*(.+)$');
+    final skipWords = RegExp(r'\b(tổng|tong|total|subtotal|tạm tính|tam tinh|tiền mặt|tien mat|tiền thừa|tien thua|change|paid|thanh toán|thanh toan|giảm|giam|discount)\b', caseSensitive: false);
+
+    for (final rawLine in lines) {
+      final line = rawLine.trim();
+      if (line.length < 4) continue;
+      final m = trailingAmount.firstMatch(line);
+      if (m == null) continue;
+      final label = (m.group(1) ?? '').trim();
+      final digits = (m.group(2) ?? '').replaceAll(RegExp(r'[.,]'), '');
+      final val = int.tryParse(digits) ?? 0;
+      if (label.isEmpty || val < 1000 || val > 50000000) continue;
+
+      final lower = label.toLowerCase();
+      if (lower.contains('vat') || lower.contains('thuế') || lower.contains('tax')) {
+        tax += val;
+        continue;
+      }
+      if (lower.contains('tip') || lower.contains('phí phục vụ') || lower.contains('service')) {
+        tip += val;
+        continue;
+      }
+      if (lower.contains('ship') || lower.contains('giao hàng') || lower.contains('delivery') || lower.contains('phí giao')) {
+        shipping += val;
+        continue;
+      }
+      if (skipWords.hasMatch(lower)) continue;
+
+      int qty = 1;
+      String name = label;
+      final qm = qtyPrefix.firstMatch(label);
+      if (qm != null) {
+        qty = (int.tryParse(qm.group(1)!) ?? 1).clamp(1, 50);
+        name = (qm.group(2) ?? label).trim();
+      }
+      items.add({
+        'name': name.length > 60 ? name.substring(0, 60) : name,
+        'qty': qty,
+        'price': val,
+      });
+      if (items.length >= 40) break;
+    }
+    return (items: items, tax: tax, tip: tip, shipping: shipping);
   }
 
   Future<void> _showGuideSheet(PluginThemeSnapshot t) async {

@@ -416,7 +416,7 @@ void main() {
       );
     });
 
-    testWidgets('FinaMapTopChrome renders 4 tabs and tilted FinaMap signboard cleanly',
+    testWidgets('FinaMapTopChrome renders 3 tabs and tilted FinaMap signboard cleanly',
         (tester) async {
       final snap = PluginThemeBridge.fromProTokens(ProTokens.okxLight);
       int tapped = -1;
@@ -446,7 +446,7 @@ void main() {
 
       expect(find.text('Bản đồ'), findsOneWidget);
       expect(find.text('Địa điểm'), findsOneWidget);
-      expect(find.text('Cần duyệt (3)'), findsOneWidget);
+      expect(find.text('Cần duyệt'), findsNothing);
       expect(find.text('Khám phá'), findsOneWidget);
       expect(find.text('FinaMap'), findsOneWidget);
 
