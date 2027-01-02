@@ -1,21 +1,69 @@
 /**
- * EZWallet Zero-DB Anonymous Structural Signal Collector (Cloudflare Worker).
+ * EZWallet Zero-DB Anonymous Structural Signal Collector & OTA Rules Host
+ * (Cloudflare Worker + KV — Option 1 unified architecture, no R2 required).
  *
- * - Validates strict Zero-PII payload schema (rejects any 4+ consecutive digits).
- * - Rate-limits per daily-rotating ephemeralBucket (max 5/day).
- * - Counts independent devices in Cloudflare KV (TTL 14 days).
- * - When quorum >= 5 unique devices is reached, opens an Issue in the private
- *   `ezwallet-rules` repository via GitHub REST API.
+ * Routes:
+ * - GET  /health            -> liveness check
+ * - GET  /v1/rules/manifest -> serves `rules:manifest` JSON from KV (edge cached)
+ * - GET  /v1/rules          -> serves `rules:pack` JSON from KV (edge cached)
+ * - POST /v1/signals        -> collects 0-PII structural signals, rate-limits
+ *                              per daily-rotating ephemeralBucket (max 5/day),
+ *                              tracks quorum in KV (TTL 14d), saves candidate
+ *                              records when quorum >= threshold (TTL 180d),
+ *                              and optionally opens a GitHub Issue if configured.
  */
 export default {
   async fetch(request, env) {
-    if (request.method !== 'POST') {
-      return new Response('Method Not Allowed', { status: 405 });
+    const url = new URL(request.url);
+    const method = request.method.toUpperCase();
+
+    if (url.pathname === '/health') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      return jsonResp({ ok: true, service: 'ezwallet-rules-signals' }, 200);
     }
 
-    const url = new URL(request.url);
+    if (url.pathname === '/v1/rules/manifest') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      const raw = await env.RULES_QUORUM_KV.get('rules:manifest', { type: 'text' });
+      if (!raw) {
+        return jsonResp({ error: 'manifest_not_published' }, 404);
+      }
+      return new Response(method === 'HEAD' ? null : raw, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+    }
+
+    if (url.pathname === '/v1/rules') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return new Response('Method Not Allowed', { status: 405 });
+      }
+      const raw = await env.RULES_QUORUM_KV.get('rules:pack', { type: 'text' });
+      if (!raw) {
+        return jsonResp({ error: 'rules_not_published' }, 404);
+      }
+      return new Response(method === 'HEAD' ? null : raw, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      });
+    }
+
     if (url.pathname !== '/v1/signals') {
       return new Response('Not Found', { status: 404 });
+    }
+
+    if (method !== 'POST') {
+      return new Response('Method Not Allowed', { status: 405 });
     }
 
     let body;
@@ -60,7 +108,8 @@ export default {
     }
 
     const kv = env.RULES_QUORUM_KV;
-    const today = new Date().toISOString().slice(0, 10);
+    const nowIso = new Date().toISOString();
+    const today = nowIso.slice(0, 10);
     const rateKey = `rl:${today}:${ephemeralBucket}`;
     const currentCount = parseInt((await kv.get(rateKey)) || '0', 10);
     if (currentCount >= 5) {
@@ -77,6 +126,49 @@ export default {
     await kv.put(quorumKey, JSON.stringify([...buckets]), {
       expirationTtl: 14 * 86400,
     });
+
+    if (buckets.size >= quorumThreshold) {
+      const candidateKey = `candidate:${patternHash}`;
+      const existingCandidateRaw = await kv.get(candidateKey);
+      let firstSeenAt = nowIso;
+      let status = 'pending';
+      if (existingCandidateRaw) {
+        try {
+          const prev = JSON.parse(existingCandidateRaw);
+          if (typeof prev.firstSeenAt === 'string') {
+            firstSeenAt = prev.firstSeenAt;
+          }
+          if (typeof prev.status === 'string') {
+            status = prev.status;
+          }
+        } catch {
+          // Overwrite malformed entry cleanly.
+        }
+      }
+      await kv.put(
+        candidateKey,
+        JSON.stringify({
+          patternHash,
+          packageName,
+          direction,
+          abstractTemplate,
+          quorumCount: buckets.size,
+          firstSeenAt,
+          lastSeenAt: nowIso,
+          status,
+        }),
+        { expirationTtl: 180 * 86400 }
+      );
+      console.log(
+        JSON.stringify({
+          event: 'quorum_reached',
+          packageName,
+          direction,
+          quorumCount: buckets.size,
+          patternHash,
+        })
+      );
+    }
 
     const createdKey = `issue_created:${patternHash}`;
     const alreadyCreated = await kv.get(createdKey);
@@ -122,6 +214,6 @@ export default {
 function jsonResp(data, status) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
   });
 }

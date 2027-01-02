@@ -1,7 +1,7 @@
 {
-  "version": "5.47.0",
-  "build": 2528,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.47.0%2B2528/ezwallet-5.47.0%2B2528.apk",
-  "sha256": "74c07e0bb9aac15071934cee58df3560e9ce53e4cd0a8d868662c42d6da8b312",
-  "changelog": "Nâng cấp Kết nối AI (MCP): Remote MCP Server đa người dùng trên Cloudflare Workers (OAuth 2.1 + Token dự phòng), 12 công cụ AI (thêm Dự báo dòng tiền & Khấu trừ thuế), chế độ Web/Mobile & Local trong Cài đặt."
+  "version": "5.47.1",
+  "build": 2529,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.47.1%2B2529/ezwallet-5.47.1.2529.apk",
+  "sha256": "e97045443948ea01f2e13d06a977e335131cf1a8df3d29469d9be6e1c23a2613",
+  "changelog": "Kích hoạt đồng bộ mẫu thông báo ngân hàng tự động qua Cloudflare Worker + KV (0-PII, kiểm tra SHA-256, tải nền tự động theo cài đặt Wi-Fi)."
 }

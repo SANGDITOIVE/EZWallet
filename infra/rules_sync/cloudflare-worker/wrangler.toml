@@ -1,12 +1,19 @@
 name = "ezwallet-rules-signals"
 main = "src/index.js"
-compatibility_date = "2026-12-01"
+compatibility_date = "2027-01-02"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
 
 [vars]
 QUORUM_THRESHOLD = "5"
+# Optional future GitHub Issue forwarding:
 # Set via `wrangler secret put GITHUB_TOKEN` and `wrangler secret put GITHUB_RULES_REPO`
 # Example GITHUB_RULES_REPO: "SANGDITOIVE/ezwallet-rules"
 
 [[kv_namespaces]]
 binding = "RULES_QUORUM_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "9a4fa06bd6b447f5ad6bcc22c81ce71d"

@@ -79,7 +79,7 @@ class RulesOtaUpdater {
           .timeout(const Duration(seconds: 8));
       if (manifestResp.statusCode != 200) return false;
 
-      final manifest = jsonDecode(manifestResp.body);
+      final manifest = jsonDecode(utf8.decode(manifestResp.bodyBytes));
       if (manifest is! Map<String, dynamic>) return false;
 
       final rulesVersion = (manifest['rulesVersion'] as num?)?.toInt() ?? 0;
@@ -98,14 +98,15 @@ class RulesOtaUpdater {
           .timeout(const Duration(seconds: 10));
       if (rulesResp.statusCode != 200) return false;
 
-      final rawRules = rulesResp.body;
+      final rawBytes = rulesResp.bodyBytes;
       final actualSha256 =
-          sha256.convert(utf8.encode(rawRules)).toString().toLowerCase();
+          sha256.convert(rawBytes).toString().toLowerCase();
       if (actualSha256 != expectedSha256) {
         // Tampered or corrupted payload: refuse and preserve current rules.
         return false;
       }
 
+      final rawRules = utf8.decode(rawBytes);
       final applied = BankRuleEngine.instance.applyJsonPack(rawRules);
       if (!applied) return false;
 

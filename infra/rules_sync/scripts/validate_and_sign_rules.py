@@ -32,8 +32,8 @@ def main() -> int:
     manifest_path = Path(sys.argv[2])
     rules_url = sys.argv[3] if len(sys.argv) > 3 else "REPLACE_WITH_R2_PUBLIC_URL/vn_bank_rules.json"
 
-    raw = rules_path.read_text(encoding="utf-8")
-    data = json.loads(raw)
+    raw_bytes = rules_path.read_bytes()
+    data = json.loads(raw_bytes.decode("utf-8"))
 
     assert data.get("schemaVersion") == 1, "schemaVersion must be 1"
     assert isinstance(data.get("rulesVersion"), int), "rulesVersion must be int"
@@ -48,7 +48,7 @@ def main() -> int:
             if tpl.get("merchantRegex"):
                 check_regex(tpl["merchantRegex"], f"{src['id']}.{tpl['templateId']}.merchantRegex")
 
-    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    digest = hashlib.sha256(raw_bytes).hexdigest()
     manifest = {
         "schemaVersion": data["schemaVersion"],
         "rulesVersion": data["rulesVersion"],

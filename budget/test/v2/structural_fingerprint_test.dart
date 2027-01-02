@@ -1,6 +1,14 @@
+import 'dart:convert';
+
+import 'package:budget/v2_core/network/wifi_only_download_prefs.dart';
 import 'package:budget/v2_data/parsers/auto_rule_consent_prefs.dart';
+import 'package:budget/v2_data/parsers/bank_rule_engine.dart';
+import 'package:budget/v2_data/parsers/rules_ota_updater.dart';
 import 'package:budget/v2_data/parsers/structural_fingerprint.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -149,6 +157,136 @@ void main() {
       expect(AutoRuleConsentPrefs.isEnabled(prefs), isFalse);
       await AutoRuleConsentPrefs.setEnabled(prefs, true);
       expect(AutoRuleConsentPrefs.isEnabled(prefs), isTrue);
+    });
+  });
+
+  group('RulesOtaUpdater UTF-8 & SHA-256 integrity', () {
+    tearDown(() {
+      WifiOnlyDownloadPrefs.isOnWifiOverride = null;
+      BankRuleEngine.instance.resetToFallback();
+    });
+
+    test('applies newer UTF-8 Vietnamese rules even without charset header', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      WifiOnlyDownloadPrefs.isOnWifiOverride = () async => true;
+      BankRuleEngine.instance.resetToFallback();
+
+      const nextVersion = 2027010201;
+      final rulesJson = jsonEncode({
+        'schemaVersion': 1,
+        'rulesVersion': nextVersion,
+        'minAppBuild': 2459,
+        'globalBalanceExcludePatterns': [r'(?:SD|Số dư)\s*:?\s*\d+'],
+        'globalSignedAmountRegex': r'([+-])\s*(\d+)\s*(?:đ|VND)',
+        'globalUnsignedAmountRegex': r'(\d+)\s*(?:đ|VND)',
+        'globalExpenseVerbs': ['thanh toán'],
+        'globalIncomeVerbs': ['nhận tiền'],
+        'globalMerchantPatterns': [r'tại\s+(.+)'],
+        'sources': [
+          {
+            'id': 'vietcombank',
+            'displayName': 'Ngân hàng Ngoại thương',
+            'packageNames': ['com.VCB'],
+            'sourceHints': ['vietcombank'],
+            'templates': [
+              {
+                'templateId': 'vcb_utf8_test',
+                'priority': 100,
+                'amountRegex': r'([+-])\s*(\d+)\s*(?:đ|VND)',
+                'directionMode': 'from_sign',
+              }
+            ],
+          }
+        ],
+      });
+      final rulesBytes = utf8.encode(rulesJson);
+      final digest = sha256.convert(rulesBytes).toString();
+      final manifestBytes = utf8.encode(jsonEncode({
+        'schemaVersion': 1,
+        'rulesVersion': nextVersion,
+        'minAppBuild': 2459,
+        'rulesUrl': 'https://example.invalid/v1/rules',
+        'sha256': digest,
+      }));
+
+      final client = MockClient((req) async {
+        // Deliberately omit charset=utf-8 to mimic servers returning bare application/json.
+        if (req.url.path.endsWith('/manifest')) {
+          return http.Response.bytes(
+            manifestBytes,
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response.bytes(
+          rulesBytes,
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final updated = await RulesOtaUpdater.checkAndApplyUpdate(
+        prefs: prefs,
+        manifestUrlOverride: 'https://example.invalid/v1/rules/manifest',
+        client: client,
+        force: true,
+        nowUtc: DateTime.utc(2027, 1, 2, 12, 0),
+      );
+
+      expect(updated, isTrue);
+      expect(BankRuleEngine.instance.activePack.rulesVersion, equals(nextVersion));
+      expect(
+        BankRuleEngine.instance.activePack.sources.first.displayName,
+        equals('Ngân hàng Ngoại thương'),
+      );
+    });
+
+    test('rejects tampered rules payload when SHA-256 does not match', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      WifiOnlyDownloadPrefs.isOnWifiOverride = () async => true;
+      BankRuleEngine.instance.resetToFallback();
+      final initialVersion = BankRuleEngine.instance.activePack.rulesVersion;
+
+      final tamperedBytes = utf8.encode(jsonEncode({
+        'schemaVersion': 1,
+        'rulesVersion': initialVersion + 999,
+        'sources': [],
+      }));
+      final manifestBytes = utf8.encode(jsonEncode({
+        'schemaVersion': 1,
+        'rulesVersion': initialVersion + 999,
+        'minAppBuild': 2459,
+        'rulesUrl': 'https://example.invalid/v1/rules',
+        'sha256': '0' * 64,
+      }));
+
+      final client = MockClient((req) async {
+        if (req.url.path.endsWith('/manifest')) {
+          return http.Response.bytes(
+            manifestBytes,
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response.bytes(
+          tamperedBytes,
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+
+      final updated = await RulesOtaUpdater.checkAndApplyUpdate(
+        prefs: prefs,
+        manifestUrlOverride: 'https://example.invalid/v1/rules/manifest',
+        client: client,
+        force: true,
+        nowUtc: DateTime.utc(2027, 1, 2, 12, 0),
+      );
+
+      expect(updated, isFalse);
+      expect(BankRuleEngine.instance.activePack.rulesVersion, equals(initialVersion));
     });
   });
 }

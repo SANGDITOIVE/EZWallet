@@ -18,6 +18,7 @@ import 'package:budget/v2_core/widgets/splash_config.dart';
 import 'package:budget/v2_core/widgets/splash_intro_overlay.dart';
 import 'package:budget/v2_data/db/v2_db_provider.dart';
 import 'package:budget/v2_data/parsers/native_queue_bridge.dart';
+import 'package:budget/v2_data/parsers/rules_ota_updater.dart';
 import 'package:budget/v2_data/sync/delta_sync_engine.dart';
 import 'package:budget/v2_data/sync/v2_changelog_recorder.dart';
 import 'package:budget/v2_features/home/v2_shell_screen.dart';
@@ -579,6 +580,13 @@ class _V2LifecycleBridgeState extends ConsumerState<_V2LifecycleBridge> {
     }
     if (!kIsWeb && mounted) {
       unawaited(_checkForInAppUpdateOnLaunch());
+    }
+    if (!kIsWeb && !DemoModeManager.isActive) {
+      unawaited(
+        RulesOtaUpdater.initialize(sharedPreferences).then(
+          (_) => RulesOtaUpdater.checkAndApplyUpdate(prefs: sharedPreferences),
+        ),
+      );
     }
   }
 

@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../database/tables.dart';
 import '../../struct/databaseGlobal.dart';
+import '../../struct/settings.dart';
 import '../../v2_core/voice/voice_offline_sync_service.dart';
 import '../../v2_data/db/v2_db_provider.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
@@ -861,7 +862,7 @@ class InboxSwipeController extends StateNotifier<InboxSwipeState> {
         packageName: pkg,
         rawSnippet: original.sanitizedSnippet,
         direction: correctedDirection,
-        appBuild: 2459,
+        appBuild: int.tryParse(packageInfoGlobal?.buildNumber ?? '') ?? 2529,
         deviceSeed: deviceId,
       );
       if (payload != null) {
