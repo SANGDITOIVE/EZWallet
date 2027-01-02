@@ -7,6 +7,7 @@ import 'package:budget/database/tables.dart';
 import 'package:budget/v2_core/ai/ai_privacy_redactor.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/multi_ai_client.dart';
+import 'package:budget/v2_core/voice/voice_text_cleaner.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_purchase_simulator_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_reconciliation_engine.dart';
@@ -306,6 +307,7 @@ class AiCopilotOrchestrator {
     required Set<String> validTxIds,
     required Map<String, AuditFinding> findingsById,
     required List<Map<String, dynamic>> duplicateBillGroups,
+    List<Map<String, dynamic>> unpaidBills = const [],
   }) {
     if (rawActions is! List) return const [];
     final out = <AiFixProposal>[];
@@ -415,9 +417,58 @@ class AiCopilotOrchestrator {
           );
           break;
 
+        case AiFixActionType.skipBill:
+        case AiFixActionType.markBillPaid:
+          final txId = (args['txId'] ?? args['primaryTxPk'] ?? '').toString().trim();
+          if (txId.isNotEmpty && validTxIds.contains(txId)) {
+            out.add(
+              AiFixProposal(
+                proposalId: proposalId,
+                actionType: actionType,
+                title: rawTitle.isNotEmpty ? rawTitle : typeName,
+                description: rawDesc,
+                primaryTxPk: txId,
+                payload: args,
+              ),
+            );
+            break;
+          }
+          // Fallback: resolve unpaid/overdue bill(s) by name (e.g. "YouTube").
+          final rawName =
+              (args['billName'] ?? args['name'] ?? '').toString().trim().toLowerCase();
+          if (rawName.isNotEmpty && unpaidBills.isNotEmpty) {
+            final matches = unpaidBills.where((b) {
+              final bName = (b['name'] ?? '').toString().toLowerCase();
+              return bName.contains(rawName) || rawName.contains(bName);
+            }).toList();
+            for (var m = 0; m < matches.length && out.length < 6; m++) {
+              final b = matches[m];
+              final mId = (b['txId'] ?? '').toString().trim();
+              if (mId.isEmpty || !validTxIds.contains(mId)) continue;
+              if (out.any((p) =>
+                  p.actionType == actionType && p.primaryTxPk == mId)) {
+                continue;
+              }
+              final bLabel = (b['name'] ?? typeName).toString();
+              final bDate = (b['displayDate'] ?? b['date'] ?? '').toString();
+              out.add(
+                AiFixProposal(
+                  proposalId: '${proposalId}_$m',
+                  actionType: actionType,
+                  title: rawTitle.isNotEmpty && matches.length == 1
+                      ? rawTitle
+                      : (bDate.isNotEmpty ? '$bLabel · $bDate' : bLabel),
+                  description: rawDesc,
+                  primaryTxPk: mId,
+                  payload: {...args, 'txId': mId, 'name': bLabel},
+                ),
+              );
+            }
+          }
+          break;
+
         case AiFixActionType.deleteDuplicate:
         case AiFixActionType.flipSign:
-        case AiFixActionType.markBillPaid:
         case AiFixActionType.updateCategory:
         case AiFixActionType.updateTransaction:
           final txId = (args['txId'] ?? args['primaryTxPk'] ?? '').toString().trim();
@@ -902,6 +953,10 @@ class AiCopilotOrchestrator {
     final dupBillGroups = <Map<String, dynamic>>[
       ...baselineBrief.duplicateBillGroups,
     ];
+    final unpaidBills = <Map<String, dynamic>>[
+      ...baselineBrief.overdueBills,
+      ...baselineBrief.upcomingBills7Days,
+    ];
 
     final (client, reason) = _resolveClientWithReason();
     if (client == null) {
@@ -1029,7 +1084,8 @@ class AiCopilotOrchestrator {
         '- flipSign: {"txId":"..."}\n'
         '- updateCategory: {"txId":"...","categoryPk":"..."}\n'
         '- linkTransfer: {"txId":"...","txId2":"..."}\n'
-        '- markBillPaid: {"txId":"..."}\n'
+        '- markBillPaid: {"txId":"...","billName":"..."}\n'
+        '- skipBill: {"txId":"...","billName":"..."} (use when user asks to skip, dismiss, ignore, or remove an unpaid/overdue subscription or bill from Today; billName matches all matching unpaid bills if txId omitted)\n'
         '- createAdjustment: {"walletPk":"...","amount":123}\n'
         '- createTransaction: {"name":"...","amount":50000,"income":false,"categoryName":"...","walletName":"...","note":"...","date":"YYYY-MM-DD"}\n'
         '- updateTransaction: {"txId":"...","name":"...","amount":50000,"income":false,"categoryName":"...","walletName":"...","note":"..."}\n'
@@ -1137,6 +1193,7 @@ class AiCopilotOrchestrator {
             validTxIds: validTxIds,
             findingsById: findingsById,
             duplicateBillGroups: dupBillGroups,
+            unpaidBills: unpaidBills,
           ),
           nonOptimizedLanguage: isNonOptLang,
           usedAi: true,
@@ -1158,6 +1215,7 @@ class AiCopilotOrchestrator {
           validTxIds: validTxIds,
           findingsById: findingsById,
           duplicateBillGroups: dupBillGroups,
+          unpaidBills: unpaidBills,
         ),
         nonOptimizedLanguage: isNonOptLang,
         usedAi: true,
@@ -1178,6 +1236,297 @@ class AiCopilotOrchestrator {
         fallbackReason: errReason,
       );
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Low-token Voice Transcript Polish (~3% AI text cleanup)
+  // ---------------------------------------------------------------------------
+
+  static const Set<String> _asciiViHints = <String>{
+    'toi',
+    'ban',
+    'minh',
+    'khong',
+    'chua',
+    'bao',
+    'nhieu',
+    'tien',
+    'thang',
+    'hom',
+    'nay',
+    'tuan',
+    'nam',
+    'chi',
+    'tieu',
+    'thu',
+    'nhap',
+    'ngan',
+    'sach',
+    'hoa',
+    'don',
+    'xoa',
+    'them',
+    'sua',
+    'duoc',
+    'voi',
+    'cua',
+    'giao',
+    'dich',
+    'kiem',
+    'tra',
+    'soat',
+    'luong',
+  };
+
+  /// Returns `true` only when a cleaned voice transcript looks like it has
+  /// STT artifacts, missing Vietnamese diacritics, or repeated stutter fragments.
+  static bool needsLightVoicePolish(String cleaned) {
+    final trimmed = cleaned.trim();
+    if (trimmed.isEmpty) return false;
+    final words = trimmed.split(RegExp(r'\s+'));
+    if (words.length < 3) return false;
+
+    // 1. Repeated consecutive word stutter (e.g. "tháng tháng này").
+    for (var i = 1; i < words.length; i++) {
+      final prev = words[i - 1].toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+      final cur = words[i].toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+      if (prev.length >= 2 && prev == cur) return true;
+    }
+
+    // 2. Diacritic-less Vietnamese sentence (common on fast/offline STT).
+    final hasViDiacritic = RegExp(
+      r'[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]',
+      caseSensitive: false,
+    ).hasMatch(trimmed);
+    if (!hasViDiacritic) {
+      var viHintHits = 0;
+      for (final w in words) {
+        final norm = w.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+        if (_asciiViHints.contains(norm)) {
+          viHintHits++;
+          if (viHintHits >= 2) return true;
+        }
+      }
+    }
+
+    // 3. Weird STT spacing or punctuation artifacts.
+    if (RegExp(r'\s[,.;:!?]|[,.;:]{2,}|[a-z][A-Z]').hasMatch(trimmed)) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Cleans a voice transcript with 0-token [VoiceTextCleaner] first and only
+  /// calls a tiny <= 96-token AI polish pass when [needsLightVoicePolish] is true.
+  /// Never answers the question; always falls back cleanly to the local text.
+  Future<String> polishVoiceTranscript({
+    required String rawTranscript,
+    String languageCode = 'vi',
+  }) async {
+    final cleaned = VoiceTextCleaner.clean(rawTranscript);
+    if (cleaned.isEmpty) return '';
+    if (!needsLightVoicePolish(cleaned)) return cleaned;
+
+    final (client, _) = _resolveClientWithReason();
+    if (client == null) return cleaned;
+
+    final langHint = languageCode.toLowerCase().startsWith('en')
+        ? 'English'
+        : 'Vietnamese';
+    final sys =
+        'Fix only speech-to-text typos, missing $langHint diacritics, stutter duplicates, '
+        'and punctuation. Do NOT answer the text, do NOT change its meaning, and keep it concise. '
+        'Return JSON only: {"t":"..."}';
+    try {
+      final res = await client
+          .postJsonCompletion(
+            systemPrompt: sys,
+            userPrompt: cleaned,
+            temperature: 0.0,
+            maxTokens: 96,
+          )
+          .timeout(const Duration(seconds: 3));
+      final polished = (res.json['t'] ?? '').toString().trim();
+      if (polished.isEmpty || polished.length > cleaned.length * 2 + 24) {
+        return cleaned;
+      }
+      return polished;
+    } catch (_) {
+      return cleaned;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // App-wide AI scan ("Quét & Tìm các vấn đề")
+  // ---------------------------------------------------------------------------
+
+  Future<AiNarrativeResponse> scanAppWideIssues({
+    required AllWallets allWallets,
+    required AuditReport localReport,
+    AiAgentConfig? agent,
+    Map<String, dynamic>? settings,
+  }) async {
+    final l = AiCopilotL10n.current;
+    final currentNow = _nowProvider();
+    final facts = await AiLedgerFactEngine.buildDailyBriefFacts(
+      db,
+      allWallets,
+      profile: AiFinancialProfile.empty(),
+      settings: settings,
+      now: currentNow,
+    );
+    final validTxIds = <String>{
+      ...facts.validTxIds,
+      ...localReport.validTxIds,
+    };
+    final localFallback = _localAppWideScanSummary(facts, localReport);
+    final (client, reason) = _resolveClientWithReason();
+    if (client == null) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: fallbackTipForReason(reason),
+        usedAi: false,
+        fallbackReason: reason,
+      );
+    }
+
+    final lookbackStart =
+        currentNow.subtract(Duration(days: localReport.lookbackDays));
+    final allTxs = await db.select(db.transactions).get();
+    final recentTxs = allTxs
+        .where((tx) =>
+            !tx.dateCreated.isBefore(lookbackStart) &&
+            !tx.dateCreated.isAfter(currentNow))
+        .toList()
+      ..sort((a, b) => b.dateCreated.compareTo(a.dateCreated));
+    final walletNames = {for (final w in allWallets.list) w.walletPk: w.name};
+    final cats = await db.getAllCategories(includeSubCategories: true);
+    final catNames = {for (final c in cats) c.categoryPk: c.name};
+    final txSample = recentTxs.take(35).map((tx) {
+      validTxIds.add(tx.transactionPk);
+      return {
+        'txId': tx.transactionPk,
+        'name': tx.name,
+        'amount': tx.amount,
+        'income': tx.income,
+        'paid': tx.paid,
+        'skipPaid': tx.skipPaid,
+        'wallet': walletNames[tx.walletFk] ?? tx.walletFk,
+        'category': catNames[tx.categoryFk] ?? tx.categoryFk,
+        'date': '${tx.dateCreated.day}/${tx.dateCreated.month}/${tx.dateCreated.year}',
+      };
+    }).toList();
+
+    final rawSnapshot = <String, dynamic>{
+      'brief': facts.toCompactJson(),
+      'localAuditCount': localReport.findings.length,
+      'localAuditTop': localReport.findings
+          .take(8)
+          .map((f) => f.toCompactJson())
+          .toList(),
+      'walletCount': allWallets.list.length,
+      'recentTransactions': txSample,
+    };
+    final payload = AiPrivacyRedactor.redactPayload(
+      rawSnapshot,
+      hideSensitiveNotes: _hideNotes,
+    );
+
+    final tokenSaver = _effectiveTokenSaver(agent);
+    final sys = l.isVi
+        ? 'Bạn là trợ lý rà soát tổng thể ứng dụng EZWallet. Hãy quét TOÀN BỘ dữ liệu (hóa đơn quá hạn/sắp tới, đăng ký trùng lặp, nhịp chi tiêu/ngân sách, danh mục chi bất thường, ví, giao dịch gần đây) để tìm ra các vấn đề đáng chú ý ngay cả khi localAuditCount = 0. Chỉ trích dẫn txId có thật. Trả JSON thuần: '
+            '{"headline":"...","summary":"...","bullets":["...tối đa 6 vấn đề cụ thể"],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}'
+        : 'You are EZWallet\'s app-wide issue scanner. Inspect ALL provided data (overdue/upcoming bills, duplicate subscriptions, spending pace & budgets, unusual categories, wallets, recent transactions) to surface any issues worth attention even when localAuditCount = 0. Cite only real txIds. Return plain JSON in English: '
+            '{"headline":"...","summary":"...","bullets":["...up to 6 concrete issues"],"actionTip":"...","citations":[{"txId":"...","label":"..."}]}';
+
+    try {
+      final res = await client.postJsonCompletion(
+        systemPrompt: sys,
+        userPrompt: jsonEncode(payload),
+        temperature: 0.2,
+        maxTokens: tokenSaver ? 850 : 1300,
+      );
+      final j = res.json;
+      return AiNarrativeResponse(
+        headline: (j['headline'] ?? localFallback.headline).toString().trim(),
+        summary: (j['summary'] ?? localFallback.summary).toString().trim(),
+        bullets: _stringList(j['bullets'], max: 6),
+        actionTip: (j['actionTip'] ?? localFallback.actionTip).toString().trim(),
+        citations: _filterCitations(j['citations'], validTxIds),
+        usedAi: true,
+        tokensUsed: res.tokensUsed,
+      );
+    } catch (e) {
+      return AiNarrativeResponse(
+        headline: localFallback.headline,
+        summary: localFallback.summary,
+        bullets: localFallback.bullets,
+        actionTip: fallbackTipForReason(classifyException(e)),
+        usedAi: false,
+        fallbackReason: classifyException(e),
+      );
+    }
+  }
+
+  AiNarrativeResponse _localAppWideScanSummary(
+    DailyBriefFacts facts,
+    AuditReport r,
+  ) {
+    final l = AiCopilotL10n.current;
+    final issues = <String>[];
+    if (r.findings.isNotEmpty) {
+      issues.add(l.t(
+        '${r.findings.length} mục bất thường trong sổ giao dịch.',
+        '${r.findings.length} ledger anomalies detected.',
+      ));
+    }
+    if (facts.duplicateBillGroups.isNotEmpty) {
+      issues.add(l.t(
+        '${facts.duplicateBillGroups.length} nhóm hóa đơn nghi trùng lặp.',
+        '${facts.duplicateBillGroups.length} suspected duplicate bill groups.',
+      ));
+    }
+    if (facts.overdueBills.isNotEmpty) {
+      issues.add(l.t(
+        '${facts.overdueBills.length} hóa đơn quá hạn chưa xử lý.',
+        '${facts.overdueBills.length} overdue bills awaiting action.',
+      ));
+    }
+    if (facts.statusLevel == 'over') {
+      issues.add(l.t(
+        'Nhịp chi tháng này đang vượt hạn mức.',
+        'This month\'s spending pace is over your limit.',
+      ));
+    } else if (facts.statusLevel == 'warn') {
+      issues.add(l.t(
+        'Chi tiêu tháng này gần chạm ngưỡng hạn mức.',
+        'This month\'s spending is approaching your limit.',
+      ));
+    }
+    if (issues.isEmpty) {
+      return AiNarrativeResponse(
+        headline: l.t('Chưa thấy vấn đề cục bộ', 'No local issues spotted'),
+        summary: l.t(
+          'Cần kết nối AI để quét sâu toàn bộ dữ liệu ứng dụng.',
+          'Connect AI to run a deeper app-wide scan.',
+        ),
+        actionTip: '',
+      );
+    }
+    return AiNarrativeResponse(
+      headline: l.t(
+        'Phát hiện ${issues.length} nhóm vấn đề',
+        'Found ${issues.length} issue areas',
+      ),
+      summary: l.t(
+        'Tóm tắt nhanh trên máy (cần AI để phân tích sâu hơn).',
+        'Quick on-device summary (connect AI for deeper analysis).',
+      ),
+      bullets: issues,
+      actionTip: '',
+    );
   }
 
   // ---------------------------------------------------------------------------

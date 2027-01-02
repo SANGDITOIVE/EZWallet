@@ -9,6 +9,7 @@ import 'package:budget/struct/settings.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
 import 'package:budget/v2_core/ai/multi_ai_client.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
+import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
@@ -956,6 +957,210 @@ void main() {
       );
       expect(agRes.ok, isTrue);
       await agRes.undo!();
+    });
+
+    test('skipBill executor + Undo, AI billName fallback, voice polish, and app-wide scan',
+        () async {
+      appStateSettings['locale'] = 'vi';
+      final localDb = FinanceDatabase(NativeDatabase.memory());
+      addTearDown(() async => localDb.close());
+      final localWallets = await _seedBasics(localDb);
+
+      await localDb.into(localDb.transactions).insert(
+            TransactionsCompanion.insert(
+              transactionPk: const Value('yt_unpaid_1'),
+              name: 'YouTube Premium',
+              amount: -79000,
+              note: '',
+              categoryFk: 'food',
+              walletFk: const Value('w1'),
+              dateCreated: Value(DateTime(2027, 1, 9)),
+              dateTimeModified: const Value(null),
+              income: const Value(false),
+              paid: const Value(false),
+            ),
+          );
+      await localDb.into(localDb.transactions).insert(
+            TransactionsCompanion.insert(
+              transactionPk: const Value('yt_unpaid_2'),
+              name: 'YouTube Premium',
+              amount: -79000,
+              note: '',
+              categoryFk: 'food',
+              walletFk: const Value('w1'),
+              dateCreated: Value(DateTime(2027, 1, 11)),
+              dateTimeModified: const Value(null),
+              income: const Value(false),
+              paid: const Value(false),
+            ),
+          );
+
+      // 1. skipBill preview, execute, and Undo
+      final executor = AiFixProposalExecutor(localDb);
+      const skipProp = AiFixProposal(
+        proposalId: 'skip_yt_1',
+        actionType: AiFixActionType.skipBill,
+        title: 'YouTube Premium',
+        description: '',
+        primaryTxPk: 'yt_unpaid_1',
+      );
+      final prev = await executor.buildPreview(skipProp);
+      expect(prev.afterValue, contains('Bỏ qua'));
+
+      final skipRes = await executor.execute(skipProp);
+      expect(skipRes.ok, isTrue);
+      expect((await localDb.getTransactionFromPk('yt_unpaid_1')).skipPaid, isTrue);
+      await skipRes.undo!();
+      expect((await localDb.getTransactionFromPk('yt_unpaid_1')).skipPaid, isFalse);
+
+      // 2. AI answerQuestion resolves "bỏ 2 cái YouTube đi" by billName fallback
+      var callCount = 0;
+      final mockHttp = MockClient((req) async {
+        callCount++;
+        final bodyStr = req.body;
+        if (bodyStr.contains('Fix only speech-to-text')) {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'usage': {'total_tokens': 24},
+                'choices': [
+                  {
+                    'message': {
+                      'content': jsonEncode(
+                        {'t': 'Tháng này tôi tiêu bao nhiêu tiền?'},
+                      ),
+                    }
+                  }
+                ]
+              }),
+            ),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (bodyStr.contains('app-wide issue scanner') ||
+            bodyStr.contains('rà soát tổng thể ứng dụng')) {
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'usage': {'total_tokens': 160},
+                'choices': [
+                  {
+                    'message': {
+                      'content': jsonEncode({
+                        'headline': 'Phát hiện 2 khoản YouTube chờ xử lý',
+                        'summary': 'Đã rà soát toàn bộ dữ liệu ứng dụng.',
+                        'bullets': [
+                          'Có 2 hóa đơn YouTube Premium chưa thanh toán.',
+                        ],
+                        'actionTip': 'Kiểm tra ở tab Hôm nay.',
+                        'citations': [
+                          {'txId': 'yt_unpaid_1', 'label': 'YouTube'},
+                        ],
+                      }),
+                    }
+                  }
+                ]
+              }),
+            ),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response.bytes(
+          utf8.encode(
+            jsonEncode({
+              'usage': {'total_tokens': 120},
+              'choices': [
+                {
+                  'message': {
+                    'content': jsonEncode({
+                      'answer': 'Tôi đã tạo lệnh bỏ qua 2 hóa đơn YouTube.',
+                      'actions': [
+                        {
+                          'type': 'skipBill',
+                          'title': 'Bỏ qua YouTube',
+                          'args': {'billName': 'YouTube'},
+                        },
+                      ],
+                    }),
+                  }
+                }
+              ]
+            }),
+          ),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final orch = AiCopilotOrchestrator(
+        db: localDb,
+        aiClientOverride: MultiAiClient(
+          client: mockHttp,
+          slots: const [
+            AiApiSlot(
+              id: 's1',
+              provider: AiProviderType.openai,
+              apiKey: 'sk-test-123456',
+            ),
+          ],
+        ),
+        nowProvider: () => DateTime(2027, 1, 10),
+      );
+
+      final chatReply = await orch.answerQuestion(
+        question: 'bỏ 2 cái YouTube đi',
+        allWallets: localWallets,
+        agent: AiCopilotRuntime.fallbackDefaultAgents().first,
+        profile: AiFinancialProfile.empty(),
+        history: const [],
+        settings: const {'customCurrencies': []},
+      );
+      expect(chatReply.actions.length, 2);
+      expect(
+        chatReply.actions.every((a) => a.actionType == AiFixActionType.skipBill),
+        isTrue,
+      );
+      expect(
+        chatReply.actions.map((a) => a.primaryTxPk).toSet(),
+        {'yt_unpaid_1', 'yt_unpaid_2'},
+      );
+
+      // 3. Low-token voice polish stays 0-token on clean text, polishes messy text
+      final beforeCleanCalls = callCount;
+      expect(
+        await orch.polishVoiceTranscript(
+          rawTranscript: 'Tháng này tôi tiêu bao nhiêu tiền?',
+          languageCode: 'vi',
+        ),
+        'Tháng này tôi tiêu bao nhiêu tiền?',
+      );
+      expect(callCount, beforeCleanCalls);
+
+      final polished = await orch.polishVoiceTranscript(
+        rawTranscript: 'thang nay toi tieu bao nhieu tien',
+        languageCode: 'vi',
+      );
+      expect(polished, 'Tháng này tôi tiêu bao nhiêu tiền?');
+      expect(callCount, beforeCleanCalls + 1);
+
+      // 4. App-wide AI scan runs even when localReport.findings is empty
+      const emptyAudit = AuditReport(
+        lookbackDays: 30,
+        scannedCount: 2,
+        findings: [],
+        validTxIds: {},
+      );
+      final scanRes = await orch.scanAppWideIssues(
+        allWallets: localWallets,
+        localReport: emptyAudit,
+        settings: const {'customCurrencies': []},
+      );
+      expect(scanRes.usedAi, isTrue);
+      expect(scanRes.headline, contains('YouTube'));
+      expect(scanRes.citations.length, 1);
+      expect(scanRes.citations.first.txId, 'yt_unpaid_1');
     });
   });
 }

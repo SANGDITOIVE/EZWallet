@@ -235,6 +235,33 @@ class AiFixProposalExecutor {
           ),
         );
 
+      case AiFixActionType.skipBill:
+        final pk = proposal.primaryTxPk;
+        if (pk == null || pk.isEmpty) {
+          return AiFixPreviewData(
+            title: proposal.title.isNotEmpty
+                ? proposal.title
+                : l.t('Bỏ qua kỳ này', 'Skip this bill'),
+            subtitle: proposal.description,
+            beforeLabel: l.t('Cũ', 'Before'),
+            beforeValue: l.t('Chưa thanh toán', 'Unpaid'),
+            afterLabel: l.t('Mới', 'After'),
+            afterValue: l.t('Bỏ qua kỳ này', 'Skipped'),
+          );
+        }
+        final tx = await db.getTransactionFromPk(pk);
+        return AiFixPreviewData(
+          title: l.t('Bỏ qua kỳ này', 'Skip this bill'),
+          subtitle: txSubtitle(tx),
+          beforeLabel: l.t('Cũ', 'Before'),
+          beforeValue: l.t(
+            'Chưa thanh toán · ${formatAiMoney(tx.amount.abs())}',
+            'Unpaid · ${formatAiMoney(tx.amount.abs())}',
+          ),
+          afterLabel: l.t('Mới', 'After'),
+          afterValue: l.t('Bỏ qua kỳ này', 'Skipped'),
+        );
+
       case AiFixActionType.dismissAuditFinding:
         return AiFixPreviewData(
           title: proposal.title.isNotEmpty
@@ -405,6 +432,7 @@ class AiFixProposalExecutor {
         AiFixActionType.linkTransfer => await _linkTransfer(proposal),
         AiFixActionType.createAdjustment => await _createAdjustment(proposal),
         AiFixActionType.markBillPaid => await _markBillPaid(proposal),
+        AiFixActionType.skipBill => await _skipBill(proposal),
         AiFixActionType.dismissAuditFinding => await _dismissAuditFinding(proposal),
         AiFixActionType.dismissDuplicateBill => await _dismissDuplicateBill(proposal),
         AiFixActionType.restoreDismissedIssue => await _restoreDismissedIssue(proposal),
@@ -618,6 +646,43 @@ class AiFixProposalExecutor {
       message: l.t(
         'Đã đánh dấu đã trả "${existing.name}".',
         'Marked "${existing.name}" as paid.',
+      ),
+      undo: () async {
+        await db.createOrUpdateTransaction(
+          existing,
+          updateSharedEntry: false,
+          originalTransaction: updated,
+        );
+        WidgetSyncCoordinator.scheduleRefresh();
+        AiCopilotRuntime.instance.notifyDataChanged();
+      },
+    );
+  }
+
+  Future<AiFixExecutionResult> _skipBill(AiFixProposal p) async {
+    final l = AiCopilotL10n.current;
+    final pk = p.primaryTxPk;
+    if (pk == null || pk.isEmpty) {
+      return AiFixExecutionResult(
+        ok: false,
+        message: l.t('Thiếu mã hóa đơn.', 'Missing bill ID.'),
+      );
+    }
+    final existing = await db.getTransactionFromPk(pk);
+    final updated = existing.copyWith(
+      skipPaid: true,
+      dateTimeModified: Value(DateTime.now()),
+    );
+    await db.createOrUpdateTransaction(
+      updated,
+      updateSharedEntry: false,
+      originalTransaction: existing,
+    );
+    return AiFixExecutionResult(
+      ok: true,
+      message: l.t(
+        'Đã bỏ qua hóa đơn "${existing.name}".',
+        'Skipped bill "${existing.name}".',
       ),
       undo: () async {
         await db.createOrUpdateTransaction(

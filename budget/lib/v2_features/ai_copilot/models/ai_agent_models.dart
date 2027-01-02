@@ -22,6 +22,7 @@ enum AiFixActionType {
   linkTransfer,
   createAdjustment,
   markBillPaid,
+  skipBill,
   dismissAuditFinding,
   dismissDuplicateBill,
   restoreDismissedIssue,

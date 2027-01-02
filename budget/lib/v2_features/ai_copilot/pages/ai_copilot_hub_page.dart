@@ -1,7 +1,12 @@
+import 'dart:async';
+
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/pages/addTransactionPage.dart';
 import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/v2_core/voice/voice_model_manager.dart';
+import 'package:budget/v2_core/voice/voice_stt_isolate.dart';
 import 'package:budget/v2_core/widgets/vapour_dissolve.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_ledger_fact_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
@@ -18,13 +23,18 @@ import 'package:budget/v2_features/ai_copilot/widgets/ai_agent_editor_sheet.dart
 import 'package:budget/v2_features/ai_copilot/widgets/ai_audit_view.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_bill_duplicate_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_copilot_ui_theme.dart';
+import 'package:budget/v2_features/ai_copilot/widgets/ai_fix_preview_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_profile_and_schedule_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_purchase_simulator_sheet.dart';
 import 'package:budget/v2_features/ai_copilot/widgets/ai_selective_summary_view.dart';
+import 'package:budget/v2_features/home/glyph_mound_voice_surface.dart';
+import 'package:budget/v2_features/home/voice_recording_block.dart';
 import 'package:budget/v2_features/plugins/pages/plugins_hub_page.dart';
 import 'package:budget/v2_features/plugins/widgets/plugin_guide_sheet.dart';
 import 'package:budget/widgets/openPopup.dart';
 import 'package:flutter/material.dart';
+
+enum _ChatVoicePhase { idle, downloading, recording, processing }
 
 /// Main 3-tab hub for the official `ai-copilot` ("Trợ lý") plugin:
 /// - Tab 0: Hôm nay ("Còn tiêu được hôm nay" hero card + balanced assistant grid + full-width "Tạo trợ lý" bar)
@@ -72,7 +82,25 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
   bool _loaded = false;
   bool _wasTabVisible = false;
   AiExecutionMode _executionMode = AiExecutionMode.ask;
+  bool _showModeNote = false;
+  Timer? _modeNoteTimer;
+
+  // Inline chat voice state (mirrors Home QuickAddBar voice UX).
+  _ChatVoicePhase _voicePhase = _ChatVoicePhase.idle;
+  VoiceLanguage _voiceLang = VoiceLanguage.vi;
+  bool _voiceLangLoaded = false;
+  bool _voiceStarting = false;
+  bool _voicePendingStop = false;
+  bool _voiceCancelledDuringStart = false;
+  bool _voiceHoldActive = false;
+  double _voiceDragOffsetX = 0.0;
+  Duration _voiceElapsed = Duration.zero;
+  Timer? _voiceElapsedTimer;
+
   final Map<String, GlobalKey> _billDupBannerKeys = <String, GlobalKey>{};
+  final Map<String, GlobalKey> _billRowKeys = <String, GlobalKey>{};
+  final Set<String> _dissolvingBillKeys = <String>{};
+  final Set<String> _collapsingBillKeys = <String>{};
   final Map<String, Future<void> Function()> _chatActionUndos =
       <String, Future<void> Function()>{};
   ({String message, Future<void> Function() undo})? _lastBillUndo;
@@ -112,6 +140,11 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
 
   @override
   void dispose() {
+    _modeNoteTimer?.cancel();
+    _voiceElapsedTimer?.cancel();
+    if (_voicePhase == _ChatVoicePhase.recording) {
+      unawaited(VoiceSttController.shared.cancelRecording());
+    }
     AiCopilotRuntime.instance.state.removeListener(_onRuntimeChanged);
     AiCopilotRuntime.instance.dataRevision.removeListener(_reloadData);
     _tabController.dispose();
@@ -385,8 +418,266 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     final next = _executionMode == AiExecutionMode.ask
         ? AiExecutionMode.turbo
         : AiExecutionMode.ask;
-    setState(() => _executionMode = next);
+    _modeNoteTimer?.cancel();
+    setState(() {
+      _executionMode = next;
+      _showModeNote = true;
+    });
+    _modeNoteTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (mounted) setState(() => _showModeNote = false);
+    });
     await AiCopilotStorageRepository(database).setExecutionMode(next);
+  }
+
+  Future<void> _ensureVoiceLangLoaded() async {
+    if (_voiceLangLoaded) return;
+    try {
+      final lang = await VoiceModelManager.instance.getDefaultLanguage();
+      if (mounted) {
+        setState(() {
+          _voiceLang = lang;
+          _voiceLangLoaded = true;
+        });
+      }
+    } catch (_) {
+      _voiceLangLoaded = true;
+    }
+  }
+
+  void _startVoiceElapsedTimer() {
+    _voiceElapsedTimer?.cancel();
+    _voiceElapsed = Duration.zero;
+    final startedAt = DateTime.now();
+    _voiceElapsedTimer = Timer.periodic(const Duration(milliseconds: 60), (_) {
+      if (!mounted || _voicePhase != _ChatVoicePhase.recording) return;
+      setState(() => _voiceElapsed = DateTime.now().difference(startedAt));
+    });
+  }
+
+  void _stopVoiceElapsedTimer() {
+    _voiceElapsedTimer?.cancel();
+    _voiceElapsedTimer = null;
+  }
+
+  void _showVoiceToast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 3),
+        content: Text(message),
+      ),
+    );
+  }
+
+  Future<void> _startChatVoiceRecording() async {
+    if (_voicePhase == _ChatVoicePhase.downloading ||
+        _voicePhase == _ChatVoicePhase.processing ||
+        _voicePhase == _ChatVoicePhase.recording ||
+        _voiceStarting) {
+      return;
+    }
+    await _ensureVoiceLangLoaded();
+    if (!mounted) return;
+
+    final l = AiCopilotL10n.of(context);
+    _voicePendingStop = false;
+    _voiceCancelledDuringStart = false;
+    _voiceDragOffsetX = 0.0;
+
+    final stt = VoiceSttController.shared;
+    VoiceModelPaths? paths;
+    try {
+      paths = await VoiceModelManager.instance.resolveModelPaths(_voiceLang);
+    } catch (e) {
+      _showVoiceToast(
+        l.t('Không thể kiểm tra model giọng nói.', 'Could not check voice model.'),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    if (paths == null) {
+      HapticService.instance.play(Haptic.tap);
+      setState(() => _voicePhase = _ChatVoicePhase.downloading);
+      final downloaded =
+          await VoiceModelManager.instance.ensureLanguageReady(_voiceLang);
+      if (!mounted) return;
+      setState(() => _voicePhase = _ChatVoicePhase.idle);
+      if (downloaded != null) {
+        unawaited(stt.prewarm(downloaded));
+        _showVoiceToast(
+          l.t(
+            'Đã tải xong model giọng nói. Nhấn lại để ghi âm.',
+            'Voice model ready. Tap again to record.',
+          ),
+        );
+      } else if (VoiceModelManager.instance.downloadState.value.phase ==
+          VoiceDownloadPhase.error) {
+        _showVoiceToast(
+          l.t(
+            'Không thể tải model giọng nói. Kiểm tra kết nối mạng.',
+            'Could not download voice model. Check your connection.',
+          ),
+        );
+      }
+      return;
+    }
+
+    bool alreadyPermitted = false;
+    try {
+      alreadyPermitted = await stt.isMicPermissionGrantedWithoutPrompt();
+    } catch (_) {}
+    if (!mounted) return;
+
+    if (!alreadyPermitted) {
+      bool granted = false;
+      try {
+        granted = await stt.requestMicPermissionAndWaitForResume();
+      } catch (_) {}
+      if (!mounted) return;
+      _voicePendingStop = false;
+      _voiceCancelledDuringStart = false;
+      if (!granted) {
+        _showVoiceToast(
+          l.t(
+            'Cần cấp quyền Micro trong cài đặt để ghi âm.',
+            'Grant microphone permission in Settings to record.',
+          ),
+        );
+        return;
+      }
+      try {
+        await stt.ensureEngineLoaded(paths);
+      } catch (e) {
+        if (mounted) {
+          _showVoiceToast(
+            l.t(
+              'Không thể khởi tạo nhận diện giọng nói.',
+              'Could not initialize speech recognizer.',
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+    }
+
+    HapticService.instance.play(Haptic.select);
+    setState(() {
+      _voicePhase = _ChatVoicePhase.recording;
+      _voiceDragOffsetX = 0.0;
+    });
+    _startVoiceElapsedTimer();
+
+    _voiceStarting = true;
+    try {
+      final started = await stt.startRecording(
+        paths,
+        skipPermissionCheck: true,
+        freshlyGranted: !alreadyPermitted,
+      );
+      _voiceStarting = false;
+      if (!mounted || _voiceCancelledDuringStart) {
+        _voiceCancelledDuringStart = false;
+        _voicePendingStop = false;
+        unawaited(stt.cancelRecording());
+        if (mounted) {
+          _stopVoiceElapsedTimer();
+          setState(() => _voicePhase = _ChatVoicePhase.idle);
+        }
+        return;
+      }
+      if (!started) {
+        _stopVoiceElapsedTimer();
+        _voicePendingStop = false;
+        setState(() => _voicePhase = _ChatVoicePhase.idle);
+        _showVoiceToast(
+          l.t(
+            'Cần cấp quyền Micro để ghi âm.',
+            'Microphone permission required to record.',
+          ),
+        );
+        return;
+      }
+      if (_voicePendingStop) {
+        _voicePendingStop = false;
+        unawaited(_stopAndInsertChatVoice());
+      }
+    } catch (_) {
+      _voiceStarting = false;
+      _voicePendingStop = false;
+      _stopVoiceElapsedTimer();
+      if (mounted) {
+        setState(() => _voicePhase = _ChatVoicePhase.idle);
+        _showVoiceToast(
+          l.t('Không thể bắt đầu ghi âm.', 'Could not start recording.'),
+        );
+      }
+    }
+  }
+
+  Future<void> _cancelChatVoiceRecording() async {
+    _stopVoiceElapsedTimer();
+    _voiceHoldActive = false;
+    _voiceDragOffsetX = 0.0;
+    if (_voiceStarting) {
+      _voiceCancelledDuringStart = true;
+      _voicePendingStop = false;
+    }
+    if (mounted) {
+      setState(() => _voicePhase = _ChatVoicePhase.idle);
+    }
+    try {
+      await VoiceSttController.shared.cancelRecording();
+    } catch (_) {}
+  }
+
+  Future<void> _stopAndInsertChatVoice() async {
+    if (_voicePhase == _ChatVoicePhase.processing) return;
+    if (_voiceStarting) {
+      _voicePendingStop = true;
+      return;
+    }
+    if (_voicePhase != _ChatVoicePhase.recording) return;
+
+    _stopVoiceElapsedTimer();
+    _voiceHoldActive = false;
+    _voiceDragOffsetX = 0.0;
+    HapticService.instance.play(Haptic.tap);
+    setState(() => _voicePhase = _ChatVoicePhase.processing);
+
+    try {
+      final rawText = await VoiceSttController.shared.stopAndFinalize(
+        allowCloudRefine: false,
+      );
+      if (!mounted) return;
+      final cleaned = rawText.trim();
+      if (cleaned.isEmpty) {
+        setState(() => _voicePhase = _ChatVoicePhase.idle);
+        return;
+      }
+      final polished = await AiCopilotOrchestrator(
+        db: database,
+        prefs: sharedPreferences,
+      ).polishVoiceTranscript(
+        rawTranscript: cleaned,
+        languageCode: _voiceLang.code,
+      );
+      if (!mounted) return;
+      final finalText = polished.trim().isNotEmpty ? polished.trim() : cleaned;
+      final existing = _chatCtrl.text.trimRight();
+      final nextText = existing.isEmpty ? finalText : '$existing $finalText';
+      _chatCtrl.value = TextEditingValue(
+        text: nextText,
+        selection: TextSelection.collapsed(offset: nextText.length),
+      );
+      setState(() => _voicePhase = _ChatVoicePhase.idle);
+      _chatFocusNode.requestFocus();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _voicePhase = _ChatVoicePhase.idle);
+      }
+    }
   }
 
   Future<void> _updateChatActionCard(
@@ -662,18 +953,45 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     );
   }
 
+  Future<void> _dissolveAndRemoveBillKey(String key) async {
+    if (_dissolvingBillKeys.contains(key)) return;
+    final boundaryKey = _billDupBannerKeys[key] ?? _billRowKeys[key];
+    final skipAnim = MediaQuery.maybeOf(context)?.disableAnimations == true;
+    if (boundaryKey != null && mounted && !skipAnim) {
+      await triggerVapourDissolve(
+        context,
+        boundaryKey,
+        duration: const Duration(milliseconds: 520),
+      );
+    }
+    if (!mounted) return;
+    setState(() => _dissolvingBillKeys.add(key));
+    if (!skipAnim) {
+      await Future<void>.delayed(const Duration(milliseconds: 420));
+      if (!mounted) return;
+    }
+    setState(() => _collapsingBillKeys.add(key));
+    if (!skipAnim) {
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      if (!mounted) return;
+    }
+  }
+
+  void _clearBillAnimKey(String key) {
+    _dissolvingBillKeys.remove(key);
+    _collapsingBillKeys.remove(key);
+  }
+
   Future<void> _dismissDuplicateBillGroup(Map<String, dynamic> group) async {
     final key = (group['groupKey'] ?? '').toString();
-    if (key.isEmpty) return;
+    if (key.isEmpty || _dissolvingBillKeys.contains(key)) return;
     final name = (group['name'] ?? '').toString();
     final l = AiCopilotL10n.of(context);
-    final boundaryKey = _billDupBannerKeys[key];
-    if (boundaryKey != null && mounted) {
-      await triggerVapourDissolve(context, boundaryKey);
-    }
+    await _dissolveAndRemoveBillKey(key);
     final repo = AiCopilotStorageRepository(database);
     await repo.dismissIssue(kind: 'bill_dup', rawKey: key, label: name);
     if (!mounted) return;
+    _clearBillAnimKey(key);
     final msg = l.t(
       'Đã bỏ qua cảnh báo trùng "$name".',
       'Dismissed duplicate alert "$name".',
@@ -698,6 +1016,222 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
       ),
     );
     await _reloadData();
+  }
+
+  Future<void> _executeBillProposal(
+    AiFixProposal proposal, {
+    String? dissolveKey,
+  }) async {
+    final l = AiCopilotL10n.of(context);
+    if (dissolveKey != null && dissolveKey.isNotEmpty) {
+      await _dissolveAndRemoveBillKey(dissolveKey);
+    }
+    final res = await AiFixProposalExecutor(database).execute(proposal);
+    if (!mounted) return;
+    if (dissolveKey != null) _clearBillAnimKey(dissolveKey);
+    if (res.ok && res.undo != null) {
+      setState(() => _lastBillUndo = (message: res.message, undo: res.undo!));
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(res.message),
+        action: res.undo != null
+            ? SnackBarAction(
+                label: l.t('Hoàn tác', 'Undo'),
+                onPressed: () async {
+                  await res.undo!();
+                  if (!mounted) return;
+                  setState(() => _lastBillUndo = null);
+                  await _reloadData();
+                },
+              )
+            : null,
+      ),
+    );
+    await _reloadData();
+  }
+
+  Future<void> _skipSingleBill(Map<String, dynamic> bill) async {
+    final txId = (bill['txId'] ?? '').toString();
+    if (txId.isEmpty || _dissolvingBillKeys.contains(txId)) return;
+    final name = (bill['name'] ?? '').toString();
+    await _executeBillProposal(
+      AiFixProposal(
+        proposalId: 'today_skip_$txId',
+        actionType: AiFixActionType.skipBill,
+        title: name,
+        description: name,
+        primaryTxPk: txId,
+      ),
+      dissolveKey: txId,
+    );
+  }
+
+  Future<void> _showBillActionSheet(
+    Map<String, dynamic> bill, {
+    required bool isOverdue,
+  }) async {
+    final txId = (bill['txId'] ?? '').toString();
+    if (txId.isEmpty) return;
+    final name = (bill['name'] ?? '').toString();
+    final dateText = (bill['displayDate'] ?? bill['date'] ?? '').toString();
+    final walletName = (bill['walletName'] ?? '').toString();
+    final amount = (bill['amount'] as num?)?.toDouble() ?? 0;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => AiCopilotThemeScope(
+        child: Builder(
+          builder: (ctx) {
+            final sp = AiCopilotPalette.of(ctx);
+            final sl = AiCopilotL10n.of(ctx);
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isOverdue ? sp.expenseSoft : sp.warningSoft,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          isOverdue
+                              ? sl.t('Quá hạn', 'Overdue')
+                              : sl.t('Sắp tới', 'Upcoming'),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isOverdue ? sp.expense : sp.warning,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        formatAiMoney(amount),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: sp.expense,
+                          fontFeatures: kAiTabularNums,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      color: sp.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    walletName.isNotEmpty ? '$dateText · $walletName' : dateText,
+                    style: TextStyle(fontSize: 12.5, color: sp.textSecondary),
+                  ),
+                  const SizedBox(height: 14),
+                  Divider(height: 1, thickness: 0.75, color: sp.border),
+                  ListTile(
+                    key: const Key('bill_action_mark_paid'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.check_circle_outline_rounded, color: sp.income),
+                    title: Text(sl.t('Đánh dấu đã trả', 'Mark as paid')),
+                    onTap: () => Navigator.of(ctx).pop('paid'),
+                  ),
+                  ListTile(
+                    key: const Key('bill_action_skip'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.event_busy_outlined, color: sp.warning),
+                    title: Text(sl.t('Bỏ qua kỳ này', 'Skip this bill')),
+                    onTap: () => Navigator.of(ctx).pop('skip'),
+                  ),
+                  ListTile(
+                    key: const Key('bill_action_open'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.open_in_new_rounded, color: sp.textPrimary),
+                    title: Text(sl.t('Mở giao dịch', 'Open transaction')),
+                    onTap: () => Navigator.of(ctx).pop('open'),
+                  ),
+                  ListTile(
+                    key: const Key('bill_action_delete'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.delete_outline_rounded, color: sp.expense),
+                    title: Text(
+                      sl.t('Xóa giao dịch', 'Delete transaction'),
+                      style: TextStyle(color: sp.expense),
+                    ),
+                    onTap: () => Navigator.of(ctx).pop('delete'),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+
+    switch (action) {
+      case 'paid':
+        await _executeBillProposal(
+          AiFixProposal(
+            proposalId: 'today_paid_$txId',
+            actionType: AiFixActionType.markBillPaid,
+            title: name,
+            description: name,
+            primaryTxPk: txId,
+          ),
+          dissolveKey: txId,
+        );
+        break;
+      case 'skip':
+        await _skipSingleBill(bill);
+        break;
+      case 'open':
+        try {
+          final tx = await database.getTransactionFromPk(txId);
+          if (!mounted) return;
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AddTransactionPage(
+                transaction: tx,
+                routesToPopAfterDelete: RoutesToPopAfterDelete.One,
+              ),
+            ),
+          );
+          if (mounted) await _reloadData();
+        } catch (_) {}
+        break;
+      case 'delete':
+        final prop = AiFixProposal(
+          proposalId: 'today_del_$txId',
+          actionType: AiFixActionType.deleteDuplicate,
+          title: name,
+          description: name,
+          primaryTxPk: txId,
+        );
+        final confirmed = await AiFixPreviewSheet.show(
+          context,
+          db: database,
+          proposal: prop,
+        );
+        if (!confirmed || !mounted) return;
+        await _executeBillProposal(prop, dissolveKey: txId);
+        break;
+    }
   }
 
   Future<void> _openDuplicateBillGroup(Map<String, dynamic> group) async {
@@ -741,34 +1275,93 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
     Map<String, dynamic> bill, {
     required bool isOverdue,
   }) {
+    final l = AiCopilotL10n.of(context);
+    final txId = (bill['txId'] ?? '').toString();
     final dateText = (bill['displayDate'] ?? bill['date'] ?? '').toString();
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: p.border, width: 0.75)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '${bill['name']} · $dateText',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: p.textPrimary),
+    final isDissolving = _dissolvingBillKeys.contains(txId);
+    final isCollapsing = _collapsingBillKeys.contains(txId);
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: isCollapsing
+          ? const SizedBox.shrink()
+          : IgnorePointer(
+              ignoring: isDissolving,
+              child: Opacity(
+                opacity: isDissolving ? 0.0 : 1.0,
+                child: RepaintBoundary(
+                  key: txId.isNotEmpty
+                      ? _billRowKeys.putIfAbsent(txId, GlobalKey.new)
+                      : null,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      key: Key('today_bill_$txId'),
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () =>
+                          _showBillActionSheet(bill, isOverdue: isOverdue),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 8,
+                          horizontal: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: p.border, width: 0.75),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${bill['name']} · $dateText',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: p.textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              formatAiCompactMoney(
+                                (bill['amount'] as num).toDouble(),
+                              ),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isOverdue ? p.warning : p.expense,
+                                fontFeatures: kAiTabularNums,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            IconButton(
+                              key: Key('today_bill_skip_$txId'),
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.all(4),
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              tooltip: l.t('Bỏ qua kỳ này', 'Skip this bill'),
+                              onPressed: () => _skipSingleBill(bill),
+                              icon: Icon(
+                                Icons.close_rounded,
+                                size: 16,
+                                color: p.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            formatAiCompactMoney((bill['amount'] as num).toDouble()),
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isOverdue ? p.warning : p.expense,
-              fontFeatures: kAiTabularNums,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1153,57 +1746,90 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
           if (visibleDupGroups.isNotEmpty) ...[
             const SizedBox(height: 14),
             for (final group in visibleDupGroups)
-              RepaintBoundary(
-                key: _billDupBannerKeys.putIfAbsent(
-                  (group['groupKey'] ?? '').toString(),
-                  GlobalKey.new,
-                ),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
-                  decoration: BoxDecoration(
-                    color: p.warningSoft,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: p.warning.withOpacity(0.45),
-                      width: 0.75,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.warning_amber_rounded, color: p.warning, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l.t(
-                            'Có ${(group['items'] as List).length} dòng "${group['name']}" trùng lặp.',
-                            'Found ${(group['items'] as List).length} duplicate "${group['name']}" entries.',
+              Builder(
+                builder: (context) {
+                  final gKey = (group['groupKey'] ?? '').toString();
+                  final isDissolving = _dissolvingBillKeys.contains(gKey);
+                  final isCollapsing = _collapsingBillKeys.contains(gKey);
+                  return AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: isCollapsing
+                        ? const SizedBox.shrink()
+                        : IgnorePointer(
+                            ignoring: isDissolving,
+                            child: Opacity(
+                              opacity: isDissolving ? 0.0 : 1.0,
+                              child: RepaintBoundary(
+                                key: _billDupBannerKeys.putIfAbsent(
+                                  gKey,
+                                  GlobalKey.new,
+                                ),
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    8,
+                                    6,
+                                    8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: p.warningSoft,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: p.warning.withOpacity(0.45),
+                                      width: 0.75,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.warning_amber_rounded,
+                                        color: p.warning,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          l.t(
+                                            'Có ${(group['items'] as List).length} dòng "${group['name']}" trùng lặp.',
+                                            'Found ${(group['items'] as List).length} duplicate "${group['name']}" entries.',
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: p.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () =>
+                                            _openDuplicateBillGroup(group),
+                                        child: Text(
+                                          l.t('Xem & xử lý', 'Review'),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        key: Key('bill_dup_dismiss_$gKey'),
+                                        visualDensity: VisualDensity.compact,
+                                        tooltip: l.t('Bỏ qua', 'Dismiss'),
+                                        onPressed: () =>
+                                            _dismissDuplicateBillGroup(group),
+                                        icon: Icon(
+                                          Icons.close_rounded,
+                                          size: 17,
+                                          color: p.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: p.textPrimary,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _openDuplicateBillGroup(group),
-                        child: Text(l.t('Xem & xử lý', 'Review')),
-                      ),
-                      IconButton(
-                        key: Key('bill_dup_dismiss_${group['groupKey']}'),
-                        visualDensity: VisualDensity.compact,
-                        tooltip: l.t('Bỏ qua', 'Dismiss'),
-                        onPressed: () => _dismissDuplicateBillGroup(group),
-                        icon: Icon(
-                          Icons.close_rounded,
-                          size: 17,
-                          color: p.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                  );
+                },
               ),
           ],
           if (facts != null && facts.overdueBills.isNotEmpty) ...[
@@ -1667,91 +2293,346 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Material(
-                      color: _executionMode == AiExecutionMode.turbo
-                          ? p.warningSoft
-                          : p.surfaceElevated,
-                      borderRadius: BorderRadius.circular(999),
-                      child: InkWell(
-                        key: const Key('chat_execution_mode_toggle'),
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: _toggleExecutionMode,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: _executionMode == AiExecutionMode.turbo
-                                  ? p.warning.withOpacity(0.5)
-                                  : p.border,
-                              width: 0.75,
+                  // Transient mode switch note (fades out automatically)
+                  IgnorePointer(
+                    child: AnimatedSlide(
+                      offset: _showModeNote
+                          ? Offset.zero
+                          : const Offset(0, 0.25),
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(
+                        opacity: _showModeNote ? 1.0 : 0.0,
+                        duration: const Duration(milliseconds: 180),
+                        child: _showModeNote
+                            ? Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Container(
+                                    key: const Key('chat_mode_fade_note'),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _executionMode ==
+                                              AiExecutionMode.turbo
+                                          ? p.warningSoft
+                                          : p.surfaceElevated,
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: _executionMode ==
+                                                AiExecutionMode.turbo
+                                            ? p.warning.withOpacity(0.5)
+                                            : p.border,
+                                        width: 0.75,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _executionMode == AiExecutionMode.turbo
+                                          ? l.t(
+                                              'Turbo · Tự thực thi, có Hoàn tác',
+                                              'Turbo · Auto-execute with Undo',
+                                            )
+                                          : l.t(
+                                              'Hỏi trước · Xác nhận trước khi sửa',
+                                              'Ask first · Confirm before changes',
+                                            ),
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: _executionMode ==
+                                                AiExecutionMode.turbo
+                                            ? p.warning
+                                            : p.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                  // Active Voice recording / download / polish block
+                  if (_voicePhase != _ChatVoicePhase.idle) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _voicePhase == _ChatVoicePhase.recording
+                          ? Container(
+                              height: 112,
+                              decoration: BoxDecoration(
+                                color: p.isDark
+                                    ? const Color(0xFF0B0B0B)
+                                    : const Color(0xFFFFFFFF),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: _voiceDragOffsetX < -64
+                                      ? VoiceRecordingBlock.swiftMemoRed
+                                          .withOpacity(0.85)
+                                      : p.border,
+                                  width: _voiceDragOffsetX < -64 ? 1.4 : 0.9,
+                                ),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(19),
+                                child: Stack(
+                                  children: [
+                                    Positioned.fill(
+                                      child: GlyphMoundVoiceSurface(
+                                        amplitude: VoiceSttController
+                                            .shared.amplitudeNotifier,
+                                        partialTranscript: VoiceSttController
+                                            .shared.partialTranscriptNotifier,
+                                        elapsed: _voiceElapsed,
+                                        listeningLabel: _voiceDragOffsetX < -64
+                                            ? l.t(
+                                                'Thả tay để hủy',
+                                                'Release to cancel',
+                                              )
+                                            : l.t(
+                                                'Đang nghe…',
+                                                'Listening…',
+                                              ),
+                                        textLeftInset: 16,
+                                        textRightInset: 68,
+                                        timerRightInset: 16,
+                                        moundCenterXFraction: 0.45,
+                                      ),
+                                    ),
+                                    Positioned(
+                                      left: 10,
+                                      bottom: 6,
+                                      child: TextButton.icon(
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          foregroundColor:
+                                              _voiceDragOffsetX < -64
+                                                  ? VoiceRecordingBlock
+                                                      .swiftMemoRed
+                                                  : p.textSecondary,
+                                        ),
+                                        onPressed: _cancelChatVoiceRecording,
+                                        icon: const Icon(
+                                          Icons.close_rounded,
+                                          size: 14,
+                                        ),
+                                        label: Text(
+                                          l.t('Hủy', 'Cancel'),
+                                          style: const TextStyle(fontSize: 11.5),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : VoiceRecordingBlock(
+                              mode: _voicePhase == _ChatVoicePhase.downloading
+                                  ? VoiceBlockMode.downloading
+                                  : VoiceBlockMode.processing,
+                              language: _voiceLang,
+                              amplitude: VoiceSttController
+                                  .shared.amplitudeNotifier,
+                              partialTranscript: VoiceSttController
+                                  .shared.partialTranscriptNotifier,
+                              downloadState:
+                                  VoiceModelManager.instance.downloadState,
+                              elapsed: _voiceElapsed,
+                              cancelDragProgress: 0.0,
+                              isCancelArmed: false,
+                              onToggleLanguage: () {},
+                              onCancelDownload: () {
+                                VoiceModelManager.instance.cancelDownload();
+                                if (mounted) {
+                                  setState(
+                                    () => _voicePhase = _ChatVoicePhase.idle,
+                                  );
+                                }
+                              },
+                              processingSubtitle: l.t(
+                                'Đang tinh chỉnh câu chữ…',
+                                'Polishing transcript…',
+                              ),
+                            ),
+                    ),
+                  ],
+                  // Order: Blank -> Turbo/Ask circle -> Voice circle -> Send circle
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('chat_input_field'),
+                          controller: _chatCtrl,
+                          focusNode: _chatFocusNode,
+                          minLines: 1,
+                          maxLines: 5,
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.newline,
+                          decoration: InputDecoration(
+                            hintText: l.t('Nhập câu hỏi...', 'Ask a question...'),
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(color: p.border, width: 0.9),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(color: p.border, width: 0.9),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: BorderSide(color: p.accent, width: 1.1),
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      // 2) Turbo / Ask pure circular icon button (no text label)
+                      Tooltip(
+                        message: _executionMode == AiExecutionMode.turbo
+                            ? 'Turbo'
+                            : l.t('Hỏi trước', 'Ask first'),
+                        child: Material(
+                          color: _executionMode == AiExecutionMode.turbo
+                              ? p.warningSoft
+                              : p.surfaceElevated,
+                          shape: CircleBorder(
+                            side: BorderSide(
+                              color: _executionMode == AiExecutionMode.turbo
+                                  ? p.warning.withOpacity(0.55)
+                                  : p.border,
+                              width: 0.85,
+                            ),
+                          ),
+                          child: InkWell(
+                            key: const Key('chat_execution_mode_toggle'),
+                            customBorder: const CircleBorder(),
+                            onTap: _toggleExecutionMode,
+                            child: SizedBox(
+                              width: 40,
+                              height: 40,
+                              child: Icon(
                                 _executionMode == AiExecutionMode.turbo
                                     ? Icons.bolt_rounded
-                                    : Icons.verified_user_outlined,
-                                size: 13.5,
+                                    : Icons.shield_outlined,
+                                size: 19,
                                 color: _executionMode == AiExecutionMode.turbo
                                     ? p.warning
                                     : p.textSecondary,
                               ),
-                              const SizedBox(width: 5),
-                              Text(
-                                _executionMode == AiExecutionMode.turbo
-                                    ? 'Turbo'
-                                    : l.t('Hỏi trước', 'Ask first'),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: _executionMode == AiExecutionMode.turbo
-                                      ? p.warning
-                                      : p.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      // 3) Voice button (tap-to-toggle OR long-press hold + slide left to cancel)
+                      GestureDetector(
+                        key: const Key('chat_voice_button'),
+                        onTap: () {
+                          if (_voicePhase == _ChatVoicePhase.recording) {
+                            _stopAndInsertChatVoice();
+                          } else if (_voicePhase == _ChatVoicePhase.idle) {
+                            _startChatVoiceRecording();
+                          }
+                        },
+                        onLongPressStart: (_) {
+                          _voiceHoldActive = true;
+                          _voiceDragOffsetX = 0.0;
+                          if (_voicePhase == _ChatVoicePhase.idle) {
+                            _startChatVoiceRecording();
+                          }
+                        },
+                        onLongPressMoveUpdate: (details) {
+                          if (!_voiceHoldActive ||
+                              _voicePhase != _ChatVoicePhase.recording) {
+                            return;
+                          }
+                          final next = details.localOffsetFromOrigin.dx;
+                          if (next != _voiceDragOffsetX) {
+                            setState(() => _voiceDragOffsetX = next);
+                          }
+                        },
+                        onLongPressEnd: (_) {
+                          if (!_voiceHoldActive) return;
+                          _voiceHoldActive = false;
+                          if (_voiceDragOffsetX < -64) {
+                            _cancelChatVoiceRecording();
+                          } else {
+                            _stopAndInsertChatVoice();
+                          }
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _voicePhase == _ChatVoicePhase.recording
+                                ? VoiceRecordingBlock.swiftMemoRed
+                                : VoiceRecordingBlock.swiftMemoRed.withOpacity(
+                                    p.isDark ? 0.22 : 0.12,
+                                  ),
+                            border: _voicePhase == _ChatVoicePhase.recording
+                                ? null
+                                : Border.all(
+                                    color: VoiceRecordingBlock.swiftMemoRed
+                                        .withOpacity(0.42),
+                                    width: 0.85,
+                                  ),
+                          ),
+                          child: _voicePhase == _ChatVoicePhase.processing
+                              ? const Padding(
+                                  padding: EdgeInsets.all(11),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: VoiceRecordingBlock.swiftMemoRed,
+                                  ),
+                                )
+                              : Icon(
+                                  _voicePhase == _ChatVoicePhase.recording
+                                      ? Icons.stop_rounded
+                                      : Icons.mic_rounded,
+                                  size: _voicePhase == _ChatVoicePhase.recording
+                                      ? 21
+                                      : 19,
+                                  color:
+                                      _voicePhase == _ChatVoicePhase.recording
+                                          ? Colors.white
+                                          : VoiceRecordingBlock.swiftMemoRed,
                                 ),
-                              ),
-                            ],
-                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _chatCtrl,
-                          focusNode: _chatFocusNode,
-                          minLines: 1,
-                          maxLines: 3,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _sendChat(),
-                          decoration: InputDecoration(
-                            hintText: l.t('Nhập câu hỏi...', 'Ask a question...'),
-                            border: const OutlineInputBorder(),
-                            isDense: true,
-                          ),
+                      const SizedBox(width: 6),
+                      // 4) Send button
+                      SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: IconButton.filled(
+                          key: const Key('chat_send_button'),
+                          padding: EdgeInsets.zero,
+                          onPressed: _sending ? null : () => _sendChat(),
+                          icon: _sending
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.send_rounded, size: 18),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filled(
-                        onPressed: _sending ? null : () => _sendChat(),
-                        icon: _sending
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.send_rounded, size: 18),
                       ),
                     ],
                   ),

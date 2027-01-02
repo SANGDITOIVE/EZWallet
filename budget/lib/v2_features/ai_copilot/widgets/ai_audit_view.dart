@@ -48,6 +48,8 @@ class _AiAuditViewState extends State<AiAuditView> {
   AiNarrativeResponse? _recAi;
   ({String message, Future<void> Function() undo})? _lastUndoAction;
   final Map<String, GlobalKey> _findingRowKeys = <String, GlobalKey>{};
+  final Set<String> _dissolvingIds = <String>{};
+  final Set<String> _collapsingIds = <String>{};
   int _lastDataRev = -1;
 
   static const List<AiAuditAnomalyType> _groupOrder = [
@@ -152,6 +154,33 @@ class _AiAuditViewState extends State<AiAuditView> {
         db: database,
         prefs: sharedPreferences,
       ).reviewAuditFindings(report: r, agent: agent);
+      if (mounted) setState(() => _aiReview = res);
+    } finally {
+      if (mounted) setState(() => _aiReviewing = false);
+    }
+  }
+
+  Future<void> _runAppWideAiScan() async {
+    if (_scanning || _aiReviewing) return;
+    setState(() => _aiReviewing = true);
+    try {
+      final aw = await _allWallets();
+      final report = await AiTransactionAuditorEngine.auditTransactions(
+        database,
+        aw,
+        lookbackDays: _lookbackDays,
+      );
+      if (mounted) setState(() => _report = report);
+      final agent =
+          await AiCopilotStorageRepository(database).getAgent('tx_auditor');
+      final res = await AiCopilotOrchestrator(
+        db: database,
+        prefs: sharedPreferences,
+      ).scanAppWideIssues(
+        allWallets: aw,
+        localReport: report,
+        agent: agent,
+      );
       if (mounted) setState(() => _aiReview = res);
     } finally {
       if (mounted) setState(() => _aiReviewing = false);
@@ -342,17 +371,36 @@ class _AiAuditViewState extends State<AiAuditView> {
   }
 
   Future<void> _dismissFinding(AuditFinding f) async {
+    if (_dissolvingIds.contains(f.findingId)) return;
     final l = AiCopilotL10n.of(context);
     final rowKey = _findingRowKeys[f.findingId];
-    if (rowKey != null && mounted) {
-      await triggerVapourDissolve(context, rowKey);
+    final skipAnim = MediaQuery.maybeOf(context)?.disableAnimations == true;
+    if (rowKey != null && mounted && !skipAnim) {
+      await triggerVapourDissolve(
+        context,
+        rowKey,
+        duration: const Duration(milliseconds: 520),
+      );
+    }
+    if (!mounted) return;
+    setState(() => _dissolvingIds.add(f.findingId));
+    if (!skipAnim) {
+      await Future<void>.delayed(const Duration(milliseconds: 420));
+      if (!mounted) return;
+    }
+    setState(() => _collapsingIds.add(f.findingId));
+    if (!skipAnim) {
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      if (!mounted) return;
     }
     final repo = AiCopilotStorageRepository(database);
     await repo.dismissIssue(kind: 'audit', rawKey: f.findingId, label: f.title);
     if (!mounted) return;
     final currentReport = _report;
-    if (currentReport != null) {
-      setState(() {
+    setState(() {
+      _dissolvingIds.remove(f.findingId);
+      _collapsingIds.remove(f.findingId);
+      if (currentReport != null) {
         _report = AuditReport(
           lookbackDays: currentReport.lookbackDays,
           scannedCount: currentReport.scannedCount,
@@ -361,8 +409,8 @@ class _AiAuditViewState extends State<AiAuditView> {
               .toList(growable: false),
           validTxIds: currentReport.validTxIds,
         );
-      });
-    }
+      }
+    });
     final msg = l.t(
       'Đã bỏ qua "${f.title}".',
       'Dismissed "${f.title}".',
@@ -648,9 +696,21 @@ class _AiAuditViewState extends State<AiAuditView> {
     AuditFinding f,
   ) {
     final hasPair = f.secondaryTxPk != null && f.secondaryTxPk!.isNotEmpty;
-    return RepaintBoundary(
-      key: _findingRowKeys.putIfAbsent(f.findingId, GlobalKey.new),
-      child: Container(
+    final isDissolving = _dissolvingIds.contains(f.findingId);
+    final isCollapsing = _collapsingIds.contains(f.findingId);
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: isCollapsing
+          ? const SizedBox.shrink()
+          : IgnorePointer(
+              ignoring: isDissolving,
+              child: Opacity(
+                opacity: isDissolving ? 0.0 : 1.0,
+                child: RepaintBoundary(
+                  key: _findingRowKeys.putIfAbsent(f.findingId, GlobalKey.new),
+                  child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
           color: p.surfaceElevated,
@@ -810,6 +870,9 @@ class _AiAuditViewState extends State<AiAuditView> {
           ),
         ),
       ),
+                ),
+              ),
+            ),
     );
   }
 
@@ -1015,6 +1078,38 @@ class _AiAuditViewState extends State<AiAuditView> {
               ),
             ),
           ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      FilledButton.tonalIcon(
+        key: const Key('data_scan_find_issues_button'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(42),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: p.border, width: 0.75),
+          ),
+        ),
+        onPressed: (_scanning || _aiReviewing) ? null : _runAppWideAiScan,
+        icon: _aiReviewing
+            ? SizedBox(
+                width: 15,
+                height: 15,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.8,
+                  color: p.textPrimary,
+                ),
+              )
+            : Icon(Icons.manage_search_rounded, size: 18, color: p.textPrimary),
+        label: Text(
+          _aiReviewing
+              ? l.t('Đang quét bằng AI...', 'Scanning with AI...')
+              : l.t('Quét & Tìm các vấn đề', 'Scan & Find issues'),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: p.textPrimary,
+          ),
         ),
       ),
       if (_aiReview != null) ...[

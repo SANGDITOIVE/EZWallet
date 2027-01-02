@@ -756,19 +756,37 @@ void main() {
     // Non-VI/EN footnote appears under nonOptimizedLanguage bubble
     expect(find.textContaining('chưa tối ưu hoàn toàn'), findsOneWidget);
 
-    // Toggle Ask -> Turbo persists to PluginStorageEntries
-    expect(find.text('Hỏi trước'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('chat_execution_mode_toggle')));
-    await pumpAsync(tester);
-    expect(find.text('Turbo'), findsOneWidget);
-    expect(await repo.getExecutionMode(), AiExecutionMode.turbo);
+    // Verify Chat input bar order: Blank -> Turbo/Ask circle -> Voice circle -> Send
+    final inputDx = tester.getCenter(find.byKey(const Key('chat_input_field'))).dx;
+    final modeDx =
+        tester.getCenter(find.byKey(const Key('chat_execution_mode_toggle'))).dx;
+    final voiceDx = tester.getCenter(find.byKey(const Key('chat_voice_button'))).dx;
+    final sendDx = tester.getCenter(find.byKey(const Key('chat_send_button'))).dx;
+    expect(inputDx < modeDx, isTrue);
+    expect(modeDx < voiceDx, isTrue);
+    expect(voiceDx < sendDx, isTrue);
 
-    // Switch to Data tab -> inspect finding card + dismiss with X -> Undo
+    // Pure circular icon button has no permanent text label; tapping toggles icon + fading note
+    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
+    expect(find.text('Hỏi trước'), findsNothing);
+    await tester.tap(find.byKey(const Key('chat_execution_mode_toggle')));
+    await tester.pump();
+    expect(find.byIcon(Icons.bolt_rounded), findsOneWidget);
+    expect(find.byKey(const Key('chat_mode_fade_note')), findsOneWidget);
+    expect(await repo.getExecutionMode(), AiExecutionMode.turbo);
+    // Advance past auto-fade timer so note disappears and no pending timers remain
+    await tester.pump(const Duration(milliseconds: 2000));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chat_mode_fade_note')), findsNothing);
+
+    // Switch to Data tab -> verify "Quét & Tìm các vấn đề" button + inspect/dismiss
     await tester.tap(
       find.descendant(of: find.byType(TabBar), matching: find.text('Dữ liệu')),
     );
     await pumpAsync(tester);
 
+    expect(find.byKey(const Key('data_scan_find_issues_button')), findsOneWidget);
+    expect(find.text('Quét & Tìm các vấn đề'), findsOneWidget);
     expect(find.text('Highlands'), findsOneWidget);
     expect(find.text('2 giao dịch'), findsOneWidget);
     expect(find.text('Xem chi tiết'), findsOneWidget);
@@ -781,13 +799,84 @@ void main() {
     await tester.tapAt(const Offset(20, 20));
     await pumpAsync(tester);
 
-    // Dismiss via X button
+    // Dismiss via X button -> stays in-place at opacity 0 while dust dissolves,
+    // then collapses & persists dismissal with Undo.
     final xFinder = find.byIcon(Icons.close_rounded).first;
     await tester.tap(xFinder);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 460));
+    await tester.pump(const Duration(milliseconds: 220));
     await pumpAsync(tester);
     expect(find.text('Highlands'), findsNothing);
     expect(find.text('Hoàn tác'), findsWidgets);
     expect(await repo.listDismissedRawKeys('audit'), isNotEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpAsync(tester);
+  });
+
+  testWidgets('Today tab unpaid bills open action sheet and X quick-skip with Undo',
+      timeout: const Timeout(Duration(seconds: 30)), (tester) async {
+    appStateSettings['locale'] = 'vi';
+    database = await _createSeededDb();
+    final now = DateTime.now();
+    await database.into(database.transactions).insert(
+          TransactionsCompanion.insert(
+            transactionPk: const Value('yt_bill_row_1'),
+            name: 'YouTube Music',
+            amount: -65000,
+            note: '',
+            categoryFk: 'food',
+            walletFk: const Value('w1'),
+            dateCreated: Value(now.add(const Duration(days: 1))),
+            dateTimeModified: const Value(null),
+            income: const Value(false),
+            paid: const Value(false),
+          ),
+        );
+
+    AiCopilotRuntime.instance.setTestState(
+      const AiCopilotRuntimeState(
+        lifecycle: AiCopilotLifecycleState.enabledReady,
+        version: '1.2.0',
+      ),
+    );
+
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: AiCopilotHubPage(initialTab: 0)),
+    );
+    await pumpAsync(tester);
+
+    final billFinder = find.byKey(const Key('today_bill_yt_bill_row_1'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -450));
+    await pumpAsync(tester);
+    expect(billFinder, findsOneWidget);
+
+    // Tapping bill opens 4-option action sheet
+    await tester.tap(billFinder);
+    await pumpAsync(tester);
+    expect(find.text('Đánh dấu đã trả'), findsOneWidget);
+    expect(find.text('Bỏ qua kỳ này'), findsOneWidget);
+    expect(find.text('Mở giao dịch'), findsOneWidget);
+    expect(find.text('Xóa giao dịch'), findsOneWidget);
+    await tester.tapAt(const Offset(20, 20));
+    await pumpAsync(tester);
+
+    // X button plays dust-dissolve-then-collapse, skips bill & records Undo
+    await tester.tap(find.byKey(const Key('today_bill_skip_yt_bill_row_1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 460));
+    await tester.pump(const Duration(milliseconds: 220));
+    await pumpAsync(tester);
+    expect((await database.getTransactionFromPk('yt_bill_row_1')).skipPaid, isTrue);
+    expect(find.text('Hoàn tác'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await pumpAsync(tester);
