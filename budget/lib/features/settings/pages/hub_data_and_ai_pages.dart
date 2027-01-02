@@ -1,7 +1,9 @@
 // Path: lib/features/settings/pages/hub_data_and_ai_pages.dart
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_navigation.dart';
 import 'package:budget/features/settings/components/settings_components.dart';
 import 'package:budget/features/settings/components/settings_tokens.dart';
+import 'package:budget/features/settings/pages/mcp_connect_page.dart';
 import 'package:budget/pages/onboarding/feature_scene_media.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_core/ai/ai_provider_config.dart';
@@ -913,6 +915,22 @@ class _AiAssistantHubPageState extends State<AiAssistantHubPage> {
                     context,
                     db: database,
                   ),
+                ),
+                SettingRow.nav(
+                  title: isVi
+                      ? 'Kết nối AI bên ngoài (MCP)'
+                      : 'External AI (MCP)',
+                  description: 'Claude · Cursor · Antigravity · Gemini CLI',
+                  icon: Icons.hub_outlined,
+                  highlighted: widget.highlightSettingId == 'ai.mcp_connect',
+                  onTap: () {
+                    HapticService.instance.play(Haptic.tap);
+                    Navigator.of(context).push(
+                      ProPageRoute<void>(
+                        builder: (_) => const McpConnectPage(),
+                      ),
+                    );
+                  },
                 ),
               ],
             );

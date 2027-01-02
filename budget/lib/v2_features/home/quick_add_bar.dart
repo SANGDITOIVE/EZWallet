@@ -21,6 +21,8 @@ import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_drag_pin_sheet.dart';
 import 'package:budget/v2_features/finamap/widgets/transaction_location_picker_block.dart';
+import 'package:budget/v2_features/tax/tax_tag_picker_block.dart';
+import 'package:budget/v2_features/tax/tax_tag_repository.dart';
 import 'package:budget/pages/addObjectivePage.dart';
 import 'package:budget/pages/addWalletPage.dart';
 import 'package:budget/pages/editCategoriesPage.dart';
@@ -2447,6 +2449,7 @@ class _CategoryFirstTransactionFormPageState
   final ShakeErrorController _amountShakeCtrl = ShakeErrorController();
   String? _selectedBrandId;
   FinaMapPinResult? _selectedFinaMapPin;
+  TaxTagKind? _selectedTaxTag;
   String? _voiceLocationNotice;
 
   BudgetReoccurence _reoccurrence = BudgetReoccurence.monthly;
@@ -2648,6 +2651,16 @@ class _CategoryFirstTransactionFormPageState
       );
 
       final int? rowId = await database.createOrUpdateTransaction(tx, insert: true);
+      if (rowId != null && _selectedTaxTag != null) {
+        try {
+          final Transaction savedTx =
+              await database.getTransactionFromRowId(rowId);
+          await TaxTagRepository(database).setTag(
+            savedTx.transactionPk,
+            _selectedTaxTag,
+          );
+        } catch (_) {}
+      }
       if (rowId != null &&
           _selectedFinaMapPin != null &&
           FinaMapRuntime.instance.isLocationPickerAvailable) {
@@ -3048,6 +3061,14 @@ class _CategoryFirstTransactionFormPageState
                         }
                       },
                     );
+                  },
+                ),
+                const SizedBox(height: 10),
+                TaxTagPickerBlock(
+                  selected: _selectedTaxTag,
+                  compact: true,
+                  onChanged: (tag) {
+                    setState(() => _selectedTaxTag = tag);
                   },
                 ),
                 const SizedBox(height: 10),

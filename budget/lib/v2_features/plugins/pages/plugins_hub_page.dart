@@ -59,6 +59,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
 
   late int _activeTab = widget.initialTab.clamp(0, 2); // 0 = Đã cài, 1 = Khám phá, 2 = Trạng thái
   late PluginStoreCategory _selectedCategory = widget.initialCategory;
+  bool _onlyUnowned = false;
   bool _loading = true;
   bool _loadingCatalog = false;
   bool _busy = false;
@@ -155,11 +156,13 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
         .where((e) =>
             _selectedCategory == PluginStoreCategory.all ||
             PluginCatalogMeta.categoryOf(e.id) == _selectedCategory)
+        .where((e) => !_onlyUnowned || _findInstalled(e.id) == null)
         .toList();
   }
 
   void _onTabChanged(int nextTab) {
     if (_activeTab == nextTab) return;
+    HapticService.instance.play(Haptic.select);
     setState(() {
       _activeTab = nextTab;
       if (_selectMode) {
@@ -187,6 +190,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   }
 
   void _exitSelectMode() {
+    HapticService.instance.play(Haptic.tap);
     setState(() {
       _selectMode = false;
       _selectedInstalledIds.clear();
@@ -215,6 +219,7 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   }
 
   void _toggleSelectAll() {
+    HapticService.instance.play(Haptic.select);
     if (_activeTab == 0) {
       final allIds = _plugins.map((p) => p.pluginId).toSet();
       final allSelected =
@@ -2836,17 +2841,52 @@ class _PluginsHubPageState extends State<PluginsHubPage> {
   }
 
   Widget _buildCategoryFilters(PluginThemeSnapshot t) {
+    final bool isVi = isVietnameseLocale(context);
+    final int totalItems = PluginStoreCategory.values.length + 1;
     return SizedBox(
       height: 36,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: PluginStoreCategory.values.length,
+        itemCount: totalItems,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (ctx, idx) {
-          final cat = PluginStoreCategory.values[idx];
+          if (idx == 1) {
+            return GestureDetector(
+              onTap: () {
+                HapticService.instance.play(Haptic.select);
+                setState(() => _onlyUnowned = !_onlyUnowned);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                curve: Curves.easeOut,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _onlyUnowned ? t.pillBg : t.bgElevated,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: _onlyUnowned ? Colors.transparent : t.borderSubtle,
+                  ),
+                ),
+                child: Text(
+                  isVi ? 'Chưa sở hữu' : 'Unowned',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _onlyUnowned ? t.pillFg : t.textSecondary,
+                  ),
+                ),
+              ),
+            );
+          }
+          final catIdx = idx == 0 ? 0 : idx - 1;
+          final cat = PluginStoreCategory.values[catIdx];
           final selected = _selectedCategory == cat;
           return GestureDetector(
-            onTap: () => setState(() => _selectedCategory = cat),
+            onTap: () {
+              HapticService.instance.play(Haptic.select);
+              setState(() => _selectedCategory = cat);
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               curve: Curves.easeOut,

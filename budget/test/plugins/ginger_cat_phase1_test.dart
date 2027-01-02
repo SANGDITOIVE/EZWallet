@@ -155,7 +155,10 @@ void main() {
       expect(PluginCatalogMeta.isAssetPackId(kPluginIdGingerCat), isTrue);
       expect(PluginCatalogMeta.categoryOf(kPluginIdGingerCat),
           PluginStoreCategory.decor);
-      expect(PluginCatalogMeta.previewImageUrlOf(kPluginIdGingerCat), isNull);
+      expect(
+        PluginCatalogMeta.previewImageUrlOf(kPluginIdGingerCat),
+        endsWith('/decor-ginger-cat.webp'),
+      );
       final artPath = PluginCatalogMeta.artAssetPathOf(kPluginIdGingerCat);
       expect(artPath, 'assets/images/ginger_lab_cat.png');
       expect(File(artPath!).existsSync(), isTrue);

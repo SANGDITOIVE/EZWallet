@@ -1,3 +1,4 @@
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/core/theme/home_widget_title_icon.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -10,6 +11,7 @@ import '../../v2_core/theme/v2_theme.dart';
 import '../../v2_data/db/vnd_amount_mapper.dart';
 import '../ai_copilot/pages/ai_copilot_hub_page.dart';
 import '../ai_copilot/services/ai_copilot_runtime.dart';
+import '../cashflow/cashflow_calendar_page.dart';
 import 'budget_bullet_card.dart';
 import 'cashflow_chart_card.dart';
 import 'category_donut_card.dart';
@@ -91,6 +93,20 @@ class ChartsDashboardPage extends ConsumerWidget {
                   icon: const Icon(Icons.auto_awesome_outlined, size: 20),
                 );
               },
+            ),
+            IconButton(
+              tooltip: isVietnameseLocale(context)
+                  ? 'Lịch dòng tiền 30–90 ngày'
+                  : 'Cash Flow Calendar (30–90d)',
+              onPressed: () {
+                HapticService.instance.play(Haptic.tap);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const CashFlowCalendarPage(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.calendar_month_outlined, size: 20),
             ),
             IconButton(
               tooltip: 'v2.charts.next_period'.tr(),

@@ -8,6 +8,9 @@ import 'package:budget/v2_core/stocks/stock_accounting_engine.dart';
 import 'package:budget/v2_data/stocks/stock_dao.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_subscription_audit_engine.dart';
 import 'package:budget/v2_features/ai_copilot/engines/ai_transaction_auditor_engine.dart';
+import 'package:budget/v2_features/cashflow/cashflow_forecast_engine.dart';
+import 'package:budget/v2_features/cashflow/elastic_vault_engine.dart';
+import 'package:budget/v2_features/tax/tax_tag_repository.dart';
 import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
@@ -1613,6 +1616,33 @@ class AiLedgerFactEngine {
           data: subReport.toCompactJson(),
           validTxIds: subReport.validTxIds,
         );
+
+      case 'get_cashflow_forecast':
+        final days = ((args['horizonDays'] as num?)?.toInt() ?? 30).clamp(7, 180);
+        final cfReport = await CashFlowForecastEngine.computeForecast(
+          db,
+          horizonDays: days,
+          now: currentNow,
+        );
+        return (data: cfReport.toToolJson(), validTxIds: emptyIds);
+
+      case 'get_elastic_vault_plan':
+        final payout = (args['payoutVnd'] as num?)?.round();
+        final vaultPlan = await ElasticVaultEngine.computePlan(
+          db,
+          payoutOverrideVnd: payout,
+          now: currentNow,
+        );
+        return (data: vaultPlan.toToolJson(), validTxIds: emptyIds);
+
+      case 'get_tax_deduction_summary':
+        final year = (args['year'] as num?)?.toInt();
+        final quarter = (args['quarter'] as num?)?.toInt();
+        final taxSum = await TaxTagRepository(db).summarizeByPeriod(
+          year: year,
+          quarter: quarter,
+        );
+        return (data: taxSum.toJson(), validTxIds: emptyIds);
 
       case 'get_wallet_balances':
         if (!hasModule('wallets')) {

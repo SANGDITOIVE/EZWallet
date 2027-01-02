@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:budget/database/tables.dart';
+import 'package:budget/v2_features/tax/tax_tag_repository.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
 
 const int kMaxPluginTransactionsQueryLimit = 200;
@@ -411,6 +412,7 @@ class PluginLedgerReadService {
 
     final totalCount = filtered.length;
     final slice = filtered.skip(safeOffset).take(clampedLimit).toList();
+    final taxTags = await TaxTagRepository(db).listAllTags();
 
     final items = slice
         .map(
@@ -429,6 +431,7 @@ class PluginLedgerReadService {
             'specialType': tx.type?.name,
             'objectiveId': tx.objectiveFk ?? tx.objectiveLoanFk,
             'isTransfer': _isTransferPair(tx),
+            'taxTag': taxTags[tx.transactionPk]?.wireValue,
           },
         )
         .toList(growable: true);
@@ -454,5 +457,16 @@ class PluginLedgerReadService {
     }
 
     return buildPayload();
+  }
+
+  Future<Map<String, dynamic>> getTaxSummary({
+    int? year,
+    int? quarter,
+  }) async {
+    final summary = await TaxTagRepository(db).summarizeByPeriod(
+      year: year,
+      quarter: quarter,
+    );
+    return summary.toJson();
   }
 }

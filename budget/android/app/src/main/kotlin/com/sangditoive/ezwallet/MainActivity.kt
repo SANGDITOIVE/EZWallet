@@ -12,6 +12,7 @@ import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.provider.CalendarContract
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -44,6 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val CHANNEL_WINDOW_INSETS = "com.sangditoive.ezwallet/window_insets"
         private const val CHANNEL_PLUGIN_HOST = "com.sangditoive.ezwallet/plugin_host"
         private const val CHANNEL_FINAMAP = "com.sangditoive.ezwallet/finamap"
+        private const val CHANNEL_CALENDAR = "com.sangditoive.ezwallet/calendar"
     }
 
     private var nativeQueueChannel: MethodChannel? = null
@@ -393,6 +395,37 @@ class MainActivity : FlutterFragmentActivity() {
                         val type = call.argument<String>("type") ?: "tap"
                         val intensity = call.argument<String>("intensity") ?: "light"
                         result.success(playNativeHaptic(type, intensity))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_CALENDAR)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "insertEvent" -> {
+                        try {
+                            val title = call.argument<String>("title") ?: ""
+                            val description = call.argument<String>("description") ?: ""
+                            val startMs = call.argument<Number>("startEpochMs")?.toLong()
+                                ?: System.currentTimeMillis()
+                            val endMs = call.argument<Number>("endEpochMs")?.toLong()
+                                ?: (startMs + 3600_000L)
+                            val allDay = call.argument<Boolean>("allDay") ?: true
+                            val intent = Intent(Intent.ACTION_INSERT).apply {
+                                data = CalendarContract.Events.CONTENT_URI
+                                putExtra(CalendarContract.Events.TITLE, title)
+                                putExtra(CalendarContract.Events.DESCRIPTION, description)
+                                putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMs)
+                                putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMs)
+                                putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
                     }
                     else -> result.notImplemented()
                 }

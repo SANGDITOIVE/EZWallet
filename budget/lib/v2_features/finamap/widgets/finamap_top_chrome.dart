@@ -1,3 +1,4 @@
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
@@ -90,7 +91,10 @@ class FinaMapTopChrome extends StatelessWidget {
                     if (showBackButton) ...[
                       InkWell(
                         customBorder: const CircleBorder(),
-                        onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                        onTap: () {
+                          HapticService.instance.play(Haptic.tap);
+                          (onBack ?? () => Navigator.of(context).maybePop())();
+                        },
                         child: Padding(
                           padding: const EdgeInsets.all(6),
                           child: Icon(
@@ -131,7 +135,10 @@ class FinaMapTopChrome extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
-          onTap: () => onTabSelected(index),
+          onTap: () {
+            HapticService.instance.play(Haptic.select);
+            onTabSelected(index);
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
             child: Text(

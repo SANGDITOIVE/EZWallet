@@ -1760,6 +1760,8 @@
   "settings_v3.data.ai_shortcut_desc": "Cấu hình AI hỗ trợ tại cụm Trợ lý AI",
   "settings_v3.ai.title": "Trợ lý AI đa nhà cung cấp",
   "settings_v3.ai.subtitle": "Thêm tối đa 3 khoá API (Groq, Gemini, OpenAI, OpenRouter, Claude, Custom) để tự dự phòng khi quét OCR và duyệt thông báo ngân hàng.",
+  "settings_v3.ai.mcp_title": "Kết nối AI (MCP)",
+  "settings_v3.ai.mcp_subtitle": "Claude · Cursor · Antigravity · Gemini CLI",
   "settings_v3.ai.enable_title": "Bật AI thông minh",
   "settings_v3.ai.enable_desc_empty": "Chưa có API nào — đang chạy 100% cục bộ",
   "settings_v3.ai.enable_desc_active": "Đang kích hoạt {}/{} API (tối đa 3)",

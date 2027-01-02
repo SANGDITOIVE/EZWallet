@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/v2_features/finamap/models/finamap_models.dart';
 import 'package:budget/v2_features/finamap/services/multi_source_poi_service.dart';
@@ -174,6 +175,7 @@ class _FinaMapBumpReviewCardState extends State<FinaMapBumpReviewCard> {
         lat: item.lat,
         lng: item.lng,
       );
+      HapticService.instance.play(Haptic.success);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -196,7 +198,10 @@ class _FinaMapBumpReviewCardState extends State<FinaMapBumpReviewCard> {
           child: InkWell(
             key: const Key('finamap_bump_review_pill'),
             borderRadius: BorderRadius.circular(999),
-            onTap: () => widget.onExpandedChanged(true),
+            onTap: () {
+              HapticService.instance.play(Haptic.select);
+              widget.onExpandedChanged(true);
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               child: Row(

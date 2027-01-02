@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/v2_features/plugins/models/plugin_transaction_proposal.dart';
 import 'package:budget/v2_features/plugins/services/plugin_ai_bridge_service.dart';
@@ -104,9 +105,12 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                           selected: direction == 'expense',
                           activeColor: t.expense,
                           activeBg: t.expenseSoft,
-                          onTap: () => setSheetState(() {
-                            direction = 'expense';
-                          }),
+                          onTap: () {
+                            HapticService.instance.play(Haptic.select);
+                            setSheetState(() {
+                              direction = 'expense';
+                            });
+                          },
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -117,9 +121,12 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                           selected: direction == 'income',
                           activeColor: t.income,
                           activeBg: t.incomeSoft,
-                          onTap: () => setSheetState(() {
-                            direction = 'income';
-                          }),
+                          onTap: () {
+                            HapticService.instance.play(Haptic.select);
+                            setSheetState(() {
+                              direction = 'income';
+                            });
+                          },
                         ),
                       ),
                     ],
@@ -261,7 +268,10 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                               side: BorderSide(color: t.borderStrong),
                               shape: const StadiumBorder(),
                             ),
-                            onPressed: () => Navigator.of(ctx).pop(null),
+                            onPressed: () {
+                              HapticService.instance.play(Haptic.tap);
+                              Navigator.of(ctx).pop(null);
+                            },
                             child: const Text(
                               'Hủy',
                               style: TextStyle(fontWeight: FontWeight.w600),
@@ -291,8 +301,10 @@ Future<PluginTransactionProposal?> showPluginSingleProposalSheet(
                               if (cleanTitle.isEmpty ||
                                   parsedAmt == null ||
                                   parsedAmt <= 0) {
+                                HapticService.instance.play(Haptic.warning);
                                 return;
                               }
+                              HapticService.instance.play(Haptic.success);
                               Navigator.of(ctx).pop(
                                 proposal.copyWith(
                                   title: cleanTitle,
@@ -508,7 +520,10 @@ Future<bool> showPluginBatchProposalSheet(
                             side: BorderSide(color: t.borderStrong),
                             shape: const StadiumBorder(),
                           ),
-                          onPressed: () => Navigator.of(ctx).pop(false),
+                          onPressed: () {
+                            HapticService.instance.play(Haptic.tap);
+                            Navigator.of(ctx).pop(false);
+                          },
                           child: const Text(
                             'Hủy',
                             style: TextStyle(fontWeight: FontWeight.w600),

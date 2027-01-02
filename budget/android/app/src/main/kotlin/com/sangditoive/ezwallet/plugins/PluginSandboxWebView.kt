@@ -198,6 +198,9 @@ class PluginSandboxWebView(
                         }
                       });
                     },
+                    haptic: function(type) {
+                      return api.invoke('ui.haptic', { type: String(type || 'tap') }).catch(function() {});
+                    },
                     signalReady: function() {
                       return api.invoke('bridge.ready', { version: "$version" });
                     }
@@ -208,6 +211,30 @@ class PluginSandboxWebView(
                     writable: false,
                     configurable: false
                   });
+                  try {
+                    var lastHapticAt = 0;
+                    function classifyHaptic(target) {
+                      if (!target || typeof target.closest !== 'function') return null;
+                      if (target.closest('[data-no-haptic]')) return null;
+                      var el = target.closest(
+                        'input[type="checkbox"],input[type="radio"],[role="switch"],.ez-seg-btn,.ez-pill,[role="tab"],select,button,.ez-btn,.ez-row[onclick],.ez-row[data-action],a[href],[role="button"]'
+                      );
+                      if (!el || el.disabled) return null;
+                      if (el.matches('input[type="checkbox"],input[type="radio"],[role="switch"]')) return 'toggle';
+                      if (el.matches('.ez-seg-btn,.ez-pill,[role="tab"],select')) return 'select';
+                      return 'tap';
+                    }
+                    document.addEventListener('pointerdown', function(ev) {
+                      try {
+                        var now = Date.now();
+                        if (now - lastHapticAt < 50) return;
+                        var kind = classifyHaptic(ev.target);
+                        if (!kind) return;
+                        lastHapticAt = now;
+                        api.haptic(kind);
+                      } catch (_) {}
+                    }, { capture: true, passive: true });
+                  } catch (_) {}
                 })();
             """.trimIndent()
         }

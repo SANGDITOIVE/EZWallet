@@ -178,7 +178,10 @@ void main() {
         'gold-savings-vault',
       ];
       for (final id in expected) {
-        final expectedVersion = id == 'split-bill-group' ? '1.1.0' : '1.0.1';
+        final expectedVersion =
+            (id == 'split-bill-group' || id == 'vn-salary-tax-calc')
+                ? '1.1.0'
+                : '1.0.1';
         final zipFile = File('../plugins/packages/$id-$expectedVersion.ezplugin');
         expect(zipFile.existsSync(), isTrue, reason: 'Missing package for $id');
         final pkg =
@@ -192,6 +195,17 @@ void main() {
       }
       expect(
         File('assets/plugins/art/crypto-price-tracker.webp').existsSync(),
+        isTrue,
+      );
+      final elasticFile =
+          File('../plugins/packages/elastic-income-jars-1.0.0.ezplugin');
+      expect(elasticFile.existsSync(), isTrue);
+      final elasticPkg =
+          PluginPackageValidator.validateZipBytes(elasticFile.readAsBytesSync());
+      expect(elasticPkg.manifest.id, 'elastic-income-jars');
+      expect(elasticPkg.manifest.version, '1.0.0');
+      expect(
+        File('assets/plugins/art/elastic-income-jars.webp').existsSync(),
         isTrue,
       );
     });

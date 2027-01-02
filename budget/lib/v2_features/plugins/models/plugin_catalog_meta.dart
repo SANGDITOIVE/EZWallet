@@ -149,13 +149,12 @@ class PluginCatalogMeta {
           'Mặc định đồng bộ đa thiết bị được bật khi kích hoạt; có thể tắt riêng trong Cài đặt FinaMap. Sao lưu toàn bộ .sqlite vẫn gồm DB cục bộ.',
       guide: PluginUsageGuide(
         intro:
-            'FinaMap gắn chi tiêu với từng địa điểm thực tế và mở khóa bản đồ ô pixel theo hành trình khám phá của bạn.',
+            'FinaMap gắn chi tiêu với từng địa điểm thực tế, tự nhận diện điểm dừng kiểu Bump và phát lại hành trình.',
         steps: [
-          'Mở tab FinaMap từ Tiện ích mở rộng (hoặc kéo ra thanh menu chính) và xem 4 mục: Bản đồ, Địa điểm, Cần duyệt, Khám phá.',
-          'Chạm giữ hoặc kéo ghim trên bản đồ (Drag Pin) để lưu địa điểm; hỗ trợ nhập tay khi ngoại tuyến.',
-          'Chia sẻ link trực tiếp từ Google Maps để tự động nhận diện tọa độ chính xác và gắn vào quán.',
-          'Gắn 1 hoặc nhiều giao dịch vào cùng một địa điểm để xem tổng chi gộp đã xác nhận và phát lại hành trình theo ngày.',
-          'Mở Cài đặt FinaMap để quản lý ghi hành trình, tiến độ 34 tỉnh/TP VN, ẩn số tiền hoặc bật/tắt Delta Sync riêng.',
+          'Mở FinaMap với 3 mục gọn gàng: Bản đồ, Địa điểm và Khám phá.',
+          'Khi có điểm dừng mới, thẻ nổi ngay trên bản đồ gợi ý quán gần nhất để xác nhận trong 1 chạm.',
+          'Bật Replay hành trình để xem camera tự động đi theo tuyến đường và phát sáng các ô đã khám phá.',
+          'App tự nhắc nhẹ ngân sách ăn chơi khi bạn quay lại quán chi nhiều (có thể tắt riêng từng nơi).',
         ],
       ),
     ),
@@ -185,15 +184,30 @@ class PluginCatalogMeta {
     'split-bill-group': PluginCatalogMetaEntry(
       category: PluginStoreCategory.daily,
       fallbackIcon: Icons.receipt_long_rounded,
-      shortTagline: 'Chia hóa đơn đi ăn và quyết toán chuyến đi.',
+      shortTagline: 'Quét bill OCR, chia tiền theo món và tạo mã VietQR.',
       guide: PluginUsageGuide(
         intro:
-            'Chia tiền & Quỹ nhóm giúp bạn chia hóa đơn đi ăn theo từng món và quyết toán chi tiêu nhóm nhanh gọn.',
+            'Chia tiền & Quỹ nhóm giúp bạn quét hóa đơn ăn uống, chia phí ship/thuế và tạo mã QR chuyển khoản tức thì.',
         steps: [
           'Chọn tab Chia hóa đơn (một bữa) hoặc Quỹ chuyến đi (nhiều khoản).',
-          'Thêm tên thành viên và nhập các món hoặc khoản chi.',
-          'Xem bảng ai trả ai ít lượt chuyển khoản nhất ở cuối trang.',
-          'Bấm Ghi phần của tôi hoặc Sao chép bảng chia khi hoàn tất.',
+          'Bấm Quét bill OCR để tự tách tên món, thuế, tip và phí giao hàng.',
+          'Tick từng món cho mỗi người rồi xem bảng ai trả ai tối giản nhất.',
+          'Bấm tạo mã VietQR đúng số tiền lẻ hoặc Ghi phần của tôi vào sổ.',
+        ],
+      ),
+    ),
+    'elastic-income-jars': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.plan,
+      fallbackIcon: Icons.tune_rounded,
+      shortTagline: 'Co giãn tỷ lệ trích quỹ dự phòng theo thu nhập thực tế.',
+      guide: PluginUsageGuide(
+        intro:
+            'Quỹ Linh Hoạt tự phân tích biến động thu nhập 90 ngày và điều chỉnh tỷ lệ trích quỹ khi tháng dư hoặc tháng thấp.',
+        steps: [
+          'Mở tiện ích để xem mức thu nhập trung bình, thấp nhất, cao nhất và độ lệch.',
+          'Nhập khoản tiền vừa về (hoặc bấm Gần nhất) để xem mức chia tự động 4 quỹ.',
+          'Bấm Chỉnh tỷ lệ nếu muốn đổi tên hoặc tỷ trọng chuẩn của từng quỹ (tổng 100%).',
+          'Bấm Tạo trích quỹ để gửi các mục tiết kiệm/dự phòng vào Inbox chờ duyệt.',
         ],
       ),
     ),
@@ -260,15 +274,14 @@ class PluginCatalogMeta {
     'vn-salary-tax-calc': PluginCatalogMetaEntry(
       category: PluginStoreCategory.plan,
       fallbackIcon: Icons.badge_outlined,
-      shortTagline: 'Quy đổi lương Gross–Net và thuế TNCN.',
+      shortTagline: 'Quy đổi lương Gross–Net, thẻ khấu trừ & lịch nộp thuế.',
       guide: PluginUsageGuide(
         intro:
-            'Tính lương Gross–Net & Thuế giúp bạn quy đổi lương thực nhận chuẩn Việt Nam, tính bảo hiểm và thuế TNCN.',
+            'Tính lương Gross–Net & Thuế quy đổi lương chuẩn Việt Nam, gom các khoản gắn thẻ khấu trừ và nhắc lịch thuế.',
         steps: [
-          'Chọn chiều Gross sang Net hoặc Net sang Gross.',
-          'Nhập mức lương, vùng đóng bảo hiểm và số người phụ thuộc.',
-          'Xem bảng chi tiết BHXH, BHYT, BHTN, thuế TNCN và lương thực nhận.',
-          'Bấm So với chi tiêu để đối chiếu sổ, hoặc Ghi nhận lương tháng.',
+          'Ở tab Lương, chọn Gross sang Net hoặc Net sang Gross để tính bảo hiểm và thuế TNCN.',
+          'Chuyển sang tab Khấu trừ để xem tổng các khoản gắn thẻ theo quý/năm và sao chép CSV.',
+          'Mở tab Lịch thuế để theo dõi ngày đến hạn và bấm Thêm Lịch để đẩy vào Lịch thiết bị.',
         ],
       ),
     ),
@@ -350,6 +363,7 @@ class PluginCatalogMeta {
     'fina-map',
     'ai-copilot',
     'split-bill-group',
+    'elastic-income-jars',
     'compound-fire-planner',
     'impulse-buy-blocker',
     'loan-installment-lab',
@@ -378,6 +392,17 @@ class PluginCatalogMeta {
   static const Set<String> _previewSupportedIds = {
     'fina-map',
     'ai-copilot',
+    'split-bill-group',
+    'elastic-income-jars',
+    'impulse-buy-blocker',
+    'vehicle-utility-tracker',
+    'compound-fire-planner',
+    'loan-installment-lab',
+    'vn-salary-tax-calc',
+    'financial-health-wrapped',
+    'gold-savings-vault',
+    'crypto-price-tracker',
+    'decor-ginger-cat',
     'icon-pack-classic-color',
     'icon-pack-material-symbols',
     'icon-pack-pro-3d',
@@ -399,6 +424,101 @@ class PluginCatalogMeta {
   };
 
   static const Map<String, PluginCatalogMetaEntry> _englishEntries = {
+    'icon-pack-classic-color': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.iconPack,
+      fallbackIcon: Icons.palette_outlined,
+      shortTagline: 'Full set of 277 classic color category icons.',
+      guide: PluginUsageGuide(
+        intro: 'Replaces category icons across Transactions, Charts, and Budgets with 277 colorful icons.',
+        steps: [
+          'Install and enable it from the Status tab (one category icon pack at a time).',
+          'Open the icon picker when editing any category to browse all 277 icons.',
+        ],
+      ),
+    ),
+    'icon-pack-material-symbols': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.iconPack,
+      fallbackIcon: Icons.category_outlined,
+      shortTagline: 'Rounded Material Symbols for every category.',
+      guide: PluginUsageGuide(
+        intro: 'Switches category icons from crisp EzLucide strokes to rounded Material Symbols.',
+        steps: [
+          'Enable it in the Status tab; it automatically replaces the active icon pack.',
+          'Colors adapt automatically to light and dark themes.',
+        ],
+      ),
+    ),
+    'icon-pack-pro-3d': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.decor,
+      fallbackIcon: Icons.view_in_ar_rounded,
+      shortTagline: '18 raised 3D visuals for utility cards and empty states.',
+      guide: PluginUsageGuide(
+        intro: 'Upgrades badges, summary cards, and empty states with clean 3D depth visuals.',
+        steps: [
+          'Enable alongside any category icon pack in the Status tab.',
+          'Light and dark assets switch automatically with your theme.',
+        ],
+      ),
+    ),
+    'icon-pack-festive-fun': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.decor,
+      fallbackIcon: Icons.celebration_outlined,
+      shortTagline: 'Party and seasonal hat accent on Home greeting.',
+      guide: PluginUsageGuide(
+        intro: 'Adds a playful hat accent beside your greeting on the Home tab.',
+        steps: [
+          'Toggle on anytime from the Status tab.',
+          'Shows a holiday hat in late December and a party hat the rest of the year.',
+        ],
+      ),
+    ),
+    'font-pack-dm-sans': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.fontPack,
+      fallbackIcon: Icons.text_fields_rounded,
+      shortTagline: 'Minimalist fintech font for numbers and lists.',
+      guide: PluginUsageGuide(
+        intro: 'Applies DM Sans across balances and transaction rows; Vietnamese accents fall back to Inter.',
+        steps: [
+          'Activate from Status tab; syncs automatically with Drive and Settings > Font.',
+        ],
+      ),
+    ),
+    'font-pack-metropolis': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.fontPack,
+      fallbackIcon: Icons.text_fields_rounded,
+      shortTagline: 'Crisp geometric font for dense numeric views.',
+      guide: PluginUsageGuide(
+        intro: 'Applies Metropolis for clean numeric density; Vietnamese accents fall back to Inter.',
+        steps: [
+          'Activate from Status tab; syncs automatically with Drive and Settings > Font.',
+        ],
+      ),
+    ),
+    'font-pack-roboto-condensed': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.fontPack,
+      fallbackIcon: Icons.text_fields_rounded,
+      shortTagline: 'Compact font built for large numbers & Vietnamese.',
+      guide: PluginUsageGuide(
+        intro: 'Applies Roboto Condensed with full Vietnamese diacritics so large amounts fit neatly.',
+        steps: [
+          'Recommended for VND amounts and full Vietnamese typography.',
+        ],
+      ),
+    ),
+    'fina-map': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.daily,
+      fallbackIcon: Icons.map_outlined,
+      shortTagline: 'Bump-style spending map, stay review, and route replay.',
+      guide: PluginUsageGuide(
+        intro: 'FinaMap links spending to real places, auto-detects stops like Bump, and replays your routes.',
+        steps: [
+          'Use the 3 clean tabs: Map, Places, and Explore.',
+          'Review newly detected stops right on the map with nearby POI suggestions.',
+          'Start Cinematic Replay to follow your trail with auto-camera follow.',
+          'Mute or adjust spending nudges individually for any saved place.',
+        ],
+      ),
+    ),
     'ai-copilot': PluginCatalogMetaEntry(
       category: PluginStoreCategory.daily,
       fallbackIcon: Icons.blur_circular_rounded,
@@ -422,10 +542,168 @@ class PluginCatalogMeta {
         ],
       ),
     ),
+    'split-bill-group': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.daily,
+      fallbackIcon: Icons.receipt_long_rounded,
+      shortTagline: 'OCR receipt scan, itemized split, and instant VietQR.',
+      guide: PluginUsageGuide(
+        intro: 'Split restaurant bills or group trips with OCR item extraction, shipping split, and VietQR codes.',
+        steps: [
+          'Pick Bill Split or Trip Fund mode.',
+          'Tap Scan Receipt to parse items, tax, tip, and shipping fee.',
+          'Assign items to each member and view minimal settlements.',
+          'Generate a VietQR code or record your share into your ledger.',
+        ],
+      ),
+    ),
+    'elastic-income-jars': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.plan,
+      fallbackIcon: Icons.tune_rounded,
+      shortTagline: 'Auto-adjust savings vaults for variable income.',
+      guide: PluginUsageGuide(
+        intro: 'Flexible Income Vaults analyzes 90-day income volatility and shifts vault percentages automatically.',
+        steps: [
+          'Review average, min, max monthly income, and volatility.',
+          'Enter your latest payout to see Lean, Baseline, or Surplus splits.',
+          'Edit custom vault names and base percentages totaling 100%.',
+          'Send vault allocations to your Inbox for approval in one tap.',
+        ],
+      ),
+    ),
+    'impulse-buy-blocker': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.daily,
+      fallbackIcon: Icons.hourglass_bottom_rounded,
+      shortTagline: 'Convert prices to work hours before buying.',
+      guide: PluginUsageGuide(
+        intro: 'Helps pause impulse purchases by showing how many work hours an item costs.',
+        steps: [
+          'Enter monthly income (or pull from ledger) and work hours.',
+          'Add an item price to start a 24h–7d cooling-off timer.',
+          'Skip to save money or confirm purchase once the timer ends.',
+        ],
+      ),
+    ),
+    'vehicle-utility-tracker': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.daily,
+      fallbackIcon: Icons.local_gas_station_rounded,
+      shortTagline: 'Track fuel efficiency by ODO and tiered electricity.',
+      guide: PluginUsageGuide(
+        intro: 'Tracks motorbike/car fuel efficiency, oil changes, and 6-tier EVN electricity bills with VAT.',
+        steps: [
+          'Log ODO reading, fuel cost, and liters to calculate consumption.',
+          'Switch to Electricity to calculate 6-tier bills and record to ledger.',
+        ],
+      ),
+    ),
+    'compound-fire-planner': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.plan,
+      fallbackIcon: Icons.trending_up_rounded,
+      shortTagline: 'Simulate compound growth and FIRE timeline.',
+      guide: PluginUsageGuide(
+        intro: 'Projects long-term net worth growth and estimates your financial independence date.',
+        steps: [
+          'Pull starting balances from your ledger or enter custom values.',
+          'Adjust return rate, years, and safe withdrawal rate (3.5%–4.5%).',
+          'Save scenarios to compare multiple plans side by side.',
+        ],
+      ),
+    ),
+    'loan-installment-lab': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.plan,
+      fallbackIcon: Icons.balance_rounded,
+      shortTagline: 'True APR for 0% installments and early payoff.',
+      guide: PluginUsageGuide(
+        intro: 'Reveals the real interest rate of 0% installment fees and models early payoff savings.',
+        steps: [
+          'Compare reducing-balance vs flat-rate loans.',
+          'Enter conversion fees to inspect true APR.',
+          'Sync debts from your ledger to simulate extra monthly payments.',
+        ],
+      ),
+    ),
+    'vn-salary-tax-calc': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.plan,
+      fallbackIcon: Icons.badge_outlined,
+      shortTagline: 'Gross–Net salary, tax tags, and PIT deadlines.',
+      guide: PluginUsageGuide(
+        intro: 'Converts Vietnam Gross–Net pay, aggregates tax-tagged transactions, and exports tax deadlines.',
+        steps: [
+          'Switch between Gross→Net and Net→Gross for insurance and PIT.',
+          'Open Deductions to review quarterly tax tags and copy CSV.',
+          'Open Tax Calendar to add PIT filing deadlines to your device Calendar.',
+        ],
+      ),
+    ),
+    'financial-health-wrapped': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.plan,
+      fallbackIcon: Icons.monitor_heart_outlined,
+      shortTagline: 'Score financial health out of 100 each month.',
+      guide: PluginUsageGuide(
+        intro: 'Calculates a monthly 100-point score across savings, emergency fund, budget, and debt pillars.',
+        steps: [
+          'Open to summarize your latest ledger stats automatically.',
+          'Compare month-over-month progress and optionally request AI notes.',
+        ],
+      ),
+    ),
+    'gold-savings-vault': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.wealth,
+      fallbackIcon: Icons.workspace_premium_outlined,
+      shortTagline: 'Track SJC/9999 gold lots and bank deposit yield.',
+      guide: PluginUsageGuide(
+        intro: 'Monitors profit/loss on gold holdings and interest projections for term savings deposits.',
+        steps: [
+          'Update gold prices online or manually offline.',
+          'Add gold lots or bank deposits to track combined value.',
+        ],
+      ),
+    ),
+    'crypto-price-tracker': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.wealth,
+      fallbackIcon: Icons.show_chart_rounded,
+      shortTagline: 'Live USD/VND crypto prices and 24h change.',
+      guide: PluginUsageGuide(
+        intro: 'Shows live crypto prices and 24h performance through EZWallet’s secure host proxy.',
+        steps: [
+          'Toggle USD or VND display at the top.',
+          'Add/remove coins in Manage and store private notes offline.',
+        ],
+      ),
+    ),
+    'decor-ginger-cat': PluginCatalogMetaEntry(
+      category: PluginStoreCategory.decor,
+      fallbackIcon: Icons.pets_rounded,
+      shortTagline: 'Interactive GINGER mascot beside Home greeting.',
+      guide: PluginUsageGuide(
+        intro: 'Places the animated GINGER cat next to your Home greeting without affecting icon packs.',
+        steps: [
+          'Toggle on or off anytime from the Status tab.',
+        ],
+      ),
+    ),
   };
 
   static const Map<String, String> _englishNames = {
     'ai-copilot': 'Assistant',
+    'fina-map': 'FinaMap',
+    'split-bill-group': 'Split Bill & Group Fund',
+    'elastic-income-jars': 'Flexible Income Vaults',
+    'impulse-buy-blocker': 'Impulse Buy Blocker',
+    'vehicle-utility-tracker': 'Fuel & EVN Electricity',
+    'compound-fire-planner': 'Compound & FIRE Planner',
+    'loan-installment-lab': 'Loan & Installment Lab',
+    'vn-salary-tax-calc': 'Gross–Net & Tax Tools',
+    'financial-health-wrapped': 'Financial Health Score',
+    'gold-savings-vault': 'Gold & Savings Vault',
+    'crypto-price-tracker': 'Crypto Price Tracker',
+    'icon-pack-classic-color': 'Classic Color Icons',
+    'icon-pack-material-symbols': 'Material Symbols Icons',
+    'icon-pack-pro-3d': 'Pro 3D Visual Pack',
+    'icon-pack-festive-fun': 'Festive Greeting Hats',
+    'font-pack-dm-sans': 'DM Sans Font',
+    'font-pack-metropolis': 'Metropolis Font',
+    'font-pack-roboto-condensed': 'Roboto Condensed Font',
+    'decor-ginger-cat': 'GINGER Cat Decor',
   };
 
   static String displayNameOf(

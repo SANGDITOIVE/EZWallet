@@ -1,3 +1,4 @@
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/services/plugin_theme_bridge.dart';
@@ -162,7 +163,7 @@ Future<void> showPluginUsageGuideSheet(
                           ),
                           const SizedBox(height: 1),
                           Text(
-                            'Hướng dẫn sử dụng',
+                            isVi ? 'Hướng dẫn sử dụng' : 'Usage guide',
                             style: TextStyle(
                               fontSize: 12.5,
                               color: t.textTertiary,
@@ -227,7 +228,7 @@ Future<void> showPluginUsageGuideSheet(
                 Divider(height: 0.75, thickness: 0.75, color: t.borderSubtle),
                 const SizedBox(height: 14),
                 Text(
-                  'Cách sử dụng',
+                  isVi ? 'Cách sử dụng' : 'How to use',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -355,7 +356,10 @@ Future<void> showPluginUsageGuideSheet(
                       elevation: 0,
                       shape: const StadiumBorder(),
                     ),
-                    onPressed: () => Navigator.of(ctx).pop(),
+                    onPressed: () {
+                      HapticService.instance.play(Haptic.tap);
+                      Navigator.of(ctx).pop();
+                    },
                     child: Text(
                       isVi ? 'Đã hiểu' : 'Got it',
                       style: const TextStyle(fontWeight: FontWeight.w600),

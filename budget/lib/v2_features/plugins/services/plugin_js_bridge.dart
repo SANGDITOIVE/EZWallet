@@ -34,6 +34,10 @@ class PluginJsBridge {
   )? batchProposalConfirmer;
   final void Function(int insertedCount)? onBatchQueued;
   final Future<Map<String, dynamic>?> Function()? receiptOcrScanner;
+  final void Function(String type)? onHaptic;
+  final Future<bool> Function(Map<String, dynamic> event)? onAddCalendarEvent;
+  final Future<Map<String, dynamic>> Function({int? year, int? quarter})?
+      taxSummaryProvider;
 
   PluginJsBridge({
     required this.pluginId,
@@ -52,7 +56,22 @@ class PluginJsBridge {
     this.batchProposalConfirmer,
     this.onBatchQueued,
     this.receiptOcrScanner,
+    this.onHaptic,
+    this.onAddCalendarEvent,
+    this.taxSummaryProvider,
   }) : permissions = Set.unmodifiable(permissions);
+
+  static const Set<String> _allowedHapticTypes = {
+    'tap',
+    'select',
+    'toggle',
+    'press',
+    'success',
+    'warning',
+    'error',
+    'drag',
+    'snap',
+  };
 
   bool get _hasLedgerReadPerm =>
       permissions.contains('ledger.summary.read') ||
@@ -102,6 +121,47 @@ class PluginJsBridge {
             'pluginId': pluginId,
             'version': version,
           });
+
+        case 'ui.haptic':
+          final rawType =
+              (params['type'] is String ? params['type'] as String : 'tap')
+                  .trim()
+                  .toLowerCase();
+          final hapticType =
+              _allowedHapticTypes.contains(rawType) ? rawType : 'tap';
+          onHaptic?.call(hapticType);
+          return _okReply(id, {'ok': true, 'type': hapticType});
+
+        case 'ui.addCalendarEvent':
+          if (!isOfficialSigned) {
+            return _errorReply(
+              id,
+              'PERMISSION_DENIED',
+              'Chỉ plugin chính thức đã ký mới mở được lịch thiết bị.',
+            );
+          }
+          if (onAddCalendarEvent == null) {
+            return _okReply(id, {'opened': false});
+          }
+          final opened = await onAddCalendarEvent!(params);
+          return _okReply(id, {'opened': opened});
+
+        case 'ledger.taxSummary.get':
+          final guard = _guardLedgerRead(id, 'ledger.summary.read');
+          if (guard != null) return guard;
+          final year = params['year'] is num ? (params['year'] as num).toInt() : null;
+          final quarter =
+              params['quarter'] is num ? (params['quarter'] as num).toInt() : null;
+          if (taxSummaryProvider != null) {
+            return _okReply(
+              id,
+              await taxSummaryProvider!(year: year, quarter: quarter),
+            );
+          }
+          return _okReply(
+            id,
+            await ledgerReadService!.getTaxSummary(year: year, quarter: quarter),
+          );
 
         case 'context.get':
           final Map<String, dynamic> result = {

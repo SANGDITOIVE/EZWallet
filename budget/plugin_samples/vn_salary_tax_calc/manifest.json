@@ -1,13 +1,14 @@
 {
   "id": "vn-salary-tax-calc",
   "name": "Tính lương Gross–Net & Thuế",
-  "version": "1.0.1",
-  "description": "Quy đổi lương Gross–Net chuẩn Việt Nam, tính bảo hiểm và thuế TNCN.",
+  "version": "1.1.0",
+  "description": "Quy đổi lương Gross–Net chuẩn Việt Nam, gom thẻ khấu trừ thuế và nhắc hạn nộp thuế.",
   "entry": "index.html",
   "permissions": [
     "storage.own",
     "theme.read",
     "ledger.summary.read",
+    "ledger.transactions.read",
     "ledger.draft.create",
     "ai.invoke"
   ],

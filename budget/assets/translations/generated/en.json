@@ -1760,6 +1760,8 @@
   "settings_v3.data.ai_shortcut_desc": "Configure AI assist in AI Assistant",
   "settings_v3.ai.title": "Multi-provider AI Assistant",
   "settings_v3.ai.subtitle": "Add up to 3 API keys (Groq, Gemini, OpenAI, OpenRouter, Claude, Custom) for automatic fallback on OCR and bank notification review.",
+  "settings_v3.ai.mcp_title": "Connect AI (MCP)",
+  "settings_v3.ai.mcp_subtitle": "Claude · Cursor · Antigravity · Gemini CLI",
   "settings_v3.ai.enable_title": "Enable Smart AI",
   "settings_v3.ai.enable_desc_empty": "No API keys yet — running 100% locally",
   "settings_v3.ai.enable_desc_active": "{}/{} API keys active (max 3)",

@@ -9,6 +9,8 @@ import 'package:budget/v2_features/finamap/services/finamap_runtime.dart';
 import 'package:budget/v2_features/finamap/services/finamap_storage_repository.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_drag_pin_sheet.dart';
 import 'package:budget/v2_features/finamap/widgets/transaction_location_picker_block.dart';
+import 'package:budget/v2_features/tax/tax_tag_picker_block.dart';
+import 'package:budget/v2_features/tax/tax_tag_repository.dart';
 import 'package:budget/pages/addBudgetPage.dart';
 import 'package:budget/pages/addCategoryPage.dart';
 import 'package:budget/pages/addObjectivePage.dart';
@@ -155,6 +157,8 @@ class _AddTransactionPageState extends State<AddTransactionPage>
   String? selectedBrandId;
   FinaMapPinResult? selectedFinaMapPin;
   bool _finaMapPinCleared = false;
+  TaxTagKind? _selectedTaxTag;
+  bool _taxTagCleared = false;
   TransactionSpecialType? selectedType = null;
   DateTime selectedDate = DateTime.now();
   DateTime? selectedEndDate = null;
@@ -588,6 +592,21 @@ class _AddTransactionPageState extends State<AddTransactionPage>
       if (rowId != null) {
         final Transaction transactionJustAdded =
             await database.getTransactionFromRowId(rowId);
+        if (_selectedTaxTag != null) {
+          try {
+            await TaxTagRepository(database).setTag(
+              transactionJustAdded.transactionPk,
+              _selectedTaxTag,
+            );
+          } catch (_) {}
+        } else if (_taxTagCleared && widget.transaction != null) {
+          try {
+            await TaxTagRepository(database).setTag(
+              transactionJustAdded.transactionPk,
+              null,
+            );
+          } catch (_) {}
+        }
         if (FinaMapRuntime.instance.isLocationPickerAvailable) {
           try {
             if (selectedFinaMapPin != null) {
@@ -826,6 +845,17 @@ class _AddTransactionPageState extends State<AddTransactionPage>
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         updateInitial();
+        if (widget.transaction != null) {
+          unawaited(() async {
+            try {
+              final tag = await TaxTagRepository(database)
+                  .getTag(widget.transaction!.transactionPk);
+              if (tag != null && mounted) {
+                setState(() => _selectedTaxTag = tag);
+              }
+            } catch (_) {}
+          }());
+        }
         if (widget.transaction != null &&
             FinaMapRuntime.instance.isLocationPickerAvailable) {
           unawaited(() async {
@@ -2644,6 +2674,16 @@ class _AddTransactionPageState extends State<AddTransactionPage>
               });
             },
             setSelectedNoteController: setSelectedNoteController,
+          ),
+          const SizedBox(height: 8),
+          TaxTagPickerBlock(
+            selected: _selectedTaxTag,
+            onChanged: (tag) {
+              setState(() {
+                _selectedTaxTag = tag;
+                _taxTagCleared = tag == null;
+              });
+            },
           ),
           if (FinaMapRuntime.instance.isLocationPickerAvailable) ...[
             const SizedBox(height: 10),

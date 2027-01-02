@@ -15,6 +15,9 @@ import 'package:budget/v2_features/ai_copilot/l10n/ai_copilot_l10n.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_agent_models.dart';
 import 'package:budget/v2_features/ai_copilot/models/ai_copilot_constants.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_context_export_service.dart';
+import 'package:budget/v2_features/cashflow/cashflow_calendar_page.dart';
+import 'package:budget/v2_features/cashflow/elastic_vault_engine.dart';
+import 'package:budget/v2_features/tax/tax_tag_repository.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_orchestrator.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_runtime.dart';
 import 'package:budget/v2_features/ai_copilot/services/ai_copilot_storage_repository.dart';
@@ -757,6 +760,42 @@ class _AiCopilotHubPageState extends State<AiCopilotHubPage>
             ),
           );
         }
+        return;
+      case VoiceIntentKind.cashFlowForecast:
+        HapticService.instance.play(Haptic.select);
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const CashFlowCalendarPage()),
+        );
+        return;
+      case VoiceIntentKind.elasticJar:
+        HapticService.instance.play(Haptic.select);
+        final plan = await ElasticVaultEngine.computePlan(database);
+        if (!mounted) return;
+        final summary = plan.allocations
+            .map((a) => '${a.name}: ${a.percent}%')
+            .join(' · ');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              l.t('Quỹ Linh Hoạt ($summary)', 'Flexible Vaults ($summary)'),
+            ),
+          ),
+        );
+        return;
+      case VoiceIntentKind.taxTag:
+        HapticService.instance.play(Haptic.select);
+        final taxSum = await TaxTagRepository(database).summarizeByPeriod();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              l.t(
+                'Thẻ thuế năm ${taxSum.year}: ${taxSum.items.length} khoản (${taxSum.grandTotalVnd}đ).',
+                'Tax tags ${taxSum.year}: ${taxSum.items.length} item(s) (${taxSum.grandTotalVnd}đ).',
+              ),
+            ),
+          ),
+        );
         return;
       default:
         return;

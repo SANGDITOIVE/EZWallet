@@ -139,3 +139,8 @@ Các quyền hợp lệ hiện tại:
 - `ai.status()` → `{ available, providerLabel?, activeSlotCount, sessionApproved }` (không bao giờ lộ API key hoặc endpoint).
 - `ai.completeJson({ systemPrompt, userPrompt, temperature?, maxTokens?, purpose? })` → giới hạn prompt `<= 12 KB` UTF-8, `10 lượt/phút/phiên`, hiện Bottom Sheet xin phép lần đầu trong phiên (`Cho phép trong phiên này` / `Chỉ lần này` / `Từ chối`), có nút thu hồi quyền AI trong `⋮ → Thông tin & Quyền`.
 - **Bắt buộc graceful fallback:** Mọi plugin có `ai.invoke` phải gọi `ai.status()` trước; khi `available == false`, ẩn hoặc tắt gọn nút AI và giữ 100% tính năng tính toán cục bộ hoạt động bình thường.
+
+### Phản hồi rung (Haptic Feedback) & Tích hợp Lịch thiết bị
+- Host tự động kích hoạt `HapticService` (throttle 50ms) khi người dùng chạm vào nút, `.ez-btn`, `.ez-pill`, `.ez-seg-btn`, checkbox/switch, `select` trong mọi WebView plugin (có thể tắt cục bộ bằng thuộc tính `data-no-haptic`).
+- Plugin có thể chủ động gọi `window.ezwallet.haptic('tap' | 'select' | 'toggle' | 'press' | 'success' | 'warning' | 'error' | 'drag' | 'snap')` mà không cần khai báo thêm quyền.
+- Plugin chính thức đã ký có thể gọi `window.ezwallet.invoke('ui.addCalendarEvent', { title, description, startEpochMs, endEpochMs, allDay })` để mở trình thêm sự kiện vào ứng dụng Lịch của thiết bị (không cần quyền `WRITE_CALENDAR`).

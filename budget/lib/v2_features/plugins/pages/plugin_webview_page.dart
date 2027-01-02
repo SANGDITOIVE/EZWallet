@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:easy_localization/easy_localization.dart';
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/motion/motion_navigation.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/v2_data/plugins/plugin_dao.dart';
 import 'package:budget/v2_core/ai/ai_receipt_scanner.dart';
+import 'package:budget/v2_features/cashflow/device_calendar_bridge.dart';
 import 'package:budget/v2_features/inbox_swipe/inbox_swipe_page.dart';
 import 'package:budget/v2_features/plugins/models/plugin_manifest.dart';
 import 'package:budget/v2_features/plugins/services/plugin_ai_bridge_service.dart';
@@ -141,26 +143,40 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
       receiptOcrScanner: _manifest.hasOcrReceiptAccess
           ? _scanReceiptItemsForPlugin
           : null,
+      onHaptic: _playPluginHaptic,
+      onAddCalendarEvent: (ev) => DeviceCalendarBridge.openInsertEventFromMap(ev),
       singleProposalConfirmer: (proposal) async {
         final wallets = await database.getAllWallets();
         final categories = await database.getAllCategories();
         if (!mounted) return null;
-        return showPluginSingleProposalSheet(
+        final confirmed = await showPluginSingleProposalSheet(
           context,
           pluginName: _plugin.name,
           proposal: proposal,
           wallets: wallets,
           categories: categories,
         );
+        if (confirmed != null) {
+          HapticService.instance.play(Haptic.success);
+        } else {
+          HapticService.instance.play(Haptic.tap);
+        }
+        return confirmed;
       },
       batchProposalConfirmer: (items, dupCount) async {
         if (!mounted) return false;
-        return showPluginBatchProposalSheet(
+        final ok = await showPluginBatchProposalSheet(
           context,
           pluginName: _plugin.name,
           proposals: items,
           duplicateCount: dupCount,
         );
+        if (ok) {
+          HapticService.instance.play(Haptic.success);
+        } else {
+          HapticService.instance.play(Haptic.tap);
+        }
+        return ok;
       },
       onBatchQueued: (insertedCount) {
         if (!mounted) return;
@@ -264,7 +280,23 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
     unawaited(channel.invokeMethod<bool>('start'));
   }
 
+  void _playPluginHaptic(String type) {
+    final Haptic haptic = switch (type) {
+      'select' => Haptic.select,
+      'toggle' => Haptic.toggle,
+      'press' => Haptic.press,
+      'success' => Haptic.success,
+      'warning' => Haptic.warning,
+      'error' => Haptic.error,
+      'drag' => Haptic.drag,
+      'snap' => Haptic.snap,
+      _ => Haptic.tap,
+    };
+    HapticService.instance.play(haptic);
+  }
+
   Future<void> _reloadPlugin() async {
+    HapticService.instance.play(Haptic.tap);
     _startupTimer?.cancel();
     _readyReceived = false;
     setState(() {
@@ -716,6 +748,7 @@ class _PluginWebViewPageState extends State<PluginWebViewPage> {
               side: BorderSide(color: t.borderSubtle),
             ),
             onSelected: (value) {
+              HapticService.instance.play(Haptic.select);
               if (value == 'guide') {
                 _showGuideSheet(t);
               } else if (value == 'reload') {

@@ -32,6 +32,11 @@
     .kpi-big { font-size: 28px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; color: var(--ez-income); }
     .label-sm { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ez-text-2); }
     .tab-bar { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .main-tabs { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+    .tax-kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tax-kv-item { background: var(--ez-bg-elevated); border: 1px solid var(--ez-border); border-radius: var(--ez-radius-sm); padding: 8px 10px; }
+    .tax-kv-label { font-size: 11px; color: var(--ez-text-2); }
+    .tax-kv-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
     .detail-row {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 11px 14px; border-bottom: 0.75px solid var(--ez-border); font-size: 13.5px;
@@ -62,6 +67,13 @@
       </div>
     </section>
 
+    <div class="ez-segmented main-tabs" role="tablist" aria-label="Chức năng">
+      <button type="button" class="ez-seg-btn is-active" role="tab" data-section="salary">Lương</button>
+      <button type="button" class="ez-seg-btn" role="tab" data-section="deductions">Khấu trừ</button>
+      <button type="button" class="ez-seg-btn" role="tab" data-section="calendar">Lịch thuế</button>
+    </div>
+
+    <div id="secSalary" class="stack-md">
     <div class="ez-segmented tab-bar" role="tablist" aria-label="Chiều quy đổi">
       <button type="button" class="ez-seg-btn is-active" role="tab" aria-selected="true" data-dir="g2n">Gross sang Net</button>
       <button type="button" class="ez-seg-btn" role="tab" aria-selected="false" data-dir="n2g">Net sang Gross</button>
@@ -139,6 +151,52 @@
       <div class="ez-section-title">Diễn giải chi tiết</div>
       <div class="ez-list" id="detailWrap"></div>
     </section>
+    </div>
+
+    <div id="secDeductions" class="stack-md hidden">
+      <section class="ez-card stack-sm">
+        <div class="row-between">
+          <div class="ez-section-title">Tổng hợp thẻ thuế &amp; hoàn tiền</div>
+          <select class="ez-input" id="selTaxQuarter" style="width:auto;min-height:34px;padding:4px 10px;font-size:12.5px">
+            <option value="">Cả năm</option>
+            <option value="1">Quý 1</option>
+            <option value="2">Quý 2</option>
+            <option value="3">Quý 3</option>
+            <option value="4">Quý 4</option>
+          </select>
+        </div>
+        <div class="tax-kv">
+          <div class="tax-kv-item">
+            <div class="tax-kv-label">Khấu trừ thuế</div>
+            <div class="tax-kv-val ez-num" id="taxDedSum">0 đ</div>
+          </div>
+          <div class="tax-kv-item">
+            <div class="tax-kv-label">Hoàn công ty</div>
+            <div class="tax-kv-val ez-num" id="taxReimbSum">0 đ</div>
+          </div>
+          <div class="tax-kv-item">
+            <div class="tax-kv-label">KD / Freelance</div>
+            <div class="tax-kv-val ez-num" id="taxBizSum">0 đ</div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <button type="button" class="ez-btn ez-btn-primary" id="btnCopyTaxCsv">Sao chép CSV</button>
+          <button type="button" class="ez-btn ez-btn-ghost" id="btnRefreshTax">Làm mới</button>
+        </div>
+      </section>
+      <section class="stack-sm">
+        <div class="ez-section-title">Các khoản đã gắn thẻ</div>
+        <div class="ez-list" id="taxItemsWrap"></div>
+      </section>
+    </div>
+
+    <div id="secCalendar" class="stack-md hidden">
+      <section class="ez-card stack-sm">
+        <div class="ez-section-title">Hạn nộp &amp; quyết toán thuế VN</div>
+        <div class="ez-subtle" style="font-size:12px">Chạm để mở nhanh ứng dụng Lịch trên thiết bị.</div>
+      </section>
+      <div class="ez-list" id="taxDeadlineList"></div>
+    </div>
   </main>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -371,6 +429,131 @@
           document.getElementById('btnAskAi').classList.toggle('hidden', !aiAvailable);
         } catch (_) {}
         try { await invoke('bridge.ready', {}); } catch (_) {}
+      }
+
+      var lastTaxSummary = null;
+
+      function switchSection(sec) {
+        document.querySelectorAll('[data-section]').forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-section') === sec);
+        });
+        document.getElementById('secSalary').classList.toggle('hidden', sec !== 'salary');
+        document.getElementById('secDeductions').classList.toggle('hidden', sec !== 'deductions');
+        document.getElementById('secCalendar').classList.toggle('hidden', sec !== 'calendar');
+        if (sec === 'deductions') loadTaxSummary();
+        if (sec === 'calendar') renderTaxDeadlines();
+      }
+
+      document.querySelectorAll('[data-section]').forEach(function (b) {
+        b.addEventListener('click', function () { switchSection(b.getAttribute('data-section')); });
+      });
+
+      function escapeHtml(s) {
+        return String(s || '').replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      async function loadTaxSummary() {
+        var qVal = document.getElementById('selTaxQuarter').value;
+        var q = qVal ? Number(qVal) : undefined;
+        var year = new Date().getFullYear();
+        try {
+          var res = await invoke('ledger.taxSummary.get', q ? { year: year, quarter: q } : { year: year });
+          lastTaxSummary = res || { items: [] };
+          document.getElementById('taxDedSum').textContent = fmtVnd(res.totalDeductible || 0);
+          document.getElementById('taxReimbSum').textContent = fmtVnd(res.totalReimbursable || 0);
+          document.getElementById('taxBizSum').textContent = fmtVnd(res.totalBusiness || 0);
+          var items = Array.isArray(res.items) ? res.items : [];
+          var wrap = document.getElementById('taxItemsWrap');
+          if (items.length === 0) {
+            wrap.innerHTML = '<div class="ez-empty" style="padding:18px;font-size:13px;color:var(--ez-text-2)">Chưa có giao dịch gắn thẻ thuế trong kỳ này.</div>';
+          } else {
+            wrap.innerHTML = items.map(function (it) {
+              return '<div class="detail-row">' +
+                '<div style="min-width:0;flex:1">' +
+                  '<div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(it.title) + '</div>' +
+                  '<div style="font-size:11.5px;color:var(--ez-text-2)">' + escapeHtml(it.date) + ' · ' + escapeHtml(it.tagLabel || it.tag) + '</div>' +
+                '</div>' +
+                '<span class="ez-num" style="font-weight:700;color:var(--ez-expense)">' + fmtVnd(it.amount) + '</span>' +
+              '</div>';
+            }).join('');
+          }
+        } catch (err) {
+          showToast(err.message || 'Không tải được thẻ thuế');
+        }
+      }
+
+      document.getElementById('selTaxQuarter').addEventListener('change', loadTaxSummary);
+      document.getElementById('btnRefreshTax').addEventListener('click', loadTaxSummary);
+      document.getElementById('btnCopyTaxCsv').addEventListener('click', function () {
+        var items = (lastTaxSummary && Array.isArray(lastTaxSummary.items)) ? lastTaxSummary.items : [];
+        if (items.length === 0) { showToast('Chưa có dữ liệu để sao chép'); return; }
+        var lines = ['Ngay,Tieu de,Danh muc,The,So tien'];
+        items.forEach(function (it) {
+          lines.push([it.date, '"' + String(it.title || '').replace(/"/g, '""') + '"', '"' + String(it.categoryName || '').replace(/"/g, '""') + '"', it.tag, Math.round(it.amount || 0)].join(','));
+        });
+        var csv = lines.join('\n');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(csv).then(function () {
+            if (window.ezwallet && window.ezwallet.haptic) window.ezwallet.haptic('success');
+            showToast('Đã sao chép bảng kê CSV');
+          }).catch(function () { showToast('Đã chuẩn bị CSV'); });
+        } else {
+          showToast('Thiết bị không hỗ trợ sao chép');
+        }
+      });
+
+      function renderTaxDeadlines() {
+        var now = new Date();
+        var y = now.getFullYear();
+        var defs = [
+          { title: 'Kê khai thuế Quý 1', date: new Date(y, 3, 30), desc: 'Hạn nộp tờ khai & tạm nộp thuế Quý 1.' },
+          { title: 'Kê khai thuế Quý 2', date: new Date(y, 6, 31), desc: 'Hạn nộp tờ khai & tạm nộp thuế Quý 2.' },
+          { title: 'Kê khai thuế Quý 3', date: new Date(y, 9, 31), desc: 'Hạn nộp tờ khai & tạm nộp thuế Quý 3.' },
+          { title: 'Kê khai thuế Quý 4', date: new Date(y + 1, 0, 31), desc: 'Hạn nộp tờ khai & tạm nộp thuế Quý 4.' },
+          { title: 'Quyết toán thuế TNCN cá nhân', date: new Date(y, 3, 30), desc: 'Hạn nộp quyết toán TNCN năm trước (tự quyết toán).' }
+        ];
+        defs.forEach(function (d) {
+          if (d.date.getTime() < now.getTime() - 86400000) {
+            d.date = new Date(d.date.getFullYear() + 1, d.date.getMonth(), d.date.getDate());
+          }
+        });
+        defs.sort(function (a, b) { return a.date - b.date; });
+        var list = document.getElementById('taxDeadlineList');
+        list.innerHTML = defs.map(function (d, idx) {
+          var daysLeft = Math.max(0, Math.ceil((d.date.getTime() - now.getTime()) / 86400000));
+          var dateText = d.date.getDate() + '/' + (d.date.getMonth() + 1) + '/' + d.date.getFullYear();
+          return '<div class="ez-row">' +
+            '<div style="min-width:0;flex:1">' +
+              '<div style="font-size:14px;font-weight:600">' + escapeHtml(d.title) + '</div>' +
+              '<div class="ez-num" style="font-size:12px;color:var(--ez-text-2)">' + dateText + ' · Còn ' + daysLeft + ' ngày</div>' +
+            '</div>' +
+            '<button type="button" class="ez-btn ez-btn-ghost" data-cal-idx="' + idx + '" style="min-height:34px;padding:0 12px;font-size:12px">Thêm Lịch</button>' +
+          '</div>';
+        }).join('');
+        list.querySelectorAll('[data-cal-idx]').forEach(function (btn) {
+          btn.addEventListener('click', async function () {
+            var d = defs[Number(btn.getAttribute('data-cal-idx'))];
+            try {
+              var ok = await invoke('ui.addCalendarEvent', {
+                title: d.title,
+                description: d.desc,
+                startEpochMs: d.date.getTime(),
+                endEpochMs: d.date.getTime() + 86400000,
+                allDay: true
+              });
+              if (ok && ok.opened) {
+                if (window.ezwallet && window.ezwallet.haptic) window.ezwallet.haptic('success');
+                showToast('Đã mở ứng dụng Lịch');
+              } else {
+                showToast('Không mở được ứng dụng Lịch');
+              }
+            } catch (err) {
+              showToast(err.message || 'Cần plugin chính thức đã ký');
+            }
+          });
+        });
       }
 
       boot();

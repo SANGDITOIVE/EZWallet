@@ -59,6 +59,22 @@ class VoiceIntentRouter {
     caseSensitive: false,
   );
 
+  static final RegExp _cashFlowRx = RegExp(
+    r'(dòng tiền|dong tien|dự báo|du bao|cash\s*flow|forecast).{0,24}(30|60|90|tháng|thang|ngày|ngay|days|lich|lịch|calendar)?|'
+    r'(lịch dòng tiền|lich dong tien|cash flow calendar)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _elasticJarRx = RegExp(
+    r'(quỹ linh hoạt|quy linh hoat|hũ linh hoạt|hu linh hoat|chia thu nhập|chia thu nhap|phân bổ thu nhập|phan bo thu nhap|phân bổ lương|phan bo luong|flexible vault|elastic jar|split income)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _taxTagRx = RegExp(
+    r'(gắn thẻ thuế|gan the thue|khấu trừ thuế|khau tru thue|hoàn tiền công ty|hoan tien cong ty|báo cáo thuế|bao cao thue|tổng khấu trừ|tong khau tru|chi phí kinh doanh|tax deduction|tax tag|reimbursable|tax summary)',
+    caseSensitive: false,
+  );
+
   static final RegExp _mutePlaceRx = RegExp(
     r'\b(?:tắt|tat|ngừng|ngung|tạm dừng|tam dung|mute|disable|stop)\s+(?:nhắc|nhac|thông báo|thong bao|cảnh báo|canh bao|nudge|nudges|alert|alerts)(?:\s+(?:chi tiêu|chi tieu|spending|at|tại|tai|ở|o|cho|for))*\s+(.+)$',
     caseSensitive: false,
@@ -123,6 +139,30 @@ class VoiceIntentRouter {
     if (_exportAiRx.hasMatch(cleaned)) {
       return VoiceIntentResult(
         kind: VoiceIntentKind.exportAiContext,
+        cleanedTranscript: cleaned,
+      );
+    }
+
+    // 5. Phase 2: Cash Flow Calendar (30-90d)
+    if (_cashFlowRx.hasMatch(cleaned)) {
+      return VoiceIntentResult(
+        kind: VoiceIntentKind.cashFlowForecast,
+        cleanedTranscript: cleaned,
+      );
+    }
+
+    // 6. Phase 2: Flexible Income Vaults
+    if (_elasticJarRx.hasMatch(cleaned)) {
+      return VoiceIntentResult(
+        kind: VoiceIntentKind.elasticJar,
+        cleanedTranscript: cleaned,
+      );
+    }
+
+    // 7. Phase 2: Tax & Deduction Tagging
+    if (_taxTagRx.hasMatch(cleaned)) {
+      return VoiceIntentResult(
+        kind: VoiceIntentKind.taxTag,
         cleanedTranscript: cleaned,
       );
     }

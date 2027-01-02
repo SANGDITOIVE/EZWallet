@@ -1,0 +1,17 @@
+{
+  "id": "elastic-income-jars",
+  "name": "Quỹ Linh Hoạt",
+  "version": "1.0.0",
+  "description": "Tự động điều chỉnh tỷ lệ trích quỹ dự phòng và tiết kiệm theo thu nhập biến động.",
+  "entry": "index.html",
+  "permissions": [
+    "storage.own",
+    "theme.read",
+    "ledger.summary.read",
+    "ledger.transactions.read",
+    "ledger.draft.create",
+    "ai.invoke"
+  ],
+  "networkDomains": [],
+  "author": "EZWallet"
+}

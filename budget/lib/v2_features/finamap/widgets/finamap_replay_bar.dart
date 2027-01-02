@@ -1,3 +1,4 @@
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/core/theme/ez_lucide.dart';
 import 'package:budget/v2_features/finamap/widgets/finamap_theme_helper.dart';
 import 'package:flutter/material.dart';
@@ -73,7 +74,10 @@ class FinaMapReplayBar extends StatelessWidget {
                   minimumSize: const Size(0, 34),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
-                onPressed: onRecenterFollow,
+                onPressed: () {
+                  HapticService.instance.play(Haptic.tap);
+                  onRecenterFollow();
+                },
                 icon: const Icon(Icons.my_location_rounded, size: 15),
                 label: const Text(
                   'Theo dõi lại',
@@ -92,7 +96,10 @@ class FinaMapReplayBar extends StatelessWidget {
                 children: [
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    onPressed: onTogglePlay,
+                    onPressed: () {
+                      HapticService.instance.play(Haptic.tap);
+                      onTogglePlay();
+                    },
                     icon: Icon(
                       isPlaying ? EzLucide.pause : EzLucide.play,
                       size: 18,
@@ -127,7 +134,10 @@ class FinaMapReplayBar extends StatelessWidget {
                   ),
                   InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: onCycleSpeed,
+                    onTap: () {
+                      HapticService.instance.play(Haptic.select);
+                      onCycleSpeed();
+                    },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
@@ -151,7 +161,10 @@ class FinaMapReplayBar extends StatelessWidget {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    onPressed: onClose,
+                    onPressed: () {
+                      HapticService.instance.play(Haptic.tap);
+                      onClose();
+                    },
                     icon: Icon(EzLucide.x, size: 17, color: t.textSecondary),
                   ),
                 ],

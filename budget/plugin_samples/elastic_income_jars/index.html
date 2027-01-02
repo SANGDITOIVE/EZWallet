@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Quỹ Linh Hoạt</title>
+<style>
+  .vault-grid { display: flex; flex-direction: column; gap: 0; }
+  .vault-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .vault-big { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .vault-sub { font-size: 12px; color: var(--ez-text-2); }
+  .vault-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .vault-name { font-size: 14px; font-weight: 600; color: var(--ez-text); }
+  .vault-meta { font-size: 12px; color: var(--ez-text-2); }
+  .vault-right { text-align: right; flex-shrink: 0; }
+  .vault-pct { font-size: 14px; font-weight: 700; color: var(--ez-text); }
+  .vault-amt { font-size: 12px; color: var(--ez-text-2); }
+  .vault-bar-track { height: 6px; border-radius: 999px; background: var(--ez-bg-elevated); overflow: hidden; margin-top: 8px; display: flex; gap: 2px; }
+  .vault-bar-seg { height: 100%; border-radius: 999px; transition: width 220ms ease; }
+  .vault-actions { display: flex; gap: 8px; }
+  .vault-actions .ez-btn { flex: 1; }
+  .vault-kv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .vault-kv-item { background: var(--ez-bg-elevated); border: 1px solid var(--ez-border); border-radius: var(--ez-radius-sm); padding: 8px 10px; }
+  .vault-kv-label { font-size: 11px; color: var(--ez-text-2); }
+  .vault-kv-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .cfg-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 0.75px solid var(--ez-border); }
+  .cfg-row:last-child { border-bottom: 0; }
+  .cfg-row input[type="text"] { flex: 1; }
+  .cfg-row input[type="number"] { width: 72px; text-align: right; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="ez-page">
+  <div class="ez-hero">
+    <div class="vault-head">
+      <div>
+        <div class="vault-sub">Biến động thu nhập 90 ngày</div>
+        <div class="vault-big ez-num" id="avgMonthly">—</div>
+      </div>
+      <span class="ez-badge ez-badge-muted" id="regimeBadge">Ổn định</span>
+    </div>
+    <div class="vault-kv">
+      <div class="vault-kv-item">
+        <div class="vault-kv-label">Tháng thấp</div>
+        <div class="vault-kv-val ez-num" id="minMonthly">—</div>
+      </div>
+      <div class="vault-kv-item">
+        <div class="vault-kv-label">Tháng cao</div>
+        <div class="vault-kv-val ez-num" id="maxMonthly">—</div>
+      </div>
+      <div class="vault-kv-item">
+        <div class="vault-kv-label">Độ lệch</div>
+        <div class="vault-kv-val ez-num" id="cvText">—</div>
+      </div>
+    </div>
+    <div class="vault-bar-track" id="ratioBar"></div>
+  </div>
+
+  <div class="ez-card">
+    <div class="ez-section-title" style="margin-bottom:8px;">Phân bổ khoản tiền vừa về</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <input class="ez-input ez-num" id="payoutInput" type="number" inputmode="numeric" placeholder="Nhập số tiền (VD: 15000000)" style="flex:1;" />
+      <button class="ez-btn ez-btn-ghost" id="btnUseLatest" type="button">Gần nhất</button>
+    </div>
+    <div class="ez-segmented" style="margin-top:10px;" id="regimeTabs">
+      <button class="ez-seg-btn" data-mode="auto" type="button">Tự động</button>
+      <button class="ez-seg-btn" data-mode="lean" type="button">Tháng thấp</button>
+      <button class="ez-seg-btn" data-mode="baseline" type="button">Ổn định</button>
+      <button class="ez-seg-btn" data-mode="surplus" type="button">Tháng dư</button>
+    </div>
+  </div>
+
+  <div class="ez-list vault-grid" id="vaultList"></div>
+
+  <div class="vault-actions">
+    <button class="ez-btn ez-btn-primary" id="btnCreateDrafts" type="button">Tạo trích quỹ</button>
+    <button class="ez-btn ez-btn-ghost" id="btnEditVaults" type="button">Chỉnh tỷ lệ</button>
+  </div>
+
+  <div class="ez-card hidden" id="aiCard">
+    <div class="vault-head">
+      <div class="ez-section-title">Gợi ý AI</div>
+      <button class="ez-btn ez-btn-ghost" id="btnAskAi" type="button" style="padding:6px 12px;min-height:32px;">Phân tích</button>
+    </div>
+    <div id="aiBody" class="vault-sub" style="margin-top:6px;">Nhấn Phân tích để nhận gợi ý điều chỉnh theo biến động thu nhập của bạn.</div>
+  </div>
+
+  <div class="ez-notice hidden" id="statusToast"></div>
+</div>
+
+<div class="ez-modal-backdrop hidden" id="cfgModal">
+  <div class="ez-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div style="font-size:16px;font-weight:700;">Tỷ lệ chuẩn (tổng 100%)</div>
+      <span class="ez-badge ez-badge-muted ez-num" id="cfgSumBadge">100%</span>
+    </div>
+    <div id="cfgRows"></div>
+    <div class="vault-actions" style="margin-top:12px;">
+      <button class="ez-btn ez-btn-ghost" id="btnCfgCancel" type="button">Hủy</button>
+      <button class="ez-btn ez-btn-primary" id="btnCfgSave" type="button">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var DEFAULT_VAULTS = [
+    { key: 'essential', name: 'Thiết yếu', basePct: 55, role: 'essential', tone: 'var(--ez-text)' },
+    { key: 'emergency', name: 'Dự phòng', basePct: 20, role: 'reserve', tone: 'var(--ez-income)' },
+    { key: 'tax', name: 'Thuế & Nghĩa vụ', basePct: 10, role: 'tax', tone: 'var(--ez-warning)' },
+    { key: 'invest', name: 'Đầu tư & Mục tiêu', basePct: 15, role: 'growth', tone: 'var(--ez-info)' }
+  ];
+
+  var state = {
+    vaults: JSON.parse(JSON.stringify(DEFAULT_VAULTS)),
+    monthlyTotals: [0, 0, 0],
+    avgMonthly: 0,
+    minMonthly: 0,
+    maxMonthly: 0,
+    cvPercent: 0,
+    latestIncome: 0,
+    mode: 'auto',
+    payout: 0
+  };
+
+  function fmt(n) {
+    var val = Math.round(Number(n) || 0);
+    return val.toLocaleString('vi-VN') + ' đ';
+  }
+
+  function haptic(kind) {
+    try { if (window.ezwallet && window.ezwallet.haptic) window.ezwallet.haptic(kind); } catch (_) {}
+  }
+
+  function toast(msg, warn) {
+    var el = document.getElementById('statusToast');
+    el.textContent = msg;
+    el.className = 'ez-notice' + (warn ? ' is-warn' : '');
+    setTimeout(function() { el.className = 'ez-notice hidden'; }, 2800);
+  }
+
+  function detectRegime(amount) {
+    if (state.mode !== 'auto') return state.mode;
+    if (state.avgMonthly <= 0 || amount <= 0) return 'baseline';
+    var ratio = amount / state.avgMonthly;
+    if (ratio < 0.85) return 'lean';
+    if (ratio > 1.15) return 'surplus';
+    return 'baseline';
+  }
+
+  function computeAdjustedVaults(amount) {
+    var regime = detectRegime(amount);
+    var shift = regime === 'lean' ? 15 : (regime === 'surplus' ? -15 : 0);
+    var adjusted = state.vaults.map(function(v) {
+      return {
+        key: v.key,
+        name: v.name,
+        role: v.role,
+        tone: v.tone,
+        pct: Number(v.basePct) || 0
+      };
+    });
+
+    if (shift !== 0) {
+      var ess = adjusted.find(function(v) { return v.role === 'essential'; }) || adjusted[0];
+      var res = adjusted.find(function(v) { return v.role === 'reserve'; });
+      var gro = adjusted.find(function(v) { return v.role === 'growth'; });
+      if (shift > 0) {
+        // Lean month: prioritize essential (+15 max from growth & reserve)
+        var takeG = gro ? Math.min(gro.pct, 8) : 0;
+        var takeR = res ? Math.min(res.pct, 15 - takeG) : 0;
+        if (gro) gro.pct -= takeG;
+        if (res) res.pct -= takeR;
+        ess.pct += (takeG + takeR);
+      } else {
+        // Surplus month: move up to 15 from essential into reserve & growth
+        var give = Math.min(Math.max(ess.pct - 30, 0), 15);
+        var toR = Math.round(give * 0.55);
+        var toG = give - toR;
+        ess.pct -= give;
+        if (res) res.pct += toR;
+        if (gro) gro.pct += toG;
+      }
+    }
+
+    // Normalize sum to exactly 100
+    var sum = adjusted.reduce(function(a, v) { return a + v.pct; }, 0);
+    if (sum !== 100 && adjusted.length > 0) {
+      adjusted[0].pct += (100 - sum);
+    }
+
+    return {
+      regime: regime,
+      items: adjusted.map(function(v) {
+        return {
+          key: v.key,
+          name: v.name,
+          role: v.role,
+          tone: v.tone,
+          pct: v.pct,
+          amount: Math.round((amount * v.pct) / 100)
+        };
+      })
+    };
+  }
+
+  function regimeLabel(r) {
+    if (r === 'lean') return 'Tháng thấp';
+    if (r === 'surplus') return 'Tháng dư';
+    return 'Ổn định';
+  }
+
+  function render() {
+    document.getElementById('avgMonthly').textContent = state.avgMonthly > 0 ? fmt(state.avgMonthly) : 'Chưa có thu nhập';
+    document.getElementById('minMonthly').textContent = state.minMonthly > 0 ? fmt(state.minMonthly) : '0 đ';
+    document.getElementById('maxMonthly').textContent = state.maxMonthly > 0 ? fmt(state.maxMonthly) : '0 đ';
+    document.getElementById('cvText').textContent = state.cvPercent > 0 ? state.cvPercent.toFixed(0) + '%' : '0%';
+
+    var effectivePayout = state.payout > 0 ? state.payout : (state.latestIncome > 0 ? state.latestIncome : state.avgMonthly);
+    var res = computeAdjustedVaults(effectivePayout);
+
+    var badge = document.getElementById('regimeBadge');
+    badge.textContent = regimeLabel(res.regime);
+    badge.className = 'ez-badge ' + (res.regime === 'surplus' ? 'ez-badge-up' : (res.regime === 'lean' ? 'ez-badge-down' : 'ez-badge-muted'));
+
+    var bar = document.getElementById('ratioBar');
+    bar.innerHTML = '';
+    res.items.forEach(function(item) {
+      var seg = document.createElement('div');
+      seg.className = 'vault-bar-seg';
+      seg.style.width = Math.max(0, item.pct) + '%';
+      seg.style.background = item.tone;
+      bar.appendChild(seg);
+    });
+
+    var tabs = document.querySelectorAll('#regimeTabs .ez-seg-btn');
+    tabs.forEach(function(btn) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-mode') === state.mode);
+    });
+
+    var list = document.getElementById('vaultList');
+    list.innerHTML = '';
+    res.items.forEach(function(item) {
+      var row = document.createElement('div');
+      row.className = 'ez-row';
+      row.innerHTML =
+        '<div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">' +
+          '<span class="ez-dot" style="background:' + item.tone + ';flex-shrink:0;"></span>' +
+          '<div class="vault-row-main">' +
+            '<div class="vault-name">' + escapeHtml(item.name) + '</div>' +
+            '<div class="vault-meta">' + roleHint(item.role, res.regime) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="vault-right">' +
+          '<div class="vault-pct ez-num">' + item.pct + '%</div>' +
+          '<div class="vault-amt ez-num">' + (effectivePayout > 0 ? fmt(item.amount) : '—') + '</div>' +
+        '</div>';
+      list.appendChild(row);
+    });
+  }
+
+  function roleHint(role, regime) {
+    if (role === 'essential') return regime === 'lean' ? 'Ưu tiên tăng khi thu thấp' : 'Chi phí sinh hoạt cố định';
+    if (role === 'reserve') return regime === 'surplus' ? 'Tăng trích lập khi dư' : 'Quỹ khẩn cấp 3–6 tháng';
+    if (role === 'tax') return 'Giữ riêng cho nghĩa vụ thuế';
+    return regime === 'surplus' ? 'Đẩy nhanh mục tiêu' : 'Tiết kiệm & đầu tư dài hạn';
+  }
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, function(ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  async function loadConfig() {
+    try {
+      var r = await window.ezwallet.invoke('storage.get', { key: 'vault_config' });
+      if (r && r.value && Array.isArray(r.value.vaults) && r.value.vaults.length >= 2) {
+        state.vaults = r.value.vaults.map(function(v, i) {
+          var fallback = DEFAULT_VAULTS[i % DEFAULT_VAULTS.length];
+          return {
+            key: v.key || fallback.key,
+            name: String(v.name || fallback.name),
+            basePct: Number(v.basePct) || 0,
+            role: v.role || fallback.role,
+            tone: fallback.tone
+          };
+        });
+      }
+    } catch (_) {}
+  }
+
+  async function loadIncomeStats() {
+    try {
+      var now = Date.now();
+      var from = now - 90 * 24 * 60 * 60 * 1000;
+      var res = await window.ezwallet.invoke('ledger.transactions.query', {
+        from: from,
+        to: now,
+        direction: 'income',
+        limit: 200
+      });
+      var items = (res && Array.isArray(res.items)) ? res.items : [];
+      var buckets = [0, 0, 0];
+      var latest = 0;
+      items.forEach(function(tx) {
+        if (!tx.paid || tx.isTransfer || tx.isBalanceCorrection || tx.pairedTransactionId) return;
+        var amt = Math.abs(Number(tx.amountMinor !== undefined ? tx.amountMinor : tx.amount) || 0);
+        if (amt <= 0) return;
+        if (latest === 0) latest = amt;
+        var ts = Date.parse(tx.dateCreated || tx.occurredAt || '') || now;
+        var ageDays = Math.max(0, (now - ts) / 86400000);
+        var idx = ageDays < 30 ? 0 : (ageDays < 60 ? 1 : 2);
+        buckets[idx] += amt;
+      });
+      state.monthlyTotals = buckets;
+      var nonZero = buckets.filter(function(x) { return x > 0; });
+      if (nonZero.length > 0) {
+        var sum = nonZero.reduce(function(a, b) { return a + b; }, 0);
+        state.avgMonthly = sum / nonZero.length;
+        state.minMonthly = Math.min.apply(null, nonZero);
+        state.maxMonthly = Math.max.apply(null, nonZero);
+        var variance = nonZero.reduce(function(a, b) { return a + Math.pow(b - state.avgMonthly, 2); }, 0) / nonZero.length;
+        state.cvPercent = state.avgMonthly > 0 ? (Math.sqrt(variance) / state.avgMonthly) * 100 : 0;
+      }
+      state.latestIncome = latest;
+      if (latest > 0 && state.payout === 0) {
+        state.payout = latest;
+        document.getElementById('payoutInput').value = String(Math.round(latest));
+      }
+    } catch (_) {}
+  }
+
+  async function checkAi() {
+    try {
+      var st = await window.ezwallet.invoke('ai.status', {});
+      if (st && st.available) {
+        document.getElementById('aiCard').classList.remove('hidden');
+      }
+    } catch (_) {}
+  }
+
+  function openConfigModal() {
+    var modal = document.getElementById('cfgModal');
+    var rows = document.getElementById('cfgRows');
+    rows.innerHTML = '';
+    function updateSum() {
+      var sum = 0;
+      rows.querySelectorAll('input[type="number"]').forEach(function(inp) {
+        sum += Math.max(0, Number(inp.value) || 0);
+      });
+      var badge = document.getElementById('cfgSumBadge');
+      badge.textContent = sum + '%';
+      badge.className = 'ez-badge ez-num ' + (sum === 100 ? 'ez-badge-up' : 'ez-badge-down');
+    }
+    state.vaults.forEach(function(v, i) {
+      var div = document.createElement('div');
+      div.className = 'cfg-row';
+      div.innerHTML =
+        '<input class="ez-input" type="text" data-idx="' + i + '" data-field="name" value="' + escapeHtml(v.name) + '" />' +
+        '<input class="ez-input ez-num" type="number" min="0" max="100" data-idx="' + i + '" data-field="pct" value="' + v.basePct + '" />';
+      rows.appendChild(div);
+    });
+    rows.querySelectorAll('input[type="number"]').forEach(function(inp) {
+      inp.addEventListener('input', updateSum);
+    });
+    updateSum();
+    modal.classList.remove('hidden');
+  }
+
+  document.getElementById('payoutInput').addEventListener('input', function(ev) {
+    state.payout = Math.max(0, Number(ev.target.value) || 0);
+    render();
+  });
+
+  document.getElementById('btnUseLatest').addEventListener('click', function() {
+    haptic('select');
+    if (state.latestIncome > 0) {
+      state.payout = state.latestIncome;
+      document.getElementById('payoutInput').value = String(Math.round(state.latestIncome));
+      render();
+    } else {
+      toast('Chưa thấy khoản thu nào trong 90 ngày', true);
+    }
+  });
+
+  document.querySelectorAll('#regimeTabs .ez-seg-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      haptic('select');
+      state.mode = btn.getAttribute('data-mode') || 'auto';
+      render();
+    });
+  });
+
+  document.getElementById('btnEditVaults').addEventListener('click', openConfigModal);
+  document.getElementById('btnCfgCancel').addEventListener('click', function() {
+    document.getElementById('cfgModal').classList.add('hidden');
+  });
+
+  document.getElementById('btnCfgSave').addEventListener('click', async function() {
+    var rows = document.getElementById('cfgRows');
+    var next = state.vaults.map(function(v) { return Object.assign({}, v); });
+    var sum = 0;
+    rows.querySelectorAll('input').forEach(function(inp) {
+      var idx = Number(inp.getAttribute('data-idx'));
+      var field = inp.getAttribute('data-field');
+      if (field === 'name') next[idx].name = inp.value.trim() || next[idx].name;
+      if (field === 'pct') {
+        var val = Math.max(0, Math.min(100, Math.round(Number(inp.value) || 0)));
+        next[idx].basePct = val;
+        sum += val;
+      }
+    });
+    if (sum !== 100) {
+      haptic('warning');
+      toast('Tổng tỷ lệ phải bằng đúng 100%', true);
+      return;
+    }
+    state.vaults = next;
+    try {
+      await window.ezwallet.invoke('storage.set', { key: 'vault_config', value: { vaults: next } });
+      haptic('success');
+      toast('Đã lưu tỷ lệ quỹ linh hoạt');
+    } catch (_) {
+      toast('Không lưu được cấu hình', true);
+    }
+    document.getElementById('cfgModal').classList.add('hidden');
+    render();
+  });
+
+  document.getElementById('btnCreateDrafts').addEventListener('click', async function() {
+    var amt = state.payout > 0 ? state.payout : state.latestIncome;
+    if (amt <= 0) {
+      haptic('warning');
+      toast('Hãy nhập số tiền vừa về trước', true);
+      return;
+    }
+    var plan = computeAdjustedVaults(amt);
+    var stamp = new Date().toISOString().slice(0, 10);
+    var items = plan.items
+      .filter(function(v) { return v.role !== 'essential' && v.amount >= 1000; })
+      .map(function(v) {
+        return {
+          idempotencyKey: 'ev_' + stamp + '_' + Math.round(amt) + '_' + v.key,
+          title: 'Trích quỹ: ' + v.name,
+          amount: v.amount,
+          direction: 'expense',
+          categoryHint: v.role === 'tax' ? 'Thuế' : 'Tiết kiệm',
+          note: 'Quỹ Linh Hoạt (' + regimeLabel(plan.regime) + ' · ' + v.pct + '%)'
+        };
+      });
+    if (items.length === 0) {
+      toast('Không có khoản trích quỹ nào đủ lớn', true);
+      return;
+    }
+    try {
+      var res = await window.ezwallet.invoke('ledger.draft.createBatch', { items: items });
+      if (res && res.status === 'queued') {
+        haptic('success');
+        toast('Đã gửi ' + res.insertedCount + ' mục trích quỹ vào Inbox');
+      }
+    } catch (e) {
+      haptic('error');
+      toast('Không tạo được đề xuất: ' + (e.message || 'lỗi'), true);
+    }
+  });
+
+  document.getElementById('btnAskAi').addEventListener('click', async function() {
+    var btn = document.getElementById('btnAskAi');
+    var body = document.getElementById('aiBody');
+    btn.disabled = true;
+    body.textContent = 'Đang phân tích...';
+    try {
+      var res = await window.ezwallet.invoke('ai.completeJson', {
+        purpose: 'Đề xuất tỷ lệ Quỹ Linh Hoạt',
+        systemPrompt: 'Bạn là cố vấn tài chính cá nhân. Trả lời JSON {"advice": "tối đa 2 câu ngắn gọn tiếng Việt"}.',
+        userPrompt: JSON.stringify({
+          avgMonthly: Math.round(state.avgMonthly),
+          minMonthly: Math.round(state.minMonthly),
+          maxMonthly: Math.round(state.maxMonthly),
+          cvPercent: Math.round(state.cvPercent),
+          vaults: state.vaults.map(function(v) { return { name: v.name, pct: v.basePct }; })
+        })
+      });
+      var parsed = res && (res.json || res.data || res.parsed || res);
+      body.textContent = (parsed && parsed.advice) ? parsed.advice : (res && res.rawText ? res.rawText : 'Đã hoàn tất phân tích.');
+      haptic('success');
+    } catch (_) {
+      body.textContent = 'Chưa gọi được AI lúc này. Bảng tỷ lệ tự động vẫn hoạt động bình thường.';
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  (async function boot() {
+    if (window.ezwallet && window.ezwallet.signalReady) {
+      await window.ezwallet.signalReady();
+    }
+    await loadConfig();
+    await loadIncomeStats();
+    await checkAi();
+    render();
+  })();
+})();
+</script>
+</body>
+</html>

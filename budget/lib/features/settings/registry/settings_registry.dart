@@ -606,6 +606,17 @@ abstract final class SettingsRegistry {
         'khoa api', 'ocr', 'tro ly ai', 'hoa don',
       ],
     ),
+    SettingDescriptor(
+      id: 'ai.mcp_connect',
+      titleKey: 'settings_v3.ai.mcp_title',
+      descriptionKey: 'settings_v3.ai.mcp_subtitle',
+      hub: SettingHub.aiAssistant,
+      storageKeys: const <String>[],
+      keywords: const <String>[
+        'mcp', 'claude', 'cursor', 'antigravity', 'gemini cli',
+        'ket noi ai', 'external ai', 'model context protocol', 'drive',
+      ],
+    ),
 
     // ── 5. SECURITY & PRIVACY (Bảo mật & Riêng tư) ──────────────────────────
     SettingDescriptor(

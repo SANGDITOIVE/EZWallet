@@ -12,6 +12,8 @@ import 'package:budget/features/settings/pages/hub_appearance_page.dart';
 import 'package:budget/features/settings/pages/hub_automation_page.dart';
 import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/features/settings/pages/hub_other_pages.dart';
+import 'package:budget/features/settings/pages/mcp_connect_page.dart';
+import 'package:budget/v2_core/localization/v2_locale.dart';
 import 'package:budget/features/settings/registry/settings_registry.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/pages/aboutPage.dart';
@@ -145,6 +147,16 @@ class _SettingsControlCenterState extends ConsumerState<SettingsControlCenter>
       setState(() => _recentIds = updated);
     }
     if (!mounted) return;
+    if (descriptor.id == 'ai.mcp_connect') {
+      await Navigator.of(context).push(
+        ProPageRoute<void>(builder: (_) => const McpConnectPage()),
+      );
+      if (mounted) {
+        setState(() {});
+        _refreshAllHealth();
+      }
+      return;
+    }
     await openSettingsHub(
       context,
       descriptor.hub,
@@ -616,8 +628,76 @@ class _SettingsControlCenterState extends ConsumerState<SettingsControlCenter>
       );
     }
 
+    // Dedicated minimalist MCP Connect block
+    final AuthViewState mcpAuth = ref.watch(authControllerProvider);
+    final bool isVi = isVietnameseLocale(context);
+    blocks.add(const SizedBox(height: 12));
+    blocks.add(
+      t.buildCardSurface(
+        radius: t.smallRadius,
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          key: const Key('settings_mcp_connect_block'),
+          borderRadius: BorderRadius.circular(t.smallRadius),
+          onTap: () {
+            HapticService.instance.play(Haptic.tap);
+            Navigator.of(context).push(
+              ProPageRoute<void>(builder: (_) => const McpConnectPage()),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: t.surfaceElevated,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: t.borderSubtle, width: 0.75),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.hub_outlined,
+                    size: 19,
+                    color: t.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    isVi ? 'Kết nối AI (MCP)' : 'Connect AI (MCP)',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: t.textPrimary,
+                    ),
+                  ),
+                ),
+                SettingStatusChip(
+                  label: mcpAuth.canSync
+                      ? (isVi ? 'Sẵn sàng' : 'Ready')
+                      : (isVi ? 'Chưa đồng bộ' : 'Not synced'),
+                  tone: mcpAuth.canSync
+                      ? SettingChipTone.healthy
+                      : SettingChipTone.neutral,
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: t.textSecondary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
     // Compact footer: Version + Check update + Collapsible Danger Zone
-    blocks.add(const SizedBox(height: 20));
+    blocks.add(const SizedBox(height: 16));
     blocks.add(
       t.buildCardSurface(
         radius: t.smallRadius,

@@ -1,3 +1,4 @@
+import 'package:budget/core/haptics/haptic_service.dart';
 import 'package:budget/database/tables.dart';
 import 'package:budget/features/settings/pages/hub_data_and_ai_pages.dart';
 import 'package:budget/pages/addTransactionPage.dart';
@@ -220,7 +221,10 @@ class _AiAuditViewState extends State<AiAuditView> {
     final res = await AiFixProposalExecutor(database).execute(proposal);
     if (!mounted) return;
     if (res.ok && res.undo != null) {
+      HapticService.instance.play(Haptic.success);
       setState(() => _lastUndoAction = (message: res.message, undo: res.undo!));
+    } else if (!res.ok) {
+      HapticService.instance.play(Haptic.warning);
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -395,6 +399,7 @@ class _AiAuditViewState extends State<AiAuditView> {
 
   Future<void> _dismissFinding(AuditFinding f) async {
     if (_dissolvingIds.contains(f.findingId)) return;
+    HapticService.instance.play(Haptic.warning);
     final l = AiCopilotL10n.of(context);
     final rowKey = _findingRowKeys[f.findingId];
     final skipAnim = MediaQuery.maybeOf(context)?.disableAnimations == true;
@@ -974,6 +979,7 @@ class _AiAuditViewState extends State<AiAuditView> {
                                 '${_typeLabel(sl, t)} (${report?.countByType(t) ?? 0})',
                             selected: _filterType == t,
                             onTap: () {
+                              HapticService.instance.play(Haptic.select);
                               setSheetState(() {});
                               setState(() => _filterType = t);
                             },
@@ -1117,7 +1123,12 @@ class _AiAuditViewState extends State<AiAuditView> {
             side: BorderSide(color: p.border, width: 0.75),
           ),
         ),
-        onPressed: (_scanning || _aiReviewing) ? null : _runAppWideAiScan,
+        onPressed: (_scanning || _aiReviewing)
+            ? null
+            : () {
+                HapticService.instance.play(Haptic.tap);
+                _runAppWideAiScan();
+              },
         icon: _aiReviewing
             ? SizedBox(
                 width: 15,
@@ -1160,10 +1171,13 @@ class _AiAuditViewState extends State<AiAuditView> {
             borderRadius: BorderRadius.circular(12),
           ),
         ),
-        onPressed: () => AiContextExportService.showExportSheet(
-          context,
-          db: database,
-        ),
+        onPressed: () {
+          HapticService.instance.play(Haptic.tap);
+          AiContextExportService.showExportSheet(
+            context,
+            db: database,
+          );
+        },
         icon: Icon(Icons.file_upload_outlined, size: 17, color: p.textPrimary),
         label: Text(
           l.t('Xuất dữ liệu cho AI', 'Export AI context'),
@@ -1198,6 +1212,7 @@ class _AiAuditViewState extends State<AiAuditView> {
             accentColor: p.income,
             useFilledButton: false,
             onPressed: () {
+              HapticService.instance.play(Haptic.select);
               setState(() => _reconcileMode = true);
               widget.reconcileModeNotifier?.value = true;
             },
