@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import {
   auditSubscriptions,
+  computeCashFlowForecast,
   computeIdempotencyKey,
   exportAiContextMarkdown,
   findRecentDuplicate,
@@ -13,9 +14,10 @@ import {
   queryTransactions,
   searchBudgets,
   summarizeSpending,
+  summarizeTaxDeductions,
   type SummaryPeriod,
 } from './aggregator.js';
-import { ReadThroughLedgerReader } from './driveClient.js';
+import { ReadThroughLedgerReader } from './driveCore.js';
 import type { DriveStore, McpInboxPayload } from './types.js';
 
 export const AddExpenseShape = {
@@ -76,6 +78,16 @@ export const ExportAiContextMarkdownShape = {
   hide_notes: z.boolean().optional().default(false),
 };
 
+export const GetCashflowForecastShape = {
+  horizon_days: z.number().int().min(7).max(90).optional().default(30),
+};
+
+export const GetTaxDeductionSummaryShape = {
+  year: z.number().int().min(2000).max(2100).optional(),
+  quarter: z.number().int().min(1).max(4).optional(),
+  estimated_pit_rate: z.number().min(0).max(0.5).optional().default(0.1),
+};
+
 export const AddExpenseSchema = z.object(AddExpenseShape);
 export const QueryTransactionsSchema = z.object(QueryTransactionsShape);
 export const GetSpendingSummarySchema = z.object(GetSpendingSummaryShape);
@@ -86,6 +98,8 @@ export const GetStockPortfolioSchema = z.object(GetStockPortfolioShape);
 export const ListPluginsStateSchema = z.object(ListPluginsStateShape);
 export const GetSubscriptionsAuditSchema = z.object(GetSubscriptionsAuditShape);
 export const ExportAiContextMarkdownSchema = z.object(ExportAiContextMarkdownShape);
+export const GetCashflowForecastSchema = z.object(GetCashflowForecastShape);
+export const GetTaxDeductionSummarySchema = z.object(GetTaxDeductionSummaryShape);
 
 export interface FinanceToolHandlers {
   add_expense(rawArgs: unknown): Promise<Record<string, unknown>>;
@@ -98,6 +112,8 @@ export interface FinanceToolHandlers {
   list_plugins_state(rawArgs?: unknown): Promise<Record<string, unknown>>;
   get_subscriptions_audit(rawArgs?: unknown): Promise<Record<string, unknown>>;
   export_ai_context_markdown(rawArgs?: unknown): Promise<Record<string, unknown>>;
+  get_cashflow_forecast(rawArgs?: unknown): Promise<Record<string, unknown>>;
+  get_tax_deduction_summary(rawArgs?: unknown): Promise<Record<string, unknown>>;
 }
 
 export function createFinanceTools(
@@ -274,6 +290,30 @@ export function createFinanceTools(
         nowFn()
       );
     },
+
+    async get_cashflow_forecast(rawArgs: unknown = {}) {
+      const input = GetCashflowForecastSchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return computeCashFlowForecast(
+        state,
+        { horizonDays: input.horizon_days },
+        nowFn()
+      );
+    },
+
+    async get_tax_deduction_summary(rawArgs: unknown = {}) {
+      const input = GetTaxDeductionSummarySchema.parse(rawArgs ?? {});
+      const state = await reader.loadState();
+      return summarizeTaxDeductions(
+        state,
+        {
+          year: input.year,
+          quarter: input.quarter,
+          estimatedPitRate: input.estimated_pit_rate,
+        },
+        nowFn()
+      );
+    },
   };
 }
 
@@ -395,5 +435,27 @@ export function registerFinanceTools(
     },
     async (args) =>
       asCompactTextResult(await handlers.export_ai_context_markdown(args))
+  );
+
+  server.registerTool(
+    'get_cashflow_forecast',
+    {
+      description:
+        'Project 7-90 day cash flow balance from confirmed transactions, synced custom events, and recurring subscriptions with deficit detection.',
+      inputSchema: GetCashflowForecastSchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.get_cashflow_forecast(args))
+  );
+
+  server.registerTool(
+    'get_tax_deduction_summary',
+    {
+      description:
+        'Summarize transactions tagged as tax_deductible, company_reimbursable, or business_expense for a year/quarter with estimated PIT savings.',
+      inputSchema: GetTaxDeductionSummarySchema,
+    },
+    async (args) =>
+      asCompactTextResult(await handlers.get_tax_deduction_summary(args))
   );
 }

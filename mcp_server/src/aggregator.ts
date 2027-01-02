@@ -638,3 +638,292 @@ export function exportAiContextMarkdown(
     markdown,
   };
 }
+
+interface CashFlowStoredEvent {
+  id?: string;
+  title?: string;
+  amountMinor?: number;
+  isIncome?: boolean;
+  date?: string;
+  note?: string;
+  source?: string;
+  recurrence?: string;
+}
+
+function toIsoDate(d: Date): string {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function startOfUtcDay(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
+/**
+ * Projects daily balance across 7..90 days using confirmed ledger balance,
+ * synced `ezwallet-core-cashflow` custom events (single & monthly), and
+ * detected recurring monthly subscriptions.
+ */
+export function computeCashFlowForecast(
+  state: ReadThroughState,
+  params: { horizonDays?: number } = {},
+  now = new Date()
+): Record<string, unknown> {
+  const horizonDays = Math.min(90, Math.max(7, Math.round(params.horizonDays ?? 30)));
+  const start = startOfUtcDay(now);
+  const startMs = start.getTime();
+  const endMs = startMs + horizonDays * 86_400_000;
+
+  let startingBalance = 0;
+  for (const tx of state.transactions) {
+    if (tx.isTransfer || tx.status !== 'confirmed') continue;
+    startingBalance += tx.isIncome ? tx.amountMinor : -tx.amountMinor;
+  }
+
+  const upcoming: Array<{
+    date: string;
+    title: string;
+    amount_minor: number;
+    direction: 'income' | 'expense';
+    source: string;
+    sortMs: number;
+  }> = [];
+
+  // 1) Custom events synced via plugin_storage (`ezwallet-core-cashflow` / `ev:*`)
+  for (const entry of state.pluginStorage) {
+    if (
+      entry.pluginId !== 'ezwallet-core-cashflow' ||
+      !entry.storageKey.startsWith('ev:')
+    ) {
+      continue;
+    }
+    let ev: CashFlowStoredEvent;
+    try {
+      ev = JSON.parse(entry.valueJson) as CashFlowStoredEvent;
+    } catch {
+      continue;
+    }
+    const title = String(ev.title ?? '').trim();
+    const amountMinor = Math.round(Math.abs(Number(ev.amountMinor ?? 0)));
+    if (!title || amountMinor <= 0 || !ev.date) continue;
+
+    const parsed = new Date(ev.date);
+    if (Number.isNaN(parsed.getTime())) continue;
+    const isIncome = ev.isIncome === true;
+    const recurrence = ev.recurrence === 'monthly' ? 'monthly' : 'none';
+
+    if (recurrence === 'monthly') {
+      const dom = parsed.getUTCDate();
+      for (let mOffset = -1; mOffset <= 4; mOffset++) {
+        const y = start.getUTCFullYear();
+        const m = start.getUTCMonth() + mOffset;
+        const maxDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+        const occ = new Date(Date.UTC(y, m, Math.min(dom, maxDay)));
+        const occMs = occ.getTime();
+        if (occMs >= startMs && occMs <= endMs) {
+          upcoming.push({
+            date: toIsoDate(occ),
+            title: title.slice(0, 40),
+            amount_minor: amountMinor,
+            direction: isIncome ? 'income' : 'expense',
+            source: ev.source === 'ics' ? 'ics_monthly' : 'custom_monthly',
+            sortMs: occMs,
+          });
+        }
+      }
+    } else {
+      const occ = startOfUtcDay(parsed);
+      const occMs = occ.getTime();
+      if (occMs >= startMs && occMs <= endMs) {
+        upcoming.push({
+          date: toIsoDate(occ),
+          title: title.slice(0, 40),
+          amount_minor: amountMinor,
+          direction: isIncome ? 'income' : 'expense',
+          source: ev.source === 'ics' ? 'ics' : 'custom',
+          sortMs: occMs,
+        });
+      }
+    }
+  }
+
+  // 2) Recurring monthly subscriptions detected from history (not already duplicated)
+  const subsAudit = auditSubscriptions(state, { lookbackDays: 180 }, now);
+  const subsList = (subsAudit.subscriptions as Array<{
+    name: string;
+    cadence: string;
+    latest_vnd: number;
+  }>) ?? [];
+  const existingTitles = new Set(upcoming.map((u) => normalizeTitle(u.title)));
+  const lastTxByNormTitle = new Map<string, number>();
+  for (const tx of state.transactions) {
+    if (tx.isTransfer || tx.isIncome) continue;
+    const norm = normalizeTitle(tx.title).slice(0, 28);
+    const ms = Date.parse(tx.occurredAt);
+    if (!Number.isFinite(ms)) continue;
+    const prev = lastTxByNormTitle.get(norm) ?? 0;
+    if (ms > prev) lastTxByNormTitle.set(norm, ms);
+  }
+
+  for (const sub of subsList) {
+    if (sub.cadence !== 'monthly') continue;
+    const norm = normalizeTitle(sub.name);
+    if (existingTitles.has(norm)) continue;
+    const lastMs = lastTxByNormTitle.get(norm);
+    if (!lastMs) continue;
+    const lastDate = startOfUtcDay(new Date(lastMs));
+    let next = new Date(
+      Date.UTC(lastDate.getUTCFullYear(), lastDate.getUTCMonth() + 1, lastDate.getUTCDate())
+    );
+    let safety = 0;
+    while (next.getTime() < startMs && safety < 12) {
+      next = new Date(
+        Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate())
+      );
+      safety++;
+    }
+    while (next.getTime() <= endMs && safety < 24) {
+      upcoming.push({
+        date: toIsoDate(next),
+        title: sub.name.slice(0, 40),
+        amount_minor: Math.round(sub.latest_vnd),
+        direction: 'expense',
+        source: 'subscription',
+        sortMs: next.getTime(),
+      });
+      next = new Date(
+        Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate())
+      );
+      safety++;
+    }
+  }
+
+  upcoming.sort((a, b) => a.sortMs - b.sortMs || a.title.localeCompare(b.title));
+
+  let runningBalance = startingBalance;
+  let totalInflow = 0;
+  let totalOutflow = 0;
+  let lowestBalance = startingBalance;
+  let firstDeficitDate: string | null = null;
+
+  for (const item of upcoming) {
+    if (item.direction === 'income') {
+      totalInflow += item.amount_minor;
+      runningBalance += item.amount_minor;
+    } else {
+      totalOutflow += item.amount_minor;
+      runningBalance -= item.amount_minor;
+    }
+    if (runningBalance < lowestBalance) lowestBalance = runningBalance;
+    if (runningBalance < 0 && firstDeficitDate === null) {
+      firstDeficitDate = item.date;
+    }
+  }
+
+  return {
+    horizon_days: horizonDays,
+    starting_balance: startingBalance,
+    total_inflow: totalInflow,
+    total_outflow: totalOutflow,
+    ending_balance: runningBalance,
+    lowest_balance: lowestBalance,
+    has_deficit: firstDeficitDate !== null || runningBalance < 0,
+    first_deficit_date: firstDeficitDate,
+    upcoming_count: upcoming.length,
+    upcoming_items: upcoming.slice(0, 25).map(({ sortMs: _, ...rest }) => rest),
+  };
+}
+
+/**
+ * Summarizes tax & deduction tagged transactions synced via `plugin_storage`
+ * (`ezwallet-core-tax` / `tx:<transactionPk>`).
+ */
+export function summarizeTaxDeductions(
+  state: ReadThroughState,
+  params: { year?: number; quarter?: number; estimatedPitRate?: number } = {},
+  now = new Date()
+): Record<string, unknown> {
+  const targetYear = params.year ?? now.getUTCFullYear();
+  const quarter =
+    params.quarter != null && params.quarter >= 1 && params.quarter <= 4
+      ? params.quarter
+      : null;
+  const pitRate =
+    params.estimatedPitRate != null
+      ? Math.min(0.5, Math.max(0, params.estimatedPitRate))
+      : 0.1;
+
+  const tagMap = new Map<string, string>();
+  for (const entry of state.pluginStorage) {
+    if (
+      entry.pluginId !== 'ezwallet-core-tax' ||
+      !entry.storageKey.startsWith('tx:')
+    ) {
+      continue;
+    }
+    const txPk = entry.storageKey.slice(3).trim();
+    const rawTag = entry.valueJson.trim().toLowerCase().replace(/^"|"$/g, '');
+    if (
+      txPk &&
+      (rawTag === 'tax_deductible' ||
+        rawTag === 'company_reimbursable' ||
+        rawTag === 'business_expense')
+    ) {
+      tagMap.set(txPk, rawTag);
+    }
+  }
+
+  const catNames = new Map(state.categories.map((c) => [c.id, c.name]));
+  let totalDeductible = 0;
+  let totalReimbursable = 0;
+  let totalBusiness = 0;
+  const items: Array<{
+    date: string;
+    title: string;
+    category: string;
+    tag: string;
+    amount_minor: number;
+  }> = [];
+
+  for (const tx of state.transactions) {
+    const tag = tagMap.get(tx.id);
+    if (!tag) continue;
+    const d = new Date(tx.occurredAt);
+    if (Number.isNaN(d.getTime()) || d.getUTCFullYear() !== targetYear) continue;
+    if (quarter !== null) {
+      const q = Math.floor(d.getUTCMonth() / 3) + 1;
+      if (q !== quarter) continue;
+    }
+    const amt = Math.round(Math.abs(tx.amountMinor));
+    if (tag === 'tax_deductible') totalDeductible += amt;
+    else if (tag === 'company_reimbursable') totalReimbursable += amt;
+    else if (tag === 'business_expense') totalBusiness += amt;
+
+    items.push({
+      date: toIsoDate(d),
+      title: tx.title.slice(0, 40),
+      category: catNames.get(tx.categoryId) ?? tx.categoryId,
+      tag,
+      amount_minor: amt,
+    });
+  }
+
+  items.sort((a, b) => b.date.localeCompare(a.date));
+  const grandTotal = totalDeductible + totalReimbursable + totalBusiness;
+  const estimatedPitSavings = Math.round((totalDeductible + totalBusiness) * pitRate);
+
+  return {
+    year: targetYear,
+    quarter,
+    total_deductible: totalDeductible,
+    total_reimbursable: totalReimbursable,
+    total_business: totalBusiness,
+    grand_total: grandTotal,
+    estimated_pit_rate: pitRate,
+    estimated_pit_savings: estimatedPitSavings,
+    count: items.length,
+    items: items.slice(0, 30),
+  };
+}

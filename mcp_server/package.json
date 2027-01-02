@@ -9,6 +9,10 @@
     "typecheck": "tsc --noEmit",
     "auth": "tsc && node dist/src/auth.js",
     "start": "node dist/src/index.js",
+    "start:http": "node dist/src/httpServer.js",
+    "worker:dev": "wrangler dev",
+    "worker:deploy": "wrangler deploy",
+    "worker:types": "wrangler types",
     "test": "tsc && node --test dist/tests/*.test.js"
   },
   "dependencies": {
@@ -17,6 +21,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "wrangler": "^4.177.0"
   }
 }

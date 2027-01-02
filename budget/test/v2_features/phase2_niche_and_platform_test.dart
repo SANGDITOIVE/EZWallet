@@ -8,6 +8,7 @@ import 'package:budget/v2_features/cashflow/cashflow_event_repository.dart';
 import 'package:budget/v2_features/cashflow/cashflow_forecast_engine.dart';
 import 'package:budget/v2_features/cashflow/device_calendar_bridge.dart';
 import 'package:budget/v2_features/cashflow/elastic_vault_engine.dart';
+import 'package:budget/v2_features/mcp/mcp_settings_repository.dart';
 import 'package:budget/v2_features/plugins/models/plugin_catalog_meta.dart';
 import 'package:budget/v2_features/plugins/services/plugin_js_bridge.dart';
 import 'package:budget/v2_features/plugins/services/plugin_ledger_read_service.dart';
@@ -133,7 +134,7 @@ void main() {
     });
   });
 
-  group('Step 2: McpConfigBuilder', () {
+  group('Step 2: McpConfigBuilder & Remote MCP', () {
     test('builds valid JSON config for all 4 supported clients', () {
       for (final target in McpClientTarget.values) {
         final raw = McpConfigBuilder.buildConfigJson(target);
@@ -143,6 +144,90 @@ void main() {
         expect(ez['command'], 'node');
         expect(ez['args'], isA<List>().having((l) => l.isNotEmpty, 'non-empty', isTrue));
       }
+    });
+
+    test('normalizes remote MCP URLs, derives endpoints, builds remote JSON', () {
+      expect(
+        normalizeRemoteMcpUrl('ezwallet-mcp.example.workers.dev'),
+        'https://ezwallet-mcp.example.workers.dev/mcp',
+      );
+      expect(
+        normalizeRemoteMcpUrl('https://ezwallet-mcp.example.workers.dev/'),
+        'https://ezwallet-mcp.example.workers.dev/mcp',
+      );
+      expect(
+        normalizeRemoteMcpUrl('http://localhost:8787'),
+        'http://localhost:8787/mcp',
+      );
+      expect(normalizeRemoteMcpUrl('ftp://invalid'), '');
+      expect(
+        deriveHealthUrl('https://ezwallet-mcp.example.workers.dev/mcp'),
+        'https://ezwallet-mcp.example.workers.dev/health',
+      );
+      expect(
+        deriveConnectUrl('https://ezwallet-mcp.example.workers.dev/mcp'),
+        'https://ezwallet-mcp.example.workers.dev/connect',
+      );
+
+      final remoteJson = jsonDecode(
+        McpConfigBuilder.buildRemoteConfigJson(kDefaultRemoteMcpUrl),
+      ) as Map<String, dynamic>;
+      expect(
+        ((remoteJson['mcpServers'] as Map)['ezwallet'] as Map)['url'],
+        kDefaultRemoteMcpUrl,
+      );
+    });
+
+    test('McpSettingsRepository persists custom URL and syncs via plugin_storage', () async {
+      final db = FinanceDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repo = McpSettingsRepository(db);
+
+      expect(await repo.getRemoteUrl(), kDefaultRemoteMcpUrl);
+      expect(await repo.getCustomRemoteUrl(), isNull);
+
+      final saved = await repo.setCustomRemoteUrl('my-worker.example.workers.dev');
+      expect(saved, 'https://my-worker.example.workers.dev/mcp');
+      expect(await repo.getRemoteUrl(), 'https://my-worker.example.workers.dev/mcp');
+
+      final ops = await db.select(db.syncChangelog).get();
+      final mcpOps = ops
+          .where((o) =>
+              o.entityType == 'plugin_storage' &&
+              o.entityId.contains(kMcpCoreStorageId))
+          .toList();
+      expect(mcpOps, isNotEmpty);
+
+      final snap = LedgerSnapshot.empty(now: DateTime(2027, 1, 2)).applyOps(
+        mcpOps
+            .map((o) => DeltaOp(
+                  opId: o.opId,
+                  deviceId: o.deviceId,
+                  entityType: o.entityType,
+                  entityId: o.entityId,
+                  opType: o.opType,
+                  payload: Map<String, dynamic>.from(jsonDecode(o.payloadJson) as Map),
+                  hlcTimestamp: o.hlcTimestamp,
+                ))
+            .toList(),
+      );
+      final rec = snap.entities.values.first;
+      expect(rec.deleted, isFalse);
+      expect(rec.data['plugin_id'], kMcpCoreStorageId);
+      expect(rec.data['storage_key'], kMcpRemoteUrlKey);
+      expect(rec.data['value_json'], 'https://my-worker.example.workers.dev/mcp');
+
+      // Round-trip into a fresh DB
+      final db2 = FinanceDatabase(NativeDatabase.memory());
+      addTearDown(db2.close);
+      final repo2 = McpSettingsRepository(db2);
+      await repo2.setCustomRemoteUrl(rec.data['value_json'] as String);
+      expect(await repo2.getRemoteUrl(), 'https://my-worker.example.workers.dev/mcp');
+
+      // Reset to default removes custom override
+      final resetUrl = await repo.setCustomRemoteUrl('');
+      expect(resetUrl, kDefaultRemoteMcpUrl);
+      expect(await repo.getCustomRemoteUrl(), isNull);
     });
   });
 

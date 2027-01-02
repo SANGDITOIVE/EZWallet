@@ -540,3 +540,186 @@ test('list_plugins_state returns installed plugins and active asset pack prefs',
   assert.equal(plugins[0].id, 'icon-pack-pro-3d');
   assert.equal(plugins[0].official, true);
 });
+
+test('get_cashflow_forecast projects synced plugin_storage events and detects deficit', async () => {
+  const store = new InMemoryDriveStore();
+  const fakeNow = new Date('2027-01-02T00:00:00.000Z');
+  store.snapshot = {
+    version: 1,
+    compacted_at: fakeNow.toISOString(),
+    last_hlc: '0001798848000000-00001-devA',
+    entities: {
+      'transaction:tx_open': {
+        entity_type: 'transaction',
+        entity_id: 'tx_open',
+        hlc_timestamp: '0001798848000000-00001-devA',
+        op_id: 'op_open',
+        deleted: false,
+        data: {
+          name: 'Opening balance',
+          amount_minor: 10_000_000,
+          direction: 'income',
+          wallet_fk: '0',
+          category_fk: 'salary',
+          occurred_at: '2026-12-28T00:00:00.000Z',
+        },
+      },
+      'plugin_storage:ezwallet-core-cashflow::ev:trip_1': {
+        entity_type: 'plugin_storage',
+        entity_id: 'ezwallet-core-cashflow::ev:trip_1',
+        hlc_timestamp: '0001798848000000-00002-devA',
+        op_id: 'op_ev1',
+        deleted: false,
+        data: {
+          plugin_id: 'ezwallet-core-cashflow',
+          storage_key: 'ev:trip_1',
+          value_json: JSON.stringify({
+            id: 'trip_1',
+            title: 'Tet Trip',
+            amountMinor: 7_000_000,
+            isIncome: false,
+            date: '2027-01-22T00:00:00.000Z',
+            recurrence: 'none',
+            source: 'manual',
+          }),
+        },
+      },
+      'plugin_storage:ezwallet-core-cashflow::ev:rent_1': {
+        entity_type: 'plugin_storage',
+        entity_id: 'ezwallet-core-cashflow::ev:rent_1',
+        hlc_timestamp: '0001798848000000-00003-devA',
+        op_id: 'op_ev2',
+        deleted: false,
+        data: {
+          plugin_id: 'ezwallet-core-cashflow',
+          storage_key: 'ev:rent_1',
+          value_json: JSON.stringify({
+            id: 'rent_1',
+            title: 'Rent',
+            amountMinor: 5_000_000,
+            isIncome: false,
+            date: '2027-01-05T00:00:00.000Z',
+            recurrence: 'monthly',
+            source: 'manual',
+          }),
+        },
+      },
+    },
+  };
+
+  const tools = createFinanceTools(store, () => fakeNow);
+  const res = await tools.get_cashflow_forecast({ horizon_days: 30 });
+  assert.equal(res.starting_balance, 10_000_000);
+  assert.equal(res.total_outflow, 12_000_000);
+  assert.equal(res.ending_balance, -2_000_000);
+  assert.equal(res.has_deficit, true);
+  assert.equal(res.first_deficit_date, '2027-01-22');
+});
+
+test('get_tax_deduction_summary aggregates synced tax tags by year/quarter', async () => {
+  const store = new InMemoryDriveStore();
+  const fakeNow = new Date('2027-04-10T00:00:00.000Z');
+  store.snapshot = {
+    version: 1,
+    compacted_at: fakeNow.toISOString(),
+    last_hlc: '0001798848000000-00001-devA',
+    entities: {
+      'transaction:tx_1': {
+        entity_type: 'transaction',
+        entity_id: 'tx_1',
+        hlc_timestamp: '0001798848000000-00001-devA',
+        op_id: 'op1',
+        deleted: false,
+        data: {
+          name: 'Laptop freelance',
+          amount_minor: 20_000_000,
+          direction: 'expense',
+          category_fk: 'work',
+          occurred_at: '2027-01-15T00:00:00.000Z',
+        },
+      },
+      'transaction:tx_2': {
+        entity_type: 'transaction',
+        entity_id: 'tx_2',
+        hlc_timestamp: '0001798848000000-00002-devA',
+        op_id: 'op2',
+        deleted: false,
+        data: {
+          name: 'Taxi client',
+          amount_minor: 500_000,
+          direction: 'expense',
+          category_fk: 'transport',
+          occurred_at: '2027-02-01T00:00:00.000Z',
+        },
+      },
+      'transaction:tx_3': {
+        entity_type: 'transaction',
+        entity_id: 'tx_3',
+        hlc_timestamp: '0001798848000000-00003-devA',
+        op_id: 'op3',
+        deleted: false,
+        data: {
+          name: 'Health insurance',
+          amount_minor: 3_000_000,
+          direction: 'expense',
+          category_fk: 'other',
+          occurred_at: '2027-04-02T00:00:00.000Z',
+        },
+      },
+      'plugin_storage:ezwallet-core-tax::tx:tx_1': {
+        entity_type: 'plugin_storage',
+        entity_id: 'ezwallet-core-tax::tx:tx_1',
+        hlc_timestamp: '0001798848000000-00004-devA',
+        op_id: 'op4',
+        deleted: false,
+        data: {
+          plugin_id: 'ezwallet-core-tax',
+          storage_key: 'tx:tx_1',
+          value_json: 'business_expense',
+        },
+      },
+      'plugin_storage:ezwallet-core-tax::tx:tx_2': {
+        entity_type: 'plugin_storage',
+        entity_id: 'ezwallet-core-tax::tx:tx_2',
+        hlc_timestamp: '0001798848000000-00005-devA',
+        op_id: 'op5',
+        deleted: false,
+        data: {
+          plugin_id: 'ezwallet-core-tax',
+          storage_key: 'tx:tx_2',
+          value_json: 'company_reimbursable',
+        },
+      },
+      'plugin_storage:ezwallet-core-tax::tx:tx_3': {
+        entity_type: 'plugin_storage',
+        entity_id: 'ezwallet-core-tax::tx:tx_3',
+        hlc_timestamp: '0001798848000000-00006-devA',
+        op_id: 'op6',
+        deleted: false,
+        data: {
+          plugin_id: 'ezwallet-core-tax',
+          storage_key: 'tx:tx_3',
+          value_json: 'tax_deductible',
+        },
+      },
+    },
+  };
+
+  const tools = createFinanceTools(store, () => fakeNow);
+  const q1 = await tools.get_tax_deduction_summary({
+    year: 2027,
+    quarter: 1,
+    estimated_pit_rate: 0.1,
+  });
+  assert.equal(q1.count, 2);
+  assert.equal(q1.total_business, 20_000_000);
+  assert.equal(q1.total_reimbursable, 500_000);
+  assert.equal(q1.total_deductible, 0);
+  assert.equal(q1.grand_total, 20_500_000);
+  assert.equal(q1.estimated_pit_savings, 2_000_000);
+
+  const fullYear = await tools.get_tax_deduction_summary({ year: 2027 });
+  assert.equal(fullYear.count, 3);
+  assert.equal(fullYear.total_deductible, 3_000_000);
+  assert.equal(fullYear.estimated_pit_savings, 2_300_000);
+});

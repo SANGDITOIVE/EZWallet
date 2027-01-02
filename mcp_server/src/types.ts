@@ -120,6 +120,12 @@ export interface AssetPackPrefs {
   activeFontPack: string;
 }
 
+export interface NormalizedPluginStorageEntry {
+  pluginId: string;
+  storageKey: string;
+  valueJson: string;
+}
+
 export interface ReadThroughState {
   snapshot: LedgerSnapshot;
   transactions: NormalizedTransaction[];
@@ -130,6 +136,7 @@ export interface ReadThroughState {
   stockConfigs: NormalizedStockConfig[];
   stockTrades: NormalizedStockTrade[];
   plugins: NormalizedPluginState[];
+  pluginStorage: NormalizedPluginStorageEntry[];
   assetPackPrefs: AssetPackPrefs;
   knownIdempotencyKeys: Set<string>;
   knownEntityIds: Set<string>;
