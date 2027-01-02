@@ -1,7 +1,7 @@
 {
-  "version": "5.45.0",
-  "build": 2526,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.45.0%2B2526/ezwallet-5.45.0%2B2526.apk",
-  "sha256": "cd5928b067081e5210c93ee204dfe58ac679f340b613bda7341ec3b5e1b05eb8",
-  "changelog": "Phase 1 (v5.45.0): Sửa 3 lỗi Trợ lý AI (nút Quét tương phản, xóa cache cảnh báo quá hạn, nạp đúng hồ sơ hạn mức tháng); Rà soát gói định kỳ 180 ngày (gói ẩn, tăng giá ≥10%, trùng nhóm, hướng dẫn hủy); Chia tiền & Quỹ nhóm v1.1.0 (Quét bill OCR, phí ship, VietQR + dự phòng ngoại tuyến); FinaMap Bump-style (tự phát hiện điểm dừng ≥10p/80m, 3 tab gọn, popup duyệt trực tiếp trên bản đồ, Phát lại hành trình mượt có auto-follow, nhắc chi tiêu theo địa điểm); Xuất dữ liệu cho AI 1 chạm + MCP tools; Voice Intent Router 0-token."
+  "version": "5.46.0",
+  "build": 2527,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.46.0%2B2527/ezwallet-5.46.0.2527.apk",
+  "sha256": "c43580da228525785baa2b0c03b7d1d2c2d93b38b9b1bbae2923ef411e45574c",
+  "changelog": "Phase 2 (v5.46.0): Lịch dòng tiền 30–90 ngày (.ics + đẩy thẳng Lịch thiết bị); Plugin Quỹ Linh Hoạt (elastic-income-jars v1.0.0) co giãn tỷ lệ trích quỹ theo thu nhập 90 ngày; Thẻ Thuế & Hoàn tiền trên form giao dịch/Quick Add + nâng cấp vn-salary-tax-calc v1.1.0 (gom theo quý/năm, CSV, lịch thuế); Haptic feedback toàn bộ plugin (WebView auto-haptics + native FinaMap, AI Copilot, Kho tiện ích); Block Kết nối AI (MCP) tối giản trong Cài đặt; Lọc Chưa sở hữu, ảnh demo 16:9 và hướng dẫn song ngữ VI/EN cho toàn bộ plugin."
 }
