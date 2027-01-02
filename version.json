@@ -1,7 +1,7 @@
 {
-  "version": "5.46.0",
-  "build": 2527,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.46.0%2B2527/ezwallet-5.46.0.2527.apk",
-  "sha256": "c43580da228525785baa2b0c03b7d1d2c2d93b38b9b1bbae2923ef411e45574c",
-  "changelog": "Phase 2 (v5.46.0): Lịch dòng tiền 30–90 ngày (.ics + đẩy thẳng Lịch thiết bị); Plugin Quỹ Linh Hoạt (elastic-income-jars v1.0.0) co giãn tỷ lệ trích quỹ theo thu nhập 90 ngày; Thẻ Thuế & Hoàn tiền trên form giao dịch/Quick Add + nâng cấp vn-salary-tax-calc v1.1.0 (gom theo quý/năm, CSV, lịch thuế); Haptic feedback toàn bộ plugin (WebView auto-haptics + native FinaMap, AI Copilot, Kho tiện ích); Block Kết nối AI (MCP) tối giản trong Cài đặt; Lọc Chưa sở hữu, ảnh demo 16:9 và hướng dẫn song ngữ VI/EN cho toàn bộ plugin."
+  "version": "5.47.0",
+  "build": 2528,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.47.0%2B2528/ezwallet-5.47.0%2B2528.apk",
+  "sha256": "74c07e0bb9aac15071934cee58df3560e9ce53e4cd0a8d868662c42d6da8b312",
+  "changelog": "Nâng cấp Kết nối AI (MCP): Remote MCP Server đa người dùng trên Cloudflare Workers (OAuth 2.1 + Token dự phòng), 12 công cụ AI (thêm Dự báo dòng tiền & Khấu trừ thuế), chế độ Web/Mobile & Local trong Cài đặt."
 }
