@@ -1,7 +1,7 @@
 {
-  "version": "5.43.0",
-  "build": 2524,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.43.0%2B2524/ezwallet-5.43.0%2B2524.apk",
-  "sha256": "7c7f8e0abe9ec78d9df03921442b5a9316e444579ed6f933c8fefce4aec9b64d",
-  "changelog": "Trợ lý AI v1.3: sửa tên trợ lý mặc định EN/VI, trò chuyện đa ngôn ngữ mở kèm chú thích nhỏ khi dùng ngôn ngữ khác, nút Hỏi trước/Turbo đồng bộ Google Drive, AI can thiệp sâu (bỏ qua cảnh báo, giao dịch, ngân sách, mục tiêu, trợ lý) và làm lại tab Dữ liệu (bỏ qua dấu × bụi bay, xem chi tiết & mở giao dịch)."
+  "version": "5.44.0",
+  "build": 2525,
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.44.0%2B2525/ezwallet-5.44.0%2B2525.apk",
+  "sha256": "99a791c9924b9305b89ba6b4908d969ef301f88d4166a20882cc21d23a480518",
+  "changelog": "Trợ lý AI v1.4: ô chat thêm nút tròn Hỏi trước/Turbo (khiên/tia sét + note fade), Voice GlyphMound (chạm/giữ + vuốt trái hủy, AI sửa chữ nhẹ ≤96 token, không tự gửi, tự giãn 5 dòng); xử lý hóa đơn ở tab Hôm nay & lệnh skipBill qua AI; sửa hiệu ứng bụi bay không đè thẻ dưới và thêm nút Quét & Tìm các vấn đề toàn ứng dụng."
 }
