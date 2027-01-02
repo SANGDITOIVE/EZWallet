@@ -1,7 +1,7 @@
 {
   "version": "5.47.1",
   "build": 2529,
-  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.47.1%2B2529/ezwallet-5.47.1.2529.apk",
+  "downloadUrl": "https://github.com/SANGDITOIVE/EZWallet/releases/download/v5.47.1%2B2529/ezwallet-5.47.1%2B2529.apk",
   "sha256": "e97045443948ea01f2e13d06a977e335131cf1a8df3d29469d9be6e1c23a2613",
   "changelog": "Kích hoạt đồng bộ mẫu thông báo ngân hàng tự động qua Cloudflare Worker + KV (0-PII, kiểm tra SHA-256, tải nền tự động theo cài đặt Wi-Fi)."
 }
